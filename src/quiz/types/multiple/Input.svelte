@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { QuestionInputProps } from "../types";
     import { blurPointerActivatedButton } from "../activation";
+    import { playOptionDeselect, playOptionSelect } from "../optionFeedback";
     import { cn } from "$lib/utils";
 
     let {
@@ -15,11 +16,18 @@
 
     function handleClick(event: MouseEvent, originalIndex: number): void {
         if (showResult) return;
-        const next = selectedAnswers.includes(originalIndex)
+        // 多选没有「选中即提交」，点一下永远有方向：进入 select，离开 deselect
+        const wasSelected = selectedAnswers.includes(originalIndex);
+        const next = wasSelected
             ? selectedAnswers.filter((i) => i !== originalIndex)
             : [...selectedAnswers, originalIndex];
         onSelectedAnswersChange?.(next);
         blurPointerActivatedButton(event);
+        if (wasSelected) {
+            playOptionDeselect();
+        } else {
+            playOptionSelect();
+        }
     }
 </script>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { QuestionInputProps } from "../types";
     import { blurPointerActivatedButton } from "../activation";
+    import { playOptionSelect } from "../optionFeedback";
     import { cn } from "$lib/utils";
     import IconCheck from "@tabler/icons-svelte/icons/check";
     import IconX from "@tabler/icons-svelte/icons/x";
@@ -25,8 +26,11 @@
         onSelectedAnswersChange?.([idx]);
         blurPointerActivatedButton(event);
         if (autoSubmitOnSelection) {
+            // 紧接着就会判分（answer-correct / answer-wrong），这里不能再响
             onAutoSubmit?.();
+            return;
         }
+        playOptionSelect();
     }
 </script>
 

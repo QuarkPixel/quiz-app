@@ -12,7 +12,10 @@
  *
  * 克制原则：
  *   - 只给**有意义的状态变化**配音（判分、标熟、切换、开合、提交成功）；
- *   - 不给 hover / 普通点击 / 选项选中 / 滚动 / 列表重复项配音；
+ *   - 唯一的例外是**选择题的选项行**（单选 / 多选 / 判断）：选中 / 取消各有一声，
+ *     和筛选里的多选**同一个声音**；因为「选中之后要不要等提交」在三种题型、
+ *     两种设置下都不一样，不给反馈反而像没点上。这一组用 `option-*` 前缀，
+ *     别扩散到别的按钮；
  *   - 一次交互通常只响一声：例如删除只在**删掉之后**响 `delete`，
  *     确认弹窗的开合不再叠一层。
  */
@@ -53,6 +56,13 @@ export const SOUND_PACK = "minimal";
 export const SOUND_CUES = {
   "answer-correct": "check",
   "answer-wrong": "error",
+  // 选项行的两种反馈（单选 / 多选 / 判断共用，见 `quiz/types/optionFeedback.ts`）。
+  // 声音**和筛选里的多选完全一致**（select / deselect）：这个应用里「一项被选上 /
+  // 被取消」只有一种听感，不按控件分家。单选 / 判断在「选中即提交」时**不响**
+  // select：同一下点击马上就有 answer-correct / answer-wrong，再叠一声就是重复。
+  // 要不要响由组件按 `autoSubmitOnSelection` 决定，这张表只负责「响什么」。
+  "option-select": "select",
+  "option-deselect": "deselect",
   "question-mastered": "checkpoint",
   "round-complete": "complete",
   "session-start": "start",

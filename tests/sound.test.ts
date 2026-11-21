@@ -168,6 +168,14 @@ describe("语义事件 → cue", () => {
       expect(loops.has(cue)).toBe(false);
     }
   });
+
+  it("答题选项与筛选共用同一对「选中 / 取消」音", () => {
+    // 「一项被选上 / 被取消」在全应用只该有一种听感：控件换了，声音不换。
+    expect(SOUND_CUES["option-select"]).toBe(SOUND_CUES["setting-choice"]);
+    expect(SOUND_CUES["option-deselect"]).toBe(
+      SOUND_CUES["setting-deselect"],
+    );
+  });
 });
 
 describe("手势解锁", () => {

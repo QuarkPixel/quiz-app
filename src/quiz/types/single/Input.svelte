@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { QuestionInputProps } from "../types";
     import { blurPointerActivatedButton } from "../activation";
+    import { playOptionSelect } from "../optionFeedback";
     import { cn } from "$lib/utils";
 
     let {
@@ -19,8 +20,12 @@
         onSelectedAnswersChange?.([originalIndex]);
         blurPointerActivatedButton(event);
         if (autoSubmitOnSelection) {
+            // 紧接着就会判分（answer-correct / answer-wrong），这里不能再响
             onAutoSubmit?.();
+            return;
         }
+        // 不自动提交：点了要等手动提交，必须让用户听见「选上了」
+        playOptionSelect();
     }
 </script>
 
