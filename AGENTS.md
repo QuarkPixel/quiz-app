@@ -882,13 +882,20 @@ quiz_app_sync_mtime:<key>     某个可同步键最后一次本地改动的时�
 
 音效只走 `appSound` 一个出口，包是 uisfx 的 `minimal`（干、准、几乎不可见，和这个
 文字密集的系统 UI 同构）。**不新增 hover / 普通点击 / 滚动音**；设置与总览筛选里的
-开关 / 单选 / 数值档位是明确要配的（见 `src/sound/settings.ts`），其余「选项选中」
-仍然不配。一次交互通常只响一声，破坏性操作只在**提交之后**响。
+开关 / 单选 / 数值档位是明确要配的（见 `src/sound/settings.ts`）。**唯一的例外是选择题
+的选项行**（单选 / 多选 / 判断）：选中 / 取消各有一声，而且**和筛选里的多选同一个声音**
+（`select` / `deselect`）——「一项被选上 / 被取消」在全应用只该有一种听感，不按控件分家。
+因为「选中之后会不会自动提交」在三种题型、两种设置下都不一样，不给反馈反而像没点上——
+规则收在 `src/quiz/types/optionFeedback.ts`，别把 `option-*` 扩散到别的按钮。选项行
+**不配悬停音**（一屏四五行，扫过去就是机关枪），悬停音只留给热力图。一次交互通常只响
+一声，破坏性操作只在**提交之后**响。
 
 | 事件 | 触发点 | cue |
 |---|---|---|
 | `answer-correct` | 刷题判分正确 / 记忆「知道」/ 视作正确 | `check` |
 | `answer-wrong` | 刷题判分错误 / 记忆「忘记」/ 改判 | `error` |
+| `option-select` | 选择题选中一项（多选任何时候；单选 / 判断仅在**没开**自动提交时） | `select` |
+| `option-deselect` | 多选里取消一项 | `deselect` |
 | `question-mastered` | 手动标熟（顶栏 / 活动池 / 总览） | `checkpoint` |
 | `round-complete` | 记忆一轮学完 / 复习完 | `complete` |
 | `session-start` / `session-end` | 进入 / 退出记忆学习或复习 | `start` / `stop` |
@@ -913,6 +920,11 @@ quiz_app_sync_mtime:<key>     某个可同步键最后一次本地改动的时�
 | `setting-step` | 设置里的数值档位（掌握阈值、池大小、连对次数） | `snap`（掌握阈值按档位升调） |
 | `sound-enabled` / `volume-changed` | 打开音效的试听 / 音量拖动（每一档都试听） | `toggle-on` / `volume-change` |
 | `action-failed` | 复制 / 导入 / 导出失败 | `error` |
+
+`option-select` 有一处**故意的缺席**：单选 / 判断在「选中答案自动提交」开着时不响，
+因为同一下点击紧接着就判分（`answer-correct` / `answer-wrong`），再补一声 `select`
+就是一次操作两声；关掉自动提交时才需要 select 告诉用户「选上了，去按提交」。多选
+没有自动提交这回事，所以选中 / 取消永远各有一声。
 
 `next-question` 只由「用户主动按下一题」的三处发出（两个模式的按钮 + `appShortcuts`
 的 `next` 分支）；**不要塞进 `advanceQuestionFlow()`**——答对自动下一题、标熟后自动推进
@@ -1583,6 +1595,8 @@ memoryPayload = [progress[][], memorySettings[], trailing]
   「业务事件 → cue」接线（答对 / 答错 / 视作正确 / 标熟 / 记忆会话开始结束）
 - `tests/soundLazy.test.ts` — 懒加载门面：加载前 `play()` 返回 false 且不建引擎、空闲后
   自己加载、加载后原样转发、并发只建一个
+- `tests/optionFeedback.test.ts` — 选择题选项的两声：多选 select / deselect、单选与
+  判断在自动提交开时静音
 - `tests/overlaySound.test.ts` — 浮层开合音的两条「不要叠音」规则：`skipOpen`（跳转已经响过
   swipe，窗口不再补 open）与 `skipClose`（删除 / 重命名带结果音，不再补 close）
 - `tests/globalSettingsActions.test.ts` — 音效 / 音量 / 自动下一题的统一实现：落盘、提示文案、试听顺序，
