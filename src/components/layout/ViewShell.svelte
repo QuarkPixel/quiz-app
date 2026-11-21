@@ -100,7 +100,7 @@
      * 滚动区此刻的样子 —— **唯一**一份滚动状态，一次 DOM 读数换一个值。
      *
      * `still`（滚不动）/ `scrollable`（能滚，带位置与余量）两态穷尽，
-     * 遮罩与按钮要的「能不能滚 / 贴不贴顶 / 贴不贴底」都由它派生，
+     * 遮罩要的「能不能滚」、按钮要的「贴不贴顶」都由它派生，
      * 不存在「只改了位置、忘了改贴边」这种中间态。
      */
     let reading = $state<ScrollReading>({ kind: "still" });
@@ -113,11 +113,21 @@
      */
     let returning = $state<"idle" | "returning">("idle");
 
-    /** 内容超出容器 → 开遮罩、工具栏中间那颗「回到顶部」才有意义 */
+    /** 内容超出容器 → 工具栏中间那颗「回到顶部」才有意义 */
     const scrollable = $derived(reading.kind === "scrollable");
-    /** 贴着顶 / 贴着底：对应的那条遮罩就该收起来（没有东西可遮） */
-    const topPinned = $derived(pinnedToTop(reading));
-    const bottomPinned = $derived(pinnedToBottom(reading));
+
+    /**
+     * 两条遮罩各自显隐 —— **只看贴不贴边，不看「能不能滚」**。
+     *
+     *   上边贴边 → 上遮罩灭；下边贴边 → 下遮罩灭。
+     *
+     * 于是「放得下」这种情况自然就落到两条都灭：滚不动时 `pinnedToTop` /
+     * `pinnedToBottom` 都为真。反之，即使读数说「能滚」、但实际停在一个几乎
+     * 没有余量的位置上（上下都贴着），两条也还是灭的——这正是想要的效果：
+     * 遮罩的意义是「这一头还有被切掉的东西」，不是「这个容器被判定为可滚动」。
+     */
+    const topMaskShown = $derived(!pinnedToTop(reading));
+    const bottomMaskShown = $derived(!pinnedToBottom(reading));
 
     const scrollTopAble = $derived(
         scrollOffset(reading) > SCROLL_TOP_THRESHOLD_PX && returning === "idle",
@@ -239,8 +249,9 @@
                         </div>
 
                         <!--
-                            上下两条裁切边遮罩。内容够长时才亮（`scrollable`），
-                            而且贴到顶 / 贴到底时各自收起来——那头已经没有「被切掉的内容」了。
+                            上下两条裁切边遮罩，各自看自己那一头贴不贴边（见 `topMaskShown` /
+                            `bottomMaskShown`）。**判据里没有「能不能滚」**：放得下的时候两条
+                            都算贴边，所以自然一起灭。
                         -->
                         <div
                             aria-hidden="true"
@@ -248,9 +259,7 @@
                             class={cn(
                                 "pointer-events-none absolute inset-x-0 top-0 h-8 transition-opacity duration-200",
                                 "bg-gradient-to-b from-background to-background/0",
-                                scrollable && !topPinned
-                                    ? "opacity-100"
-                                    : "opacity-0",
+                                topMaskShown ? "opacity-100" : "opacity-0",
                             )}
                         ></div>
                         <div
@@ -259,9 +268,7 @@
                             class={cn(
                                 "pointer-events-none absolute inset-x-0 bottom-0 h-8 transition-opacity duration-200",
                                 "bg-gradient-to-t from-background to-background/0",
-                                scrollable && !bottomPinned
-                                    ? "opacity-100"
-                                    : "opacity-0",
+                                bottomMaskShown ? "opacity-100" : "opacity-0",
                             )}
                         ></div>
                     </div>
