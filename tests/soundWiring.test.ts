@@ -39,6 +39,17 @@ function quizSession(): QuizSession {
   return session;
 }
 
+/** 开一轮学习，屏上就是 m1 那张卡；开始音清掉，只留自评那一声。 */
+function askingMemoryCard(): MemorySession {
+  const session = new MemorySession(MEMORY_BANK, {
+    flash: () => {},
+    toast: () => {},
+  });
+  session.startLearning();
+  play.mockClear();
+  return session;
+}
+
 let play: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
@@ -152,5 +163,35 @@ describe("记忆模式", () => {
     session.startLearning();
     expect(session.run).toBe("idle");
     expect(play).not.toHaveBeenCalledWith("session-start");
+  });
+
+  it("三档自评三种反馈：知道 / 模糊 / 忘记各有各的声音", () => {
+    const know = askingMemoryCard();
+    know.pick("know");
+    expect(play).toHaveBeenLastCalledWith("answer-correct");
+
+    localStorage.clear();
+    globalSettingsStore.reload();
+    const fuzzy = askingMemoryCard();
+    fuzzy.pick("fuzzy");
+    expect(
+      play,
+      "模糊单独一档，不能借答对 / 答错的声音",
+    ).toHaveBeenLastCalledWith("memory-fuzzy");
+
+    localStorage.clear();
+    globalSettingsStore.reload();
+    const forget = askingMemoryCard();
+    forget.pick("forget");
+    expect(play).toHaveBeenLastCalledWith("answer-wrong");
+  });
+
+  it("答案页把「知道」改判成「模糊」也响 memory-fuzzy", () => {
+    const session = askingMemoryCard();
+    session.pick("know");
+    play.mockClear();
+
+    session.markAsFuzzy();
+    expect(play).toHaveBeenLastCalledWith("memory-fuzzy");
   });
 });

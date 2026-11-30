@@ -47,7 +47,7 @@
     // svelte-ignore state_referenced_locally
     // session 在挂载前构造 —— 此时 flash/toast 还未 bind，回调里走 ?. 兜底
     const session = new MemorySession(bank, {
-        flash: (correct) => flashContainer?.flash(correct),
+        flash: (tone) => flashContainer?.flash(tone),
         toast: (title, description, variant) =>
             toastStore.show(title, description, variant),
     });

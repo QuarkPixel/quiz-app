@@ -163,6 +163,7 @@ import {
 import type {
   CopyQuestionOptions,
   CopyQuestionResult,
+  FlashTone,
 } from "@/quiz/session/types";
 import {
   ProgressSessionBase,
@@ -189,10 +190,27 @@ import {
   QuestionCopyPattern,
   type QuestionCopyContext,
 } from "@/quiz/types/types";
-import { appSound } from "@/sound";
+import { appSound, type AppSoundEvent } from "@/sound";
 import { shuffle } from "@/features/quiz";
 
 export type MemoryRunKind = MemoryRun["kind"];
+
+/**
+ * 三档自评 → 反馈档位 + 反馈音。
+ *
+ * 「模糊」是**独立的一档**，不折进「知道」：它不进轮内连对、不计错，答案卡
+ * 本来就是黄色（`answerTone: warning`），所以氛围光也该是黄的、声音也该是
+ * `warning`（两声同音的轻推），和「知道」（绿 / check）、「忘记」（红 / error）
+ * 都能一耳朵分开。以前把模糊算作 `correct`，于是三种自评只有两种反馈。
+ */
+const FEEDBACK_BY_KIND = {
+  know: { tone: "correct", sound: "answer-correct" },
+  fuzzy: { tone: "fuzzy", sound: "memory-fuzzy" },
+  forget: { tone: "wrong", sound: "answer-wrong" },
+} as const satisfies Record<
+  MemoryAnswerKind,
+  { tone: FlashTone; sound: AppSoundEvent }
+>;
 
 /** 两个模式共用的 deps 形状，保留旧名字方便调用方按模式引用。 */
 export type MemorySessionDeps = SessionDeps;
@@ -1297,15 +1315,17 @@ export class MemorySession extends ProgressSessionBase {
     if (!question || this.selectedAnswers.length === 0) return;
 
     const kind = memoryAnswerKind(this.selectedAnswers[0]);
-    // 「模糊」不算答错：答案卡片保持正常配色，反馈音 / 闪烁也按「没答错」处理
-    const correct = kind !== "forget";
+    const { tone, sound } = FEEDBACK_BY_KIND[kind];
+    // 「模糊」不算答错：不计错、答案卡保持正常配色；但它也不是「知道」，
+    // 所以反馈走自己的那一档（黄色氛围光 + warning 音），不折进 correct。
+    const correct = tone !== "wrong";
     // 快照要在改 appState **之前**取：答案页的改判以它为起点重算
     this.flow = answerCard(this.flow, kind, correct, this.appState);
     this.appState = this.applyMemoryAnswer(question, kind);
     this.save();
 
-    this.deps.flash(correct);
-    appSound.play(correct ? "answer-correct" : "answer-wrong");
+    this.deps.flash(tone);
+    appSound.play(sound);
 
     // 「答对自动下一题」是全局设置（⌘N 切换）：刷题模式在 submit 末尾做同一件事，
     // 记忆模式的「答对」= 自评「知道」。
@@ -1328,12 +1348,13 @@ export class MemorySession extends ProgressSessionBase {
     const question = this.currentQuestion;
     if (!rewind || !question) return;
 
-    const correct = kind !== "forget";
+    const { tone, sound } = FEEDBACK_BY_KIND[kind];
+    const correct = tone !== "wrong";
     this.flow = reAnswer(this.flow, kind, correct, rewind);
     this.appState = this.applyMemoryAnswer(question, kind, rewind);
     this.save();
-    this.deps.flash(correct);
-    appSound.play(correct ? "answer-correct" : "answer-wrong");
+    this.deps.flash(tone);
+    appSound.play(sound);
   }
 
   /** 「记错了」：改判成忘记（原来答「知道」或「模糊」时才可用）。 */

@@ -43,7 +43,7 @@
     // bank 在外层用 {#key bank.hash} 控制重建，所以这里把 bank 当作不变量处理。
     // svelte-ignore state_referenced_locally
     const session = new QuizSession(bank, {
-        flash: (correct) => flashContainer?.flash(correct),
+        flash: (tone) => flashContainer?.flash(tone),
         toast: (title, description, variant) =>
             toastStore.show(title, description, variant),
     });

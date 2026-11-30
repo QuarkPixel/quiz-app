@@ -12,6 +12,15 @@ import type { QuestionCopyPattern } from "@/quiz/types/types";
 /** 复制按钮的三态：空闲 / 刚复制成功 / 复制失败，都是短暂展示。 */
 export type CopyQuestionStatus = "idle" | "copied" | "error";
 
+/**
+ * 一次答题反馈的档位：全屏氛围光 + 反馈音都按它走。
+ *
+ * 刷题模式只有「对 / 错」两档；记忆模式多一档「模糊」——它既不是答对
+ * （不进连对，也不该响答对音），也不是答错（不计错、答案卡不变红），
+ * 所以必须有自己的一档，而不是挤进 `correct` 里。
+ */
+export type FlashTone = "correct" | "fuzzy" | "wrong";
+
 /** 一次复制的结果。`unavailable` = 当前没有可复制的题（不是失败）。 */
 export type CopyQuestionResult = "copied" | "error" | "unavailable";
 

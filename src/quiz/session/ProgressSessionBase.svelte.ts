@@ -59,6 +59,7 @@ import type {
   CopyQuestionOptions,
   CopyQuestionResult,
   CopyQuestionStatus,
+  FlashTone,
 } from "./types";
 
 export type ExportStatus = "idle" | "copied" | "error";
@@ -68,8 +69,8 @@ export type ExportStatus = "idle" | "copied" | "error";
  * 以前各声明一份（`QuizSessionDeps` / `MemorySessionDeps`），现在只留这一份。
  */
 export interface SessionDeps {
-  /** 提交答案后触发全屏闪烁 */
-  flash(isCorrect: boolean): void;
+  /** 提交答案后触发全屏氛围光（刷题两档，记忆三档） */
+  flash(tone: FlashTone): void;
   /** 显示 toast 提示 */
   toast: Toast;
 }

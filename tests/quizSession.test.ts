@@ -148,7 +148,7 @@ describe("submit", () => {
     return { session, flash, toast };
   }
 
-  it("答对：showResult/isCorrect=true, flash(true)", () => {
+  it("答对：showResult/isCorrect=true, flash(\"correct\")", () => {
     const { session, flash } = bootstrap(true);
     // judgment 题：button 0 = "正确"，button 1 = "错误"
     // answer=true → 正确按钮 (selectedAnswers=[0])
@@ -156,15 +156,15 @@ describe("submit", () => {
     session.submit();
     expect(session.showResult).toBe(true);
     expect(session.isCorrect).toBe(true);
-    expect(flash).toHaveBeenCalledWith(true);
+    expect(flash).toHaveBeenCalledWith("correct");
   });
 
-  it("答错：isCorrect=false, flash(false), hasEverMistaken 被打上", () => {
+  it("答错：isCorrect=false, flash(\"wrong\"), hasEverMistaken 被打上", () => {
     const { session, flash } = bootstrap(true);
     session.selectedAnswers = [1]; // 选 "错误"
     session.submit();
     expect(session.isCorrect).toBe(false);
-    expect(flash).toHaveBeenCalledWith(false);
+    expect(flash).toHaveBeenCalledWith("wrong");
     const item = session.appState.activePool.find((i) => i.id === "only_q");
     expect(item?.hasEverMistaken).toBe(true);
   });
@@ -220,7 +220,7 @@ describe("treatLastAnswerAsCorrect", () => {
     const itemAfterRewind = session.appState.activePool.find((i) => i.id === "only_q");
     expect(itemAfterRewind?.hasEverMistaken).toBe(false);
     expect(itemAfterRewind?.consecutiveCorrect).toBe(1);
-    expect(flash).toHaveBeenLastCalledWith(true);
+    expect(flash).toHaveBeenLastCalledWith("correct");
   });
 
   it("没有 preSubmitState 时 no-op", () => {

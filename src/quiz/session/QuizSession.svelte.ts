@@ -357,7 +357,7 @@ export class QuizSession extends ProgressSessionBase {
 
     // 快照要在改 appState **之前**取：「视作正确」以它为起点重算
     this.flow = judge(this.flow, nextIsCorrect, this.appState);
-    this.deps.flash(nextIsCorrect);
+    this.deps.flash(nextIsCorrect ? "correct" : "wrong");
     appSound.play(nextIsCorrect ? "answer-correct" : "answer-wrong");
     const poolIdsBeforeAnswer = this.activePoolIdSet();
     this.appState = applyAnswer(this.appState, question.id, nextIsCorrect);
@@ -386,7 +386,7 @@ export class QuizSession extends ProgressSessionBase {
     this.flow = markCorrect(this.flow);
     this.persistQuizSession({ phase: "judged", correct: true });
     this.save();
-    this.deps.flash(true);
+    this.deps.flash("correct");
     appSound.play("answer-correct");
   }
 

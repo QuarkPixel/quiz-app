@@ -31,6 +31,7 @@ export const SOUND_PACK = "minimal";
  * cue 的语义来自 uisfx catalog 的原始定义（不是按控件长相挑的）：
  *   check      「任务进入完成态」→ 答对 / 同步确认
  *   error      「动作失败，需要留意」→ 答错 / 操作失败
+ *   warning    「值得回看的状态」→ 记忆「模糊」（不升不降的两声，配套黄色氛围光）
  *   checkpoint 「长流程里的一个有意义阶段被保存」→ 标熟
  *   complete   「多步流程到达终态」→ 一轮学完 / 复习完
  *   start/stop 「流程开始 / 结束」→ 进出学习、复习会话
@@ -63,6 +64,10 @@ export const SOUND_CUES = {
   // 要不要响由组件按 `autoSubmitOnSelection` 决定，这张表只负责「响什么」。
   "option-select": "select",
   "option-deselect": "deselect",
+  // 记忆模式的「模糊」是独立一档：不算对（不进连对）也不算错（不计错、卡不变红），
+  // 所以不能借 answer-correct / answer-wrong。warning 是「同音重按两下」的中性
+  // 提示（不升也不降），和答案卡的黄色警告色是同一个语义；氛围光也用黄的。
+  "memory-fuzzy": "warning",
   "question-mastered": "checkpoint",
   "round-complete": "complete",
   "session-start": "start",

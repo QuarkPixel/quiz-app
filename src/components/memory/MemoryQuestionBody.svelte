@@ -72,8 +72,9 @@
     /**
      * 答案卡片的配色档位：知道 = 中性、模糊 = 警示、忘记 = 红。
      *
-     * `session.isCorrect` 把「模糊」也算作没答错（反馈音 / 闪烁按答对处理），
-     * 所以配色不能只看 isCorrect——那样「模糊」和「知道」长得一模一样。
+     * 不能只看 `session.isCorrect`——它把「模糊」也算作没答错（判分 / 连对要的
+     * 就是「只有忘记算错」），但反馈上模糊是独立一档：黄色卡片 + 黄色氛围光 +
+     * `warning` 音，和「知道」的绿色、`check` 都要分得开。
      */
     const answerTone = $derived(
         session.answerKind === "forget"
