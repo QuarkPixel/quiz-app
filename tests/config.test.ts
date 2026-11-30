@@ -70,13 +70,22 @@ describe("浮层层级阶梯", () => {
     }
   });
 
-  test("层级严格递增：内容 < Dialog < 抽屉 < Tooltip/Toast < 遮罩 < 闪烁", () => {
+  /**
+   * 完整的阶梯，**Toast 必须单列**：提示落在 header 下沿，正好是同步指示点
+   * tooltip 展开的位置，两者会重叠。
+   *
+   * 以前这两个同值（80），还写着「Toast 在上由 DOM 顺序保证」——这条是错的：
+   * tooltip 是 bits-ui 的 portal，挂到 body 时排在 `<AlertToast>` 之后，
+   * 同值下赢的是 tooltip，于是提示一弹出来就被 tooltip 压住。
+   */
+  test("层级严格递增：内容 < Dialog < 抽屉 < Tooltip < Toast < 遮罩 < 闪烁", () => {
     const layers = cssLayerValues();
     const ladder = [
       Z_LAYER.contentChrome,
       Z_LAYER.dialog,
       Z_LAYER.drawer,
       Z_LAYER.tooltip,
+      Z_LAYER.toast,
       Z_LAYER.blocker,
       Z_LAYER.flash,
     ];
@@ -86,11 +95,6 @@ describe("浮层层级阶梯", () => {
         `${ladder[i]} 必须高于 ${ladder[i - 1]}`,
       ).toBeGreaterThan(layers[ladder[i - 1]][0]);
     }
-  });
-
-  test("Tooltip 与 Toast 同层（Toast 在 Tooltip 之上由 DOM 顺序保证，不靠数值）", () => {
-    const layers = cssLayerValues();
-    expect(layers[Z_LAYER.toast][0]).toBe(layers[Z_LAYER.tooltip][0]);
   });
 
   test("组件里不再有裸的 z-[数字]：浮层一律引用层级变量", () => {

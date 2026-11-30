@@ -42,8 +42,12 @@ export const Z_LAYER = {
   dialog: "--z-dialog",
   /** 说明抽屉：要盖住 Dialog，但低于 Toast */
   drawer: "--z-drawer",
-  /** Tooltip 与 Toast */
+  /** Tooltip / 悬浮说明（同步指示点那颗也算） */
   tooltip: "--z-tooltip",
+  /**
+   * 全局提示。**比 Tooltip 高一档**：提示落在 header 下沿，正好压在同步指示点
+   * tooltip 展开的位置上，两者会重叠——同值时是 portal 后挂的 tooltip 赢。
+   */
   toast: "--z-toast",
   /** 侧边栏拖拽 / 导入时的全屏遮罩 */
   blocker: "--z-blocker",
