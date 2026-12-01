@@ -98,11 +98,7 @@ const CODE_TO_FILTER: Array<QuestionType | "all"> = [
 ];
 
 function requireNonNegativeInteger(raw: unknown, message: string): number {
-  if (
-    typeof raw !== "number" ||
-    !Number.isInteger(raw) ||
-    raw < 0
-  ) {
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0) {
     throw new Error(message);
   }
   return raw;
@@ -138,7 +134,9 @@ interface QuestionIndex {
   idToIndex: Map<string, number>;
 }
 
-function buildQuestionIndex(questions: readonly ProgressQuestion[]): QuestionIndex {
+function buildQuestionIndex(
+  questions: readonly ProgressQuestion[],
+): QuestionIndex {
   const ids = questions.map((q) => q.id);
   const idToIndex = new Map<string, number>();
 
@@ -152,7 +150,10 @@ function buildQuestionIndex(questions: readonly ProgressQuestion[]): QuestionInd
   return { ids, idToIndex };
 }
 
-function requireQuestionIndex(id: string, idToIndex: Map<string, number>): number {
+function requireQuestionIndex(
+  id: string,
+  idToIndex: Map<string, number>,
+): number {
   const index = idToIndex.get(id);
   if (index === undefined) {
     throw new Error(`导出失败：进度包含题库中不存在的题目 id：${id}`);
@@ -710,10 +711,7 @@ export async function importProgress(
       uiRaw[0],
       "数据格式无效：进度聚焦偏好格式错误。",
     ),
-    showPool: decodeFlag(
-      uiRaw[1],
-      "数据格式无效：题池显示偏好格式错误。",
-    ),
+    showPool: decodeFlag(uiRaw[1], "数据格式无效：题池显示偏好格式错误。"),
   };
 
   // ── 记忆模式分支：只还原记忆进度段，刷题专属字段填空值 ──
