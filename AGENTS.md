@@ -1076,8 +1076,28 @@ rail、页头按钮、⌘B 各挂一次点击监听：入口多一个就漏一�
   宽度随题量增长 → 正好交给 rail 去滚；只渲染视口附近的列（视口信息经 `railContext` 注入）；
   首帧只画占位，下一帧之后才算颜色。**占位与真格子是同一批 DOM**，只换 class / style，不重建节点
 - 热力图的渲染模型（改动前先读这一条，几个决定互相咬着）：
-  - **一格一个 `div`**，没有 `button`、没有内外两层。以前每格是 `<button>` 套 `<div>`：300 个格子
-    就是 300 个 Tab 停靠点（键盘根本穿不过去），而且一个 `button` 带着整套 UA 样式与焦点环当色块用太重
+  - **一格一个根节点**，没有 `button`。以前每格是 `<button>` 套 `<div>`：300 个格子
+    就是 300 个 Tab 停靠点（键盘根本穿不过去），而且一个 `button` 带着整套 UA 样式与焦点环当色块用太重。
+    没有标记的格子**零子节点**；只有点 / 对勾才多一个图标
+  - **格子 = 底色 + 标记，两个轴互相独立**（`features/overview/types.ts` 的 `HeatmapCell`）：
+    `paint`（不给 = 中性灰）说的是「这道题现在什么状态」，`mark`（不给 = 没有标记）说的是
+    「在状态之上再多说什么」。五种组合：灰底 = 还没进度；色块 = 有进度但不用动手；
+    色块 + 点 = 现在轮到你；灰底 + 点 = 记忆模式的学习中（灰是「还没进复习」，点才是掌握度）；
+    色块 + 对勾 = 记忆模式的已掌握（**刷题模式的已掌握不画标记**，绿 / 黄本身就是终态）。
+    **不要**退回「五种面」的判别联合：那两个轴真的正交，
+    硬合并就得再给 `dot` 加一个「点的颜色从哪来」的开关
+  - 标记也是两个轴：`kind`（点 / 对勾）与 `ink`（`HeatmapInk`：`cutout` 挖出来的 /
+    `accent` 调用方给的掌握度色）。**「要不要半透明」由 `ink.tone` 说清楚**，
+    不靠 `color === "var(--background)"` 这种字符串比对（那就是隐式状态机）。
+    `markInk()` 把两种墨收口成同一个返回值，所以点和对勾在模板里都只写
+    `style="color: {markInk(mark)}"`——调「挖」那种墨的深浅 / 透明度只改 `CUTOUT` 一处
+  - 标记用 Tabler 图标（`circle-filled` 画点、`check` 画对勾），颜色走 `style="color: …"` +
+    `currentColor`——`var()` 在 presentation attribute（`fill="var(--x)"`）里不保证会被替换。
+    「挖」那种墨是 `--heat-cutout` = `color-mix(in oklab, var(--background) 60%, transparent)`
+    （浅色主题白、深色主题黑，像在色块上挖出来的形状），挂在网格上只声明一次；
+    **透明度写在颜色里，不要再给图标挂 `opacity-*`**（两处写法不一致，调的时候得记两个地方）。
+    想换图标 / 大小只改 `HeatmapCard` 的 `marks` snippet（尺寸在 `config/overview.ts`，
+    文档里不写死像素——那是随时会调的观感值）。对勾落在右下角
   - **命中靠坐标**：`pointermove` / `click` 挂在网格上，`floor(offset / OVERVIEW_CELL_STRIDE)` 算格子。
     事件从 300 个降到 1 个，**4px 缝也是活的**（鼠标落在两个方块中间照样命中最近那格）。
     tooltip 用格子中心算（`grid.left + col×stride + stride/2`、`grid.top + row×stride − 6`），
@@ -1479,8 +1499,12 @@ rail、页头按钮、⌘B 各挂一次点击监听：入口多一个就漏一�
     与 `rightValue`（记忆口径的右数字是总数，刷题是「进度范围末端」）。数字滚动动画、完成时的庆祝高亮、
     细条样式全部来自那一份 `ProgressBar`；学习轮用 `label` 传「3/5」，复习轮留空显示百分比
   - 热力图：**两个模式共用 `components/overview/HeatmapCard.svelte`**（卡片内标题 + 列优先网格 + 按列虚拟化 + tooltip），
-    模式差异只剩「状态 → 颜色」：记忆模式在 `features/memory/overview.ts`（`未学习`+`学习中` = 灰、
-    `复习中` = 橙→绿按 `(level-1)/graduateLevel` 插值、`已掌握` = 绿），刷题模式在 `features/quiz/overview.ts`。
+    模式差异只剩「状态 → 底色 + 标记」：记忆模式在 `features/memory/overview.ts`
+    （`未学习` = 灰底、`学习中` = 灰底 + 一个掌握度色的点（`streak/streakToLearn`，越接近学出来越绿）、
+    `复习中` = 橙→绿按 `(level-1)/graduateLevel` 插值（**今天到期才加点**）、`已掌握` = 绿底 + 对勾），
+    刷题模式在 `features/quiz/overview.ts`
+    （答错过未掌握 = 红 + 点、答错过已掌握 = 黄（不画标记）、全程对未掌握 = 黄 + 点、
+    全程对已掌握 = 绿（不画标记）、没排进活动题池 = 灰底）。
     `cells` 是函数而不是数组：首帧只画占位，下一帧之后才算颜色（打开总览先看见窗口）
   - 筛选栏：**两个模式共用 `components/overview/OverviewFilterBar.svelte`**（图标 + 「展示卡片」+ 点线 + 搜索框 + 筛选按钮，展开后成组 ToggleGroup）；分组与文案由调用方给，记忆模式的分组是「学习进度」与「复习进度」，筛选状态在 `src/features/memory/filters.ts`
   - `MemoryOverview`（在 `src/components/overview/`）：总览，与刷题模式的 `QuizOverview` 共用同一套外壳（见「总览窗口」一节）；每行是「题干 + 复制按钮 + 一句话状态 + 题号」，**不放连对圆点指示器**（状态用文字表达），点热力图小方块会滚到对应卡片。那句状态文字本身是 `MemoryMasteryButton`（点两下「标熟」）
@@ -1612,10 +1636,15 @@ memoryPayload = [progress[][], memorySettings[], trailing]
 - `tests/globalSettingsPanel.test.ts` — 音量子项只在音效打开时渲染（更小更淡 + 额外上边距）、
   音量滑杆每一档落盘并试听、普通开关按结果状态响开 / 关
 - `tests/heatmapCard.test.ts` — 卡片内热力图：首帧只画占位（不算颜色）、占位与真格子是同一批节点、
-  一格一个 `div`（没有 `button`）、列优先 5 格一列、调色板 `--heat-N` 去重且档位数现算、
+  一格一个根节点（没有 `button`；没有标记的格子零子节点）、底色 × 标记两个轴各自画对
+  （「挖」的墨只在网格上声明一次且含 `60%` 透明度、点和勾取同一个 `--heat-cutout`、
+  学习中的点走实心调色板色且不吃那个透明度、对勾走 `OVERVIEW_CELL_CHECK_SIZE` / 笔画够粗 /
+  右下角 / 不挂 `opacity-*`）、
+  列优先 5 格一列、调色板 `--heat-N` 去重且档位数现算、
   命中按坐标（缝里也算）、tooltip 钉在格子正上方且不跟鼠标跑、触摸不触发 hover、点击跳转
 - `tests/overviewRail.test.ts` / `tests/overviewModels.test.ts` — rail 的滚轮判定
-  （触控板的连续小数增量不算「鼠标滚轮」）+ 热力图版面常量自洽，以及两个模式的热力图「状态 → 颜色」
+  （触控板的连续小数增量不算「鼠标滚轮」）+ 热力图版面常量自洽，以及两个模式的热力图「状态 → 底色 + 标记」
+  （刷题：红 = 答错过且还没掌握「是**反过来的**那一条」，已掌握不画标记；记忆：到期才有点）
 - `tests/importProgressDialog.test.ts` / `tests/memoryOverview.test.ts` / `tests/memoryFilters.test.ts` —
   导入确认弹窗；记忆总览的「导出为新题库」（含只导出筛选结果）、首页热力图 `focusId` 跳转与高亮、关闭后重置搜索 / 筛选
 

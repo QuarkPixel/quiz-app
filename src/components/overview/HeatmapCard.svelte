@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { untrack } from "svelte";
     import {
+        OVERVIEW_CELL_CHECK_SIZE,
+        OVERVIEW_CELL_DOT_SIZE,
         OVERVIEW_CELL_GAP,
         OVERVIEW_CELL_ROWS,
         OVERVIEW_CELL_SIZE,
@@ -8,10 +9,13 @@
         OVERVIEW_HEATMAP_BUFFER_COLUMNS,
         OVERVIEW_HEATMAP_HEIGHT,
     } from "@/config/overview";
-    import type { HeatmapCell } from "@/features/overview/types";
+    import type { HeatmapCell, HeatmapMark } from "@/features/overview/types";
     import { playHeatmapHover, playHeatmapJump } from "@/sound";
-    import { useOverviewRail } from "./railContext";
+    import IconCheck from "@tabler/icons-svelte/icons/check";
+    import IconCircleFilled from "@tabler/icons-svelte/icons/circle-filled";
+    import { untrack } from "svelte";
     import OverviewCard from "./OverviewCard.svelte";
+    import { useOverviewRail } from "./railContext";
 
     /**
      * 卡片内的热力图。
@@ -25,10 +29,11 @@
      *      于是宽度不固定——正好交给外面那条横向 rail 去滚
      *   2. **按列虚拟化**：只渲染视口附近的列（左右各多 3 列缓冲）。题库上千时
      *      DOM 里也只有几十列，滚动不会卡
-     *   3. **一格一个最简 `div`**：没有 `button`、没有内外两层、没有 `cn()`。
-     *      以前每格是 `<button>` 套一个 `<div>`：① 300 个格子就是 300 个 Tab
-     *      停靠点，键盘用户穿不过去；② 一个 `button` 带一整套 UA 样式与焦点环，
-     *      纯当色块用太重。现在每格只有一个 `div`（一个 class + 一条 style）
+     *   3. **一格一个根节点**：没有 `button`、没有内外两层。以前每格是
+     *      `<button>` 套一个 `<div>`：① 300 个格子就是 300 个 Tab 停靠点，键盘
+     *      用户穿不过去；② 一个 `button` 带一整套 UA 样式与焦点环，纯当色块用
+     *      太重。几何全在 `CELL_STYLE` 一条内联样式里，**标记**（点 / 对勾）是
+     *      子节点，且只有带标记的格子才有
      *   4. **命中靠坐标，不靠节点**：`pointermove` / `click` 挂在网格上，用
      *      `floor(x / stride)` 算格子。事件从 300 个降到 1 个，而且**那 4px 缝
      *      也是活的**——鼠标落在两个方块中间照样命中最近的那格
@@ -37,7 +42,8 @@
      *      不假设「只有 1..7 档」——所有档位设置用户都能改，改完立刻生效
      *   6. **hover 只有一块高亮元素**：格子自己不带 `transition` / `hover:`
      *      规则，鼠标进到哪一格就把这一块挪过去（`animate-heat-pop` 弹一下）。
-     *      1 个节点跑动画，而不是 300 个节点各挂一条 transition
+     *      1 个节点跑动画，而不是 300 个节点各挂一条 transition。那块高亮和真格子
+     *      **共用同一个 snippet**，所以「底色 + 标记」永远画得一样
      *
      * 首帧只画占位灰块，颜色在下一帧之后才算——打开窗口先看见窗口，热力图
      * 随后「填色」。占位与真格子是同一批节点，只换 class / style，不重建。
@@ -79,6 +85,28 @@
         ` margin: ${OVERVIEW_CELL_GAP / 2}px; border-radius: 3px;`;
 
     /**
+     * 中性灰：还没有进度的那种格子（未学习）。
+     *
+     * 以前是 `bg-foreground/15`（半透明，跟卡片底色混）；现在要跟「点 / 对勾」的
+     * 颜色分开算，所以收成一个**不透明**的颜色值挂在网格上——格底和 hover 高亮
+     * 引用同一个 `var(--heat-neutral)`，两处永远是同一个灰。
+     */
+    const NEUTRAL = "color-mix(in oklab, var(--foreground) 15%, var(--card))";
+
+    /**
+     * 「挖」出来的那种墨：背景色 + 一个透明度。**点（「该动手了」）与对勾共用这一个值**，
+     * 想调深浅、调透明度只改这里，两处一起变。
+     *
+     * 透明度写成颜色里的 alpha（而不是图标上的 `opacity-*`）：要是两处一处用
+     * class、一处用颜色，调起来就得记两个地方；现在标记的颜色永远是一个
+     * `color: …`，形状之外只有一个变量。
+     *
+     * `color-mix` 用的是预乘 alpha，和「背景色乘一个不透明度」是同一个结果，
+     * 不会因为跟透明黑混而发灰。
+     */
+    const CUTOUT = "color-mix(in oklab, var(--background) 40%, transparent)";
+
+    /**
      * 是否已经过了首帧。打开窗口 → 先画占位 → 下一帧之后才开始算颜色。
      * 依赖 `requestAnimationFrame` 的两次嵌套（第一次是本次渲染，第二次是绘制完）。
      */
@@ -101,11 +129,25 @@
     const allCells = $derived<HeatmapCell[]>(ready ? cells() : []);
 
     /**
+     * 这一格用到的所有真色值（底色 + 掌握度色的点）。
+     *
+     * 纯色格子（`className`）返回空：它走 Tailwind 类，不需要调色板。
+     * 「挖」那种墨也不进来：它是网格上唯一的 `--heat-cutout`，不按格子现算。
+     */
+    function cellColors(cell: HeatmapCell): string[] {
+        const colors: string[] = [];
+        if (cell.paint && "color" in cell.paint) colors.push(cell.paint.color);
+        const ink = cell.mark?.ink;
+        if (ink?.tone === "accent") colors.push(ink.color);
+        return colors;
+    }
+
+    /**
      * 调色板：把 `cells()` 给出的颜色值去重，编号成 `--heat-1..N`。
      *
      * **每次从数据现算**，不假设档位数：记忆模式的档位来自 `graduateLevel`、
-     * 刷题模式来自 `correctStreakToMaster` / `correctStreakAfterMistake`，
-     * 用户随时能改，改完 `cells()` 返回新的颜色，这里就跟着换一组变量。
+     * 刷题模式来自连对目标，用户随时能改，改完 `cells()` 返回新的颜色，这里就
+     * 跟着换一组变量。
      *
      * 实际档位数很少（就是「还需答对几次」那几档），所以通常是 5~10 个变量；
      * 而格子上写的是 `var(--heat-3)` 这样二十来个字符的引用，不再是每格一条
@@ -115,10 +157,11 @@
         const index = new Map<string, number>();
         const declarations: string[] = [];
         for (const cell of allCells) {
-            const color = cell.color;
-            if (!color || index.has(color)) continue;
-            index.set(color, declarations.length + 1);
-            declarations.push(`--heat-${declarations.length + 1}: ${color};`);
+            for (const color of cellColors(cell)) {
+                if (index.has(color)) continue;
+                index.set(color, declarations.length + 1);
+                declarations.push(`--heat-${declarations.length + 1}: ${color};`);
+            }
         }
         return { index, style: declarations.join(" ") };
     });
@@ -126,6 +169,43 @@
     /** 某个颜色对应的调色板变量 */
     function heatVar(color: string): string {
         return `var(--heat-${palette.index.get(color) ?? 1})`;
+    }
+
+    /**
+     * 标记用什么颜色：两种墨在这里收口成同一个返回值。
+     *
+     * 于是点和对勾在模板里都只写 `style="color: {markInk(...)}"`——想调「挖」
+     * 那种墨的深浅 / 透明度，改 `CUTOUT` 一处就够了，不用管标记是什么形状。
+     */
+    function markInk(mark: HeatmapMark): string {
+        return mark.ink.tone === "cutout"
+            ? "var(--heat-cutout)"
+            : heatVar(mark.ink.color);
+    }
+
+    // ── 底色 + 标记 ──────────────────────────────────────────────────────
+    //
+    // 只有两个轴，口径在 `features/overview/types.ts` 里定义，这里只负责把它们
+    // 翻成 class / style。**不要**在这里再按「状态」判断该长什么样——那是两个
+    // 模式的 overview.ts 的事，组件只认「底色」与「标记」。
+
+    /** 外层方块的 class：只有「纯色底」会带来一个 Tailwind 类 */
+    function cellClass(cell: HeatmapCell | null): string {
+        if (!cell) return "bg-foreground/8"; // 占位
+        if (!cell.paint) return "";
+        return "className" in cell.paint ? cell.paint.className : "";
+    }
+
+    /** 外层方块的 style：几何 + 底色（纯色格子这里不加东西，class 已经给了） */
+    function cellStyle(cell: HeatmapCell | null): string {
+        if (!cell) return CELL_STYLE;
+        if (!cell.paint) {
+            return `${CELL_STYLE} background-color: var(--heat-neutral);`;
+        }
+        if ("color" in cell.paint) {
+            return `${CELL_STYLE} background-color: ${heatVar(cell.paint.color)};`;
+        }
+        return CELL_STYLE;
     }
 
     // ── 横向虚拟化 ───────────────────────────────────────────────────────
@@ -310,6 +390,39 @@
     });
 </script>
 
+<!--
+    一个格子 = 外层方块（底色）+ （可选）标记。真格子和 hover 高亮共用这个
+    snippet，所以「底色 + 标记」永远画得一样，改标记只需要改这一处。
+
+    **要换图标 / 调大小 / 调位置，只改下面这一段**（尺寸常量在 `config/overview.ts`）：
+      - 点：`circle-filled`，字形是盒子的 20/24
+      - 对勾：`check`，字形是盒子的 15×10 / 24，落在右下角，笔画要够粗才看得见
+
+    两者的颜色都走 `markInk()`：形状不同、取色路径完全相同（「挖」那种墨是
+    `CUTOUT` 一个常量，掌握度色走调色板）。所以调透明度不用两处改。
+
+    图标颜色走 `style="color: …"` 而不是 `fill` 属性：`var()` 在 presentation
+    attribute 里不保证会被替换，落到样式属性里交给 `currentColor` 才稳。
+-->
+{#snippet marks(cell: HeatmapCell)}
+    {#if cell.mark?.kind === "dot"}
+        <!-- 样式一 / 样式二共用这个点：墨色由数据给（「该动手了」= 挖洞，学习中 = 掌握度色） -->
+        <IconCircleFilled
+            size={OVERVIEW_CELL_DOT_SIZE}
+            class="absolute inset-0 m-auto"
+            style="color: {markInk(cell.mark)}"
+        />
+    {:else if cell.mark?.kind === "check"}
+        <!-- 样式三：底色还是这道题原来的颜色，只在右下角盖一个挖出来的小对勾 -->
+        <IconCheck
+            size={OVERVIEW_CELL_CHECK_SIZE}
+            stroke={5}
+            class="absolute bottom-0 right-px"
+            style="color: {markInk(cell.mark)}"
+        />
+    {/if}
+{/snippet}
+
 <OverviewCard
     title={title}
     class="min-w-44 flex-none"
@@ -330,7 +443,7 @@
         role="img"
         aria-label="{title}，共 {count} 个格子"
         class="relative shrink-0"
-        style="width: {gridWidth}px; height: {OVERVIEW_HEATMAP_HEIGHT}px; {palette.style}"
+        style="width: {gridWidth}px; height: {OVERVIEW_HEATMAP_HEIGHT}px; --heat-neutral: {NEUTRAL}; --heat-cutout: {CUTOUT}; {palette.style}"
         onpointermove={onPointerMove}
         onpointerleave={onPointerLeave}
         onclick={onClick}
@@ -344,15 +457,15 @@
                 style="left: {column.index * OVERVIEW_CELL_STRIDE}px; contain: layout paint style;"
             >
                 {#each column.items as cell, row (row)}
-                    <!-- 一格一个 div，没有内层方块：几何写在 `CELL_STYLE` 里，
-                         颜色要么是 Tailwind 类（`bg-success` 之类），要么是调色板
-                         变量（插值色）。占位阶段只是把颜色换成一层灰。 -->
+                    <!-- 一格的根节点只有一个：几何在 `CELL_STYLE` 里，底色要么是
+                         Tailwind 类（`bg-success` 之类），要么是调色板变量（插值色），
+                         要么是中性灰。占位阶段只是把颜色换成一层更淡的灰。 -->
                     <div
-                        class={cell ? (cell.className ?? "") : "bg-foreground/8"}
-                        style={cell && cell.color
-                            ? `${CELL_STYLE} background-color: ${heatVar(cell.color)};`
-                            : CELL_STYLE}
-                    ></div>
+                        class="relative {cellClass(cell)}"
+                        style={cellStyle(cell)}
+                    >
+                        {#if cell}{@render marks(cell)}{/if}
+                    </div>
                 {/each}
             </div>
         {/each}
@@ -361,21 +474,22 @@
             hover 高亮：**只有这一块**跑动画。`{#key}` 让它在换格子时重新挂载，
             于是每进一格都会重新弹一下（和以前每格自己 `hover:scale-125` 的观感
             一致），但 300 个格子身上不用再挂 `transition` 与 hover 规则。
-            几何直接复用 `CELL_STYLE`（含那圈外边距），所以它和真格子一样大、
+            几何直接复用 `cellStyle`（含那圈外边距），所以它和真格子一样大、
             落在同一个位置上——改常量时不用管这里第二份。
         -->
         {#if hovered}
             {#key `${hovered.column}:${hovered.row}`}
                 <div
                     data-slot="overview-heatmap-hover"
-                    class="animate-heat-pop pointer-events-none absolute {hovered
-                        .cell.className ?? ''}"
+                    class="animate-heat-pop pointer-events-none absolute {cellClass(
+                        hovered.cell,
+                    )}"
                     style="left: {hovered.column *
                         OVERVIEW_CELL_STRIDE}px; top: {hovered.row *
-                        OVERVIEW_CELL_STRIDE}px; {CELL_STYLE} {hovered.cell.color
-                        ? `background-color: ${heatVar(hovered.cell.color)};`
-                        : ''}"
-                ></div>
+                        OVERVIEW_CELL_STRIDE}px; {cellStyle(hovered.cell)}"
+                >
+                    {@render marks(hovered.cell)}
+                </div>
             {/key}
         {/if}
     </div>

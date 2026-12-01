@@ -45,6 +45,24 @@ export const OVERVIEW_CELL_ROWS = 5;
  */
 export const OVERVIEW_RAIL_HEIGHT = 128;
 
+/**
+ * 格子正中那个「点」的图标盒子边长（像素）。
+ *
+ * 这是**图标盒子**，不是看得见的圆点：`circle-filled` 的字形直径是盒子的
+ * 20/24（盒子 5px → 圆点约 4.2px）。想调点的大小就改这个数，别去改字形——
+ * 换成别的图标时要重新量一下它占盒子的比例。
+ */
+export const OVERVIEW_CELL_DOT_SIZE = 4;
+
+/**
+ * 「已掌握」那个右下角对勾的图标盒子边长（像素）。
+ *
+ * 同样是盒子不是字：`check` 的笔画横向只占 15/24、纵向 10/24，所以盒子比
+ * 看上去的勾大一圈（盒子 8px → 勾约 5×3px）。需求口径是「面积上约 1/4」，
+ * 换算成边长就是格子的一半左右，具体取几像素按观感定。
+ */
+export const OVERVIEW_CELL_CHECK_SIZE = 6;
+
 /** 热力图左右各多渲染几列，避免快速滚动时边缘露白。 */
 export const OVERVIEW_HEATMAP_BUFFER_COLUMNS = 3;
 
