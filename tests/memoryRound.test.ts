@@ -3,6 +3,8 @@ import {
   addMemoryRoundCards,
   createMemoryRound,
   isMemoryRoundComplete,
+  isMemoryRoundUntouched,
+  markMemoryRoundAnswered,
   markMemoryRoundMastered,
   memoryRoundDone,
   memoryRoundRemaining,
@@ -141,5 +143,46 @@ describe("记忆模式：学习轮模型", () => {
     })!;
     expect(round.cardIds).toEqual(["a", "b", "c"]);
     expect(round.goal).toBe(3);
+  });
+});
+
+describe("记忆模式：这一轮动过没有", () => {
+  it("刚开的一轮（没答过、也没掌握过）算没动过", () => {
+    const round = createMemoryRound(["a", "b", "c"], 3)!;
+    expect(round.answers).toBe(0);
+    expect(isMemoryRoundUntouched(round)).toBe(true);
+  });
+
+  it("答过一次就算动过（「忘记」也是——它记着答错过一次）", () => {
+    const round = markMemoryRoundAnswered(
+      createMemoryRound(["a", "b", "c"], 3)!,
+    );
+    expect(round.answers).toBe(1);
+    expect(isMemoryRoundUntouched(round)).toBe(false);
+  });
+
+  it("掌握一张也算动过（模型自己认，不靠答数）", () => {
+    const round = markMemoryRoundMastered(
+      createMemoryRound(["a", "b", "c"], 3)!,
+      "a",
+    );
+    expect(isMemoryRoundUntouched(round)).toBe(false);
+  });
+
+  it("答数读盘时保留；缺字段 / 负数都按 0（老数据 = 还没答过）", () => {
+    const base = { goal: 2, cardIds: ["a", "b"], masteredIds: [] };
+    expect(normalizeMemoryRound({ ...base, answers: 3 })?.answers).toBe(3);
+    expect(normalizeMemoryRound({ ...base })?.answers).toBe(0);
+    expect(normalizeMemoryRound({ ...base, answers: -2 })?.answers).toBe(0);
+    expect(normalizeMemoryRound({ ...base, answers: "2" })?.answers).toBe(0);
+  });
+
+  it("补卡 / 剪枝都不会把答数弄丢", () => {
+    const round = markMemoryRoundAnswered(
+      createMemoryRound(["a", "b"], 2)!,
+    );
+    expect(addMemoryRoundCards(round, ["c"]).answers).toBe(1);
+    expect(pruneMemoryRound(round, () => true)?.answers).toBe(1);
+    expect(migrateLegacyMemoryRound({ activePoolIds: ["a"] })?.answers).toBe(0);
   });
 });

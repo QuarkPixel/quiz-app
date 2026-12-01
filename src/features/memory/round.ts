@@ -29,6 +29,14 @@
  * 第 2 条是治本的那一条：**目标从"设置"变成"这一轮真的能做到的事"**。
  * 题库只剩 3 道可学，这一轮的目标就是 3（界面 0/3、结束 3/3），
  * 而不是顶着 5 的帽子学到第 3 道就莫名其妙收尾。
+ *
+ * ── 还有一个字段不是不变式，但一样重要：`answers` ──────────────────────────
+ *
+ * 「这一轮到底动过没有」不能从 `progress` 反推：这批卡里可能有上一轮留下的
+ * 「学到一半」（跨轮继承连对），跟这一轮学没学过没关系 —— 用户点开学了又立刻
+ * 退出时，盘上一堆 `learning` 条目会把这一轮伪装成「学过」，首页就一直顶着
+ * 「接着上一轮 · 已掌握 0 / N」。所以轮自己记 `answers`（见
+ * `isMemoryRoundUntouched` / `markMemoryRoundAnswered`）。
  */
 
 import type { MemoryRoundState } from "@/types";
@@ -65,6 +73,7 @@ export function createMemoryRound(
     goal: Math.min(Math.max(MIN_GOAL, wanted), ids.length),
     cardIds: ids,
     masteredIds: [],
+    answers: 0,
   };
 }
 
@@ -117,6 +126,30 @@ export function isMemoryRoundComplete(round: MemoryRoundState): boolean {
 }
 
 /**
+ * 这一轮**动过没有**（答过一次、或已经掌握过一张）。
+ *
+ * 只看轮自己的账（`answers` / `masteredIds`），不看 `progress`：这批卡里可能有
+ * 上一轮留下的「学到一半」（跨轮继承连对），那跟这一轮学没学过没关系。用户
+ * 点开学了又立刻退出时，这一轮就是没动过——该丢掉，而不是留在首页顶一句
+ * 「接着上一轮 · 已掌握 0 / N」。
+ */
+export function isMemoryRoundUntouched(round: MemoryRoundState): boolean {
+  // `?? 0`：老数据读进来时会过 `normalizeMemoryRound`，但手写的对象可能没这个字段
+  return (round.answers ?? 0) === 0 && round.masteredIds.length === 0;
+}
+
+/**
+ * 记一次「本轮答过题」（学习流每提交一次自评调一次）。
+ *
+ * 复习流不走这里：复习的账在 `sessions.review` / `progress` 上，轮只属于学习。
+ */
+export function markMemoryRoundAnswered(
+  round: MemoryRoundState,
+): MemoryRoundState {
+  return { ...round, answers: (round.answers ?? 0) + 1 };
+}
+
+/**
  * 净化一份落盘的轮（`localStorage` / 旧版本 / 手改过的数据）。
  *
  * - `validIds`：题库里真实存在的题目 id。传了就只保留这些（题被删 / id 改过
@@ -147,10 +180,18 @@ export function normalizeMemoryRound(
       ? Math.floor(value.goal)
       : cardIds.length;
 
+  // 老数据没有 `answers`：按「还没答过」读。连对在 `progress` 里，不会丢，
+  // 丢的只是「这一轮挑了哪一批」——重启一轮就能重新挑。
+  const rawAnswers =
+    typeof value.answers === "number" && Number.isFinite(value.answers)
+      ? Math.floor(value.answers)
+      : 0;
+
   return {
     goal: Math.min(Math.max(MIN_GOAL, rawGoal), cardIds.length),
     cardIds,
     masteredIds,
+    answers: Math.max(0, rawAnswers),
   };
 }
 
@@ -173,6 +214,7 @@ export function pruneMemoryRound(
       goal: round.goal,
       cardIds: round.cardIds.filter((id) => mastered.has(id) || keep(id)),
       masteredIds: round.masteredIds,
+      answers: round.answers,
     }) ?? null
   );
 }
@@ -220,5 +262,8 @@ export function migrateLegacyMemoryRound(input: {
     goal: Math.min(Math.max(MIN_GOAL, goal), cardIds.length),
     cardIds,
     masteredIds: [],
+    // 旧数据没记「这一轮答过几次」，按 0 读：这一轮的挑题不算数，
+    // 但连对还在 `progress` 里，下一轮照样接得上
+    answers: 0,
   };
 }

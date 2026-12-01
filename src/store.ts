@@ -36,7 +36,10 @@ import {
   pruneLearningSession,
   pruneReviewSession,
 } from "./features/memory/session";
-import { sanitizeMemorySettings } from "./features/memory/settings";
+import {
+  createDefaultMemorySettings,
+  sanitizeMemorySettings,
+} from "./features/memory/settings";
 import { normalizeQuizSession } from "./quiz/session/quizSession";
 import { nextRev } from "./lib/rev";
 import { subscribeStorageWrite } from "./lib/storageBus";
@@ -138,6 +141,65 @@ export function createEmptyStoredState(
 /** 创建默认的存储状态 */
 function createDefaultStoredState(): StoredState {
   return createEmptyStoredState();
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * 记忆模式那一段是不是空的（没有进度、没有会话、设置还是默认值）。
+ *
+ * `learnedDay` 也算内容：它回答「今天学完过一轮没有」，是用户学出来的结果。
+ */
+function isEmptyMemorySection(
+  memory: MemoryStoredState | undefined,
+  defaults: MemoryStoredState | undefined,
+): boolean {
+  if (memory === undefined) return true;
+  if (memory.learnedDay !== undefined) return false;
+  if (Object.keys(memory.progress).length > 0) return false;
+  if (memory.sessions?.learning !== undefined) return false;
+  if (memory.sessions?.review !== undefined) return false;
+  return sameJson(
+    memory.settings,
+    defaults?.settings ?? createDefaultMemorySettings(),
+  );
+}
+
+/**
+ * 这份存档是不是**没被动过**——和刚建出来的那份没有任何区别。
+ *
+ * 为什么要问这个：开一轮学习会立刻写下一份存档（`round` = 这一批是谁、
+ * 目标、队列），可这些全是「开轮」自己造的，一道都没答时它们不代表任何进度。
+ * 用户点开学了又退出，盘上就会留一个「已开始过」的空壳（首页顶着
+ * 「接着上一轮 · 已掌握 0 / 5」），而这种空壳没有任何保留价值。
+ *
+ * 判据刻意**整份对比**而不是只数进度：
+ *   - 设置也算内容——在设置面板里调过的值，不该因为「点开学了又退出」被删掉；
+ *   - `resetRev` 也算内容——那是重置的墓碑戳，丢了它云端的旧进度会被并回来。
+ *
+ * 唯一不算内容的是 `currentRound`：它只是答题计数，不记「学到哪儿」，而记忆
+ * 模式根本不读它（答过题就一定有 progress / 会话 / 池子）。把它算进来的话，
+ * 「答一次 → 结束本轮」之后这份存档就永远删不掉了。
+ *
+ * 任何一项不同就返回 `false`（当成「有东西」），所以往后加字段时漏掉这里的
+ * 后果是「少删一次」，不是「误删」。
+ */
+export function isUntouchedStoredState(
+  state: StoredState,
+  defaults: StoredState = createEmptyStoredState(),
+): boolean {
+  return (
+    state.masteredIds.length === 0 &&
+    Object.keys(state.masteredMistakes ?? {}).length === 0 &&
+    state.filterType === defaults.filterType &&
+    sameJson(state.settings, defaults.settings) &&
+    sameJson(state.ui, defaults.ui) &&
+    (state.resetRev ?? 0) === 0 &&
+    state.quizSession === undefined &&
+    isEmptyMemorySection(state.memory, defaults.memory)
+  );
 }
 
 /**
@@ -400,16 +462,32 @@ export function saveState(
   }
 }
 
-/** 重置指定 bank 的进度（保留 filterType / settings / ui） */
-export function resetStoredState(hash: string): StoredState {
-  const previous = loadStoredState(hash);
-  const defaultState = createDefaultStoredState();
-
+/**
+ * 删掉某个题库的整份存档（连 key 一起）。
+ *
+ * 与 `resetStoredState` 的分工：
+ *   - 重置（那个）会**写回**一份新状态，保留设置 / 筛选 / 界面偏好，并盖上
+ *     `resetRev` 墓碑戳，让云端的旧进度不许复活；
+ *   - 删除（这个）只是删——盘上不留任何东西，下次读到的就是「刚导入、还没
+ *     开始」的那份默认值。
+ *
+ * 所以它只该用在「这份存档里本来就没有内容」的地方（判据见
+ * `isUntouchedStoredState`）：没有墓碑戳，云端的旧进度不会被这里挡住。
+ */
+export function removeStoredState(hash: string): void {
   try {
     localStorage.removeItem(stateKey(hash));
   } catch (e) {
     console.warn("Failed to remove state:", e);
   }
+}
+
+/** 重置指定 bank 的进度（保留 filterType / settings / ui） */
+export function resetStoredState(hash: string): StoredState {
+  const previous = loadStoredState(hash);
+  const defaultState = createDefaultStoredState();
+
+  removeStoredState(hash);
 
   return {
     ...defaultState,

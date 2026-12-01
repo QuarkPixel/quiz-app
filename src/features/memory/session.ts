@@ -252,6 +252,8 @@ function combineLearningSessions(
     goal: Math.max(local.round.goal, remote.round.goal),
     cardIds,
     masteredIds,
+    // 两边都答过的次数取大：它是「这一轮动过没有」的账，不是能回收的计数
+    answers: Math.max(local.round.answers ?? 0, remote.round.answers ?? 0),
   });
   if (!round) return undefined;
 

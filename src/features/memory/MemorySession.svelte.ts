@@ -73,6 +73,8 @@ import {
   addMemoryRoundCards,
   createMemoryRound,
   isMemoryRoundComplete,
+  isMemoryRoundUntouched,
+  markMemoryRoundAnswered,
   markMemoryRoundMastered,
   memoryRoundRemaining,
   pruneMemoryRound,
@@ -172,7 +174,9 @@ import {
 import {
   buildRuntimeState,
   createEmptyStoredState,
+  isUntouchedStoredState,
   loadStoredState,
+  removeStoredState,
   saveState,
 } from "@/store";
 import {
@@ -980,6 +984,7 @@ export class MemorySession extends ProgressSessionBase {
   /** 回到首页。 */
   exitSession(): void {
     const wasActive = this.run !== "idle";
+    const wasLearning = this.run === "learning";
     // 先带着**当前 flow** 存一次快照：这一轮 / 今天这一轮的队列与当前题
     // 必须留下，否则「退出再进来」只能从 round 重建队列，位置就丢了。
     this.save();
@@ -988,9 +993,37 @@ export class MemorySession extends ProgressSessionBase {
     // 这一轮整个留着（`round` 不动）：下次「学习新的题目」接着这一轮继续。
     // 池子不落盘——`save()` 对记忆模式永远写空池子，`startLearning` 会按
     // `round` 重建；复习队列则从会话记录恢复。
-    this.save();
+    //
+    // 例外是**一次自评都没提交过**的一轮（`round.answers === 0` 且没掌握过一张）：
+    // 那只是开轮时挑的一批卡，留着只会让首页顶一句「接着上一轮 · 已掌握 0 / N」。
+    // 判据只看轮自己的账，见 `dropUntouchedRound`。
+    if (wasLearning) this.dropUntouchedRound();
+    this.persistOrRemove();
 
     if (wasActive) appSound.play("session-end");
+  }
+
+  /**
+   * 学习轮一道都没动过就把它丢掉。
+   *
+   * 判据是轮自己的账（`round.answers === 0` 且没掌握过一张），**不看
+   * `progress`**：这批卡里可能有上一轮留下的「学到一半」（跨轮继承连对），
+   * 那跟这一轮学没学过没关系——拿它当判据的话，「点开学了又退出」会永远
+   * 被当成「接着上一轮 0 / N」。
+   *
+   * 丢掉之后和「结束本轮」的结局一样：下次点「学习新的题目」是全新的一轮。
+   */
+  private dropUntouchedRound(): void {
+    const round = this.round;
+    if (!round) return;
+    if (!isMemoryRoundUntouched(round)) return;
+    this.round = null;
+    this.clearLearningSession();
+    this.appState = {
+      ...this.appState,
+      // 池子是轮的投影（`round === null` ⇒ 池子空），和 `syncPoolToRound` 同一口径
+      activePool: [],
+    };
   }
 
   // ── 整轮的动作（总览里的「标熟」 / 答题区的「结束本轮」） ────────────
@@ -1076,8 +1109,9 @@ export class MemorySession extends ProgressSessionBase {
    *   - 结束（这里）：回首页，这一轮整个丢掉（`round = null`），
    *     下次点「学习新的题目」是**新的一轮**（tooltip 那句「下次开启新一轮」）。
    *
-   * 「丢掉一整轮」只有一句 `this.round = null`：目标 / 这一批 / 已掌握装在同
-   * 一个对象里，不存在「漏清某个字段」的可能。池子是轮的投影，跟着一起空。
+   * 「丢掉一整轮」的主体就是 `this.round = null`：目标 / 这一批 / 已掌握装在同
+   * 一个对象里，不存在「漏清某个字段」的可能。池子是轮的投影，跟着一起空；
+   * 这一轮里「学到一半」的卡也一起退回「未学习」（见 `resetLearningCards`）。
    *
    * 只认学习轮：复习轮没有「结束」这个概念（复习队列就是「今天还欠什么」，
    * 按钮也不在那边显示），所以这里不是学习轮就什么都不做。
@@ -1085,6 +1119,8 @@ export class MemorySession extends ProgressSessionBase {
   endRound(): void {
     if (this.run !== "learning") return;
 
+    // 先记下这一批是谁：轮一丢，就只剩设置里的默认值了
+    const batch = new Set(this.round?.cardIds ?? []);
     this.flow = finishRun();
     this.selectedAnswers = [];
     this.round = null;
@@ -1092,29 +1128,41 @@ export class MemorySession extends ProgressSessionBase {
     this.appState = {
       ...this.appState,
       activePool: [],
-      memory: this.clearLearningStreaks(),
+      memory: this.resetLearningCards(batch),
     };
     // 这里**不写** `learnedDay`：没学完的一轮不算「今天学过一轮」，
     // 首页的学习入口该保持高亮（和 `exitSession` 同一口径）
-    this.save();
+    //
+    // 落盘走 `persistOrRemove`：这一轮作废之后如果什么都不剩（没进度、设置也
+    // 没改过），整份存档就该消失，而不是留一份空壳。
+    this.persistOrRemove();
     appSound.play("session-end");
   }
 
   /**
-   * 把「学习中」卡片的轮内连对清零（只给 `endRound` 用）。
+   * 把这一批里「学到一半」的卡退回「未学习」——一轮作废时用。
    *
-   * `progress.streak` 是**轮内**的计数（见「两个必须分开的概念」）：这一轮既然
-   * 作废，它就该跟着归零，否则新的一轮会从「2 / 3」接着数——那不叫重新开始。
+   * `state: "learning"` 是**轮内**状态：`streak` 是轮内连对，`lapses` 是这一轮
+   * 里答错几次。轮作废了，这几张卡就没有「学到一半」可言，而「未学习」在模型
+   * 里只有一种表达：**没有那条进度**。以前这里只把 `streak` 清零、状态留着，
+   * 于是热力图 / 总览里它们永远显示「学习中」，其实哪儿也不在。
+   *
+   * 只动这一批（`ids`）：别的卡上的「学到一半」是它们自己那一轮的账（跨轮
+   * 继承连对），跟这次「结束本轮」没关系。
    */
-  private clearLearningStreaks(
+  private resetLearningCards(
+    ids: ReadonlySet<string>,
     base: RuntimeState = this.appState,
   ): MemoryStoredState {
-    const progress: MemoryProgressMap = { ...(base.memory?.progress ?? {}) };
+    const current = base.memory?.progress ?? {};
+    const progress: MemoryProgressMap = {};
     let changed = false;
-    for (const [id, item] of Object.entries(progress)) {
-      if (item.state !== "learning" || item.streak === 0) continue;
-      progress[id] = { ...item, streak: 0 };
-      changed = true;
+    for (const [id, item] of Object.entries(current)) {
+      if (item.state === "learning" && ids.has(id)) {
+        changed = true;
+        continue;
+      }
+      progress[id] = item;
     }
     if (!changed) return base.memory ?? this.memorySection(base, {});
     return this.memorySection(base, { progress });
@@ -1321,6 +1369,11 @@ export class MemorySession extends ProgressSessionBase {
     const correct = tone !== "wrong";
     // 快照要在改 appState **之前**取：答案页的改判以它为起点重算
     this.flow = answerCard(this.flow, kind, correct, this.appState);
+    // 记一笔「这一轮答过题」：退出时靠它判断这一轮动没动过（见 `dropUntouchedRound`）。
+    // 只记学习流——复习的账在 `sessions.review` / `progress` 上，轮只属于学习。
+    if (this.run === "learning" && this.round) {
+      this.round = markMemoryRoundAnswered(this.round);
+    }
     this.appState = this.applyMemoryAnswer(question, kind);
     this.save();
 
@@ -1898,14 +1951,44 @@ export class MemorySession extends ProgressSessionBase {
     // 正在从盘上重读：盘上那份就是要写的东西，这时再写会把半成品（或刚被合并
     // 进来的结果）覆盖掉。见 `isReloading`。
     if (this.isReloading) return;
+    saveState(this.hash, this.storableState());
+  }
 
+  /**
+   * 退出时的落盘：整份存档**没被动过**就删键，否则照常写。
+   *
+   * 「点开学了又退出」不该在盘上留下一个「已开始过」的空壳——那份里只有开轮
+   * 时自己造的 `round` 与队列，一条进度都没有。删掉之后这个题库就是「刚导入、
+   * 还没开始」：首页说「还有 N 道 · 每轮 M 道」，不是「接着上一轮 0 / 5」。
+   *
+   * **只有这里删**：`save()` 每次都这么判的话，`startLearning()` 刚写下的
+   * 会话（「停在哪张卡」）会在第一道题答出来之前就消失，刷新页面直接回首页。
+   */
+  private persistOrRemove(): void {
+    if (this.isReloading) return;
+    const state = this.storableState();
+    if (isUntouchedStoredState(state)) {
+      removeStoredState(this.hash);
+      return;
+    }
+    saveState(this.hash, state);
+  }
+
+  /**
+   * 拼出「要落盘的那一份」，并把会话账本（`savedSessions` / 会话 id / rev）
+   * 推进一格。
+   *
+   * 与 `save()` 分家是因为退出时要先看这一份**长什么样**再决定写不写（见
+   * `persistOrRemove`），而不是写下去再判断。
+   */
+  private storableState(): StoredState {
     // 1. 把当前 flow 收成两份会话（没有进行中的会话就是 undefined）。
     const sessions = this.buildSessions(this.savedSessions);
     this.savedSessions = sessions;
 
     // 2. 整份交给 `saveState`：它内部有 `persistedState` 白名单（`pendingIds`
     //    这类运行期字段不会落盘），这里再手抄一遍字段清单只会多一处漏改点。
-    saveState(this.hash, {
+    return {
       ...this.appState,
       // 记忆模式的活动池是运行时投影：学习轮由 `round` 重建、复习队列由
       // `sessions.review` 恢复。落盘它会变成第二份真相（而且会和刷题模式的
@@ -1913,7 +1996,7 @@ export class MemorySession extends ProgressSessionBase {
       activePool: [],
       masteredMistakes: this.appState.masteredMistakes ?? {},
       memory: this.memorySection(this.appState, { sessions }),
-    });
+    };
   }
 
   /** 把 `this.round` + 当前 flow 收成学习会话（没有进行中的一轮时 undefined）。 */

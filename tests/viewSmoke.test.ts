@@ -515,7 +515,10 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
         // 第二下才真的结束：本轮作废，并像退出一样回首页
         stop.click();
         flushSync();
-        expect(storedStreak(view.bank.hash, "m1")).toBe(0);
+        // 这一批「学到一半」的卡退回**未学习**——在模型里「未学习」只有一种表达：
+        // 没有那条进度。所以这里不是 streak 变 0，而是整条进度消失
+        // （这一轮又是唯一的存档内容，于是连整份存档都按「不留空壳」删掉了）
+        expect(storedStreak(view.bank.hash, "m1")).toBeUndefined();
         expect(
             () => buttonWithText("学习新的题目"),
             "结束本轮之后应当回到首页",

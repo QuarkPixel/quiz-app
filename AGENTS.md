@@ -1315,7 +1315,7 @@ rail、页头按钮、⌘B 各挂一次点击监听：入口多一个就漏一�
 
 - **学习新的题目**（`startLearning` → `run = "learning"`）
   - **本轮 = 一个对象**（`sessions.learning.round`，模型在 `src/features/memory/round.ts`）：
-    `{ goal, cardIds, masteredIds }`。三条不变式**构造 / 读盘时都成立**：
+    `{ goal, cardIds, masteredIds, answers }`。三条不变式**构造 / 读盘时都成立**：
     `masteredIds ⊆ cardIds`、`1 ≤ goal ≤ cardIds.length`、池子 = `cardIds - masteredIds`
   - **进入时先看有没有能接上的会话**：同一轮（`round.cardIds` 一致）且还没学完 → 接着打开，队列 / 当前题 / 已掌握原样恢复；否则开新的一轮
   - **活动题目池 = 本轮这一批还没学完的卡**：`syncPoolToRound()` 按 `round.cardIds - round.masteredIds`
@@ -1343,6 +1343,9 @@ rail、页头按钮、⌘B 各挂一次点击监听：入口多一个就漏一�
     `"bank"` =「题库里没有更多新卡片了」、`"pool"` =「本轮这一批就这些了」——两者都**不报成功音效**
   - 本轮结束时把 `memory.learnedDay` 写成当天（`dayKeyOf(now)`）并落盘：首页据此把学习入口降一档颜色。中途退出（`exitSession`）不算学完一轮，`learnedDay` 不动
   - **可中断续学 / 可跨天**：`sessions.learning` 整份落盘，学到一半退出、刷新、换设备都能接着学；**只有学完这一轮或点「结束本轮」才删掉这份会话**（跨过凌晨 5 点不删——一轮就是一轮）
+  - **「学到一半」属于这一轮**（`state: "learning"`）：`streak` 是轮内连对、`lapses` 是这一轮答错几次。所以「结束本轮」会把**这一批**的「学到一半」退回「未学习」（`endRound` → `resetLearningCards(round.cardIds)`）——「未学习」在模型里只有一种表达：**没有那条进度**。以前只把 `streak` 清零、状态留着，于是热力图 / 总览里它们永远显示「学习中」，那几张卡其实哪儿也不在。只动这一批：别的卡上的「学到一半」是它们自己那一轮的账（跨轮继承连对，学完一轮留下的就属于这种情况）
+  - **退出时一道都没答的一轮会被丢掉**（`exitSession` → `dropUntouchedRound`）：判据是轮自己的账 `isMemoryRoundUntouched(round)`（`answers === 0` 且没掌握过一张），**不看 `progress`**——这批卡里可能带着上一轮留下的「学到一半」，拿进度当判据的话「点开学了又退出」会永远被当成「接着上一轮 · 已掌握 0 / N」。`submit()` 里每答一次自评就 `markMemoryRoundAnswered()`
+  - 更彻底的一步：整份存档在退出时如果 `isUntouchedStoredState`（没进度、没会话、没墓碑戳、设置与 UI 都还是默认值）成立，**连 key 一起删掉**（`removeStoredState`），题库回到「刚导入、还没开始」。判据刻意整份对比——设置被改过就不删，别让一次退出把调好的值带走；只剩 `currentRound`（答题计数，记忆模式不读它）不算内容
   - **学到一半去复习，池子不会被顶掉**：复习轮借 `activePool` 当到期队列；学习轮**不需要暂存位**，
     它随时能由 `round` 重建（`startLearning()` 里 `syncPoolToRound()` 一次就恢复），
     成员与顺序（`cardIds` 的顺序）都跟去复习之前一样
@@ -1462,7 +1465,7 @@ rail、页头按钮、⌘B 各挂一次点击监听：入口多一个就漏一�
 - **对话框焦点**：总览（`QuizOverview` / `MemoryOverview`）用 `onOpenAutoFocus` 阻止默认行为后聚焦搜索框，且 `isCoarsePointer` 时（触屏）不聚焦，免得弹键盘；**设置面板（`Settings` / `MemorySettings`）只 `preventDefault()`**——默认行为会把焦点丢给第一个可聚焦元素，也就是「修改名称」输入框，打开设置不该直接进输入态
 - `src/components/memory/`：
   - `MemoryView`：版面与 `QuizView` 一致（同一个 `ViewShell`：三块固定 + 一块滚动 + 底部工具栏：左设置、右总览）；窗口级快捷键（复制 / 导入 / 导出 / 设置 / 总览 / Esc 退出本轮）也在这里。**`ViewShell` 本身不参与换屏过渡**，只有滚动区那层内容进 `SwapFade`（否则底部工具栏会跟着缩放淡出，看着像「图标抖了一下」）；三块固定内容各自只写 `in:swapIn`、**不写 `out`**——退场时若淡出，这两百毫秒里它们还占着高度，收起来时刚居中的首页内容又得跳一下
-  - **答题区那一行**（`MemoryRoundActions`，`data-slot="memory-round-actions"`）：左边「退出本轮」（`IconArrowLeft`，`exitSession`：回首页、这一轮留着），中间一条半透明分割线，右边「结束本轮」（`ConfirmActionButton` + `hand-stop`，点两下确认 → `endRound()`：本轮作废，**同样回首页**，下次点「学习新的题目」是新的一轮；第一下只把文案换成「确认结束」，字数一样所以宽度不跳）。两个词不能混：退出留着这一轮，结束把它作废
+  - **答题区那一行**（`MemoryRoundActions`，`data-slot="memory-round-actions"`）：左边「退出本轮」（`IconArrowLeft`，`exitSession`：回首页、这一轮留着；**一道都没答就退出是例外——这一轮一并作废，见 `dropUntouchedRound`**），中间一条半透明分割线，右边「结束本轮」（`ConfirmActionButton` + `hand-stop`，点两下确认 → `endRound()`：本轮作废，**同样回首页**，下次点「学习新的题目」是新的一轮；第一下只把文案换成「确认结束」，字数一样所以宽度不跳）。两个词不能混：退出留着这一轮，结束把它作废
     - **「结束本轮」只有学习轮有**：复习队列就是「今天还欠什么」，没有可以结束的一轮，所以 `session.run !== "learning"` 时分割线与那颗按钮整块不渲染，整行只剩「退出本轮」
     - 两颗按钮各带一句 tooltip：退出 = 「暂时退出 + `Esc` 键帽 / 保留进度」，结束 = 「完全退出 / 下次开启新一轮」
     - **平时只有箭头露着**（100%，点了不生效），分割线与「结束本轮」藏在原位（`opacity: 0`）；指到箭头上（或焦点进来）三部分才依次向右就位、两颗按钮到 60%，鼠标再压到哪一颗上它才回到 100%

@@ -1,11 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   createDefaultSettings,
+  createEmptyStoredState,
+  isUntouchedStoredState,
   loadDefaultSettings,
   createActivePoolItem,
   loadStoredState,
   saveState,
   resetStoredState,
+  removeStoredState,
   filterQuestions,
   computePendingIds,
   buildRuntimeState,
@@ -20,6 +23,7 @@ import {
   STORAGE_PREFIX_STATE,
   STORAGE_KEY_GENERAL,
 } from "../src/config";
+import { createDefaultMemorySettings } from "../src/features/memory/settings";
 import type {
   MemoryQuestion,
   Question,
@@ -834,5 +838,110 @@ describe("stageOf", () => {
     });
     expect(stageOf(runtime, "single")).toBe("pending");
     expect(stageOf(runtime, "judge")).toBe("absent");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 「这份存档有没有被用户动过」
+// ---------------------------------------------------------------------------
+
+describe("isUntouchedStoredState / removeStoredState", () => {
+  it("刚建出来的那份就是「没动过」", () => {
+    expect(isUntouchedStoredState(createEmptyStoredState())).toBe(true);
+  });
+
+  it("进度 / 设置 / 墓碑戳 / 会话 / 今天学过，任何一项都算动过", () => {
+    const base = createEmptyStoredState();
+
+    expect(
+      isUntouchedStoredState({ ...base, masteredIds: ["a"] }),
+      "学会了卡",
+    ).toBe(false);
+    expect(
+      isUntouchedStoredState({
+        ...base,
+        settings: { ...base.settings, correctStreakToMaster: 2 },
+      }),
+      "调过按库设置",
+    ).toBe(false);
+    expect(
+      isUntouchedStoredState({
+        ...base,
+        ui: { progressFocused: true, showPool: false },
+      }),
+      "动过界面偏好",
+    ).toBe(false);
+    expect(
+      isUntouchedStoredState({ ...base, resetRev: 1 }),
+      "重置过（墓碑戳不能丢）",
+    ).toBe(false);
+    expect(
+      isUntouchedStoredState({ ...base, currentRound: 3 }),
+      "只剩答题计数：记忆模式不读它，不算内容",
+    ).toBe(true);
+    expect(
+      isUntouchedStoredState({
+        ...base,
+        memory: { progress: {}, settings: createDefaultMemorySettings() },
+      }),
+      "只有设置段的空壳仍然算没动过",
+    ).toBe(true);
+    expect(
+      isUntouchedStoredState({
+        ...base,
+        memory: {
+          progress: {},
+          settings: { ...createDefaultMemorySettings(), roundTarget: 8 },
+        },
+      }),
+      "调过记忆模式设置",
+    ).toBe(false);
+    expect(
+      isUntouchedStoredState({
+        ...base,
+        memory: {
+          progress: {},
+          settings: createDefaultMemorySettings(),
+          learnedDay: 20250101,
+        },
+      }),
+      "今天学完过一轮",
+    ).toBe(false);
+    expect(
+      isUntouchedStoredState({
+        ...base,
+        memory: {
+          progress: {},
+          settings: createDefaultMemorySettings(),
+          sessions: {
+            review: {
+              day: 20250101,
+              queue: ["a"],
+              currentId: null,
+              answered: false,
+              doneIds: [],
+              touchedIds: [],
+              targets: {},
+              failed: [],
+              streaks: {},
+              rev: 1,
+            },
+          },
+        },
+      }),
+      "还有一份会话",
+    ).toBe(false);
+  });
+
+  it("removeStoredState 只删这一份，别的不动", () => {
+    saveState(HASH, createEmptyStoredState());
+    saveState("other", createEmptyStoredState());
+
+    removeStoredState(HASH);
+
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + HASH)).toBeNull();
+    expect(
+      localStorage.getItem(STORAGE_PREFIX_STATE + "other"),
+    ).not.toBeNull();
   });
 });
