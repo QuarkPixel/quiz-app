@@ -15,20 +15,31 @@ export const ESTIMATED_HEADER_HEIGHT = 41;
 export const BUFFER_PX = 400;
 
 /**
- * 按题型估算题目高度（未测量时用）。
- * 单选 / 多选按选项数 62 + n*31.25，默认 4 项 = 187px。
+ * 按题型与文本长度估算题目高度（未测量时用）。
+ * 缩小估算值与真实渲染高度的偏差，能显著减轻快速滚动时的布局跳动。
  */
 export function estimateQuestionHeight(question: Question): number {
+  const stemLines = Math.max(
+    1,
+    Math.ceil((question.question?.length ?? 0) / 30),
+  );
+  const extraStemPx = Math.min(stemLines - 1, 6) * 20;
+
   switch (question.type) {
     case "single":
     case "multiple": {
       const n = question.options?.length ?? 4;
-      return 62 + n * 31.25;
+      return 62 + n * 31.25 + extraStemPx;
+    }
+    case "memory": {
+      const answerLen =
+        typeof question.answer === "string" ? question.answer.length : 0;
+      const answerLines = Math.max(1, Math.ceil(answerLen / 34));
+      return 66 + extraStemPx + Math.min(answerLines, 4) * 18;
     }
     case "judgment":
     case "blank":
-    case "memory":
-      return 86;
+      return 86 + extraStemPx;
   }
 }
 

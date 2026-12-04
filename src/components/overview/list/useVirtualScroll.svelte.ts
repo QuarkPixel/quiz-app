@@ -4,6 +4,7 @@ import {
   buildIdToRank,
   buildSectionLayouts,
   buildSections,
+  estimateQuestionHeight,
   findQuestionTop,
   type ResolveHeight,
 } from "./layout";
@@ -40,6 +41,7 @@ export class VirtualScroll {
   measuredHeights = $state<Record<string, number>>({});
 
   private readonly withHeaders: boolean;
+  private jumping = false;
 
   flatItems: FlatItem[];
   sections: Section[];
@@ -62,12 +64,34 @@ export class VirtualScroll {
     this.idToRank = $derived(buildIdToRank(this.flatItems));
   }
 
-  /** Svelte Action：测量节点真实高度，跟随 ResizeObserver 持续更新。 */
+  private fallbackHeightOf(id: string): number {
+    const item = this.flatItems.find(
+      (entry) => entry.type === "question" && entry.id === id,
+    );
+    return item && item.type === "question"
+      ? estimateQuestionHeight(item.question)
+      : 86;
+  }
+
+  /** Svelte Action：测量节点真实高度，跟随 ResizeObserver 持续更新并做上方锚点补偿。 */
   measureHeight(node: HTMLElement, id: string) {
     const update = () => {
       const h = node.offsetHeight;
-      if (this.measuredHeights[id] !== h) {
-        this.measuredHeights[id] = h;
+      if (h <= 0 || this.measuredHeights[id] === h) return;
+
+      const prevH = this.measuredHeights[id] ?? this.fallbackHeightOf(id);
+      const delta = h - prevH;
+      const shouldAnchor =
+        !this.jumping &&
+        delta !== 0 &&
+        this.listEl !== null &&
+        this.listEl.scrollTop > 0 &&
+        node.getBoundingClientRect().top <
+          this.listEl.getBoundingClientRect().top;
+
+      this.measuredHeights[id] = h;
+      if (shouldAnchor && this.listEl) {
+        this.listEl.scrollTop = Math.max(0, this.listEl.scrollTop + delta);
       }
     };
 
@@ -167,6 +191,16 @@ export class VirtualScroll {
 
   /** 跳转到指定题目：远距离先即时定位再平滑滑入，近距离直接平滑滚动。 */
   async performJump(id: string, isCurrent: () => boolean): Promise<void> {
+    if (!this.listEl) return;
+    this.jumping = true;
+    try {
+      await this.runJump(id, isCurrent);
+    } finally {
+      this.jumping = false;
+    }
+  }
+
+  private async runJump(id: string, isCurrent: () => boolean): Promise<void> {
     if (!this.listEl) return;
     const startScroll = this.listEl.scrollTop;
 
