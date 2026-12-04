@@ -50,12 +50,13 @@ async function destroyHarness(): Promise<void> {
 /**
  * 让「关掉对话框」这件事真的落到 DOM 上。
  *
- * 为什么不能只 `flushSync()`：bits-ui 的退场走 `PresenceManager`，`open` 变假之后
- * 它先等一次 `tick()` 才把节点摘掉。happy-dom 没有 `Element.getAnimations`，
- * 所以它不会去等动画帧——`await tick()` 就够，不用计时器，也就不会偶发失败。
+ * 为什么不能只 `flushSync()`：bits-ui 2.22+ 的 `PresenceManager` / `AnimationsComplete`
+ * 在 `open` 变假后会先排一帧 `requestAnimationFrame`，帧回调里发现没有运行中的动画
+ * 才把节点摘掉。所以这里等一帧 + `tick()` 再 flush。
  */
 async function settle(): Promise<void> {
     flushSync();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     await tick();
     flushSync();
 }

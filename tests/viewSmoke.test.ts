@@ -143,6 +143,7 @@ async function closeDialogs(): Promise<void> {
   if (!close) return;
   close.click();
   flushSync();
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await tick();
   flushSync();
 }

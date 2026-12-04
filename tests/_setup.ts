@@ -12,12 +12,9 @@ installLocalStoragePolyfill();
  *    rejection，用例是过的、红字是满的）。所以**无条件覆盖**成「立刻 onfinish」。
  *
  * 2. `Element.prototype.getAnimations` —— bits-ui 的退场要问它
- *    （`internal/animations-complete.js`）：节点上**有**这个方法就 `requestAnimationFrame`
- *    等一帧、再 `await` 那些动画的 `finished`，**没有**就直接回调。happy-dom 20.14
- *    起它也有了，于是「关掉对话框」变成要等一帧，而用例里的 `settle()`（`flushSync` +
- *    `tick`，故意不碰计时器）等不到那一帧，节点就一直留在 DOM 里。
- *    这里把它抹掉，走的还是「没有 WAAPI → 不等待」那条路，跟这套用例一直以来的
- *    假设（`await tick()` 就够）一致，也不会把偶发失败引进来。
+ *    （`internal/animations-complete.js`）：节点上**有**这个方法时会去 `await` 那些
+ *    动画的 `finished`，而 happy-dom 20.14+ 自带的动画没有时钟、永远不 finish。
+ *    这里把它抹掉，退场帧回调里就会立刻完成卸载。
  */
 interface StubAnimation {
     onfinish: (() => void) | null;
