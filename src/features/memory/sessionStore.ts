@@ -15,7 +15,6 @@
  */
 
 import type {
-  DayKey,
   MemoryLearningSession,
   MemoryProgress,
   MemoryReviewSession,
@@ -117,34 +116,19 @@ export function withSyncedMasteredIds(state: RuntimeState): RuntimeState {
 /**
  * 把「本轮 + 当前 flow」收成学习会话。
  *
- * 返回 `undefined` = 没有进行中的一轮（`round === null`）。返回的
- * `id` / `day` / `rev` 要由调用方写回会话字段：下一轮落盘时 `rev` 要在它们之上
- * 继续递增。
+ * 返回 `undefined` = 没有进行中的一轮（`round === null`）。
+ * 会话的 `id` / `day` / `rev` 唯一来源是 `previous`（`savedSessions.learning`），
+ * 每次落盘递增 `rev`，不再在会话类里平行维护三份影子字段。
  */
 export function buildLearningSessionOf(params: {
   round: MemoryRoundState | null;
   run: RunKind;
   flow: MemoryFlow;
   previous: MemoryLearningSession | undefined;
-  sessionId: string;
-  sessionDay: DayKey | 0;
-  sessionRev: number;
   now: number;
-}): {
-  session: MemoryLearningSession | undefined;
-  id: string;
-  day: DayKey | 0;
-  rev: number;
-} {
+}): MemoryLearningSession | undefined {
   const { round, previous, now } = params;
-  if (!round) {
-    return {
-      session: undefined,
-      id: params.sessionId,
-      day: params.sessionDay,
-      rev: params.sessionRev,
-    };
-  }
+  if (!round) return undefined;
 
   const running = params.run === "learning";
   const sameRound =
@@ -170,17 +154,11 @@ export function buildLearningSessionOf(params: {
       : null;
   const answered = running ? isAnswered(params.flow) : false;
 
-  const id = sameRound && previous ? previous.id : params.sessionId || createSessionId();
-  const day =
-    sameRound && previous ? previous.day : params.sessionDay || dayKeyOf(now);
-  const rev = nextRev(Math.max(previous?.rev ?? 0, params.sessionRev));
+  const id = sameRound && previous ? previous.id : createSessionId();
+  const day = sameRound && previous ? previous.day : dayKeyOf(now);
+  const rev = nextRev(previous?.rev ?? 0);
 
-  return {
-    session: createLearningSession({ id, day, round, queue, currentId, answered, rev }),
-    id,
-    day,
-    rev,
-  };
+  return createLearningSession({ id, day, round, queue, currentId, answered, rev });
 }
 
 /**
@@ -193,47 +171,25 @@ export function buildReviewSessionOf(params: {
   run: RunKind;
   flow: MemoryFlow;
   previous: MemoryReviewSession | undefined;
-  sessionDay: DayKey | null;
-  sessionRev: number;
   now: number;
-}): {
-  session: MemoryReviewSession | undefined;
-  day: DayKey | null;
-  rev: number;
-} {
-  if (params.run !== "reviewing") {
-    return {
-      session: params.previous,
-      day: params.sessionDay,
-      rev: params.sessionRev,
-    };
-  }
+}): MemoryReviewSession | undefined {
+  if (params.run !== "reviewing") return params.previous;
   const review = reviewOf(params.flow);
-  if (!review) {
-    return {
-      session: params.previous,
-      day: params.sessionDay,
-      rev: params.sessionRev,
-    };
-  }
+  if (!review) return params.previous;
 
-  const day = params.sessionDay ?? dayKeyOf(params.now);
-  const rev = nextRev(Math.max(params.previous?.rev ?? 0, params.sessionRev));
+  const day = params.previous?.day ?? dayKeyOf(params.now);
+  const rev = nextRev(params.previous?.rev ?? 0);
 
   return {
-    session: {
-      day,
-      queue: [...queueOf(params.flow)],
-      currentId: cardIdOf(params.flow),
-      answered: isAnswered(params.flow),
-      doneIds: [...review.reviewed],
-      touchedIds: [...review.touched],
-      targets: { ...review.target },
-      failed: [...review.failed],
-      streaks: { ...review.streaks },
-      rev,
-    },
     day,
+    queue: [...queueOf(params.flow)],
+    currentId: cardIdOf(params.flow),
+    answered: isAnswered(params.flow),
+    doneIds: [...review.reviewed],
+    touchedIds: [...review.touched],
+    targets: { ...review.target },
+    failed: [...review.failed],
+    streaks: { ...review.streaks },
     rev,
   };
 }

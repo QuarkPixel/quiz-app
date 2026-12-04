@@ -45,7 +45,6 @@
  */
 
 import type {
-  DayKey,
   MemoryBankSettings,
   MemoryLearningSession,
   MemoryProgress,
@@ -62,12 +61,10 @@ import type {
 import type { MemoryBank } from "@/source/types";
 import {
   advanceReview,
-  createLearningProgress,
   createReviewProgress,
-  fuzzyReview,
   memoryIntervalDays,
-  resetReview,
 } from "@/features/memory/algorithm";
+import { applyMemoryAnswerTransition } from "@/features/memory/answer";
 import { dayKeyOf } from "@/features/memory/day";
 import {
   addMemoryRoundCards,
@@ -81,7 +78,6 @@ import {
 } from "@/features/memory/round";
 import {
   IDLE_FLOW,
-  addFailed,
   addReviewed,
   addTouched,
   answerCard,
@@ -103,8 +99,6 @@ import {
   reviewOf,
   rotateQueue,
   runKindOf,
-  setReviewStreak,
-  setReviewTarget,
   showCard,
   startLearning as beginLearningRun,
   startReview as beginReviewRun,
@@ -144,6 +138,7 @@ import {
 import { nextRev } from "@/lib/rev";
 import { debugLog, sessionSummary } from "@/lib/debug";
 import {
+  createLearningSession,
   createReviewSession,
   createSessionId,
   mergeSessions,
@@ -222,6 +217,7 @@ export type MemorySessionDeps = SessionDeps;
 export class MemorySession extends ProgressSessionBase {
   readonly bank: MemoryBank;
   readonly questions: MemoryQuestion[];
+  private questionsById: Map<string, MemoryQuestion>;
 
   /**
    * 会话流（首页 / 学习 / 复习 + 屏上那张卡）。
@@ -266,22 +262,13 @@ export class MemorySession extends ProgressSessionBase {
   private isReloading = false;
 
   /**
-   * 已经落盘的两份会话。
+   * 已经落盘的两份会话（`learning` / `review` 的唯一元数据与持久化真相）。
    *
    * **必须响应式**：进度条的分子分母（`reviewedIds` / `reviewTotal`）直接读它，
    * 而「盘上那份被同步改写」这条路径不会碰 `appState` 里的其它字段——不响应式的话
-   * 数字变了界面也不重算（这正是「手机上 1 / 10、电脑上还是 0 / 9」的一半原因）。
+   * 数字变了界面也不重算。
    */
   private savedSessions = $state<MemorySessionsState | undefined>(undefined);
-
-  /** 学习会话的身份 / 开轮日 / 修订戳（跨 save 保留，不能每次重新生成）。 */
-  private learningSessionId = "";
-  private learningSessionDay: DayKey = 0;
-  private learningSessionRev = 0;
-
-  /** 今天这份复习会话属于哪个学习日（null = 还没有）。 */
-  private reviewSessionDay: DayKey | null = null;
-  private reviewSessionRev = 0;
 
   appState: RuntimeState = $state(buildRuntimeState([], createEmptyState()));
 
@@ -305,6 +292,7 @@ export class MemorySession extends ProgressSessionBase {
     this.bank = bank;
     this.hash = bank.hash;
     this.questions = bank.questions;
+    this.questionsById = new Map(bank.questions.map((q) => [q.id, q]));
     this.debugOffset = devDayOffset();
     this.fixedNow = options.now ?? null;
     const stored = loadStoredState(bank.hash);
@@ -312,11 +300,6 @@ export class MemorySession extends ProgressSessionBase {
     this.savedSessions = this.appState.memory?.sessions;
     // 进行中的一轮（如果有）：目标 / 这一批 / 已掌握整份读回来
     this.round = this.savedSessions?.learning?.round ?? null;
-    this.learningSessionId = this.savedSessions?.learning?.id ?? "";
-    this.learningSessionDay = this.savedSessions?.learning?.day ?? 0;
-    this.learningSessionRev = this.savedSessions?.learning?.rev ?? 0;
-    this.reviewSessionDay = this.savedSessions?.review?.day ?? null;
-    this.reviewSessionRev = this.savedSessions?.review?.rev ?? 0;
     this.normalizeQuestionTypes();
   }
 
@@ -359,11 +342,6 @@ export class MemorySession extends ProgressSessionBase {
       this.appState = next;
       this.savedSessions = sessions;
       this.round = sessions?.learning?.round ?? null;
-      this.learningSessionId = sessions?.learning?.id ?? "";
-      this.learningSessionDay = sessions?.learning?.day ?? 0;
-      this.learningSessionRev = sessions?.learning?.rev ?? 0;
-      this.reviewSessionDay = sessions?.review?.day ?? null;
-      this.reviewSessionRev = sessions?.review?.rev ?? 0;
 
       if (this.run === "learning") {
         // 池子由**本轮**重建：成员跟着新的 `round` 走，连对计数沿用内存里那份。
@@ -567,10 +545,11 @@ export class MemorySession extends ProgressSessionBase {
     this.appState.memory?.settings ?? createDefaultMemorySettings(),
   );
 
-  /** 当前题的连对次数（UI 文案用；复习轮读会话里的 `streaks`） */
+  /** 当前题的连对次数（UI 文案用；学习读 `progress.streak`，复习读 `flow.review.streaks`） */
   get currentStreak(): number {
     if (this.run === "reviewing") return this.reviewStreak;
-    return this.currentPoolItem?.consecutiveCorrect ?? 0;
+    const id = this.currentQuestion?.id;
+    return id ? (this.progress[id]?.streak ?? 0) : 0;
   }
 
   /** 复习轮内当前题已经连对几次 */
@@ -738,7 +717,7 @@ export class MemorySession extends ProgressSessionBase {
 
   private lookupQuestion(id: string | null): Question | null {
     if (id === null) return null;
-    return this.questions.find((q) => q.id === id) ?? null;
+    return this.questionsById.get(id) ?? null;
   }
 
   /**
@@ -757,6 +736,7 @@ export class MemorySession extends ProgressSessionBase {
     }));
     // 原地改，保持 this.questions 的引用不变（它是 readonly）
     this.questions.splice(0, this.questions.length, ...normalized);
+    this.questionsById = new Map(normalized.map((q) => [q.id, q]));
     this.appState = buildRuntimeState(this.questions, this.appState);
     try {
       localStorage.setItem(
@@ -798,15 +778,19 @@ export class MemorySession extends ProgressSessionBase {
           return;
         }
       }
-      this.learningSessionId = createSessionId();
-      this.learningSessionDay = dayKeyOf(this.now);
-      this.learningSessionRev = nextRev(
-        this.savedSessions?.learning?.rev ?? 0,
+      // 开新一轮会话元数据：统一落在 savedSessions.learning（唯一真相）
+      this.savedSessions = buildSessions(
+        createLearningSession({
+          id: createSessionId(),
+          day: dayKeyOf(this.now),
+          round: this.round!,
+          queue: memoryRoundRemaining(this.round!),
+          currentId: null,
+          answered: false,
+          rev: nextRev(this.savedSessions?.learning?.rev ?? 0),
+        }),
+        this.savedSessions?.review,
       );
-    } else if (stored) {
-      this.learningSessionId = stored.id;
-      this.learningSessionDay = stored.day;
-      this.learningSessionRev = stored.rev;
     }
 
     // 池子 = 轮里还没学完的卡（顺序与 `cardIds` 一致）。
@@ -847,8 +831,7 @@ export class MemorySession extends ProgressSessionBase {
 
     this.flow = beginLearningRun(queue);
     this.selectedAnswers = [];
-    // 开轮这一步也要落盘：这一批是谁、目标几道、队列顺序，都是刚定下的
-    this.save();
+    // `selectNext()` 末尾会落盘一次，避免开轮连续双写 localStorage
     this.selectNext();
     appSound.play("session-start");
 
@@ -947,8 +930,7 @@ export class MemorySession extends ProgressSessionBase {
       return;
     }
 
-    this.reviewSessionDay = session.day;
-    this.reviewSessionRev = session.rev;
+    this.savedSessions = buildSessions(this.savedSessions?.learning, session);
     this.flow = beginReviewRun(session.queue, {
       target: { ...session.targets },
       reviewed: [...session.doneIds],
@@ -969,7 +951,7 @@ export class MemorySession extends ProgressSessionBase {
         lastSelectedRound: 0,
       })),
     };
-    this.save();
+    // `selectNext()` 末尾会落盘一次，避免连续双写 localStorage
     this.selectNext();
     appSound.play("session-start");
 
@@ -987,18 +969,13 @@ export class MemorySession extends ProgressSessionBase {
   exitSession(): void {
     const wasActive = this.run !== "idle";
     const wasLearning = this.run === "learning";
-    // 先带着**当前 flow** 存一次快照：这一轮 / 今天这一轮的队列与当前题
-    // 必须留下，否则「退出再进来」只能从 round 重建队列，位置就丢了。
-    this.save();
+    // 先把当前 flow 投影进内存中的 `savedSessions`（保留队列与当前题），
+    // 再收掉 flow 并一次性落盘，避免先 `save()` 再 `persistOrRemove()` 连续双写。
+    this.savedSessions = this.buildSessions(this.savedSessions);
     this.flow = finishRun();
     this.selectedAnswers = [];
     // 这一轮整个留着（`round` 不动）：下次「学习新的题目」接着这一轮继续。
-    // 池子不落盘——`save()` 对记忆模式永远写空池子，`startLearning` 会按
-    // `round` 重建；复习队列则从会话记录恢复。
-    //
-    // 例外是**一次自评都没提交过**的一轮（`round.answers === 0` 且没掌握过一张）：
-    // 那只是开轮时挑的一批卡，留着只会让首页顶一句「接着上一轮 · 已掌握 0 / N」。
-    // 判据只看轮自己的账，见 `dropUntouchedRound`。
+    // 例外是一次自评都没提交过的一轮（`dropUntouchedRound`）。
     if (wasLearning) this.dropUntouchedRound();
     this.persistOrRemove();
 
@@ -1042,12 +1019,12 @@ export class MemorySession extends ProgressSessionBase {
    * 又塞回池子。本轮之外的卡只改进度，不影响这一轮的计数。
    */
   masterQuestion(id: string): void {
-    if (!this.questions.some((q) => q.id === id)) return;
+    if (!this.questionsById.has(id)) return;
     const current = this.progress[id];
     if (current?.state === "mastered") return;
 
     const wasCurrent = this.currentQuestion?.id === id;
-    const inRound = this.appState.activePool.some((item) => item.id === id);
+    const inRunQueue = queueOf(this.flow).includes(id);
 
     if (this.round) {
       this.round = markMemoryRoundMastered(this.round, id);
@@ -1072,7 +1049,7 @@ export class MemorySession extends ProgressSessionBase {
     // 复习轮没跑着时（首页总览里点「标熟」）flow 是 `idle`，上面那几句全是空操作，
     // 落盘那份会话里的待办会留着把这张卡拉回来。这里单独剔一次。
     this.dropFromSavedReview(id);
-    if (this.run === "reviewing" && inRound) {
+    if (this.run === "reviewing" && inRunQueue) {
       // 标熟 = 这轮不用再练它了：算作今天过关，进度条跟着走
       this.flow = addReviewed(this.flow, id);
       this.flow = addTouched(this.flow, id);
@@ -1429,15 +1406,11 @@ export class MemorySession extends ProgressSessionBase {
     const question = this.currentQuestion;
     if (!question) return;
 
-    const item = this.appState.activePool.find((i) => i.id === question.id);
-
-    // 学习流：还没连对到 N 次的卡片（包括刚答错的）排到队尾继续。
-    // 注意：连对到门槛的卡片在 submit 时就已经毕业、离开了 activePool，
-    // 所以 `item` 为 undefined 时说明这道已经学会了。
+    // 学习流：以 `progress[id].state` 为唯一真相（毕业时已转为 `"reviewing"`），
+    // 不再依赖投影性质的 `activePool` 判断是否学会。
     if (this.run === "learning") {
-      // 连对够了的卡片在 submit 时就已经毕业、离开了 activePool，
-      // 所以 `item === undefined` 就是「这道学会了」，正好只出现一次。
-      if (item !== undefined && item.consecutiveCorrect < this.streakToLearn) {
+      const state = this.progress[question.id]?.state;
+      if (state !== "reviewing" && state !== "mastered") {
         this.requeue();
         return;
       }
@@ -1495,14 +1468,13 @@ export class MemorySession extends ProgressSessionBase {
     // （`refillRound` 自己会把新卡排到队尾）
     this.refillRound();
     this.syncPoolToRound();
-    // 本轮进度与补进来的新卡都要立刻落盘，否则紧接着关页面会少算一道
-    this.save();
 
     if (this.round && isMemoryRoundComplete(this.round)) {
       this.finishLearningRound();
       return;
     }
 
+    // `selectNext()` 末尾会落盘一次，避免连续双写
     this.selectNext();
   }
 
@@ -1603,104 +1575,20 @@ export class MemorySession extends ProgressSessionBase {
     kind: MemoryAnswerKind,
     base: RuntimeState = this.appState,
   ): RuntimeState {
-    const current = base.memory?.progress[question.id];
-    const knows = kind === "know";
-    const fuzzy = kind === "fuzzy";
-    // 轮内连对次数：知道 +1、模糊不动、忘记清零
-    const activePool = base.activePool.map((item) =>
-      item.id === question.id
-        ? {
-            ...item,
-            consecutiveCorrect: knows
-              ? item.consecutiveCorrect + 1
-              : fuzzy
-                ? item.consecutiveCorrect
-                : 0,
-            hasBeenShown: true,
-          }
-        : item,
-    );
-
-    if (this.run === "reviewing") {
-      const item = current ?? createReviewProgress(this.now);
-
-      if (kind === "fuzzy" || kind === "forget") {
-        // 模糊：掌握阶梯退一级（不清零）；忘记：阶梯归零（明天从 1 天重来）。
-        // 两者本轮都按「没记住」处理——目标提到 N、计入「碰过」、
-        // 完成时也不推进阶梯（否则退掉的那一级立刻又被加回来）。
-        // 注意：**不算过关**，进度条分子不动；它还在队列里，要重新连对 N 次。
-        this.flow = setReviewTarget(this.flow, question.id, this.streakToLearn);
-        this.flow = addFailed(this.flow, question.id);
-        this.flow = addTouched(this.flow, question.id);
-        // 模糊保持已有轮内连对不变；只有忘记才把连对清零
-        if (kind === "forget") {
-          this.flow = setReviewStreak(this.flow, question.id, 0);
-        }
-        const next = kind === "fuzzy"
-          ? fuzzyReview(item, this.now)
-          : resetReview(item, this.now);
-        return {
-          ...base,
-          activePool,
-          memory: this.writeProgress(base, question.id, {
-            ...next,
-            // 复习轮的连对在 `sessions.review.streaks`，不写进长期进度
-            streak: 0,
-          }),
-          currentRound: base.currentRound + 1,
-        };
-      }
-
-      // 答对：只累加「本轮连对次数」，不碰掌握阶梯。
-      // 阶梯的推进放在连对达标（本轮复习完成）那一步。
-      this.flow = setReviewStreak(
-        this.flow,
-        question.id,
-        (this.reviewStreaks[question.id] ?? 0) + 1,
-      );
-      this.flow = addTouched(this.flow, question.id);
-      return {
-        ...base,
-        activePool,
-        currentRound: base.currentRound + 1,
-      };
-    }
-
-    // 学习流：知道 +1、模糊保持不变（学不会但也不退）、忘记清零
-    const streak = knows
-      ? (current?.streak ?? 0) + 1
-      : fuzzy
-        ? (current?.streak ?? 0)
-        : 0;
-    const required = this.requiredStreak;
-    // `lapses` 是「累计答错次数」，只有「忘记」算；模糊不算答错、毕业时也不清零
-    const lapses = (current?.lapses ?? 0) + (kind === "forget" ? 1 : 0);
-
-    if (knows && streak >= required) {
-      // 学出来了 → 进入复习中（第 1 次复习安排在明天）
-      return {
-        ...base,
-        activePool: activePool.filter((item) => item.id !== question.id),
-        masteredIds: base.masteredIds,
-        memory: this.writeProgress(
-          base,
-          question.id,
-          createReviewProgress(this.now, lapses),
-        ),
-        currentRound: base.currentRound + 1,
-      };
-    }
-
-    return {
-      ...base,
-      activePool,
-      memory: this.writeProgress(
-        base,
-        question.id,
-        createLearningProgress(streak, lapses),
-      ),
-      currentRound: base.currentRound + 1,
-    };
+    if (this.run === "idle") return base;
+    const result = applyMemoryAnswerTransition({
+      run: this.run,
+      questionId: question.id,
+      kind,
+      baseState: base,
+      flow: this.flow,
+      streakToLearn: this.streakToLearn,
+      requiredStreak: this.requiredStreak,
+      now: this.now,
+      savedSessions: this.savedSessions,
+    });
+    this.flow = result.flow;
+    return result.state;
   }
 
   /**
@@ -1749,44 +1637,26 @@ export class MemorySession extends ProgressSessionBase {
     // 所以学到目标那一下 `graduateInLearning` 就把本轮收了。这里兜的是
     // 题库中途被改 / 这一批的卡在总览里被标熟 之类的外部变化。
     if (run === "learning") {
-      if (this.appState.activePool.length === 0) {
+      const remaining = this.round ? memoryRoundRemaining(this.round) : [];
+      if (remaining.length === 0) {
         this.finishLearningRound(this.newCount === 0 ? "bank" : "pool");
         return;
       }
-      // 队列空了但池子里还有卡：这一轮还没学完，别判成结束。
-      // 把池子重新排一遍（自愈），否则会停在「首页说有半轮、点进来没题」。
-      //
-      // 只重排**题库里真的存在**的卡：`selectNext` 会跳过找不到的 id，跳过之后
-      // 队列又空 → 再回到这里重排 → 一张都排不出来时就成了死循环。所以先筛一遍，
-      // 一张都不剩说明池子是脏的（题被删 / id 变了），按题库耗尽收尾。
-      const known = new Set(this.questions.map((q) => q.id));
-      const alive = this.appState.activePool.filter((item) => known.has(item.id));
+      // 队列空了但本轮还有卡：重排仍在题库中的卡（自愈）
+      const alive = remaining.filter((id) => this.questionsById.has(id));
       if (alive.length === 0) {
         this.finishLearningRound("bank");
         return;
       }
-      this.flow = replaceQueue(
-        this.flow,
-        shuffle(alive.map((item) => item.id)),
-      );
+      this.flow = replaceQueue(this.flow, shuffle(alive));
       this.selectNext();
       return;
     }
 
-    // 先带着**当前 flow** 存一次：队列刚走完的那一刻，`doneIds` 正好是
-    // 今天过完的全部卡，进度条停在 5 / 5（不是 0 / 0）。
-    this.save();
+    // 先把当前 flow 收进 `savedSessions`（留住 `doneIds`），再清 flow 一次性落盘
+    this.savedSessions = this.buildSessions(this.savedSessions);
     this.flow = finishRun();
     this.selectedAnswers = [];
-    // 复习会话**不在这里删**。
-    //
-    // 它记的是「今天过了哪几道、连对补到几次」这个**事实**，不是「还在跑」
-    // 这个状态：队列空了，`startReview` 自然不会再出题（`isDue` 已经把过关的卡
-    // 排到未来）。删掉的话「答完最后一道 → 收尾说共 5 道 → 进度条却归零」，
-    // 而且今天再打开复习也说不清今天到底复习了几道。
-    //
-    // 真正换成新的一天是在下次 `startReview`：`day` 不是今天时计数归零、队列按
-    // `reviewQueueToday` 重排（见 `startReview`）。
     this.appState = { ...this.appState, activePool: [] };
     this.save();
     this.deps.toast(
@@ -1848,13 +1718,8 @@ export class MemorySession extends ProgressSessionBase {
     // 现在「清一轮」只有一句 `round = null`（以前要记得清四个字段）。
     this.round = null;
     this.savedSessions = undefined;
-    this.learningSessionId = "";
-    this.learningSessionDay = 0;
-    this.learningSessionRev = 0;
-    this.reviewSessionDay = null;
-    this.reviewSessionRev = 0;
+    // resetRev > 0，`exitSession()` 的 `persistOrRemove()` 会一次性落盘
     this.exitSession();
-    this.save();
     appSound.play("progress-reset");
   }
 
@@ -1960,13 +1825,8 @@ export class MemorySession extends ProgressSessionBase {
     // 备份里不带「本轮 / 今天」的短周期状态（见 AGENTS.md），所以导入后必须
     // 按新一轮重新开始：否则旧会话会叠到导入的进度上，几道就结束本轮。
     this.savedSessions = undefined;
-    this.learningSessionId = "";
-    this.learningSessionDay = 0;
-    this.learningSessionRev = 0;
-    this.reviewSessionDay = null;
-    this.reviewSessionRev = 0;
     this.round = null;
-    // 先把流归回首页再退出：否则 `exitSession()` 首行 `save()` 会把旧 `flow` 写回 `sessions`
+    // 先把流归回首页再退出：否则 `exitSession()` 首行会把旧 `flow` 写回 `sessions`
     this.flow = finishRun();
     this.selectedAnswers = [];
     this.exitSession();
@@ -2030,41 +1890,25 @@ export class MemorySession extends ProgressSessionBase {
   private buildLearningSession(
     previous: MemoryLearningSession | undefined,
   ): MemoryLearningSession | undefined {
-    const built = buildLearningSessionOf({
+    return buildLearningSessionOf({
       round: this.round,
       run: this.run,
       flow: this.flow,
       previous,
-      sessionId: this.learningSessionId,
-      sessionDay: this.learningSessionDay,
-      sessionRev: this.learningSessionRev,
       now: this.now,
     });
-    if (built.session) {
-      this.learningSessionId = built.id;
-      this.learningSessionDay = built.day;
-      this.learningSessionRev = built.rev;
-    }
-    return built.session;
   }
 
   /** 把当前复习 flow 收成今天的复习会话（不在复习时保留盘上那份）。 */
   private buildReviewSession(
     previous: MemoryReviewSession | undefined,
   ): MemoryReviewSession | undefined {
-    const built = buildReviewSessionOf({
+    return buildReviewSessionOf({
       run: this.run,
       flow: this.flow,
       previous,
-      sessionDay: this.reviewSessionDay,
-      sessionRev: this.reviewSessionRev,
       now: this.now,
     });
-    if (built.session && this.run === "reviewing") {
-      this.reviewSessionDay = built.day;
-      this.reviewSessionRev = built.rev;
-    }
-    return built.session;
   }
 
   private buildSessions(
@@ -2080,9 +1924,6 @@ export class MemorySession extends ProgressSessionBase {
     const next = { ...(this.savedSessions ?? {}) };
     delete next.learning;
     this.savedSessions = next.review ? next : undefined;
-    this.learningSessionId = "";
-    this.learningSessionDay = 0;
-    this.learningSessionRev = 0;
   }
 
   private loadState(
