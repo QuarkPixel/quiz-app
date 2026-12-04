@@ -241,7 +241,7 @@ export default defineConfig(async () => ({
      * 「业务代码」分成两个文件。
      *
      *   - **缓存**：改业务代码（这个应用的日常）不再让整个首屏包失效，
-     *     回访只需要重下 `index-*.js`（~106 kB gzip），而不是 ~203 kB。
+     *     回访只需要重下 `index-*.js`（~48 kB gzip），而不是连带依赖整包重下。
      *   - **并行**：两个块都被 `modulepreload`，同时取，不是串行瀑布。
      *
      * 代价是首屏总量多约 3 kB gzip（多一个 chunk 的包装开销）——这是明账，

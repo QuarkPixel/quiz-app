@@ -113,24 +113,24 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 - `src/algorithm.ts` — 刷题模式核心算法：`fillActivePool`、`selectNextFromPool`、`processAnswer`、`applyAnswer`。
 - `src/source/` — 题库仓库：`bankStore.ts`（import / export / rename / remove / moveToTop / 导出降级 warning）、`types.ts`（`Bank` 判别联合、`BankSummary`、`QuizSource`）、`context.ts`。
 - `src/lib/` — 通用基础设施：
-  - `bankFile.ts` / `validateQuestions.ts` / `hash.ts` / `rev.ts` / `storageBus.ts` / `debug.ts` / `time.ts` / `platform.ts` / `textDiff.ts` / `utils.ts`
-  - `identicon.ts`（DiceBear `slice` 异步加载唯一入口）、`numberFlow.ts`（`@number-flow/svelte` 异步加载入口）
+  - `bankFile.ts` / `validateQuestions.ts` / `compression.ts`（`importExport` 与 `sync/payload` 共用压缩与 Base64url 编解码）/ `hash.ts` / `rev.ts` / `storageBus.ts` / `debug.ts` / `time.ts` / `platform.ts` / `textDiff.ts` / `utils.ts`
+  - `lazyComponent.svelte.ts`（显式三态按需组件加载器 `LazyComponent`）、`identicon.ts`（DiceBear `slice` 异步加载唯一入口）、`numberFlow.ts`（`@number-flow/svelte` 异步加载入口）
   - `transitions/swap.ts`（`swapIn` / `swapOut`）
   - `hooks/createConfirmAction.svelte.ts` / `hooks/is-mobile.svelte.ts`
   - `components/AnimatedNumber.svelte` / `components/ConfirmActionButton.svelte` / `components/ui/*`（shadcn-svelte 原语；`drawer` 为手动安装，`$UTILS$` 已替换为 `$lib/utils`）
 - `src/quiz/` — 题库模式、题型注册表与刷题会话：
   - `modes/`：`types.ts`、`quiz.ts`、`memory.ts`、`index.ts`（`BANK_MODES`）
-  - `types/`：`registry-logic.ts`（纯逻辑注册表，含 `QUESTION_TYPE_ORDER` 仅刷题四型）、`registry.ts`（含 UI 组件）、`_choice.ts`、`activation.ts`、`copy.ts`、`optionFeedback.ts`、五种题型子目录 `judgment/` / `single/` / `multiple/` / `blank/` / `memory/`
-  - `session/`：`ProgressSessionBase.svelte.ts`（双模式共享基类：进度导入导出、复制、全局开关）、`QuizSession.svelte.ts`、`quizFlow.ts`（纯状态机 `empty | asking | judged | preview`）、`quizSession.ts`（跨刷新屏上记录）、`types.ts`（共享类型如 `FlashTone` / `KeyboardUiActions`）、`context.ts`、`uiContext.ts`
+  - `types/`：`registry-logic.ts`（纯逻辑注册表，含 `QUESTION_TYPE_ORDER` 仅刷题四型）、`registry.ts`（含 UI 组件）、`_choice.ts`（含 `evaluateChoiceAnswer`）、`_ChoiceReview.svelte`（单选/多选共用只读预览）、`activation.ts`、`copy.ts`、`optionFeedback.ts`、五种题型子目录 `judgment/` / `single/` / `multiple/` / `blank/` / `memory/`
+  - `session/`：`ProgressSessionBase.svelte.ts`（双模式共享基类：进度导入导出、复制、全局开关）、`QuizSession.svelte.ts`、`quizFlow.ts`（纯状态机 `empty | asking | judged | preview`）、`quizSession.ts`（跨刷新屏上记录，`phase: "asking" | "judged"` 判别联合）、`types.ts`（共享类型如 `FlashTone` / `KeyboardUiActions`）、`context.ts`、`uiContext.ts`
 - `src/features/` — 业务特性层：
   - `appShortcuts.ts` — 双模式共用窗口级快捷键分发（`createAppKeyboardHandler`）；与会话无关的 ⌘⇧I（`globalSettingsShortcut.ts`）和 ⌘Y（`sync/shortcut.ts`）独立挂载
-  - `bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`getBankPrompt` / `BANK_PROMPT_META`）、`importExport.ts`（进度编解码 v4–v9）
+  - `bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` 按需懒加载 / `BANK_PROMPT_META`）、`importExport.ts`（进度编解码 v4–v9，按需懒加载）
   - `globalSettings.svelte.ts` / `globalSettingsActions.ts` / `globalSettingsDialog.svelte.ts` / `globalSettingsShortcut.ts`
-  - `sidebarSelection.ts`（侧边栏多选逻辑）、`toast.svelte.ts`（唯一全局提示单例 `toastStore`）
+  - `sidebarSelection.ts`（侧边栏多选逻辑）、`toast.svelte.ts`（唯一全局提示单例 `toastStore`，显式三态 `idle | showing | fading`）
   - `routing/`：`route.ts`（纯路径解析，支持 `/<hash>`、`/<hash>/learn`、`/<hash>/review` 与 `#/...` 兼容读取）、`router.svelte.ts`（`Router`）、`context.ts`
   - `quiz/`：`runtime.ts`、`answer.ts`、`answerMatcher.ts`、`filters.ts`、`reviewFilters.ts`、`questionClassification.ts`、`learningProgress.ts`、`overview.ts`、`progressActions.ts`、`settings.ts`、`keyboard.ts`
-  - `memory/`：`algorithm.ts`、`day.ts`、`devClock.ts`、`round.ts`、`flow.ts`、`session.ts`、`sessionStore.ts`、`sessionQueries.ts`、`MemorySession.svelte.ts`、`normalize.ts`、`settings.ts`、`filters.ts`、`overview.ts`、`status.ts`、`context.ts`
-  - `overview/types.ts`（热力图 `HeatmapCell` / `HeatmapInk` / `HeatmapMark` 数据契约）
+  - `memory/`：`algorithm.ts`、`answer.ts`（纯自评状态转移）、`day.ts`、`devClock.ts`、`round.ts`、`flow.ts`、`session.ts`、`sessionStore.ts`、`sessionQueries.ts`、`MemorySession.svelte.ts`、`normalize.ts`、`settings.ts`、`filters.ts`、`overview.ts`、`status.ts`、`context.ts`
+  - `overview/`：`types.ts`（热力图 `HeatmapCell` / `HeatmapInk` / `HeatmapMark` 数据契约）、`exportBank.ts`（`exportFilteredAsNewBank`，双模式总览共享筛选导出）
   - `sync/`：云同步完整子系统：
     - `types.ts`、`config.svelte.ts`、`target.ts`、`storage.ts`、`payload.ts`、`hash.ts`、`collect.ts`
     - `model/`：`card.ts`、`operators.ts`、`same.ts`、`policy.ts`、`merge.ts`
@@ -220,8 +220,8 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
   - **进度按卡自动合并（`progressMerge.ts` + `model/`）**：题目一致时走三方合并；云端相对基准未变时直接判 `upload` / `in-sync`；记忆卡按全序（`mastered` → `rev` → `nextDue` → `level` → 档位 → `canonicalJson`）取整条赢家、`lapses` 取大；`memory.sessions` 先按基准裁决谁改过（`resolveSide`），真并发时同一天集合并集、`targets`/`streaks` 整组取 `rev` 大者、不同天新一天全赢；`activePool` 逐字段合（`consecutiveCorrect` 先比 `rev` 再比 `hasEverMistaken`）。
   - **`general` 三方合并（`general.ts`）**：新设备空壳不覆盖云端；`library` 由合并后题库集合推导，并三方合并存活题库的相对顺序。
 - **执行与打断控制（`engine.svelte.ts` + `activeWork.svelte.ts`）**：
-  - 只有两种情况弹 `SyncPromptDialog`：`conflict`（题目分叉）与 `remote-write`（要写本地且 `activeWork.isBusy(hash)` 为真，即刷题有已判分/草稿或记忆不在首页）。存在未裁决冲突时整轮中止；含冲突分片整片冻结。
-  - 写本地唯一入口为 `localwrite.ts` 的 `applyRemoteState`（不写 mtime，用 `attachDeviceLocal` 贴回本机设备本地字段，并通过 `storageBus` 广播键名供会话重载，不做整页刷新）。上传前须在落盘完成后重新 `collectLocalState()`。
+  - 只有两种情况弹 `SyncPromptDialog`：`conflict`（题目分叉）与 `remote-write`（要写本地且 `activeWork.isBusy(hash)` 为真，即刷题有已判分/草稿或记忆不在首页）。存在未裁决冲突时整轮中止；含冲突分片整片冻结。云同步关闭时不启动轮询定时器，也不在启动时扫描全部本地题库。
+  - 写本地唯一入口为 `localwrite.ts` 的 `applyRemoteState`（不写 mtime，用 `attachDeviceLocal` 贴回本机设备本地字段，并通过 `storageBus` 广播键名供会话重载，不做整页刷新）。上传前须在落盘完成后重新 `collectLocalState()`；文件编解码通过 `Promise.all` 并发执行。
   - **存储健康探针（`probeStorageHealth`）**：启动探测 localStorage 钩子状态（`ok` / `hook-silent` 装 5s 内容哈希兜底轮询 / `blocked` 标红提示）。
   - **指示点（`indicator.ts` + `AppShell.svelte`）**：所有同步事实收敛为 `SyncIndicator` 判别联合，经 `toneOf` / `labelOf` 映射为绿（`ok`）/ 黄（`pending`）/ 红（`danger`，点开全局设置）。离线标黄不标红；手动同步跑完播放 `animate-wink`，成功追加 `sync-succeeded`（`reaction`）。
   - **编辑态草稿（`draft.ts` + `SyncSettings.svelte`）**：纯草稿态 `TokenDraft`（`idle | editing | testing | verified | failed`），仅「保存」落盘并立即 `syncNow()`；编辑态测试连接仅验令牌不带旧 `gistId`；展示页自检亮绿勾 `SYNC_VERIFIED_FLASH_MS`（2s）。`status.lastSyncAt` 仅在真实同步完成时更新。
@@ -236,7 +236,7 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 ### 音效系统（`src/sound/`）
 
-- 唯一播放器单例 `appSound`，引擎在 `service.ts`（uisfx `minimal` 包），由 `app.ts` 经 `import("./service")` 懒加载；加载前或首手势前 `play()` 返回 `false` 不排队；关闭时先 `stopAll()` 再禁用。
+- 唯一播放器单例 `appSound`，引擎在 `service.ts`（uisfx `minimal` 包），由 `app.ts` 经 `import("./service")` 按需懒加载（仅在开启音效时于页面 `load` 后空闲加载，默认静音状态不下载）；加载前或首手势前 `play()` 返回 `false` 不排队；关闭时先 `stopAll()` 再禁用。
 - **iOS 后台静音恢复**：`service.ts` 监听 `visibilitychange`（回到 `visible`）与 `pageshow`，作废 `unlocked` 并尝试恢复，失败则在下一次捕获阶段手势时重新 `unlock()`。
 - **发声克制**：不配普通 hover/点击/滚动音；选择题选项仅在「多选」或「单选/判断未开自动提交」时发 `option-select` / `option-deselect`（与总览筛选共用 `select`/`deselect`）；热力图 hover 固定 `hover`（55ms 冷却不变调）、点击 `swipe`；手动「下一题」发 `next-question`（不塞进 `advanceQuestionFlow` 防自动推进叠音）；侧边栏与活动池开合音盯状态变化而非分散挂点击回调。
 
@@ -250,12 +250,18 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 | 懒加载块 | 使用者 | 触发时机 |
 |---|---|---|
+| `QuizView.svelte` / `MemoryView.svelte` | `App.svelte` | 按当前激活题库的模式动态加载 |
+| `SyncPromptDialog.svelte` | `App.svelte` | 出现待裁决冲突或覆盖确认提示时 |
+| `Settings.svelte` / `QuizOverview.svelte` | `QuizView` | 悬停/聚焦底部工具栏按钮或打开弹窗时 |
+| `MemorySettings.svelte` / `MemoryOverview.svelte` | `MemoryView` | 悬停/聚焦底部工具栏按钮、热力图跳转或打开弹窗时 |
+| `GlobalSettings.svelte` | `Sidebar` 全局设置弹窗 | 悬停/聚焦入口按钮、打开全局设置或 ⌘⇧I |
+| `SyncGuideDrawer.svelte` + `vaul-svelte` | `SyncSettings` | 点「云同步说明」 |
+| `PoolDrawer.svelte` + `vaul-svelte` | `QuizView` 窄屏活动池 | 窄屏进入刷题视图时 |
+| `importExport.ts`（含 `bitset`） | `BankStore` / `progressActions` | 导入/导出题库或进度备份时 |
+| `clipboard-polyfill` & `assets/prompts/*.md?raw` | `Sidebar` / `bankFiles` / `ProgressSessionBase` / `progressActions` | 复制题目、复制 Prompt 或剪贴板导入导出时 |
 | `@dicebear/core` + `slice`（`$lib/identicon.ts`） | `Identicon` / `SyncSettings` | 打开云同步 / 渲染头像 |
 | `@number-flow/svelte`（`$lib/numberFlow.ts`） | `AnimatedNumber` | 渲染滚动数字时动态加载（加载前静态格式化兜底） |
-| `GlobalSettings.svelte` | `Sidebar` 全局设置弹窗 | 打开全局设置 / ⌘⇧I（及空闲预热） |
-| `SyncGuideDrawer.svelte` + `vaul-svelte` | `SyncSettings` | 点「云同步说明」 |
-| `PoolDrawer.svelte` + `vaul-svelte` | `QuizView` 窄屏活动池 | 窄屏打开活动池 |
-| `src/sound/service.ts` + `uisfx` | `appSound` | 页面 `load` 后空闲加载 |
+| `src/sound/service.ts` + `uisfx` | `appSound` | 开启音效时页面 `load` 后空闲加载（默认静音不下载） |
 
 ---
 
