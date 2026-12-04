@@ -15,6 +15,7 @@ import type {
   Bank,
   BankExportFile,
   BankSummary,
+  ExportBankOptions,
   ImportBankResult,
   QuizSource,
 } from "./types";
@@ -264,32 +265,41 @@ export class BankStore implements QuizSource {
     return { ok: true };
   }
 
-  async exportBank(hash: string): Promise<BankExportFile | null> {
+  async exportBank(
+    hash: string,
+    options: ExportBankOptions = {},
+  ): Promise<BankExportFile | null> {
     const summary = this.index.find((b) => b.hash === hash);
     if (!summary) return null;
 
     const questions = this.readQuestions(hash);
     if (!questions) return null;
 
-    // 库里存的就是 canonical 形式，bank.hash 就是 canonical hash，直接用即可。
-    const storedState = loadStoredState(hash);
-    // 进度编码失败（比如盘上还留着题库里已不存在的题目 id）不该让整份题库导不出去：
-    // 丢掉的只是进度备份，题目本身照常导出，并附一句说明。
+    const includeProgress = options.includeProgress ?? true;
+
     let stateEncoded: string | undefined;
     let warning: string | undefined;
-    try {
-      const { exportProgress } = await import("../features/importExport");
-      stateEncoded = await exportProgress(storedState, hash, questions);
-    } catch (e) {
-      stateEncoded = undefined;
-      warning = `进度没有一起导出：${
-        e instanceof Error ? e.message : "进度编码失败"
-      }题目不受影响，导入后进度会从零开始。`;
-    }
+    let filename = `${summary.name}.json`;
 
-    const mastered = storedState.masteredIds.length;
-    const total = questions.length;
-    const filename = `${summary.name} (${mastered} of ${total}).json`;
+    if (includeProgress) {
+      // 库里存的就是 canonical 形式，bank.hash 就是 canonical hash，直接用即可。
+      const storedState = loadStoredState(hash);
+      // 进度编码失败（比如盘上还留着题库里已不存在的题目 id）不该让整份题库导不出去：
+      // 丢掉的只是进度备份，题目本身照常导出，并附一句说明。
+      try {
+        const { exportProgress } = await import("../features/importExport");
+        stateEncoded = await exportProgress(storedState, hash, questions);
+      } catch (e) {
+        stateEncoded = undefined;
+        warning = `进度没有一起导出：${
+          e instanceof Error ? e.message : "进度编码失败"
+        }题目不受影响，导入后进度会从零开始。`;
+      }
+
+      const mastered = storedState.masteredIds.length;
+      const total = questions.length;
+      filename = `${summary.name} (${mastered} of ${total}).json`;
+    }
 
     const fileContent = formatBankFile({
       mode: summary.mode,

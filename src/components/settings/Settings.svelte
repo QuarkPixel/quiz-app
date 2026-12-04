@@ -1,17 +1,12 @@
 <script lang="ts">
-    import { APP_SHORTCUTS } from "@/config";
-    import { modKeyLabel } from "$lib/platform";
     import * as Dialog from "$lib/components/ui/dialog";
     import { Button } from "$lib/components/ui/button";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import { Switch } from "$lib/components/ui/switch";
     import { Label } from "$lib/components/ui/label";
     import { Separator } from "$lib/components/ui/separator";
-    import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import QuestionFilters from "./QuestionFilters.svelte";
     import ShortcutHelp from "./ShortcutHelp.svelte";
-    import IconCopy from "@tabler/icons-svelte/icons/copy";
-    import IconClipboard from "@tabler/icons-svelte/icons/clipboard";
     import IconRefresh from "@tabler/icons-svelte/icons/refresh";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { useQuizSession } from "@/quiz/session/context";
@@ -167,50 +162,6 @@
         >
             <div class="w-2 h-2 bg-warning rounded-full"></div>
         </SettingNumberRow>
-    </SettingsSection>
-
-    <Separator />
-
-    <SettingsSection title="进度备份">
-        <div class="flex gap-2">
-            <Button
-                variant={session.exportStatus === "copied"
-                    ? "default"
-                    : session.exportStatus === "error"
-                      ? "destructive"
-                      : "outline"}
-                size="sm"
-                class="flex-1 justify-between gap-2"
-                onclick={() => session.exportProgress()}
-                disabled={session.exportStatus !== "idle"}
-            >
-                <span class="flex items-center gap-1.5">
-                    <IconCopy size={14} stroke={1.75} />
-                    {#if session.exportStatus === "copied"}已复制
-                    {:else if session.exportStatus === "error"}导出失败
-                    {:else}导出{/if}
-                </span>
-                <KbdGroup class="text-[10px]">
-                    <Kbd>{modKeyLabel}</Kbd>
-                    <Kbd>{APP_SHORTCUTS.exportProgress.kbd}</Kbd>
-                </KbdGroup>
-            </Button>
-            <Button
-                variant="outline"
-                size="sm"
-                class="flex-1 justify-between gap-2"
-                onclick={() => session.startImport()}
-            >
-                <span class="flex items-center gap-1.5">
-                    <IconClipboard size={14} stroke={1.75} />
-                    导入
-                </span>
-                <KbdGroup class="text-[10px]">
-                    <Kbd>{modKeyLabel}</Kbd>
-                    <Kbd>{APP_SHORTCUTS.importProgress.kbd}</Kbd>
-                </KbdGroup>
-            </Button>
-        </div>
     </SettingsSection>
 
     <Separator />

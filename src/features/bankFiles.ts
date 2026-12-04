@@ -1,7 +1,13 @@
-import type { ImportBankResult, QuizSource } from "../source/types";
+import type {
+  ExportBankOptions,
+  ImportBankResult,
+  QuizSource,
+} from "../source/types";
 
 const CLIPBOARD_DISPLAY_NAME = "剪贴板内容";
 const CLIPBOARD_BANK_NAME = "剪贴板题库";
+/** 兼容旧版剪贴板进度码格式：`<16位小写hex>.<base64url>` */
+const LEGACY_PROGRESS_CODE_RE = /^([0-9a-f]{16})\.[A-Za-z0-9_-]+$/;
 
 export interface BankFileMessage {
   title: string;
@@ -282,7 +288,8 @@ async function importBankClipboard(
     };
   }
 
-  if (text.trim() === "") {
+  const trimmed = text.trim();
+  if (trimmed === "") {
     return {
       kind: "done",
       outcome: failure({
@@ -293,12 +300,38 @@ async function importBankClipboard(
     };
   }
 
+  // 向后兼容旧版剪贴板进度码（`<hash>.<base64url>`）：自动匹配现有题库并询问覆盖
+  const progressMatch = LEGACY_PROGRESS_CODE_RE.exec(trimmed);
+  if (progressMatch) {
+    const hash = progressMatch[1];
+    const matched = source.listBanks().find((bank) => bank.hash === hash);
+    if (!matched) {
+      return {
+        kind: "done",
+        outcome: failure({
+          kind: "clipboard",
+          fileName: CLIPBOARD_DISPLAY_NAME,
+          detail: "剪贴板中的进度备份对应的题库尚未导入。",
+        }),
+      };
+    }
+    return {
+      kind: "needs-overwrite",
+      request: {
+        fileName: CLIPBOARD_DISPLAY_NAME,
+        hash,
+        stateStr: trimmed,
+        bankName: matched.name,
+      },
+    };
+  }
+
   try {
     return await importBankText(
       source,
       CLIPBOARD_DISPLAY_NAME,
       CLIPBOARD_BANK_NAME,
-      text,
+      trimmed,
     );
   } catch (e) {
     return {
@@ -453,9 +486,10 @@ function downloadTextFile(filename: string, content: string): void {
 export async function exportBank(
   source: QuizSource,
   hash: string,
+  options?: ExportBankOptions,
 ): Promise<BankExportResult> {
   try {
-    const result = await source.exportBank(hash);
+    const result = await source.exportBank(hash, options);
     if (result === null) {
       return {
         ok: false,
@@ -479,4 +513,36 @@ export async function exportBank(
       },
     };
   }
+}
+
+export async function exportBanks(
+  source: QuizSource,
+  hashes: readonly string[],
+  options?: ExportBankOptions,
+): Promise<BankExportResult> {
+  if (hashes.length === 1) {
+    return exportBank(source, hashes[0], options);
+  }
+  const warnings: string[] = [];
+  let exported = 0;
+  for (const hash of hashes) {
+    const result = await exportBank(source, hash, options);
+    if (result.ok) {
+      exported += 1;
+      if (result.warning) warnings.push(result.warning);
+    }
+  }
+  if (exported === 0) {
+    return {
+      ok: false,
+      message: {
+        title: "导出失败",
+        text: "未能导出所选题库。",
+      },
+    };
+  }
+  if (warnings.length > 0) {
+    return { ok: true, warning: warnings.join("\n") };
+  }
+  return { ok: true };
 }

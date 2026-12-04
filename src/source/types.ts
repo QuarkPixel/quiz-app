@@ -49,6 +49,12 @@ export type ImportBankResult =
 /** 进度覆盖结果 */
 export type ApplyStateResult = { ok: true } | { ok: false; error: string };
 
+/** 导出题库的可选项 */
+export interface ExportBankOptions {
+  /** 是否在导出文件中附带学习进度（默认 true） */
+  includeProgress?: boolean;
+}
+
 /** 导出题库的结果：文件名 + 文件内容（`{ mode, title?, state?, questions }` 对象） */
 export interface BankExportFile {
   filename: string;
@@ -89,7 +95,10 @@ export interface QuizSource {
   /**
    * 导出一份题库为可下载内容。
    * 返回 null 表示该 hash 找不到。文件内容是 `{ mode, title?, state?, questions }`，
-   * state 为 exportProgress 紧凑字符串，questions 为该模式的题目数组。
+   * 当 `includeProgress !== false` 时附带 `state` 紧凑字符串。
    */
-  exportBank(hash: string): Promise<BankExportFile | null>;
+  exportBank(
+    hash: string,
+    options?: ExportBankOptions,
+  ): Promise<BankExportFile | null>;
 }

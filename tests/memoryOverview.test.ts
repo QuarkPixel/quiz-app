@@ -166,9 +166,9 @@ async function mountOverview(
 
 function exportButton(): HTMLButtonElement {
   const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (candidate) => candidate.textContent?.includes("导出为新题库"),
+    (candidate) => candidate.textContent?.includes("另存为新题库"),
   );
-  if (!button) throw new Error("总览里找不到「导出为新题库」按钮");
+  if (!button) throw new Error("总览里找不到「另存为新题库」按钮");
   return button;
 }
 

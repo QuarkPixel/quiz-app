@@ -6,7 +6,9 @@
         SOUND_VOLUME_STEP,
     } from "@/config";
     import { modKeyLabel } from "$lib/platform";
+    import { tick } from "svelte";
     import * as Dialog from "$lib/components/ui/dialog";
+    import { Button } from "$lib/components/ui/button";
     import { Switch } from "$lib/components/ui/switch";
     import { Label } from "$lib/components/ui/label";
     import * as Slider from "$lib/components/ui/slider";
@@ -16,12 +18,22 @@
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { prefersReducedMotion } from "$lib/utils";
+    import { formatAbsoluteTime } from "$lib/time";
     import { slide } from "svelte/transition";
-    import { cubicOut } from "svelte/easing";
+    import { EASE_OUT } from "@/config/motion";
     import SyncSettings from "./SyncSettings.svelte";
     import IconInfoCircle from "@tabler/icons-svelte/icons/info-circle";
+    import IconDownload from "@tabler/icons-svelte/icons/download";
+    import IconUpload from "@tabler/icons-svelte/icons/upload";
     import { toastStore } from "@/features/toast.svelte";
     import { globalSettingsStore } from "@/features/globalSettings.svelte";
+    import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
+    import {
+        createLocalBackup,
+        parseLocalBackup,
+        restoreLocalBackup,
+        type LocalBackupData,
+    } from "@/features/sync/localBackup";
     import {
         applySoundEnabledPreference,
         setSoundVolumePreference,
@@ -64,6 +76,107 @@
     function setAutoSubmitOnSelection(next: boolean): void {
         settings.update({ autoSubmitOnSelection: next });
         playSettingToggle(next);
+    }
+
+    // ── 空状态「配置云同步」跳转定位 ──────────────────────────────────────
+    let syncSectionEl = $state<HTMLDivElement | null>(null);
+    let lastFocusSyncSeq = 0;
+    $effect(() => {
+        const seq = globalSettingsDialog.focusSyncSeq;
+        if (!open || seq === 0 || seq === lastFocusSyncSeq) return;
+        lastFocusSyncSeq = seq;
+        void tick().then(() => {
+            syncSectionEl?.scrollIntoView({
+                behavior: prefersReducedMotion ? "auto" : "smooth",
+                block: "start",
+            });
+        });
+    });
+
+    // ── 本地完整备份 / 恢复 ───────────────────────────────────────────────
+    let backupFileInput = $state<HTMLInputElement | null>(null);
+    let pendingBackup = $state<{
+        fileName: string;
+        data: LocalBackupData;
+        bankCount: number;
+    } | null>(null);
+
+    function handleExportBackup(): void {
+        try {
+            const { filename, content, bankCount } = createLocalBackup();
+            const blob = new Blob([content], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            appSound.play("bank-exported");
+            showToast(
+                "完整备份已导出",
+                `包含 ${bankCount} 个题库与全局设置。`,
+                "success",
+            );
+        } catch (e) {
+            showToast(
+                "导出备份失败",
+                e instanceof Error ? e.message : "未知错误",
+                "destructive",
+            );
+        }
+    }
+
+    function openBackupFilePicker(): void {
+        if (!backupFileInput) return;
+        backupFileInput.value = "";
+        backupFileInput.click();
+    }
+
+    async function onBackupFileChosen(): Promise<void> {
+        const file = backupFileInput?.files?.[0];
+        if (!file) return;
+        try {
+            const text = await file.text();
+            const parsed = parseLocalBackup(text);
+            if (!parsed.ok) {
+                showToast("备份文件无效", parsed.error, "destructive");
+                return;
+            }
+            pendingBackup = {
+                fileName: file.name,
+                data: parsed.data,
+                bankCount: parsed.bankCount,
+            };
+        } catch (e) {
+            showToast(
+                "读取备份失败",
+                e instanceof Error ? e.message : "未知错误",
+                "destructive",
+            );
+        }
+    }
+
+    function applyPendingBackup(strategy: "merge" | "overwrite"): void {
+        if (!pendingBackup) return;
+        const { data } = pendingBackup;
+        pendingBackup = null;
+        try {
+            const summary = restoreLocalBackup(data, strategy);
+            appSound.play("data-imported");
+            const desc =
+                strategy === "merge"
+                    ? `新增 ${summary.addedBanks} 个题库，合并 ${summary.mergedBanks} 个题库进度。`
+                    : `已恢复 ${summary.totalBanks} 个题库与全局设置。`;
+            showToast("备份恢复完成", desc, "success");
+        } catch (e) {
+            showToast(
+                "恢复备份失败",
+                e instanceof Error ? e.message : "未知错误",
+                "destructive",
+            );
+        }
     }
 </script>
 
@@ -108,7 +221,7 @@
                         class="mb-1.5 flex items-center justify-between gap-3"
                         transition:slide={{
                             duration: prefersReducedMotion ? 0 : 180,
-                            easing: cubicOut,
+                            easing: EASE_OUT,
                         }}
                     >
                         <Label
@@ -212,7 +325,37 @@
 
             <Separator />
 
-            <SyncSettings />
+            <div bind:this={syncSectionEl}>
+                <SyncSettings />
+            </div>
+
+            <Separator />
+
+            <section class="flex flex-col gap-2.5">
+                <p class="text-muted-foreground text-xs font-medium">
+                    本地备份
+                </p>
+                <div class="flex gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        class="flex-1 gap-1.5"
+                        onclick={handleExportBackup}
+                    >
+                        <IconDownload size={14} stroke={1.75} />
+                        导出完整备份
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        class="flex-1 gap-1.5"
+                        onclick={openBackupFilePicker}
+                    >
+                        <IconUpload size={14} stroke={1.75} />
+                        从备份恢复
+                    </Button>
+                </div>
+            </section>
 
             <Separator />
 
@@ -229,5 +372,53 @@
                 </div>
             </div>
         </div>
+    </Dialog.Content>
+</Dialog.Root>
+
+<input
+    bind:this={backupFileInput}
+    type="file"
+    accept="application/json,.json"
+    class="hidden"
+    onchange={() => void onBackupFileChosen()}
+/>
+
+<Dialog.Root
+    open={pendingBackup !== null}
+    onOpenChange={(nextOpen) => {
+        if (!nextOpen) pendingBackup = null;
+    }}
+>
+    <Dialog.Content class="max-w-sm">
+        <Dialog.Header>
+            <Dialog.Title>从备份恢复</Dialog.Title>
+            <Dialog.Description>
+                {#if pendingBackup}
+                    备份文件「{pendingBackup.fileName}」包含 {pendingBackup.bankCount} 个题库{#if pendingBackup.data.exportedAt > 0}（导出于 {formatAbsoluteTime(pendingBackup.data.exportedAt)}）{/if}。请选择恢复方式：
+                {/if}
+            </Dialog.Description>
+        </Dialog.Header>
+        <Dialog.Footer class="flex-col gap-2 sm:flex-row">
+            <Button
+                variant="outline"
+                size="sm"
+                onclick={() => (pendingBackup = null)}
+            >
+                取消
+            </Button>
+            <Button
+                variant="destructive"
+                size="sm"
+                onclick={() => applyPendingBackup("overwrite")}
+            >
+                覆盖本地
+            </Button>
+            <Button
+                size="sm"
+                onclick={() => applyPendingBackup("merge")}
+            >
+                智能合并
+            </Button>
+        </Dialog.Footer>
     </Dialog.Content>
 </Dialog.Root>

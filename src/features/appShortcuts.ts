@@ -66,8 +66,6 @@ export interface KeyboardSession {
     options?: CopyQuestionOptions,
     pattern?: QuestionCopyPattern,
   ): Promise<CopyQuestionResult>;
-  startImport(): void | Promise<void>;
-  exportProgress(): void | Promise<void>;
 
   submit(): void;
   advanceQuestionFlow(): void;
@@ -129,14 +127,6 @@ function buildModHandlers(
         return true;
       }
       void session.copyCurrentQuestion({ announce: true });
-      return true;
-    },
-    importProgress: () => {
-      void session.startImport();
-      return true;
-    },
-    exportProgress: () => {
-      void session.exportProgress();
       return true;
     },
     toggleAutoNext: () => {

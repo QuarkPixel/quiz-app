@@ -75,7 +75,7 @@
                             )}
                         >
                             <IconDatabaseExport size={16} stroke={1.75} />
-                            导出为新题库
+                            另存为新题库
                         </Button>
                     {/snippet}
                 </Tooltip.Trigger>

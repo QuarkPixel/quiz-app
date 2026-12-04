@@ -89,8 +89,6 @@ function makeSessionStub(
     togglePool: vi.fn(),
     toggleAutoNext: vi.fn(),
     toggleSound: vi.fn(),
-    startImport: vi.fn(),
-    exportProgress: vi.fn(),
   } as unknown as KeyboardSession & {
     submit: ReturnType<typeof vi.fn>;
     selectNext: ReturnType<typeof vi.fn>;
@@ -101,8 +99,6 @@ function makeSessionStub(
     togglePool: ReturnType<typeof vi.fn>;
     toggleAutoNext: ReturnType<typeof vi.fn>;
     toggleSound: ReturnType<typeof vi.fn>;
-    startImport: ReturnType<typeof vi.fn>;
-    exportProgress: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -236,24 +232,6 @@ describe("Mod 快捷键派发", () => {
       mkEvent({ metaKey: true, key: SHORTCUTS.toggleAutoNext }),
     );
     expect(session.toggleAutoNext).toHaveBeenCalledOnce();
-  });
-
-  it("Cmd+I → startImport", () => {
-    const session = makeSessionStub();
-    const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ metaKey: true, key: SHORTCUTS.importProgress }),
-    );
-    expect(session.startImport).toHaveBeenCalledOnce();
-  });
-
-  it("Cmd+E → exportProgress", () => {
-    const session = makeSessionStub();
-    const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ metaKey: true, key: SHORTCUTS.exportProgress }),
-    );
-    expect(session.exportProgress).toHaveBeenCalledOnce();
   });
 
   it("Cmd+B (sidebar) → 不抢，留给 Sidebar context", () => {

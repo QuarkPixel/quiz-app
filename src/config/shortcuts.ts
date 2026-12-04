@@ -24,10 +24,6 @@ export const SHORTCUTS = {
   toggleAutoNext: "n",
   /** 切换音效 */
   toggleSound: "s",
-  /** 从剪贴板导入进度 */
-  importProgress: "w",
-  /** 导出进度到剪贴板 */
-  exportProgress: "e",
   /** 立即同步（等价于点页头的同步指示点；云同步关掉时连这个键一起没有） */
   syncNow: "y",
 } as const;
@@ -62,8 +58,6 @@ export const APP_SHORTCUTS: Record<ShortcutId, AppShortcutMeta> = {
   toggleGlobalSettings: { kbd: "⇧I", label: "全局设置" },
   toggleAutoNext: { kbd: "N", label: "答对自动下一题" },
   toggleSound: { kbd: "S", label: "开关音效" },
-  importProgress: { kbd: "W", label: "从剪贴板导入进度" },
-  exportProgress: { kbd: "E", label: "导出进度到剪贴板" },
   // 只有开着云同步时才有这个键（那时页头才有那颗指示点），所以说明不用带条件
   syncNow: { kbd: "Y", label: "立即同步" },
 };
@@ -79,8 +73,6 @@ export const LISTED_SHORTCUTS: readonly ShortcutId[] = [
   "toggleReview",
   "toggleSettings",
   "copyQuestion",
-  "importProgress",
-  "exportProgress",
   "toggleAutoNext",
   "toggleSound",
   "toggleGlobalSettings",
