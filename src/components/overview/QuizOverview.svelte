@@ -86,10 +86,7 @@
             type,
             items: filteredQuestions
                 .filter((q: Question) => q.type === type)
-                .map((q) => ({
-                    question: q,
-                    indicator: getQuestionIndicator(q),
-                })),
+                .map((q) => ({ question: q })),
         })).filter((g) => g.items.length > 0),
     );
 

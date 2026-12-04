@@ -10,7 +10,6 @@ export interface ReviewIndicator {
 /** 按题型分组后的单条条目。 */
 export interface GroupedItem {
   question: Question;
-  indicator: ReviewIndicator | null;
 }
 
 /** 按题型分组的题目组。 */
@@ -32,7 +31,6 @@ export interface FlatQuestion {
   type: "question";
   id: string;
   question: Question;
-  indicator: ReviewIndicator | null;
 }
 
 export type FlatItem = FlatHeader | FlatQuestion;

@@ -85,7 +85,6 @@ import {
   advance,
   answerIsCorrect,
   ask,
-  dropPreview,
   enqueue,
   judge,
   markCorrect,
@@ -412,7 +411,7 @@ export class QuizSession extends ProgressSessionBase {
     if (this.flow.kind !== "preview") return;
     this.applyMastery(this.flow.queued[0].id);
 
-    const next = dropPreview(this.flow);
+    const next = advance(this.flow);
     this.resetCopyQuestionStatus();
     if (next === null) {
       this.selectNext();

@@ -22,8 +22,6 @@ const GESTURE_GAP_MS = 300;
 export class RailScroll {
     /** 滚动容器（`overflow-x: auto` 的那一层） */
     el = $state<HTMLElement | null>(null);
-    /** 内容层（`w-max` 的 flex 行）。热力图用它做坐标换算 */
-    contentEl = $state<HTMLElement | null>(null);
 
     scrollLeft = $state(0);
     /** 由 `bind:clientWidth` 喂进来 */

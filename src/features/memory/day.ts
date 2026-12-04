@@ -104,18 +104,3 @@ export function addDayKeys(key: DayKey, days: number): DayKey {
     date.getDate()
   );
 }
-
-/** 两个学习日相差几天（`to - from`）。 */
-export function diffDayKeys(from: DayKey, to: DayKey): number {
-  if (!isDayKeyValue(from) || !isDayKeyValue(to)) return 0;
-  return Math.round((dayAnchor(to) - dayAnchor(from)) / 86_400_000);
-}
-
-/** 给日志 / 调试看的 `2026-11-10`。 */
-export function formatDayKey(key: DayKey): string {
-  if (!isDayKeyValue(key)) return "—";
-  const year = Math.floor(key / 10000);
-  const month = String(Math.floor((key % 10000) / 100)).padStart(2, "0");
-  const day = String(key % 100).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}

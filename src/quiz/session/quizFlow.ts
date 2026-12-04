@@ -191,19 +191,6 @@ export function advance(flow: QuizFlow): QuizFlow | null {
   }
 }
 
-/**
- * 把预告的那道题拿掉（在总览 / 顶栏里把它标成已掌握之后）。
- *
- * 与 `advance` 的区别只是「先出队」：剩下的队列非空就继续预告，
- * 空了就交给会话出下一题。
- */
-export function dropPreview(flow: QuizFlow): QuizFlow | null {
-  if (flow.kind !== "preview") return advance(flow);
-  const [, ...rest] = flow.queued;
-  if (rest.length === 0) return null;
-  return { kind: "preview", queued: rest as [Question, ...Question[]] };
-}
-
 /** 清空（换筛选 / 重置 / 导入进度之后重新出题前用）。 */
 export function resetFlow(): QuizFlow {
   return EMPTY_QUIZ_FLOW;

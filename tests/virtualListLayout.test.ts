@@ -26,13 +26,13 @@ function groups(): QuestionGroup[] {
     {
       type: "judgment",
       items: [
-        { question: q("j1"), indicator: null },
-        { question: q("j2"), indicator: null },
+        { question: q("j1") },
+        { question: q("j2") },
       ],
     },
     {
       type: "single",
-      items: [{ question: q("s1"), indicator: null }],
+      items: [{ question: q("s1") }],
     },
   ];
 }
@@ -118,7 +118,6 @@ describe("buildSectionLayouts", () => {
             type: "question",
             id: "b1",
             question: q("b1", "blank"),
-            indicator: null,
           },
         ],
       },

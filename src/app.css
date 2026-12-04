@@ -144,8 +144,6 @@
         -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     /* 弹簧曲线：进入（有 overshoot），用于"出现/打开" */
     --ease-spring: cubic-bezier(0.32, 1.3, 0.41, 1);
-    /* 关闭曲线：去 overshoot 的 mirror，用于"消失/关闭" */
-    --ease-spring-out: cubic-bezier(0.32, 0, 0.41, 1);
     /* 加重缓动：开头加速然后长长地缓出，适合大尺寸 layout 过渡 */
     --ease-emphasized: cubic-bezier(0.42, 0, 0, 1);
     /*
@@ -264,6 +262,11 @@
     body {
         padding: env(safe-area-inset-top) env(safe-area-inset-right)
             env(safe-area-inset-bottom) env(safe-area-inset-left);
+        background-color: var(--background);
+        color: var(--foreground);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
     }
     #app {
         height: 100%;
@@ -288,13 +291,6 @@
     [role="switch"],
     [role="tab"] {
         touch-action: manipulation;
-    }
-    body {
-        background-color: var(--background);
-        color: var(--foreground);
-        font-family: var(--font-sans);
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
     }
 }
 
@@ -330,8 +326,6 @@
 /* 3. 滚动条滑块：默认状态 */
 ::-webkit-scrollbar-thumb {
     /* 使用前景色变量并赋予 20% 的透明度，实现原生 Safari 的半透效果 */
-    background-color: var(--foreground);
-    opacity: 0.2; /* 部分浏览器对伪元素 opacity 支持不佳，下方使用 color 托底 */
     background-color: oklch(from var(--foreground) l c h / 20%);
 
     border-radius: var(--radius-xl); /* 复用你配置的圆角变量 */

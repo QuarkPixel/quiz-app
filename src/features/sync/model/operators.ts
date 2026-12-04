@@ -10,11 +10,6 @@
 import { canonicalJson } from "../hash";
 import { same } from "./same";
 
-/** 数值取大（计数器类字段）。 */
-export function maxNumber(a: unknown, b: unknown): number {
-  return Math.max(num(a), num(b));
-}
-
 export function num(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
@@ -49,32 +44,8 @@ export function pickScalar(base: unknown, local: unknown, remote: unknown): unkn
  * 用 `canonicalJson` 而不是 `JSON.stringify`：后者比的是**插入顺序**，
  * 会让「同一个设置」在不同设备上判成不同值，那正是老 bug 的成因。
  */
-export function canonicalMax(a: unknown, b: unknown): unknown {
+function canonicalMax(a: unknown, b: unknown): unknown {
   return canonicalJson(a ?? null) >= canonicalJson(b ?? null) ? a : b;
-}
-
-/**
- * 「带 day 的当天状态」的合并（`memory.retry` / `memory.review`）。
- *
- * `day` 大的整条赢；同一天才交给 `sameDay` 去合。`day` 是学习日锚点，
- * 比它的大小是单调的 ⇒ 交换律/结合律成立（`max` + 同日的格运算）。
- *
- * 跨天不合是有意的：合了会把昨天的「还要重新连对几次」搬到今天，
- * 或者让进度条的分子分母对不上。
- */
-export function mergeDayScoped(
-  local: unknown,
-  remote: unknown,
-  sameDay: (a: unknown, b: unknown) => unknown,
-): unknown {
-  const a = asRecord(local);
-  const b = asRecord(remote);
-  if (a === undefined) return remote;
-  if (b === undefined) return local;
-  const aDay = num(a.day);
-  const bDay = num(b.day);
-  if (aDay !== bDay) return aDay > bDay ? local : remote;
-  return sameDay(local, remote);
 }
 
 export function asRecord(value: unknown): Record<string, unknown> | undefined {

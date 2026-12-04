@@ -50,7 +50,6 @@ export function buildFlatItems(
       type: "question",
       id: item.question.id,
       question: item.question,
-      indicator: item.indicator,
     }));
     if (!withHeaders) return questions;
 

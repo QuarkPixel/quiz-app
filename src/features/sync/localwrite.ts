@@ -41,17 +41,6 @@ import {
 import { notifyStorageWrite } from "@/lib/storageBus";
 import { debugLog, sessionSummary } from "@/lib/debug";
 
-export function readActiveBankHash(): string | null {
-  const raw = readLocal(STORAGE_KEY_GENERAL);
-  if (raw === null) return null;
-  try {
-    const value = JSON.parse(raw) as { activeBank?: unknown };
-    return typeof value?.activeBank === "string" ? value.activeBank : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * 同步之后云端一共有几个题库。
  *

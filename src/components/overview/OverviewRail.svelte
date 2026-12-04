@@ -69,7 +69,6 @@
              窄屏之外都会留白）；一旦内容超宽，`w-max` 让容器等于内容宽，
              justify-between 就没有可分配的余量，行为与普通 flex 一致。 -->
         <div
-            bind:this={rail.contentEl}
             use:rail.observeContent
             class="flex h-full w-max min-w-full items-stretch justify-between gap-3 px-5"
         >

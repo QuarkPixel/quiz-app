@@ -13,7 +13,6 @@
         question,
         showResult,
         isCorrect,
-        answerTone,
         readonlyDisplayMode = "answer",
         autoSubmitOnSelection: _autoSubmitOnSelection,
         blankAnswerInputs,
@@ -37,14 +36,12 @@
 
     /**
      * 下划线的颜色档位。预览态用 warning（与其它题型的预览同一套口径），
-     * 作答后按对错走 success / destructive，记忆模式的「模糊」由 `answerTone` 带进来。
+     * 作答后按对错走 success / destructive。
      */
     const tone = $derived.by<"neutral" | "success" | "warning" | "destructive">(
         () => {
             if (!showResult) return "neutral";
             if (readonlyDisplayMode === "preview") return "warning";
-            if (answerTone === "warning") return "warning";
-            if (answerTone === "destructive") return "destructive";
             return isCorrect ? "success" : "destructive";
         },
     );

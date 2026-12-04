@@ -8,6 +8,7 @@
      * 真实应用里这个开关是底部工具栏那颗「总览」按钮，测试要能自己关一次再开一次，
      * 才能验证「关掉总览会重置搜索与筛选」。
      */
+    import { untrack } from "svelte";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import MemoryOverview from "@/components/overview/MemoryOverview.svelte";
     import { provideMemorySession } from "@/features/memory/context";
@@ -33,8 +34,8 @@
         openedByJump = false,
     }: Props = $props();
 
-    provideMemorySession(session);
-    provideQuizSource(source);
+    provideMemorySession(untrack(() => session));
+    provideQuizSource(untrack(() => source));
 
     let open = $state(true);
 

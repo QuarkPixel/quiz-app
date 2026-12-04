@@ -4,7 +4,6 @@ import {
   advance,
   answerIsCorrect,
   ask,
-  dropPreview,
   enqueue,
   judge,
   markCorrect,
@@ -114,15 +113,6 @@ describe("quizFlow：队列与推进", () => {
     expect(advance(ask(q("a")))).toBeNull();
     expect(advance(judge(ask(q("a")), true, state("1")))).toBeNull();
     expect(advance(EMPTY_QUIZ_FLOW)).toBeNull();
-  });
-
-  it("dropPreview：先出队再决定要不要继续预告", () => {
-    const preview = advance(enqueue(ask(q("a")), [q("b"), q("c")]))!;
-    const next = dropPreview(preview)!;
-    expect(nextQueuedOf(next)?.id).toBe("c");
-
-    // 只剩一张预告 → 出队之后就没了，交给会话出下一题
-    expect(dropPreview(next)).toBeNull();
   });
 
   it("转移是纯函数：原状态不被改写", () => {

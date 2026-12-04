@@ -20,9 +20,6 @@ importers:
       '@tabler/icons-svelte':
         specifier: ^3.54.0
         version: 3.54.0(svelte@5.60.0)
-      '@tanstack/svelte-virtual':
-        specifier: ^3.13.58
-        version: 3.13.58(svelte@5.60.0)
       bits-ui:
         specifier: ^2.22.0
         version: 2.22.0(@internationalized/date@3.12.4)(svelte@5.60.0)
@@ -45,12 +42,6 @@ importers:
         specifier: ^0.4.0
         version: 0.4.0
     devDependencies:
-      '@internationalized/date':
-        specifier: ^3.12.4
-        version: 3.12.4
-      '@lucide/svelte':
-        specifier: ^1.87.0
-        version: 1.87.0(svelte@5.60.0)
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.3.3
         version: 7.3.3(svelte@5.60.0)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0))
@@ -121,11 +112,6 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
-
-  '@lucide/svelte@1.87.0':
-    resolution: {integrity: sha512-kGHC6/Q94uvpSD+rull5WG5zRc3lufOH0vMtRV1+y2wMX52rAfhFB6Rz8J1PNvMpHTXFQIWvS8nHH3D2HLXxnw==}
-    peerDependencies:
-      svelte: ^5
 
   '@number-flow/svelte@0.4.2':
     resolution: {integrity: sha512-svlhRTdBXl1MKfRcrCllqvSZkb2qt0Ep+qEh3TUAcv8E4pnf9wJfhKzx5ISKZcFbpS117i+257U4LHyuTYdTuA==}
@@ -358,14 +344,6 @@ packages:
     resolution: {integrity: sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==}
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
-
-  '@tanstack/svelte-virtual@3.13.58':
-    resolution: {integrity: sha512-c6HStVHxcl0Fe7qw+RSIkeHEqlDYPAu+SJGXKRGzfwYmq6gDF7ORG+Zyen9rMFPPa+3pMbR/DBY658IOPiderg==}
-    peerDependencies:
-      svelte: ^3.48.0 || ^4.0.0 || ^5.0.0
-
-  '@tanstack/virtual-core@3.19.17':
-    resolution: {integrity: sha512-oPqgWxdEaEVPdksi76yQ0IuLWA/mPv/ThES3pbTVicrnHOhDAYJMWOrigfPwgTZO0LrebMM/TEW8/VqZWpNCrw==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -900,10 +878,6 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@lucide/svelte@1.87.0(svelte@5.60.0)':
-    dependencies:
-      svelte: 5.60.0
-
   '@number-flow/svelte@0.4.2(svelte@5.60.0)':
     dependencies:
       esm-env: 1.2.2
@@ -1053,13 +1027,6 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
       vite: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)
-
-  '@tanstack/svelte-virtual@3.13.58(svelte@5.60.0)':
-    dependencies:
-      '@tanstack/virtual-core': 3.19.17
-      svelte: 5.60.0
-
-  '@tanstack/virtual-core@3.19.17': {}
 
   '@types/chai@5.2.3':
     dependencies:

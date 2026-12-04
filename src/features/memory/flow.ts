@@ -112,11 +112,6 @@ export function cardIdOf(flow: MemoryFlow): string | null {
   return flow.card?.id ?? null;
 }
 
-/** 屏上是不是「还在题干页」（等自评）。 */
-export function isAsking(flow: MemoryFlow): boolean {
-  return flow.card?.kind === "asking";
-}
-
 /** 屏上是不是「已经亮出答案」。 */
 export function isAnswered(flow: MemoryFlow): boolean {
   return flow.card?.kind === "answered";
@@ -187,12 +182,6 @@ export function answerCard(
     run: flow.run,
     card: { kind: "answered", id: flow.card.id, rating, correct, rewind },
   };
-}
-
-/** 收起屏上的卡（队列空了 / 会话收尾）。 */
-export function hideCard(flow: MemoryFlow): MemoryFlow {
-  if (flow.card === null) return flow;
-  return { run: flow.run, card: null };
 }
 
 /**

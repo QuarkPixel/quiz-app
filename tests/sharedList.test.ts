@@ -43,7 +43,7 @@ function question(id: string): Question {
 
 function group(ids: string[]): QuestionGroup[] {
   return [
-    { type: "judgment", items: ids.map((id) => ({ question: question(id), indicator: null })) },
+    { type: "judgment", items: ids.map((id) => ({ question: question(id) })) },
   ];
 }
 

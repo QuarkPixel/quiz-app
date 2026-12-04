@@ -77,10 +77,6 @@
     export function reset(): void {
         action.reset();
     }
-
-    export function trigger(): void {
-        action.trigger();
-    }
 </script>
 
 <button

@@ -12,36 +12,6 @@ import { MemorySession } from "../src/features/memory/MemorySession.svelte";
 import { globalSettingsStore } from "../src/features/globalSettings.svelte";
 import type { MemoryBank } from "../src/source/types";
 import { parseBankFile, parseBankFileJson, formatBankFile } from "../src/lib/bankFile";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
-import {
-  addDays,
-  createLearningProgress,
-  createReviewProgress,
-  startOfDay,
-} from "../src/features/memory/algorithm";
-import type { RuntimeState, StoredState } from "../src/types";
-
-const BASE_TIME = new Date(2025, 0, 1, 9, 0, 0).getTime();
-
-function runtimeState(memory: StoredState["memory"]): RuntimeState {
-  return {
-    masteredIds: [],
-    masteredMistakes: {},
-    activePool: [],
-    currentRound: 0,
-    filterType: "all",
-    settings: {
-      activePoolSize: 25,
-      correctStreakToMaster: 3,
-      correctStreakAfterMistake: 4,
-      selectionMode: "random",
-      notifyNewQuestionInPool: false,
-    },
-    ui: { progressFocused: false, showPool: false },
-    pendingIds: [],
-    memory,
-  };
-}
 
 describe("记忆模式：模式注册", () => {
   it("BANK_MODES 里注册的是 memoryModeDef", () => {
@@ -205,15 +175,6 @@ describe("记忆模式：旧题库兼容", () => {
     session.startLearning();
     expect(session.run).toBe("learning");
     expect(session.currentQuestion).toBeTruthy();
-  });
-});
-
-describe("记忆模式：总览接口", () => {
-  // 记忆模式的总览由 MemoryOverview.svelte 自己渲染（按四类状态分组 + 搜索 +
-  // 热力图），不走 BankModeDef.buildOverview 这个通用接口——和刷题模式一样
-  // 返回 null，由 App 按 bank.mode 选择对应的总览组件。
-  it("buildOverview 返回 null（总览由 MemoryOverview 自己渲染）", () => {
-    expect(memoryModeDef.buildOverview()).toBeNull();
   });
 });
 

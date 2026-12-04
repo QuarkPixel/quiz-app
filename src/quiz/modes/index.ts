@@ -10,9 +10,4 @@ export const BANK_MODES: Record<BankMode, BankModeDef> = {
 };
 
 export { quizModeDef, memoryModeDef };
-export type {
-  BankModeDef,
-  BankOverviewGroup,
-  BankOverviewModel,
-  BankQuestionsValidation,
-} from "./types";
+export type { BankModeDef, BankQuestionsValidation } from "./types";

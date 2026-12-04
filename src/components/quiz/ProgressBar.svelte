@@ -233,7 +233,6 @@
     }
 
     .mastered-segment {
-        --offset: 0;
         width: var(--w);
         transform-origin: left center;
         will-change: transform, filter;

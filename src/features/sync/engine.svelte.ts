@@ -1109,9 +1109,9 @@ export class SyncEngine {
 
       let plan =
         mode === "push"
-          ? forcePushPlan(local, remote, meta)
+          ? forcePushPlan(local, remote)
           : mode === "pull"
-            ? forcePullPlan(local, remote, meta)
+            ? forcePullPlan(local, remote)
             : buildSyncPlan({ local, remote, meta });
 
       // ── 冲突裁决 ──
@@ -1375,8 +1375,6 @@ export class SyncEngine {
     remoteCount: number,
     remoteBanks: number,
   ): void {
-    if (outcome.conflicts.length > 0) return; // reportConflict 已经写过状态
-
     // 走到这里说明这一轮正常收尾了：按真实数据重算「还有没有没推上去的东西」
     this.markDelta(deltaAfterCheck(this.computePendingChanges()));
 

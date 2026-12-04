@@ -26,8 +26,6 @@
     interface Props {
         /** 卡片标题。rail 里横向滚动时贴住视口左边 */
         title: string;
-        /** 标题右侧的补充信息（数字、图例之类） */
-        meta?: Snippet;
         /** 水印图标等绝对定位装饰：会被卡片圆角裁掉，且垫在文字下面 */
         decor?: Snippet;
         /** 宽度等卡片级样式，如 `w-54` / `min-w-44` */
@@ -39,7 +37,6 @@
 
     let {
         title,
-        meta,
         decor,
         class: className,
         contentClass,
@@ -88,7 +85,6 @@
                 <span class="text-muted-foreground text-xs whitespace-nowrap">
                     {title}
                 </span>
-                {@render meta?.()}
             </div>
         </div>
 

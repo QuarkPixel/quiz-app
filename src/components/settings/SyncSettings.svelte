@@ -268,8 +268,6 @@
         };
     });
 
-    onDestroy(() => unsubscribe?.());
-
     // ── 开关 ────────────────────────────────────────────────────────────────
 
     function setEnabled(next: boolean): void {

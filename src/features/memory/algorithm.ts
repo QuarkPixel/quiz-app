@@ -16,7 +16,7 @@
  */
 
 import type { MemoryProgress } from "@/types";
-import { dayAnchor, dayKeyOf, MEMORY_DAY_START_HOUR } from "./day";
+import { dayAnchor, dayKeyOf } from "./day";
 
 /** 默认掌握阈值：走完第 7 次复习（间隔 64 天）后算已掌握。 */
 export const MEMORY_DEFAULT_GRADUATE_LEVEL = 7;
@@ -59,15 +59,6 @@ export function cumulativeIntervalDays(threshold: number): number {
 }
 
 // ── 日期工具（全部以「本地日」为单位，避免时区/夏令时把差一天算错） ──────────────
-
-/**
- * 「一天」从凌晨 5 点开始算：凌晨 5 点前都算前一天，5 点后才算次日。
- * 所以凌晨 3 点打开应用，看到仍然是「昨天」的复习进度。
- *
- * 常量本身搬到了 `./day`（DayKey 那一层也要用），这里 re-export 保持
- * 现有 import 路径不变。
- */
-export { MEMORY_DAY_START_HOUR };
 
 /** 把毫秒时间戳截断到本地当天 0 点。 */
 export function startOfDay(timestamp: number): number {

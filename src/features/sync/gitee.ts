@@ -37,7 +37,6 @@ export class GiteeError extends Error {
 /** Gitee 返回的一个文件。 */
 interface GiteeFile {
   content?: unknown;
-  truncated?: unknown;
 }
 
 export interface GiteeGist {
@@ -109,13 +108,13 @@ export class GiteeClient {
     return this.gistId;
   }
 
-  private headers(json: boolean): HeadersInit {
+  private headers(hasBody: boolean): HeadersInit {
     const headers: Record<string, string> = {
       accept: "application/json",
       // 实测有效；官方 spec 走查询串，两者都带上更稳
       authorization: `Bearer ${this.token}`,
     };
-    if (json) headers["content-type"] = "application/json";
+    if (hasBody) headers["content-type"] = "application/json";
     return headers;
   }
 
@@ -129,7 +128,10 @@ export class GiteeClient {
     init: RequestInit = {},
   ): Promise<Response> {
     try {
-      return await fetch(this.url(path), { ...init, headers: this.headers(true) });
+      return await fetch(this.url(path), {
+        ...init,
+        headers: this.headers(init.body !== undefined),
+      });
     } catch (error) {
       throw new GiteeError(
         "连接 Gitee 失败",

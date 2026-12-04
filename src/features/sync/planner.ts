@@ -195,7 +195,6 @@ export function buildSyncPlan(params: {
 export function forcePushPlan(
   local: CollectedState,
   remote: RemoteState,
-  _meta: SyncMeta,
 ): SyncPlan {
   const plan = emptyPlan(local.general);
   for (const bank of local.banks.values()) {
@@ -242,7 +241,6 @@ export function forcePushPlan(
 export function forcePullPlan(
   local: CollectedState,
   remote: RemoteState,
-  _meta: SyncMeta,
 ): SyncPlan {
   const plan = emptyPlan(remote.general ?? local.general);
   for (const bank of remote.banks.values()) {

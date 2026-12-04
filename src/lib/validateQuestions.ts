@@ -16,9 +16,9 @@ interface ValidateOptions {
    * 导入时统一补成 "memory"）。
    */
   onlyType?: QuestionType;
-  /** 报错里列出的合法取值，用于错误文案。 */
-  typeHint?: string;
 }
+
+const QUIZ_TYPE_HINT = "judgment/single/multiple/blank";
 
 /**
  * 校验 questions 数组的通用实现。
@@ -32,8 +32,6 @@ function validateQuestionsWithType(
   options: ValidateOptions = {},
 ): ValidateQuizQuestionsResult {
   const errors: string[] = [];
-  const typeHint =
-    options.typeHint ?? "judgment/single/multiple/blank";
 
   if (!Array.isArray(raw)) {
     return { ok: false, errors: ["questions 必须是数组。"] };
@@ -75,7 +73,7 @@ function validateQuestionsWithType(
         !VALID_QUIZ_TYPES.has(rawType as QuizQuestionType)
       ) {
         errors.push(
-          `${label}（id=${id}）：type 不合法（应为 ${typeHint}）。`,
+          `${label}（id=${id}）：type 不合法（应为 ${QUIZ_TYPE_HINT}）。`,
         );
         continue;
       }
@@ -139,8 +137,5 @@ export function validateMemoryQuestions(
     }
   }
 
-  return validateQuestionsWithType(raw, {
-    onlyType: "memory",
-    typeHint: "memory",
-  });
+  return validateQuestionsWithType(raw, { onlyType: "memory" });
 }

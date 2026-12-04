@@ -15,7 +15,6 @@ export { mergeProgressMap, sameProgress };
 
 export type ProgressMergePlan =
   | { kind: "skip" }
-  | { kind: "push"; snapshot: unknown }
   /** 云端那份**已经够了**（本地没有它没有的东西）→ 照常下载 */
   | { kind: "pull" }
   | { kind: "merge"; snapshot: unknown };
@@ -33,23 +32,6 @@ function modeOf(snapshot: unknown): "quiz" | "memory" {
 /** 快照里的 `state` 段。 */
 function stateOf(snapshot: unknown): Record<string, unknown> | undefined {
   return asRecord(asRecord(snapshot)?.state);
-}
-
-
-/** 合并一份题库快照（题目 + 可同步状态）。 */
-export function mergeBankSnapshots(params: {
-  base?: unknown;
-  local: unknown;
-  remote: unknown;
-}): unknown {
-  const local = asRecord(params.local);
-  if (local === undefined) return params.local;
-  return mergeBankSnapshot({
-    base: params.base,
-    local,
-    remote: params.remote,
-    mode: modeOf(params.local),
-  });
 }
 
 /**

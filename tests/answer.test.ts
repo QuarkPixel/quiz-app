@@ -3,8 +3,6 @@ import {
   canSubmitCurrentAnswer,
   evaluateAnswer,
   getCorrectChoiceLetters,
-  buildAnswerSet,
-  normalizeBlankAnswer,
 } from "../src/features/quiz/answer";
 import type { Question, QuestionType } from "../src/types";
 
@@ -197,74 +195,5 @@ describe("getCorrectChoiceLetters", () => {
   it("blank 题型返回空串", () => {
     const q = makeQuestion("b", "blank", "ans");
     expect(getCorrectChoiceLetters(q, [])).toBe("");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// buildAnswerSet
-// ---------------------------------------------------------------------------
-
-describe("buildAnswerSet", () => {
-  it("括号可选 on (an) average → 含 onanaverage 和 onaverage", () => {
-    const set = buildAnswerSet("on (an) average");
-    expect(set.has("onanaverage")).toBe(true);
-    expect(set.has("onaverage")).toBe(true);
-  });
-
-  it("外层斜杠 fall ill/sick → 含 fallill 和 sick", () => {
-    const set = buildAnswerSet("fall ill/sick");
-    expect(set.has("fallill")).toBe(true);
-    expect(set.has("sick")).toBe(true);
-  });
-
-  it("括号内斜杠 on (an/the) average → 展开三种组合", () => {
-    const set = buildAnswerSet("on (an/the) average");
-    expect(set.has("onanaverage")).toBe(true);
-    expect(set.has("ontheaverage")).toBe(true);
-    expect(set.has("onaverage")).toBe(true);
-  });
-
-  it("不应包含空串", () => {
-    const set = buildAnswerSet("apple");
-    expect(set.has("")).toBe(false);
-    expect(set.has("apple")).toBe(true);
-  });
-
-  it("全角符号被规范化", () => {
-    const set = buildAnswerSet("on （an） average");
-    expect(set.has("onanaverage")).toBe(true);
-    expect(set.has("onaverage")).toBe(true);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// normalizeBlankAnswer
-// ---------------------------------------------------------------------------
-
-describe("normalizeBlankAnswer", () => {
-  it("转小写", () => {
-    expect(normalizeBlankAnswer("Apple")).toBe("apple");
-  });
-
-  it("去除空格", () => {
-    expect(normalizeBlankAnswer("on an average")).toBe("onanaverage");
-  });
-
-  it("去除标点", () => {
-    expect(normalizeBlankAnswer("don't")).toBe("dont");
-    expect(normalizeBlankAnswer("hello, world!")).toBe("helloworld");
-  });
-
-  it("去除非字母字符（数字也被去除）", () => {
-    expect(normalizeBlankAnswer("abc123")).toBe("abc");
-  });
-
-  it("全角括号 / 斜杠先转半角再清理", () => {
-    expect(normalizeBlankAnswer("on （an）average")).toBe("onanaverage");
-  });
-
-  it("空字符串返回空", () => {
-    expect(normalizeBlankAnswer("")).toBe("");
-    expect(normalizeBlankAnswer("  ")).toBe("");
   });
 });

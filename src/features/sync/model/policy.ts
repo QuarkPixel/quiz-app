@@ -170,33 +170,8 @@ export function attachDeviceLocal(
     }
   }
   // `memory` 段：**进来那份没有就保持没有**，不要凭空造一个 `{}`。
-  //
-  // 以前无条件写 `next.memory = {...}`，于是「syncable 里没有 memory」会被变成
-  // `memory: {}`——把本机的进度段换成一个空壳（审计复现）。而 `memory: {}` 与
-  // 「没有 memory 键」在下游不是一回事（`hasMemory` 之类的判断会因此翻面）。
-  //
-  // `memory` 段里的设备本地字段（`retry` / `review`）：贴回**本机**那份。
-  //
-  // 注意是"贴回"而不是"补上"：本机**没有**这个键时也要**删掉**进来那份。
-  // 否则老的云端快照（带着 `retry`）会把本机刚补完的待办复活——
-  // 而"复活一条待办"的表现就是首页多出一道"今天待复习"。
-  const memoryLocal = DEVICE_LOCAL_BANK_FIELDS.filter((field) =>
-    field.startsWith("memory."),
-  ).map((field) => field.slice("memory.".length));
-  if (memoryLocal.length > 0) {
-    const nextMemory = asRecord(next.memory);
-    const localMemory = asRecord(local?.memory);
-    if (nextMemory !== undefined || localMemory !== undefined) {
-      const memory: Json = { ...(nextMemory ?? {}) };
-      for (const key of memoryLocal) {
-        if (localMemory !== undefined && key in localMemory) memory[key] = localMemory[key];
-        else delete memory[key];
-      }
-      // 一个键都不剩时不留空壳（`memory: {}` 与"没有 memory 段"在下游不是一回事）
-      if (Object.keys(memory).length > 0) next.memory = memory;
-      else delete next.memory;
-    }
-  }
+  // 以前无条件写 `next.memory = {...}` 会把「没有 memory 键」变成空壳 `memory: {}`，
+  // 导致下游 `hasMemory` 之类判断翻面。
   return next;
 }
 

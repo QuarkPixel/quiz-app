@@ -355,16 +355,6 @@ export function normalizeReviewSession(
 }
 
 /**
- * 这一轮复习完了没有（队列空了，且没有未补完的连对）。
- *
- * 判据是**会话事实**：`queue` 已经被 `startReview` 收敛成今天这一批，
- * 所以「队列空」= 今天没有可复习的了。
- */
-export function isReviewSessionComplete(session: MemoryReviewSession): boolean {
-  return session.queue.length === 0 && Object.keys(session.targets).length === 0;
-}
-
-/**
  * 合并两份复习记录。
  *
  * ── 先做三方裁决，再谈"合" ──────────────────────────────────────────────────
@@ -579,13 +569,4 @@ export function mergeSessionsWithBase(
     ...(learning ? { learning } : {}),
     ...(review ? { review } : {}),
   };
-}
-
-/** 队列（供会话层恢复出题顺序）。 */
-export function learningQueueOf(session: MemoryLearningSession): string[] {
-  return [...session.queue];
-}
-
-export function reviewQueueOf(session: MemoryReviewSession): string[] {
-  return [...session.queue];
 }

@@ -127,7 +127,6 @@
                       type: "memory",
                       items: filteredRows.map((row) => ({
                           question: row.question,
-                          indicator: null,
                       })),
                   },
               ],

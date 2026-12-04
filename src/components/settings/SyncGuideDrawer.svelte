@@ -183,7 +183,6 @@
             <div
                 class="flex items-center justify-end max-w-160 gap-2 w-full mx-auto"
             >
-                <!-- <div class="flex items-center gap-2"> -->
                 <Button
                     variant="outline"
                     size="sm"
@@ -200,7 +199,6 @@
                     {/snippet}
                 </Drawer.Close>
             </div>
-            <!-- </div> -->
         </Drawer.Footer>
     </Drawer.Content>
 </Drawer.Root>

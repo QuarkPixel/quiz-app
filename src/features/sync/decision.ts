@@ -154,7 +154,6 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
           // 这是**唯一**允许被云端覆盖的进度分支。
           return { kind: "download", reason: "云端有本地没有的进度" };
         case "skip":
-        case "push":
           // 本地是云端的超集（或云端压根没有进度）→ 只上传，本地一个字都不改。
           return { kind: "upload", reason: "本地有云端没有的进度" };
       }

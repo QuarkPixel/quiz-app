@@ -7,6 +7,7 @@
      * （bits-ui 的 Dialog，内容走 portal）——不套外壳根本挂不起来。
      * 这只多给一个「面板开着还是关着」的出口：真实应用里那个开关在底部工具栏。
      */
+    import { untrack } from "svelte";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import MemorySettings from "@/components/settings/MemorySettings.svelte";
     import { provideMemorySession } from "@/features/memory/context";
@@ -23,8 +24,8 @@
 
     let { session, source, hash, bankName }: Props = $props();
 
-    provideMemorySession(session);
-    provideQuizSource(source);
+    provideMemorySession(untrack(() => session));
+    provideQuizSource(untrack(() => source));
 
     let open = $state(true);
 </script>

@@ -699,17 +699,13 @@ describe("合并计划", () => {
     const local = localBank(HASH_A, "题库一", { localAt: 900, state: { round: 2 } });
     const remote = remoteBank(HASH_A, "题库一", { state: { round: 3 } });
     const remote2 = remoteBank(HASH_B, "题库二");
-    const meta = metaWith({
-      [bankRowKey(HASH_A)]: "旧",
-      [bankRowKey(HASH_B)]: "旧",
-    });
 
-    const push = forcePushPlan(localState([local]), remoteState([remote, remote2]), meta);
+    const push = forcePushPlan(localState([local]), remoteState([remote, remote2]));
     expect(push.conflicts).toEqual([]);
     expect(push.actions.find((a) => a.hash === HASH_A)?.kind).toBe("upload");
     expect(push.actions.find((a) => a.hash === HASH_B)?.kind).toBe("remove-remote");
 
-    const pull = forcePullPlan(localState([local]), remoteState([remote]), meta);
+    const pull = forcePullPlan(localState([local]), remoteState([remote]));
     expect(pull.conflicts).toEqual([]);
     expect(pull.actions[0].kind).toBe("download");
   });
