@@ -98,32 +98,36 @@
      */
     const router = useRouter();
 
+    type OverviewModalState =
+        | { kind: "closed" }
+        | { kind: "open" }
+        | { kind: "jump"; focusId: string | null };
+
     let showSettings = $state(false);
-    let showOverview = $state(false);
-    /** 首页热力图点击后，总览要直接跳到的那张卡；`null` = 没有待处理跳转。 */
-    let overviewFocusId = $state<string | null>(null);
-    /**
-     * 这一次打开是不是「热力图跳转」。
-     *
-     * 跳转那一下已经响过 `heatmap-jump`（swipe），窗口开合音要静音——两声响
-     * 在同一帧会叠成一个怪音。标志在 `open` 变 true 之前同步置位，窗口的
-     * effect 读到的就是这次打开的真实来源（不能靠 focusId 现推：它会先被清掉）。
-     */
-    let overviewOpenedByJump = $state(false);
+    let overviewModal = $state<OverviewModalState>({ kind: "closed" });
+    const showOverview = $derived(overviewModal.kind !== "closed");
+    const overviewFocusId = $derived(
+        overviewModal.kind === "jump" ? overviewModal.focusId : null,
+    );
+    const overviewOpenedByJump = $derived(overviewModal.kind === "jump");
 
     /** 首页热力图：打开总览，并把对应卡片滚到眼前。 */
     function openOverviewAt(id: string): void {
-        overviewFocusId = id;
-        overviewOpenedByJump = true;
-        showOverview = true;
+        overviewModal = { kind: "jump", focusId: id };
     }
 
     /** 总览开关的唯一入口：关闭时顺手丢掉未处理的跳转目标。 */
     function setOverviewOpen(next: boolean): void {
-        showOverview = next;
         if (!next) {
-            overviewFocusId = null;
-            overviewOpenedByJump = false;
+            overviewModal = { kind: "closed" };
+        } else if (overviewModal.kind === "closed") {
+            overviewModal = { kind: "open" };
+        }
+    }
+
+    function clearOverviewFocus(): void {
+        if (overviewModal.kind === "jump") {
+            overviewModal = { kind: "jump", focusId: null };
         }
     }
 
@@ -153,7 +157,7 @@
      * 早期版本无条件写 `run → mode`，于是挂载顺序一换就把 `/learn` 冲成首页，
      * 「刷新后继续学」整个失效（`tests/memoryRouting.test.ts` 钉住了这一条）。
      */
-    let previousRun = $state(session.run);
+    let previousRun = session.run;
     $effect(() => {
         const mode = router.mode;
         if (session.run === "idle") {
@@ -312,7 +316,7 @@
     open={showOverview}
     onOpenChange={setOverviewOpen}
     focusId={overviewFocusId}
-    onFocusHandled={() => (overviewFocusId = null)}
+    onFocusHandled={clearOverviewFocus}
     openedByJump={overviewOpenedByJump}
 />
 

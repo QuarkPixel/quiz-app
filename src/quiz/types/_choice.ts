@@ -46,6 +46,19 @@ export function validateChoiceQuestion(
   return errors;
 }
 
+/** 选择题（single / multiple）共享的判分逻辑：选项下标集合完全一致。 */
+export function evaluateChoiceAnswer(
+  question: Question,
+  selectedAnswers: readonly number[],
+): boolean {
+  const correctAnswers = question.answer as number[];
+  if (selectedAnswers.length === 0) return false;
+  return (
+    selectedAnswers.length === correctAnswers.length &&
+    selectedAnswers.every((a) => correctAnswers.includes(a))
+  );
+}
+
 /**
  * 选择题（single / multiple）共享的答案文字摘要：按索引升序取 option.text，斜杠拼接。
  */

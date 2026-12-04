@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import type { Stats } from "@/types";
     import type { LearningSegment } from "@/features/quiz";
     import {
@@ -112,6 +113,9 @@
     let prevMastered = stats.mastered;
     let celebrating = $state(false);
     let celebrateTimer: ReturnType<typeof setTimeout> | null = null;
+    onDestroy(() => {
+        if (celebrateTimer) clearTimeout(celebrateTimer);
+    });
 
     let progressRangeStart = $derived(stats.mastered);
     let progressRangeEnd = $derived(

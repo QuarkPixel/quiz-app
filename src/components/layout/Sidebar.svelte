@@ -98,8 +98,7 @@
      * （移动端是 `openMobile`）。所以声音盯状态，而不是给每个入口各挂一次
      * 点击监听——多一个入口就漏一次。初值就是当前状态，首帧不响。
      */
-    // svelte-ignore state_referenced_locally
-    let sidebarWasExpanded = $state(sidebar.state === "expanded");
+    let sidebarWasExpanded = sidebar.state === "expanded";
     $effect(() => {
         const expanded = sidebar.state === "expanded";
         if (expanded === sidebarWasExpanded) return;
@@ -108,7 +107,7 @@
     });
 
     // 移动端是抽屉（`openMobile`），桌面端的 `state` 不会跟着变。
-    let mobileWasOpen = $state(sidebar.openMobile);
+    let mobileWasOpen = sidebar.openMobile;
     $effect(() => {
         if (sidebar.openMobile === mobileWasOpen) return;
         mobileWasOpen = sidebar.openMobile;
@@ -187,20 +186,21 @@
     } | null>(null);
     let menuDismissGuard = $state(false);
     let menuDismissTimer: ReturnType<typeof setTimeout> | null = null;
-    let renameTarget = $state<{ hash: string; name: string } | null>(null);
+    type BankDialogState =
+        | { kind: "none" }
+        | { kind: "rename"; hash: string; name: string }
+        | { kind: "delete"; hashes: string[]; names: string[] };
+
+    let bankDialog = $state<BankDialogState>({ kind: "none" });
     let renameInput = $state("");
-    let deleteTarget = $state<{ hashes: string[]; names: string[] } | null>(
-        null,
-    );
 
     /**
      * 侧边栏自己的四张对话框（重命名 / 导入汇总 / 删除确认 / 覆盖询问）共用
      * 一套开合音：同一刻最多只有一张在屏上，分开挂只会得到四份重复逻辑。
      */
     const anyDialogOpen = $derived(
-        renameTarget !== null ||
+        bankDialog.kind !== "none" ||
             importMessage !== null ||
-            deleteTarget !== null ||
             overwriteRequest !== null,
     );
 
@@ -298,19 +298,19 @@
     }
 
     function deleteDialogTitle(): string {
-        if (!deleteTarget) return "删除题库";
-        return deleteTarget.hashes.length > 1
-            ? `删除 ${deleteTarget.hashes.length} 个题库`
+        if (bankDialog.kind !== "delete") return "删除题库";
+        return bankDialog.hashes.length > 1
+            ? `删除 ${bankDialog.hashes.length} 个题库`
             : "删除题库";
     }
 
     function deleteDialogDescription(): string {
-        if (!deleteTarget) return "";
-        if (deleteTarget.hashes.length === 1) {
-            return `确定删除「${deleteTarget.names[0]}」？该题库的题目内容和学习进度都会被清除，无法撤销。`;
+        if (bankDialog.kind !== "delete") return "";
+        if (bankDialog.hashes.length === 1) {
+            return `确定删除「${bankDialog.names[0]}」？该题库的题目内容和学习进度都会被清除，无法撤销。`;
         }
 
-        return `确定删除已选中的 ${deleteTarget.hashes.length} 个题库？这些题库的题目内容和学习进度都会被清除，无法撤销。`;
+        return `确定删除已选中的 ${bankDialog.hashes.length} 个题库？这些题库的题目内容和学习进度都会被清除，无法撤销。`;
     }
 
     /** 复制指定模式的题库生成 Prompt（两个入口在导入菜单的「复制 Prompt」子菜单）。 */
@@ -426,36 +426,37 @@
 
     function startRename(hash: string, name: string): void {
         closeMenus(true);
-        renameTarget = { hash, name };
+        bankDialog = { kind: "rename", hash, name };
         renameInput = name;
     }
 
     function commitRename(): void {
-        if (!renameTarget) return;
+        if (bankDialog.kind !== "rename") return;
         const trimmed = renameInput.trim();
-        if (trimmed && trimmed !== renameTarget.name) {
-            source.renameBank(renameTarget.hash, trimmed);
+        if (trimmed && trimmed !== bankDialog.name) {
+            source.renameBank(bankDialog.hash, trimmed);
             // 结果音自己会响：这次关闭就不再补 dialog-close
             muteCloseSound();
             appSound.play("bank-renamed");
         }
-        renameTarget = null;
+        bankDialog = { kind: "none" };
     }
 
     function startDelete(hashes: string[]): void {
         closeMenus(true);
-        deleteTarget = {
+        bankDialog = {
+            kind: "delete",
             hashes,
             names: namesForHashes(hashes),
         };
     }
 
     function commitDelete(): void {
-        if (!deleteTarget) return;
-        const hashes = deleteTarget.hashes;
+        if (bankDialog.kind !== "delete") return;
+        const hashes = bankDialog.hashes;
         // 删除结果音会盖住退场音，这一下不再补 dialog-close
         muteCloseSound();
-        deleteTarget = null;
+        bankDialog = { kind: "none" };
         closeMenus(true);
         const deleted = new Set(hashes);
         selectedHashes = selectedHashes.filter((hash) => !deleted.has(hash));
@@ -726,7 +727,7 @@
     {#if activeMenu !== null || menuDismissGuard}
         <button
             type="button"
-            class="fixed inset-0 z-40 cursor-default bg-transparent"
+            class="fixed inset-0 z-(--z-dialog) cursor-default bg-transparent"
             aria-label="关闭菜单"
             onclick={() => closeMenus()}
         ></button>
@@ -981,9 +982,9 @@
 />
 
 <Dialog.Root
-    open={renameTarget !== null}
+    open={bankDialog.kind === "rename"}
     onOpenChange={(open) => {
-        if (!open) renameTarget = null;
+        if (!open && bankDialog.kind === "rename") bankDialog = { kind: "none" };
     }}
 >
     <Dialog.Content class="max-w-sm">
@@ -1001,7 +1002,9 @@
             }}
         />
         <Dialog.Footer>
-            <Button variant="outline" onclick={() => (renameTarget = null)}
+            <Button
+                variant="outline"
+                onclick={() => (bankDialog = { kind: "none" })}
                 >取消</Button
             >
             <Button onclick={commitRename}>保存</Button>
@@ -1029,9 +1032,9 @@
 </Dialog.Root>
 
 <Dialog.Root
-    open={deleteTarget !== null}
+    open={bankDialog.kind === "delete"}
     onOpenChange={(open) => {
-        if (!open) deleteTarget = null;
+        if (!open && bankDialog.kind === "delete") bankDialog = { kind: "none" };
     }}
 >
     <Dialog.Content class="max-w-sm">
@@ -1042,7 +1045,9 @@
             </Dialog.Description>
         </Dialog.Header>
         <Dialog.Footer>
-            <Button variant="outline" onclick={() => (deleteTarget = null)}
+            <Button
+                variant="outline"
+                onclick={() => (bankDialog = { kind: "none" })}
                 >取消</Button
             >
             <Button variant="destructive" onclick={commitDelete}>删除</Button>

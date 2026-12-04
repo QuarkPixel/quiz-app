@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { tick } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import { CARD_HIGHLIGHT_MS } from "@/config";
     import { useMemorySession } from "@/features/memory/context";
     import { diffDays, studyDay } from "@/features/memory/algorithm";
@@ -13,7 +13,7 @@
         type MemoryLearningStatus,
     } from "@/features/memory/filters";
     import { useQuizSource } from "@/source/context";
-    import { toastStore } from "@/features/toast.svelte";
+    import { exportFilteredAsNewBank } from "@/features/overview/exportBank";
     import { cn } from "$lib/utils";
     import type { FilterGroupDef } from "@/components/shared/FilterBar.svelte";
     import type { QuestionGroup } from "./list/types";
@@ -82,6 +82,9 @@
     /** 点热力图的小方块时，把列表里对应那道卡滚动到视野中央并高亮一下 */
     let highlightedId = $state<string | null>(null);
     let highlightTimer: ReturnType<typeof setTimeout> | null = null;
+    onDestroy(() => {
+        if (highlightTimer) clearTimeout(highlightTimer);
+    });
 
     const copy = new QuestionCopyStatusStore(session);
 
@@ -207,42 +210,13 @@
      * 不继承原题库的进度。题库名带上筛选描述，方便在侧边栏一眼看出是哪一批卡。
      */
     async function exportAsNewBank(): Promise<void> {
-        const description = describeMemoryScope(filter, searchTerm);
-        const name = description
-            ? `${session.bank.name} ${description}`
-            : session.bank.name;
-        const result = await source.importBank(
-            name,
-            JSON.stringify({
-                mode: session.bank.mode,
-                questions: filteredRows.map((row) => row.question),
-            }),
-        );
-        switch (result.kind) {
-            case "ok":
-                toastStore.show(
-                    "已另存为新题库",
-                    `已加入题库「${name}」，请在侧边栏查看。`,
-                    "success",
-                );
-                break;
-            case "duplicate":
-                toastStore.show(
-                    "题库已存在",
-                    "内容与现有题库相同，未重复导入。",
-                );
-                break;
-            case "invalid":
-                toastStore.show(
-                    "导出失败",
-                    result.errors.join("；"),
-                    "destructive",
-                );
-                break;
-            case "quota":
-                toastStore.show("导出失败", "浏览器存储空间不足。", "destructive");
-                break;
-        }
+        await exportFilteredAsNewBank({
+            source,
+            bankName: session.bank.name,
+            mode: session.bank.mode,
+            description: describeMemoryScope(filter, searchTerm),
+            questions: filteredRows.map((row) => row.question),
+        });
     }
 </script>
 

@@ -14,7 +14,7 @@
     };
 
     type Props = WithElementRef<
-        Omit<HTMLButtonAttributes, "children" | "onclick">,
+        Omit<HTMLButtonAttributes, "children">,
         HTMLButtonElement
     > & {
         onConfirm: () => void;
@@ -50,6 +50,7 @@
         unstyled = false,
         children,
         type = "button",
+        onclick: externalOnclick,
         ...restProps
     }: Props = $props();
 
@@ -82,13 +83,16 @@
 <button
     bind:this={ref}
     data-slot="confirm-action-button"
+    {...restProps}
     class={resolvedClass}
     style={resolvedStyle}
     {type}
     title={resolvedTitle}
     aria-label={resolvedAriaLabel}
-    onclick={() => action.trigger()}
-    {...restProps}
+    onclick={(event) => {
+        externalOnclick?.(event);
+        action.trigger();
+    }}
 >
     {#if children}
         {@render children({ confirming: action.confirming })}

@@ -15,12 +15,13 @@
         hasReviewScope,
         type ReviewFilterState,
     } from "@/features/quiz/reviewFilters";
-    import { useQuizSource } from "@/source/context";    import { useQuizSession } from "@/quiz/session/context";
+    import { useQuizSource } from "@/source/context";
+    import { useQuizSession } from "@/quiz/session/context";
     import {
         QUESTION_TYPES,
         QUESTION_TYPE_ORDER,
     } from "@/quiz/types/registry";
-    import { toastStore } from "@/features/toast.svelte";
+    import { exportFilteredAsNewBank } from "@/features/overview/exportBank";
     import type { FilterGroupDef } from "@/components/shared/FilterBar.svelte";
     import type {
         QuestionGroup,
@@ -208,42 +209,13 @@
      * 不继承原题库的进度（进度按题目 hash 存，本来也对不上）。
      */
     async function exportAsNewBank(): Promise<void> {
-        const description = describeReviewScope(filter, searchTerm);
-        const name = description
-            ? `${session.bank.name} ${description}`
-            : session.bank.name;
-        const result = await source.importBank(
-            name,
-            JSON.stringify({
-                mode: session.bank.mode,
-                questions: filteredQuestions,
-            }),
-        );
-        switch (result.kind) {
-            case "ok":
-                toastStore.show(
-                    "已另存为新题库",
-                    `已加入题库「${name}」，请在侧边栏查看。`,
-                    "success",
-                );
-                break;
-            case "duplicate":
-                toastStore.show(
-                    "题库已存在",
-                    "内容与现有题库相同，未重复导入。",
-                );
-                break;
-            case "invalid":
-                toastStore.show(
-                    "导出失败",
-                    result.errors.join("；"),
-                    "destructive",
-                );
-                break;
-            case "quota":
-                toastStore.show("导出失败", "浏览器存储空间不足。", "destructive");
-                break;
-        }
+        await exportFilteredAsNewBank({
+            source,
+            bankName: session.bank.name,
+            mode: session.bank.mode,
+            description: describeReviewScope(filter, searchTerm),
+            questions: filteredQuestions,
+        });
     }
 </script>
 

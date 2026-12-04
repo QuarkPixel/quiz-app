@@ -1,8 +1,10 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import { FLASH_ANIMATION_DURATION } from "@/config";
     import type { FlashTone } from "@/quiz/session/types";
 
     let flashes: { id: Symbol; tone: FlashTone }[] = $state([]);
+    const timers = new Set<ReturnType<typeof setTimeout>>();
 
     /** 档位 → 动画类名：知道绿、模糊黄、忘记红。 */
     const FLASH_CLASS = {
@@ -14,11 +16,18 @@
     export function flash(tone: FlashTone): void {
         const id = Symbol();
         flashes.push({ id, tone });
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+            timers.delete(timer);
             const index = flashes.findIndex((f) => f.id === id);
             if (index !== -1) flashes.splice(index, 1);
         }, FLASH_ANIMATION_DURATION);
+        timers.add(timer);
     }
+
+    onDestroy(() => {
+        for (const timer of timers) clearTimeout(timer);
+        timers.clear();
+    });
 </script>
 
 <div

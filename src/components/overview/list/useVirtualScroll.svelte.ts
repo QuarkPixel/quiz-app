@@ -7,7 +7,7 @@ import {
   findQuestionTop,
   type ResolveHeight,
 } from "./layout";
-import type { FlatItem, SectionLayout } from "./types";
+import type { FlatItem, Section, SectionLayout } from "./types";
 
 const MAX_CONVERGE = 8;
 
@@ -36,42 +36,30 @@ export class VirtualScroll {
   listEl: HTMLDivElement | null = $state(null);
   scrollTop = $state(0);
   viewportHeight = $state(400);
+  /** 持久化的真实高度缓存：渲染过的题目高度切换筛选后仍可复用（单一真相）。 */
   measuredHeights = $state<Record<string, number>>({});
 
-  /** 持久化的真实高度：渲染过的题目高度缓存，切换筛选后仍可复用。 */
-  actualHeights = $state<Record<string, number>>({});
+  private readonly withHeaders: boolean;
 
-  /**
-   * 是否插题型分组头（默认 true，刷题模式）。记忆模式只有一种题型，构造时传 false。
-   *
-   * 做成 `$state` 只是为了让 `flatItems` 跟着它算（构造完就不再改：列表长什么样
-   * 属于调用方的版面选择，中途换只会白算一遍布局）。
-   */
-  private withHeaders = $state(true);
-
-  flatItems = $derived<FlatItem[]>(
-    buildFlatItems(this.grouped, { withHeaders: this.withHeaders }),
-  );
-  sections = $derived(buildSections(this.flatItems));
+  flatItems: FlatItem[];
+  sections: Section[];
+  layouts: SectionLayout[];
+  idToRank: Map<string, number>;
 
   /** 高度解析：真实测量值优先，回退到估算。供 layout 纯函数与跳转逻辑共用。 */
   resolveHeight: ResolveHeight = (id, fallback) =>
-    this.actualHeights[id] ?? this.measuredHeights[id] ?? fallback;
-
-  layouts = $derived<SectionLayout[]>(
-    buildSectionLayouts(this.sections, this.resolveHeight),
-  );
-  idToRank = $derived(buildIdToRank(this.flatItems));
+    this.measuredHeights[id] ?? fallback;
 
   constructor(options: VirtualScrollOptions = {}) {
     this.withHeaders = options.withHeaders ?? true;
-
-    // 每当 measureHeight 更新了某 item，就写入 actualHeights 以备布局使用
-    $effect(() => {
-      for (const [id, h] of Object.entries(this.measuredHeights)) {
-        this.actualHeights[id] = h;
-      }
-    });
+    this.flatItems = $derived<FlatItem[]>(
+      buildFlatItems(this.grouped, { withHeaders: this.withHeaders }),
+    );
+    this.sections = $derived(buildSections(this.flatItems));
+    this.layouts = $derived<SectionLayout[]>(
+      buildSectionLayouts(this.sections, this.resolveHeight),
+    );
+    this.idToRank = $derived(buildIdToRank(this.flatItems));
   }
 
   /** Svelte Action：测量节点真实高度，跟随 ResizeObserver 持续更新。 */
@@ -154,7 +142,7 @@ export class VirtualScroll {
     for (let i = 0; i < 40; i++) {
       await nextFrame();
       if (!isCurrent()) return null;
-      if (!this.findMountedNode(id) || this.actualHeights[id] == null) continue;
+      if (!this.findMountedNode(id) || this.measuredHeights[id] == null) continue;
       const top = findQuestionTop(
         this.layouts,
         id,
@@ -183,7 +171,7 @@ export class VirtualScroll {
     const startScroll = this.listEl.scrollTop;
 
     // 已有真实高度 → 位置足够精准，整段平滑滚动，保留完整动画
-    if (this.actualHeights[id] != null) {
+    if (this.measuredHeights[id] != null) {
       const top = findQuestionTop(
         this.layouts,
         id,

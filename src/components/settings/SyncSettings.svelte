@@ -60,8 +60,8 @@
     import IconHelp from "@tabler/icons-svelte/icons/help";
     import IconRosetteDiscountCheckFilled from "@tabler/icons-svelte/icons/rosette-discount-check-filled";
 
-    /** 总开关：关掉只是不显示、不自动跑，令牌仍留着。 */
-    let enabled = $state(syncConfigStore.value.enabled);
+    /** 总开关：直接派生自 store，避免本地副本漂移。 */
+    const enabled = $derived(syncConfigStore.value.enabled);
     /**
      * 令牌那一块的整块状态：常规 / 编辑中 / 验证中 / 验过 / 验失败。
      *
@@ -72,7 +72,7 @@
     let panel = $state<TokenDraft>(IDLE_DRAFT);
 
     let keyVisible = $state(false);
-    let autoSync = $state(syncConfigStore.value.autoSync);
+    const autoSync = $derived(syncConfigStore.value.autoSync);
     /**
      * 除「验令牌」之外的云操作：删除 / 同步 / 覆盖。
      *
@@ -177,17 +177,10 @@
     );
 
     /**
-     * 卡片第二行：平时是「上次同步 …」，出错 / 离线时换成引擎那句话。
-     *
-     * 面板底下原来还有一行状态小字，已经取消了——「需要你知道的事」只剩这里一处，
-     * 所以出错必须让它说，不能只留个时间。
-     */
-    /**
      * 卡片第二行：**只有**「上次同步 …」。
      *
      * 刻意不显示 `status.message`：出错交给**通知**（全局 toast）和页头那颗红点，
      * 卡片只放结构化的事实（目标是谁、上次同步什么时候、两边多少题库）。
-     * 把一句解释写进这行，看着就像贴了张狗皮膏药。
      */
     const cardNote = $derived(
         status.lastSyncAt
@@ -271,7 +264,6 @@
     // ── 开关 ────────────────────────────────────────────────────────────────
 
     function setEnabled(next: boolean): void {
-        enabled = next;
         syncConfigStore.update({ enabled: next });
         playSettingToggle(next);
         // 打开：没有令牌就直接进编辑态。关掉：草稿与自检结果一起作废，
@@ -314,7 +306,6 @@
     function clearConfig(): void {
         syncEngine.clearSyncState("云同步配置已清空");
         syncConfigStore.clear();
-        enabled = false;
         panel = IDLE_DRAFT;
         keyVisible = false;
         refreshLocalBytes();
@@ -343,7 +334,6 @@
             syncEngine.selectGist(selectedId, picked?.htmlUrl ?? "");
         }
 
-        enabled = true;
         // 自检结果只属于编辑态：带着它退出，常规态那颗按钮会一直亮着绿勾
         panel = IDLE_DRAFT;
         toastStore.show(
@@ -516,7 +506,6 @@
     }
 
     function setAutoSync(next: boolean): void {
-        autoSync = next;
         syncConfigStore.update({ autoSync: next });
         playSettingToggle(next);
     }
@@ -528,13 +517,7 @@
     }
 
     function formatTime(at: number): string {
-        if (!at) return "从未";
-        return new Date(at).toLocaleString("zh-CN", {
-            month: "2-digit",
-            day: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-        });
+        return at ? formatAbsoluteTime(at) : "从未";
     }
 </script>
 

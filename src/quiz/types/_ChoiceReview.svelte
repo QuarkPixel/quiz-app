@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { QuestionReviewProps } from "../types";
+    import type { QuestionReviewProps } from "./types";
     import { cn } from "$lib/utils";
     import IconCheck from "@tabler/icons-svelte/icons/check";
 

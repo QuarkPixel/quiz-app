@@ -83,19 +83,6 @@
         };
     }
 
-    /**
-     * 工具提示给触发元素的属性，只做一件事：把 `onclick` 摘掉。
-     *
-     * bits-ui 的 trigger 属性里带一个 `onclick`（点一下收起提示），而
-     * `ConfirmActionButton` 把自己的「确认」动作也绑在 `onclick` 上、`{...restProps}`
-     * 又排在那行之后——整包透进去会把确认动作顶掉（按钮就点不动了）。
-     */
-    function tooltipProps<T extends object>(props: T): Omit<T, "onclick"> {
-        const rest = { ...props } as Record<string, unknown>;
-        delete rest.onclick;
-        return rest as Omit<T, "onclick">;
-    }
-
     /** 焦点离开这一行（去别处 / 去 body）时才收起 */
     function onRowFocusOut(
         event: FocusEvent & { currentTarget: EventTarget & HTMLDivElement },
@@ -120,7 +107,7 @@
          上（样式块是带作用域的，子组件渲染出来的 <button> 拿不到作用域类）。
          壳是 flex 项，占的就是最终位置；未点亮时里面的按钮/分割线往左挪
          几像素待命、opacity 为 0（箭头那颗留着 100%，点了不生效）。 -->
-    <div class="flex" data-reveal-part="exit" role="menubar" tabindex="0">
+    <div class="flex" data-reveal-part="exit">
         <Tooltip.Root>
             <Tooltip.Trigger>
                 {#snippet child({ props })}
@@ -185,9 +172,8 @@
             <Tooltip.Root>
                 <Tooltip.Trigger>
                     {#snippet child({ props })}
-                        <!-- `onclick` 要摘掉再透进去，见 `tooltipProps` -->
                         <ConfirmActionButton
-                            {...tooltipProps(props)}
+                            {...props}
                             variant="ghost"
                             size="sm"
                             confirmClass="bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"

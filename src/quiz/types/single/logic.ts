@@ -2,6 +2,7 @@ import type { Question } from "../../../types";
 import type { QuestionTypeLogic } from "../types";
 import {
   choiceLetters,
+  evaluateChoiceAnswer,
   formatChoiceAnswerText,
   formatChoiceCopyText,
   getChoiceAnswerIndexForKey,
@@ -22,12 +23,7 @@ export const singleLogic: QuestionTypeLogic = {
   },
 
   evaluateAnswer(question: Question, selectedAnswers) {
-    const correctAnswers = question.answer as number[];
-    if (selectedAnswers.length === 0) return false;
-    return (
-      selectedAnswers.length === correctAnswers.length &&
-      selectedAnswers.every((a) => correctAnswers.includes(a))
-    );
+    return evaluateChoiceAnswer(question, selectedAnswers);
   },
 
   formatAnswerText(question: Question) {
