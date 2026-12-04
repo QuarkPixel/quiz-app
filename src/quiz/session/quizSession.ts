@@ -56,17 +56,17 @@ export function createQuizSession(params: {
   lastAskedId?: string | null;
   rev?: number;
 }): QuizSessionState {
-  const phase = params.phase === "judged" ? "judged" : "asking";
-  return {
+  const base = {
     currentId: params.currentId,
-    phase,
-    ...(phase === "judged" ? { correct: params.correct === true } : {}),
     selectedAnswers: [...(params.selectedAnswers ?? [])],
     blankAnswerInputs: [...(params.blankAnswerInputs ?? [])],
     optionOrder: [...(params.optionOrder ?? [])],
     ...(params.lastAskedId ? { lastAskedId: params.lastAskedId } : {}),
     rev: toNonNegativeInt(params.rev),
   };
+  return params.phase === "judged"
+    ? { ...base, phase: "judged", correct: params.correct === true }
+    : { ...base, phase: "asking" };
 }
 
 /**
@@ -83,22 +83,23 @@ export function normalizeQuizSession(
   if (currentId.length === 0) return undefined;
   if (validIds !== undefined && !validIds.has(currentId)) return undefined;
 
-  const phase = raw.phase === "judged" ? "judged" : "asking";
   const lastAskedRaw =
     typeof raw.lastAskedId === "string" ? raw.lastAskedId.trim() : "";
   const lastAskedId =
-    lastAskedRaw.length > 0 && (validIds === undefined || validIds.has(lastAskedRaw))
+    lastAskedRaw.length > 0 &&
+    (validIds === undefined || validIds.has(lastAskedRaw))
       ? lastAskedRaw
       : undefined;
 
-  return {
+  const base = {
     currentId,
-    phase,
-    ...(phase === "judged" ? { correct: raw.correct === true } : {}),
     selectedAnswers: intArray(raw.selectedAnswers, MAX_ANSWERS),
     blankAnswerInputs: stringArray(raw.blankAnswerInputs, MAX_ANSWERS),
     optionOrder: intArray(raw.optionOrder, MAX_OPTIONS),
     ...(lastAskedId ? { lastAskedId } : {}),
     rev: toNonNegativeInt(raw.rev),
   };
+  return raw.phase === "judged"
+    ? { ...base, phase: "judged", correct: raw.correct === true }
+    : { ...base, phase: "asking" };
 }

@@ -13,95 +13,15 @@
  */
 
 import {
+  deflateRaw,
+  fromBase64url,
+  inflateRaw,
+  toBase64url,
+} from "@/lib/compression";
+import {
   SYNC_PAYLOAD_VERSION,
   type SyncFilePayload,
 } from "./types";
-
-// ── 压缩原语（与 importExport.ts 同一套做法）────────────────────────────────
-
-async function readAllChunks(
-  readable: ReadableStream<Uint8Array>,
-): Promise<Uint8Array[]> {
-  const reader = readable.getReader();
-  const chunks: Uint8Array[] = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) chunks.push(value);
-  }
-  return chunks;
-}
-
-function concatChunks(
-  chunks: readonly Uint8Array[],
-): Uint8Array<ArrayBuffer> {
-  const total = chunks.reduce((n, c) => n + c.length, 0);
-  const result = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return result;
-}
-
-/**
- * 写入全部数据并关闭。
- *
- * **必须与读取并发**：写成「先 await writer.write() 再开始读」会在有背压的
- * 实现上永久挂住（Deno 如此，浏览器同理），表现为「点了同步没反应」。
- */
-async function writeAllChunks(
-  stream: WritableStream<BufferSource>,
-  data: Uint8Array<ArrayBuffer>,
-): Promise<void> {
-  const writer = stream.getWriter();
-  await writer.write(data);
-  await writer.close();
-}
-
-async function deflateRaw(
-  data: Uint8Array<ArrayBuffer>,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const cs = new CompressionStream("deflate-raw");
-  const [chunks] = await Promise.all([
-    readAllChunks(cs.readable),
-    writeAllChunks(cs.writable, data),
-  ]);
-  return concatChunks(chunks);
-}
-
-async function inflateRaw(
-  data: Uint8Array<ArrayBuffer>,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const ds = new DecompressionStream("deflate-raw");
-  const [chunks] = await Promise.all([
-    readAllChunks(ds.readable),
-    writeAllChunks(ds.writable, data),
-  ]);
-  return concatChunks(chunks);
-}
-
-// ── Base64url（不含 padding）────────────────────────────────────────────────
-
-function toBase64url(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
-}
-
-function fromBase64url(str: string): Uint8Array<ArrayBuffer> {
-  const padded = str.replace(/-/g, "+").replace(/_/g, "/");
-  const pad = (4 - (padded.length % 4)) % 4;
-  const binary = atob(padded + "=".repeat(pad));
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
 
 // ── 公开 API ────────────────────────────────────────────────────────────────
 

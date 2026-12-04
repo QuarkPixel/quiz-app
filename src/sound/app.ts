@@ -18,39 +18,55 @@ const FALLBACK_LOAD_DELAY_MS = 200;
 /** 浏览器一直忙时，最迟多久也要把引擎拉起来。 */
 const IDLE_TIMEOUT_MS = 2000;
 
-let engine: SoundService | null = null;
-let loading: Promise<void> | null = null;
-let disposed = false;
-let scheduled = false;
+type SoundLoaderState =
+  | { kind: "idle"; scheduled: boolean }
+  | { kind: "loading"; promise: Promise<void> }
+  | { kind: "ready"; service: SoundService }
+  | { kind: "failed" }
+  | { kind: "disposed" };
+
+let loader: SoundLoaderState = { kind: "idle", scheduled: false };
 
 /**
  * 预热 / 加载音效引擎；重复调用共用同一个 Promise，不会拉第二次。
  *
  * 正常由 `scheduleLoad` 在页面 load 之后调用；测试直接用它，免得等真实定时器。
  */
+function isDisposed(): boolean {
+  return loader.kind === "disposed";
+}
+
 export function preloadSound(): Promise<void> {
-  loading ??= (async () => {
+  if (loader.kind === "loading") return loader.promise;
+  if (loader.kind === "ready" || loader.kind === "failed" || loader.kind === "disposed") {
+    return Promise.resolve();
+  }
+
+  const promise = (async () => {
     try {
       const { createSoundService } = await import("./service");
-      if (disposed) return;
+      if (isDisposed()) return;
       const service = createSoundService({
         getPreferences: () => globalSettingsStore.value,
       });
       // 手势监听随引擎一起装。加载之前用户点过多少次都没关系：对引擎来说，
       // 加载完成后的下一次点击就是「第一次手势」，那时候再解锁也来得及。
       service.attachUnlockGesture();
-      engine = service;
+      loader = { kind: "ready", service };
     } catch {
       // chunk 没拉下来（离线 / 代理拦截）：就一直没有声音，别的功能照常。
       // 不重试——下一次手势再发一次请求，通常还是同一个结果。
+      if (!isDisposed()) loader = { kind: "failed" };
     }
   })();
-  return loading;
+
+  loader = { kind: "loading", promise };
+  return promise;
 }
 
 function scheduleLoad(): void {
-  if (scheduled || disposed) return;
-  scheduled = true;
+  if (loader.kind !== "idle" || loader.scheduled) return;
+  loader = { kind: "idle", scheduled: true };
 
   const start = (): void => {
     if (typeof requestIdleCallback === "function") {
@@ -69,13 +85,13 @@ function scheduleLoad(): void {
 
 export const appSound: SoundPlayer = {
   play(event, options) {
-    return engine?.play(event, options) ?? false;
+    return loader.kind === "ready" ? loader.service.play(event, options) : false;
   },
 
   applyPreferences(next) {
     // 引擎没加载时不用记：它创建时就用 `getPreferences` 读最新值，
     // 加载期间改的开关 / 音量不会漏。
-    engine?.applyPreferences(next);
+    if (loader.kind === "ready") loader.service.applyPreferences(next);
   },
 };
 
@@ -84,9 +100,8 @@ if (typeof window !== "undefined") {
   // HMR 换模块时把 AudioContext 关掉：否则每次热更新都会留下一个悬挂的上下文。
   if (import.meta.hot) {
     import.meta.hot.dispose(() => {
-      disposed = true;
-      const service = engine;
-      engine = null;
+      const service = loader.kind === "ready" ? loader.service : null;
+      loader = { kind: "disposed" };
       if (service !== null) void service.dispose();
     });
   }

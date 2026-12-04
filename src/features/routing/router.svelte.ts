@@ -91,10 +91,13 @@ export class Router {
     this.detach = () => this.env?.window.removeEventListener("popstate", onPopState);
   }
 
-  /** 摘掉前进 / 后退的监听（测试用；应用里活到页面结束）。 */
+  /** 摘掉前进 / 后退的监听并清理环境引用（测试用；应用里活到页面结束）。 */
   stop(): void {
     this.detach?.();
     this.detach = null;
+    this.ready = false;
+    this.source = null;
+    this.env = null;
   }
 
   /**

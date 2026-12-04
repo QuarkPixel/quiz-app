@@ -52,6 +52,12 @@ import type {
   StoredState,
   UiPreferences,
 } from "../types";
+import {
+  deflateRaw,
+  fromBase64url,
+  inflateRaw,
+  toBase64url,
+} from "../lib/compression";
 import { sanitizeMemorySettings } from "./memory/settings";
 import { MAX_DUE_TIMESTAMP } from "./memory/normalize";
 
@@ -310,96 +316,6 @@ function decodeActivePool(
       ),
     };
   });
-}
-
-// ── deflate-raw 压缩/解压（Web Streams API） ───────────────────────────────────
-//
-// 读与写**必须并发**：TransformStream 的背压会让「先 await writer.write() 再开始
-// 读」永久挂住（Deno 的实现就是这样，部分浏览器同理），表现成「点了导出没反应」。
-// 用 Promise.all 同时观察两端：既不会死锁，写入端的错误也会照常抛给调用方，
-// 不会留下未处理的 promise rejection。
-
-/** 收集可读流的全部数据块 */
-async function readAllChunks(
-  stream: ReadableStream<Uint8Array>,
-): Promise<Uint8Array[]> {
-  const chunks: Uint8Array[] = [];
-  const reader = stream.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-  }
-  return chunks;
-}
-
-/**
- * 写入全部数据并关闭（失败时 reject）。
- * `CompressionStream.writable` 在 DOM 类型里是 `WritableStream<BufferSource>`。
- */
-async function writeAllChunks(
-  stream: WritableStream<BufferSource>,
-  data: Uint8Array<ArrayBuffer>,
-): Promise<void> {
-  const writer = stream.getWriter();
-  await writer.write(data);
-  await writer.close();
-}
-
-function concatChunks(chunks: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
-  const total = chunks.reduce((n, c) => n + c.length, 0);
-  const result = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return result;
-}
-
-async function deflateRaw(
-  data: Uint8Array<ArrayBuffer>,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const cs = new CompressionStream("deflate-raw");
-  const [chunks] = await Promise.all([
-    readAllChunks(cs.readable),
-    writeAllChunks(cs.writable, data),
-  ]);
-  return concatChunks(chunks);
-}
-
-async function inflateRaw(
-  data: Uint8Array<ArrayBuffer>,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const ds = new DecompressionStream("deflate-raw");
-  const [chunks] = await Promise.all([
-    readAllChunks(ds.readable),
-    writeAllChunks(ds.writable, data),
-  ]);
-  return concatChunks(chunks);
-}
-
-// ── Base64url（不含 padding）────────────────────────────────────────────────────
-
-function toBase64url(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
-}
-
-function fromBase64url(str: string): Uint8Array {
-  // 还原 padding
-  const padded = str.replace(/-/g, "+").replace(/_/g, "/");
-  const pad = (4 - (padded.length % 4)) % 4;
-  const base64 = padded + "=".repeat(pad);
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
 }
 
 // ── 公开 API ──────────────────────────────────────────────────────────────────

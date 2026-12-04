@@ -33,14 +33,27 @@ export interface ToastMessage {
   variant: ToastVariant;
 }
 
+type ToastPhase =
+  | { kind: "idle" }
+  | { kind: "showing"; message: ToastMessage }
+  | { kind: "fading"; message: ToastMessage };
+
 export class ToastStore {
-  /** 当前要显示的那条；`null` = 没有（连容器都不渲染） */
-  current: ToastMessage | null = $state(null);
-  /** 进场 / 出场用；出场动画放完才把 `current` 清掉 */
-  visible: boolean = $state(false);
+  /** 显式三态：空闲 → 展示中 → 退场中（悬停可从退场拉回展示）。 */
+  private phase: ToastPhase = $state({ kind: "idle" });
 
   private hideTimer: ReturnType<typeof setTimeout> | null = null;
   private clearTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** 当前要显示的那条；`null` = 没有（连容器都不渲染） */
+  get current(): ToastMessage | null {
+    return this.phase.kind === "idle" ? null : this.phase.message;
+  }
+
+  /** 进场 / 出场用；出场动画放完才回到 `idle` */
+  get visible(): boolean {
+    return this.phase.kind === "showing";
+  }
 
   /**
    * 弹一条提示。
@@ -54,41 +67,42 @@ export class ToastStore {
     variant: ToastVariant = "default",
   ): void {
     this.clearTimers();
-    this.current = { title, description, variant };
-    this.visible = true;
+    this.phase = { kind: "showing", message: { title, description, variant } };
     this.startHideTimer();
   }
 
-  /** 鼠标停在提示上：先别消失（由 `AlertToast` 的 hover 调用）。 */
+  /** 鼠标停在提示上：先别消失（即使已在淡出也立刻拉回展示）。 */
   hold(): void {
-    if (this.hideTimer !== null) {
-      clearTimeout(this.hideTimer);
-      this.hideTimer = null;
+    this.clearTimers();
+    if (this.phase.kind === "fading") {
+      this.phase = { kind: "showing", message: this.phase.message };
     }
   }
 
   /** 鼠标移开：接着计时。 */
   release(): void {
-    if (this.visible) this.startHideTimer();
+    if (this.phase.kind === "showing") this.startHideTimer();
   }
 
   /** 立刻收掉（测试隔离、以及「不想再看了」的场合）。 */
   dismiss(): void {
     this.clearTimers();
-    this.visible = false;
-    this.current = null;
+    this.phase = { kind: "idle" };
   }
 
   private startHideTimer(): void {
     if (this.hideTimer !== null) clearTimeout(this.hideTimer);
     this.hideTimer = setTimeout(() => {
-      this.visible = false;
+      this.hideTimer = null;
+      if (this.phase.kind !== "showing") return;
+      this.phase = { kind: "fading", message: this.phase.message };
       // 出场动画放完再把它从 DOM 里拿掉
       this.clearTimer = setTimeout(() => {
-        this.current = null;
         this.clearTimer = null;
+        if (this.phase.kind === "fading") {
+          this.phase = { kind: "idle" };
+        }
       }, TOAST_FADE_MS);
-      this.hideTimer = null;
     }, TOAST_DURATION_MS);
   }
 

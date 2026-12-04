@@ -25,11 +25,8 @@ import {
   type UISFXPlayer,
 } from "uisfx";
 
-import {
-  SOUND_VOLUME_DEFAULT,
-  SOUND_VOLUME_MAX,
-  SOUND_VOLUME_MIN,
-} from "@/config";
+import { SOUND_VOLUME_DEFAULT } from "@/config";
+import { sanitizeSoundVolume } from "@/globalSettings";
 import { SOUND_CUES, SOUND_PACK } from "./cues";
 import type {
   SoundGestureTarget,
@@ -70,18 +67,18 @@ export function createSoundService(
   const createPlayer = options.createPlayer ?? createUISFX;
 
   let player: UISFXPlayer | null = null;
-  /** 出现过真实手势（解锁尝试可能还没 resolve）。 */
-  let gestureSeen = false;
-  /** `unlock()` 已经成功；之后不再重复尝试。 */
-  let unlocked = false;
-  let disposed = false;
+  /** 显式解锁阶段：未见手势 / 已见手势待解锁 / 已解锁 / 已销毁。 */
+  let phase: "waiting-gesture" | "locked" | "unlocked" | "disposed" =
+    "waiting-gesture";
+  /** 解锁代次：切后台作废或销毁后递增，防止早先在飞的 unlock() 晚到写回 unlocked。 */
+  let unlockGeneration = 0;
   let detachGesture: (() => void) | null = null;
 
   function readPreferences(): SoundPreferences {
     const raw = options.getPreferences();
     return {
       soundEnabled: raw.soundEnabled === true,
-      soundVolume: clampVolume(raw.soundVolume),
+      soundVolume: sanitizeSoundVolume(raw.soundVolume, SOUND_VOLUME_DEFAULT),
     };
   }
 
@@ -115,13 +112,16 @@ export function createSoundService(
    * 试上第二次才真的恢复。
    */
   function attemptUnlock(): void {
-    if (disposed) return;
+    if (phase === "disposed") return;
     preferAmbientAudioSession();
+    const generation = ++unlockGeneration;
     try {
       void ensurePlayer()
         .unlock()
         .then((ok) => {
-          if (ok) unlocked = true;
+          if (ok && phase !== "disposed" && generation === unlockGeneration) {
+            phase = "unlocked";
+          }
         })
         .catch(() => {
           // 解锁失败就保持监听：下一次手势再试一次。
@@ -139,19 +139,21 @@ export function createSoundService(
    * 播放器还没创建过就别试——那会平白造一个 AudioContext。
    */
   function rearmUnlock(): void {
-    if (disposed) return;
-    unlocked = false;
+    if (phase === "disposed") return;
+    unlockGeneration += 1;
+    if (phase === "unlocked") phase = "locked";
     if (player !== null) attemptUnlock();
   }
 
   const service: SoundService = {
     attachUnlockGesture(target: SoundGestureTarget = window) {
-      if (disposed) return () => {};
+      if (phase === "disposed") return () => {};
       if (detachGesture !== null) return detachGesture;
 
       const onGesture = (): void => {
-        gestureSeen = true;
-        if (unlocked || disposed) return;
+        if (phase === "disposed") return;
+        if (phase === "waiting-gesture") phase = "locked";
+        if (phase === "unlocked") return;
         attemptUnlock();
       };
 
@@ -189,7 +191,7 @@ export function createSoundService(
     },
 
     play(event, options?: SoundPlayOptions) {
-      if (disposed || !gestureSeen) return false;
+      if (phase === "disposed" || phase === "waiting-gesture") return false;
       const prefs = readPreferences();
       if (!prefs.soundEnabled) return false;
 
@@ -202,17 +204,18 @@ export function createSoundService(
     },
 
     applyPreferences(next) {
-      if (disposed) return;
+      if (phase === "disposed") return;
       const prefs: SoundPreferences = {
         soundEnabled: next.soundEnabled === true,
-        soundVolume: clampVolume(next.soundVolume),
+        soundVolume: sanitizeSoundVolume(next.soundVolume, SOUND_VOLUME_DEFAULT),
       };
       if (player !== null) syncPlayer(player, prefs);
     },
 
     async dispose() {
-      if (disposed) return;
-      disposed = true;
+      if (phase === "disposed") return;
+      phase = "disposed";
+      unlockGeneration += 1;
       detachGesture?.();
       const target = player;
       player = null;
@@ -221,13 +224,6 @@ export function createSoundService(
   };
 
   return service;
-}
-
-function clampVolume(value: number): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    return SOUND_VOLUME_DEFAULT;
-  }
-  return Math.min(SOUND_VOLUME_MAX, Math.max(SOUND_VOLUME_MIN, value));
 }
 
 /**

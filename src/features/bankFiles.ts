@@ -9,100 +9,39 @@ export interface BankFileMessage {
   text: string;
 }
 
-export interface BankImportFailure {
-  readonly fileName: string;
-  getReason(): string;
-}
+export type BankImportFailure =
+  | { kind: "unexpected"; fileName: string; detail: string }
+  | { kind: "clipboard"; fileName: string; detail: string }
+  | { kind: "invalid"; fileName: string; errors: readonly string[] }
+  | { kind: "duplicate"; fileName: string }
+  | { kind: "quota"; fileName: string }
+  | { kind: "state-restore"; fileName: string; detail: string }
+  | { kind: "overwrite-declined"; fileName: string }
+  | { kind: "overwrite-apply"; fileName: string; detail: string };
 
-abstract class BaseImportFailure implements BankImportFailure {
-  constructor(readonly fileName: string) {}
-
-  abstract getReason(): string;
-}
-
-class UnexpectedImportFailure extends BaseImportFailure {
-  constructor(
-    fileName: string,
-    private readonly detail: string,
-  ) {
-    super(fileName);
-  }
-
-  getReason(): string {
-    return this.detail;
-  }
-}
-
-class ClipboardImportFailure extends BaseImportFailure {
-  constructor(
-    fileName: string,
-    private readonly detail: string,
-  ) {
-    super(fileName);
-  }
-
-  getReason(): string {
-    return this.detail;
-  }
-}
-
-class InvalidQuestionBankFailure extends BaseImportFailure {
-  constructor(
-    fileName: string,
-    private readonly errors: string[],
-  ) {
-    super(fileName);
-  }
-
-  getReason(): string {
-    const head = this.errors.slice(0, 3).join("；");
-    const rest =
-      this.errors.length > 3 ? `；还有 ${this.errors.length - 3} 条问题` : "";
-    return head + rest;
-  }
-}
-
-class DuplicateQuestionBankFailure extends BaseImportFailure {
-  getReason(): string {
-    return "题库已存在。";
-  }
-}
-
-class QuotaImportFailure extends BaseImportFailure {
-  getReason(): string {
-    return "浏览器存储空间不足，无法导入。";
-  }
-}
-
-class StateRestoreFailure extends BaseImportFailure {
-  constructor(
-    fileName: string,
-    private readonly detail: string,
-  ) {
-    super(fileName);
-  }
-
-  getReason(): string {
-    return `题库已导入，但进度备份还原失败：${this.detail}`;
-  }
-}
-
-class OverwriteDeclinedFailure extends BaseImportFailure {
-  getReason(): string {
-    return "题库已存在，已保留当前进度。";
-  }
-}
-
-class OverwriteApplyFailure extends BaseImportFailure {
-  constructor(
-    fileName: string,
-    private readonly detail: string,
-  ) {
-    super(fileName);
-  }
-
-  getReason(): string {
-    return `进度替换失败：${this.detail}`;
+export function formatImportFailureReason(failure: BankImportFailure): string {
+  switch (failure.kind) {
+    case "unexpected":
+    case "clipboard":
+      return failure.detail;
+    case "invalid": {
+      const head = failure.errors.slice(0, 3).join("；");
+      const rest =
+        failure.errors.length > 3
+          ? `；还有 ${failure.errors.length - 3} 条问题`
+          : "";
+      return head + rest;
+    }
+    case "duplicate":
+      return "题库已存在。";
+    case "quota":
+      return "浏览器存储空间不足，无法导入。";
+    case "state-restore":
+      return `题库已导入，但进度备份还原失败：${failure.detail}`;
+    case "overwrite-declined":
+      return "题库已存在，已保留当前进度。";
+    case "overwrite-apply":
+      return `进度替换失败：${failure.detail}`;
   }
 }
 
@@ -251,20 +190,26 @@ function mapImportResult(
         outcome:
           result.stateError === undefined
             ? success(fileName)
-            : failure(new StateRestoreFailure(fileName, result.stateError)),
+            : failure({
+                kind: "state-restore",
+                fileName,
+                detail: result.stateError,
+              }),
       };
     case "invalid":
       return {
         kind: "done",
-        outcome: failure(
-          new InvalidQuestionBankFailure(fileName, result.errors),
-        ),
+        outcome: failure({
+          kind: "invalid",
+          fileName,
+          errors: result.errors,
+        }),
       };
     case "duplicate":
       return result.stateStr === undefined
         ? {
             kind: "done",
-            outcome: failure(new DuplicateQuestionBankFailure(fileName)),
+            outcome: failure({ kind: "duplicate", fileName }),
           }
         : {
             kind: "needs-overwrite",
@@ -278,7 +223,7 @@ function mapImportResult(
     case "quota":
       return {
         kind: "done",
-        outcome: failure(new QuotaImportFailure(fileName)),
+        outcome: failure({ kind: "quota", fileName }),
       };
   }
 }
@@ -304,12 +249,11 @@ async function importBankFile(
   } catch (e) {
     return {
       kind: "done",
-      outcome: failure(
-        new UnexpectedImportFailure(
-          file.name,
-          `读取或导入失败：${formatUnknownError(e)}`,
-        ),
-      ),
+      outcome: failure({
+        kind: "unexpected",
+        fileName: file.name,
+        detail: `读取或导入失败：${formatUnknownError(e)}`,
+      }),
     };
   }
 }
@@ -326,24 +270,22 @@ async function importBankClipboard(
   } catch (e) {
     return {
       kind: "done",
-      outcome: failure(
-        new ClipboardImportFailure(
-          CLIPBOARD_DISPLAY_NAME,
-          `读取剪贴板失败：${formatUnknownError(e)}`,
-        ),
-      ),
+      outcome: failure({
+        kind: "clipboard",
+        fileName: CLIPBOARD_DISPLAY_NAME,
+        detail: `读取剪贴板失败：${formatUnknownError(e)}`,
+      }),
     };
   }
 
   if (text.trim() === "") {
     return {
       kind: "done",
-      outcome: failure(
-        new ClipboardImportFailure(
-          CLIPBOARD_DISPLAY_NAME,
-          "剪贴板为空。",
-        ),
-      ),
+      outcome: failure({
+        kind: "clipboard",
+        fileName: CLIPBOARD_DISPLAY_NAME,
+        detail: "剪贴板为空。",
+      }),
     };
   }
 
@@ -357,12 +299,11 @@ async function importBankClipboard(
   } catch (e) {
     return {
       kind: "done",
-      outcome: failure(
-        new UnexpectedImportFailure(
-          CLIPBOARD_DISPLAY_NAME,
-          `导入失败：${formatUnknownError(e)}`,
-        ),
-      ),
+      outcome: failure({
+        kind: "unexpected",
+        fileName: CLIPBOARD_DISPLAY_NAME,
+        detail: `导入失败：${formatUnknownError(e)}`,
+      }),
     };
   }
 }
@@ -373,21 +314,24 @@ async function resolveOverwriteImport(
   overwrite: boolean,
 ): Promise<BankImportOutcome> {
   if (!overwrite) {
-    return failure(new OverwriteDeclinedFailure(request.fileName));
+    return failure({ kind: "overwrite-declined", fileName: request.fileName });
   }
 
   try {
     const result = await source.applyStateToBank(request.hash, request.stateStr);
     return result.ok
       ? success(request.fileName)
-      : failure(new OverwriteApplyFailure(request.fileName, result.error));
+      : failure({
+          kind: "overwrite-apply",
+          fileName: request.fileName,
+          detail: result.error,
+        });
   } catch (e) {
-    return failure(
-      new UnexpectedImportFailure(
-        request.fileName,
-        `进度替换失败：${formatUnknownError(e)}`,
-      ),
-    );
+    return failure({
+      kind: "unexpected",
+      fileName: request.fileName,
+      detail: `进度替换失败：${formatUnknownError(e)}`,
+    });
   }
 }
 
@@ -413,7 +357,7 @@ function createImportSummary(
     const failure = failures[0];
     return {
       title: "导入失败",
-      text: `${failure.fileName}\n\n原因：${failure.getReason()}`,
+      text: `${failure.fileName}\n\n原因：${formatImportFailureReason(failure)}`,
     };
   }
 
@@ -430,7 +374,7 @@ function createImportSummary(
       ? "全部失败。"
       : `${successCount} 个成功，${failures.length} 个失败。`;
   const details = failures
-    .map((failure) => `- ${failure.fileName}：${failure.getReason()}`)
+    .map((failure) => `- ${failure.fileName}：${formatImportFailureReason(failure)}`)
     .join("\n");
 
   return {

@@ -35,4 +35,6 @@
         {format}
         class={className}
     />
+{:catch}
+    <span class={className}>{formatNumberFallback(value, format)}</span>
 {/await}

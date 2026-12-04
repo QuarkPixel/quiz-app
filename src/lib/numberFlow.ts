@@ -29,10 +29,16 @@ let loading: Promise<NumberFlowEngine> | null = null;
  * 返回值直接喂给 `{#await}`，所以调用方不需要自己存状态。
  */
 export function preloadNumberFlow(): Promise<NumberFlowEngine> {
-    loading ??= import("@number-flow/svelte").then((module) => ({
-        Component: module.default,
-        continuous: module.continuous,
-    }));
+    loading ??= import("@number-flow/svelte")
+        .then((module) => ({
+            Component: module.default,
+            continuous: module.continuous,
+        }))
+        .catch((error) => {
+            // 失败时清掉缓存的 Promise，避免永久锁死在 rejected 状态
+            loading = null;
+            throw error;
+        });
     return loading;
 }
 

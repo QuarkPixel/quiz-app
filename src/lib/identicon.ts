@@ -65,11 +65,20 @@ export function identiconReady(): boolean {
  */
 export function preloadIdenticon(): Promise<void> {
     loading ??= (async () => {
-        const [core, slice] = await Promise.all([
-            import("@dicebear/core"),
-            import("@dicebear/styles/slice.json"),
-        ]);
-        engine = { Avatar: core.Avatar, style: new core.Style(slice.default) };
+        try {
+            const [core, slice] = await Promise.all([
+                import("@dicebear/core"),
+                import("@dicebear/styles/slice.json"),
+            ]);
+            engine = {
+                Avatar: core.Avatar,
+                style: new core.Style(slice.default),
+            };
+        } catch (error) {
+            // 失败时清掉缓存的 Promise，允许后续打开面板时重试
+            loading = null;
+            throw error;
+        }
     })();
     return loading;
 }

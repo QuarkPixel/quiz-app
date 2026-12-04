@@ -344,13 +344,9 @@ export interface MemoryStoredState {
  * 答案页，而不是被重新抽一道。代价是「视作正确」需要判分前快照，快照不落盘
  * （它是一整份 `RuntimeState`），所以恢复之后那个入口不再可用。
  */
-export interface QuizSessionState {
+interface QuizSessionBase {
   /** 屏上那道题的 id（一定在题库里；净化时校验） */
   currentId: string;
-  /** 屏上是题干页（等作答）还是答案页（已判分） */
-  phase: "asking" | "judged";
-  /** `phase === "judged"` 时的对错；题干页无意义 */
-  correct?: boolean;
   /** 作答草稿：答案页要显示「你选了什么」，所以必须一起存 */
   selectedAnswers: number[];
   blankAnswerInputs: string[];
@@ -360,6 +356,18 @@ export interface QuizSessionState {
   lastAskedId?: string;
   rev: number;
 }
+
+export type QuizSessionState =
+  | (QuizSessionBase & {
+      /** 屏上是题干页（等作答） */
+      phase: "asking";
+    })
+  | (QuizSessionBase & {
+      /** 屏上是答案页（已判分） */
+      phase: "judged";
+      /** 判分对错（仅 `phase === "judged"` 存在） */
+      correct: boolean;
+    });
 
 /** 持久化存储的状态 */
 export interface StoredState {

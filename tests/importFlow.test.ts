@@ -19,8 +19,8 @@ const declined = (fileName: string) =>
   ({
     kind: "failure",
     failure: {
+      kind: "overwrite-declined",
       fileName,
-      getReason: () => "题库已存在，已保留当前进度。",
     },
   }) as const;
 
