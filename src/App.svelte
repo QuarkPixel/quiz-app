@@ -161,64 +161,80 @@
                     </p>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-center gap-2">
-                    <Button
-                        size="sm"
-                        onclick={() => bankImportBridge.openFileImport()}
-                    >
-                        <IconFileImport size={15} stroke={1.75} />
-                        从文件导入
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onclick={() => void bankImportBridge.importFromClipboard()}
-                    >
-                        <IconClipboard size={15} stroke={1.75} />
-                        从剪贴板导入
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onclick={() => globalSettingsDialog.showSync()}
-                    >
-                        <IconCloud size={15} stroke={1.75} />
-                        配置云同步
-                    </Button>
-                </div>
+                <div class="flex w-full flex-col items-center gap-4">
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <Button
+                            size="sm"
+                            onclick={() => bankImportBridge.openFileImport()}
+                        >
+                            <IconFileImport size={15} stroke={1.75} />
+                            从文件导入
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onclick={() =>
+                                void bankImportBridge.importFromClipboard()}
+                        >
+                            <IconClipboard size={15} stroke={1.75} />
+                            从剪贴板导入
+                        </Button>
+                    </div>
 
-                <DropdownMenu.Root>
-                    <DropdownMenu.Trigger>
-                        {#snippet child({ props })}
-                            <Button
-                                {...props}
-                                variant="ghost"
-                                size="sm"
-                                class="text-muted-foreground hover:text-foreground text-xs"
-                            >
-                                <IconPromptCopy size={14} stroke={1.75} />
-                                复制 AI 题库生成 Prompt
-                            </Button>
-                        {/snippet}
-                    </DropdownMenu.Trigger>
-                    <DropdownMenu.Content align="center" class="w-56">
-                        {#each BANK_PROMPT_MODES as mode (mode)}
-                            {@const meta = BANK_PROMPT_META[mode]}
-                            <DropdownMenu.Item
-                                class="gap-2"
-                                onSelect={() => void bankImportBridge.copyPrompt(mode)}
-                            >
-                                <meta.icon size={14} stroke={1.75} />
-                                <span class="flex min-w-0 flex-col">
-                                    <span>{meta.label}</span>
-                                    <span class="text-muted-foreground text-[11px]">
-                                        {meta.description}
+                    <DropdownMenu.Root>
+                        <DropdownMenu.Trigger>
+                            {#snippet child({ props })}
+                                <Button
+                                    {...props}
+                                    variant="ghost"
+                                    size="sm"
+                                    class="text-muted-foreground hover:text-foreground text-xs"
+                                >
+                                    <IconPromptCopy size={14} stroke={1.75} />
+                                    复制 AI 题库生成 Prompt
+                                </Button>
+                            {/snippet}
+                        </DropdownMenu.Trigger>
+                        <DropdownMenu.Content align="center" class="w-56">
+                            {#each BANK_PROMPT_MODES as mode (mode)}
+                                {@const meta = BANK_PROMPT_META[mode]}
+                                <DropdownMenu.Item
+                                    class="gap-2"
+                                    onSelect={() =>
+                                        void bankImportBridge.copyPrompt(mode)}
+                                >
+                                    <meta.icon size={14} stroke={1.75} />
+                                    <span class="flex min-w-0 flex-col">
+                                        <span>{meta.label}</span>
+                                        <span
+                                            class="text-muted-foreground text-[11px]"
+                                        >
+                                            {meta.description}
+                                        </span>
                                     </span>
-                                </span>
-                            </DropdownMenu.Item>
-                        {/each}
-                    </DropdownMenu.Content>
-                </DropdownMenu.Root>
+                                </DropdownMenu.Item>
+                            {/each}
+                        </DropdownMenu.Content>
+                    </DropdownMenu.Root>
+
+                    <!--
+                        云同步不是「往本地导一份」的一步，而是另一类事（把题库挂到
+                        别的设备上），所以与上面三个入口隔开：单独一行、上方一条线。
+                    -->
+                    <div
+                        class="flex w-full max-w-64 flex-col items-center border-t pt-4"
+                    >
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            class="text-muted-foreground hover:text-foreground text-xs"
+                            onclick={() => globalSettingsDialog.showSync()}
+                        >
+                            <IconCloud size={14} stroke={1.75} />
+                            配置云同步
+                        </Button>
+                    </div>
+                </div>
             </div>
         </div>
     {/if}
