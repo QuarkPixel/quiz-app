@@ -85,11 +85,62 @@
         selectSidebarItem,
         selectSidebarItemFromContextMenu,
     } from "@/features/sidebarSelection";
+    import { ScrollEdges } from "@/lib/scrollEdges.svelte";
     import type { QuizSource } from "@/source/types";
 
     let { source }: { source: QuizSource } = $props();
     const sidebar = Sidebar.useSidebar();
     const showSidebarLogo = $derived(sidebar.isMobile || sidebar.open);
+
+    /**
+     * 题库列表两端渐变遮罩的长度（像素）。
+     *
+     * 24 够柔化被切断的半行，又不至于把整条菜单项吞掉。总览 rail 那条横向的
+     * 用 28（`w-7`），两者不必对齐——一个擦的是 8px 高的字，一个是卡片边缘。
+     */
+    const SIDEBAR_LIST_FADE_PX = 24;
+
+    /**
+     * 题库列表「上下还有被切掉的内容」的状态。
+     *
+     * 判据与总览顶部那条横向 rail 是同一份（`ScrollEdges`），只是轴换成纵向：
+     * 超出阈值才算能滚、离两端 1px 以内算贴边。遮罩长度本身由下面两个 `$derived`
+     * 投影出来，不再另存一份「是否在滚动 / 是否到头」的平行布尔值。
+     */
+    const bankListScroll = new ScrollEdges("y");
+
+    /**
+     * 内容层的高矮变化（增删题库）不会触发 `scroll`，靠 `observeContent` 盯住
+     * 它；视口尺寸变化（开合侧边栏、窗口缩放）则靠这里盯住滚动容器本身。
+     */
+    let bankListEl = $state<HTMLElement | null>(null);
+    $effect(() => {
+        const el = bankListEl;
+        bankListScroll.el = el;
+        if (!el) return;
+        bankListScroll.sync();
+        const observer = new ResizeObserver(() => bankListScroll.sync());
+        observer.observe(el);
+        return () => observer.disconnect();
+    });
+
+    /**
+     * 收起成图标栏时 `Sidebar.Content` 是 `overflow-hidden`，列表根本不滚；
+     * 此时若还按读数亮遮罩，只会把一列图标上下擦淡。
+     */
+    const bankListScrolls = $derived(
+        sidebar.isMobile || sidebar.state === "expanded",
+    );
+    const bankListFadeTop = $derived(
+        bankListScrolls && bankListScroll.canScrollStart
+            ? SIDEBAR_LIST_FADE_PX
+            : 0,
+    );
+    const bankListFadeBottom = $derived(
+        bankListScrolls && bankListScroll.canScrollEnd
+            ? SIDEBAR_LIST_FADE_PX
+            : 0,
+    );
 
     /**
      * 侧边栏开合的声音。
@@ -809,151 +860,175 @@
         </div>
     </Sidebar.Header>
 
-    <Sidebar.Content class="select-none">
-        {#if banks.length > 0}
-            <Sidebar.Group>
-                <Sidebar.GroupLabel>题库</Sidebar.GroupLabel>
-                <DropdownMenu.Root>
-                    <DropdownMenu.Trigger
-                        disabled={importInFlight}
-                    >
-                        {#snippet child({ props })}
-                            <Sidebar.GroupAction {...props} title="导入题库">
-                                <IconAddSquare size={16} stroke={1.75} />
-                                <span class="sr-only">导入题库</span>
-                            </Sidebar.GroupAction>
-                        {/snippet}
-                    </DropdownMenu.Trigger>
-                    {@render importMenuContent()}
-                </DropdownMenu.Root>
-                <Sidebar.GroupContent>
-                    <Sidebar.Menu class="gap-1">
-                        {#each banks as bank (bank.hash)}
-                        {@const modeMeta = BANK_MODE_META[bank.mode]}
-                        <ContextMenu.Root
-                            open={isMenuOpen("context", bank.hash)}
-                            onOpenChange={(open) =>
-                                handleMenuOpenChange(
-                                    "context",
-                                    bank.hash,
-                                    open,
-                                )}
-                        >
-                            <ContextMenu.Trigger>
-                                {#snippet child({ props })}
-                                    <Sidebar.MenuItem
-                                        {...props}
-                                        oncontextmenucapture={() =>
-                                            prepareContextMenu(bank.hash)}
-                                    >
-                                        <Sidebar.MenuButton
-                                            isActive={bank.hash === activeHash}
-                                            class={[
-                                                "group/btn",
-                                                isSelected(bank.hash)
-                                                    ? "ring-sidebar-ring/50 bg-sidebar-accent/60 text-sidebar-accent-foreground ring-1"
-                                                    : undefined,
-                                            ]}
-                                            onclick={(event) =>
-                                                handleBankClick(
-                                                    event,
-                                                    bank.hash,
-                                                )}
-                                            tooltipContent={bank.name}
-                                        >
-                                            <span
-                                                class="hidden group-data-[collapsible=icon]:inline-flex"
-                                                aria-hidden="true"
-                                            >
-                                                <!-- 收起态：首字母 + 右下角模式小图标 -->
-                                                <span
-                                                    class="relative inline-flex size-4 items-center justify-center text-sm font-medium"
-                                                >
-                                                    {bank.name.charAt(0)}
-                                                    <modeMeta.icon
-                                                        stroke={2.25}
-                                                        class="text-sidebar-foreground absolute left-0 top-0 size-8! group-hover/btn:opacity-10 opacity-0 duration-300"
-                                                    />
-                                                </span>
-                                            </span>
-                                            <!-- 展开态：模式前缀图标 -->
-                                            <modeMeta.icon
-                                                size={14}
-                                                stroke={1.75}
-                                                class="text-muted-foreground shrink-0 group-data-[collapsible=icon]:hidden"
-                                            />
-                                            <span
-                                                class="flex-1 truncate text-left group-data-[collapsible=icon]:hidden"
-                                            >
-                                                {bank.name}
-                                                <span
-                                                    class="text-sidebar-foreground/50 ml-1 text-[11px] font-normal tabular-nums"
-                                                >
-                                                    {bank.count}
-                                                </span>
-                                            </span>
-                                        </Sidebar.MenuButton>
-
-                                        <DropdownMenu.Root
-                                            open={isMenuOpen(
-                                                "dropdown",
-                                                bank.hash,
-                                            )}
-                                            onOpenChange={(open) =>
-                                                handleMenuOpenChange(
-                                                    "dropdown",
-                                                    bank.hash,
-                                                    open,
-                                                )}
-                                        >
-                                            <DropdownMenu.Trigger>
-                                                {#snippet child({ props })}
-                                                    <Sidebar.MenuAction
-                                                        {...props}
-                                                        onclick={() =>
-                                                            prepareDropdownMenu(
-                                                                bank.hash,
-                                                            )}
-                                                        showOnHover
-                                                    >
-                                                        <IconDots
-                                                            size={14}
-                                                            stroke={1.75}
-                                                        />
-                                                        <span class="sr-only"
-                                                            >操作</span
-                                                        >
-                                                    </Sidebar.MenuAction>
-                                                {/snippet}
-                                            </DropdownMenu.Trigger>
-                                            <DropdownMenu.Content
-                                                side="right"
-                                                align="start"
-                                                class="w-52"
-                                            >
-                                                {@render bankActionItems(
-                                                    bank,
-                                                    "dropdown",
-                                                )}
-                                            </DropdownMenu.Content>
-                                        </DropdownMenu.Root>
-                                    </Sidebar.MenuItem>
-                                {/snippet}
-                            </ContextMenu.Trigger>
-                            <ContextMenu.Content
-                                side="right"
-                                align="start"
-                                class="w-48"
+    <!--
+        题库多到装不下时，上下两端各留一段渐变，提示「这边还有」。
+        **用 `mask-image` 而不是渐变色的浮层**：侧边栏的底色是
+        `bg-sidebar-desktop`（半透明）叠在页面底色上，浮层拿不到那个合成色，
+        写 `from-sidebar` 深色下会比真实底色暗一档，看起来就是一条脏带子。
+        mask 是把内容本身擦成透明，露出的一定是真实底色，两个主题都不用调。
+    -->
+    <div
+        class="sidebar-list-fade relative flex min-h-0 flex-1 flex-col"
+        style="--sidebar-list-fade-top: {bankListFadeTop}px; --sidebar-list-fade-bottom: {bankListFadeBottom}px"
+    >
+        <Sidebar.Content
+            bind:ref={bankListEl}
+            onscroll={() => bankListScroll.sync()}
+            class="select-none"
+        >
+            <div use:bankListScroll.observeContent>
+                {#if banks.length > 0}
+                    <Sidebar.Group>
+                        <Sidebar.GroupLabel>题库</Sidebar.GroupLabel>
+                        <DropdownMenu.Root>
+                            <DropdownMenu.Trigger
+                                disabled={importInFlight}
                             >
-                                {@render bankActionItems(bank, "context")}
-                            </ContextMenu.Content>
-                        </ContextMenu.Root>
-                        {/each}
-                    </Sidebar.Menu>
-                </Sidebar.GroupContent>
-            </Sidebar.Group>
-        {/if}
-    </Sidebar.Content>
+                                {#snippet child({ props })}
+                                    <Sidebar.GroupAction
+                                        {...props}
+                                        title="导入题库"
+                                    >
+                                        <IconAddSquare
+                                            size={16}
+                                            stroke={1.75}
+                                        />
+                                        <span class="sr-only">导入题库</span>
+                                    </Sidebar.GroupAction>
+                                {/snippet}
+                            </DropdownMenu.Trigger>
+                            {@render importMenuContent()}
+                        </DropdownMenu.Root>
+                        <Sidebar.GroupContent>
+                            <Sidebar.Menu class="gap-1">
+                                {#each banks as bank (bank.hash)}
+                                {@const modeMeta = BANK_MODE_META[bank.mode]}
+                                <ContextMenu.Root
+                                    open={isMenuOpen("context", bank.hash)}
+                                    onOpenChange={(open) =>
+                                        handleMenuOpenChange(
+                                            "context",
+                                            bank.hash,
+                                            open,
+                                        )}
+                                >
+                                    <ContextMenu.Trigger>
+                                        {#snippet child({ props })}
+                                            <Sidebar.MenuItem
+                                                {...props}
+                                                oncontextmenucapture={() =>
+                                                    prepareContextMenu(bank.hash)}
+                                            >
+                                                <Sidebar.MenuButton
+                                                    isActive={bank.hash === activeHash}
+                                                    class={[
+                                                        "group/btn",
+                                                        isSelected(bank.hash)
+                                                            ? "ring-sidebar-ring/50 bg-sidebar-accent/60 text-sidebar-accent-foreground ring-1"
+                                                            : undefined,
+                                                    ]}
+                                                    onclick={(event) =>
+                                                        handleBankClick(
+                                                            event,
+                                                            bank.hash,
+                                                        )}
+                                                    tooltipContent={bank.name}
+                                                >
+                                                    <span
+                                                        class="hidden group-data-[collapsible=icon]:inline-flex"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <!-- 收起态：首字母 + 右下角模式小图标 -->
+                                                        <span
+                                                            class="relative inline-flex size-4 items-center justify-center text-sm font-medium"
+                                                        >
+                                                            {bank.name.charAt(0)}
+                                                            <modeMeta.icon
+                                                                stroke={2.25}
+                                                                class="text-sidebar-foreground absolute left-0 top-0 size-8! group-hover/btn:opacity-10 opacity-0 duration-300"
+                                                            />
+                                                        </span>
+                                                    </span>
+                                                    <!-- 展开态：模式前缀图标 -->
+                                                    <modeMeta.icon
+                                                        size={14}
+                                                        stroke={1.75}
+                                                        class="text-muted-foreground shrink-0 group-data-[collapsible=icon]:hidden"
+                                                    />
+                                                    <span
+                                                        class="flex-1 truncate text-left group-data-[collapsible=icon]:hidden"
+                                                    >
+                                                        {bank.name}
+                                                        <span
+                                                            class="text-sidebar-foreground/50 ml-1 text-[11px] font-normal tabular-nums"
+                                                        >
+                                                            {bank.count}
+                                                        </span>
+                                                    </span>
+                                                </Sidebar.MenuButton>
+
+                                                <DropdownMenu.Root
+                                                    open={isMenuOpen(
+                                                        "dropdown",
+                                                        bank.hash,
+                                                    )}
+                                                    onOpenChange={(open) =>
+                                                        handleMenuOpenChange(
+                                                            "dropdown",
+                                                            bank.hash,
+                                                            open,
+                                                        )}
+                                                >
+                                                    <DropdownMenu.Trigger>
+                                                        {#snippet child({ props })}
+                                                            <Sidebar.MenuAction
+                                                                {...props}
+                                                                onclick={() =>
+                                                                    prepareDropdownMenu(
+                                                                        bank.hash,
+                                                                    )}
+                                                                showOnHover
+                                                            >
+                                                                <IconDots
+                                                                    size={14}
+                                                                    stroke={1.75}
+                                                                />
+                                                                <span class="sr-only"
+                                                                    >操作</span
+                                                                >
+                                                            </Sidebar.MenuAction>
+                                                        {/snippet}
+                                                    </DropdownMenu.Trigger>
+                                                    <DropdownMenu.Content
+                                                        side="right"
+                                                        align="start"
+                                                        class="w-52"
+                                                    >
+                                                        {@render bankActionItems(
+                                                            bank,
+                                                            "dropdown",
+                                                        )}
+                                                    </DropdownMenu.Content>
+                                                </DropdownMenu.Root>
+                                            </Sidebar.MenuItem>
+                                        {/snippet}
+                                    </ContextMenu.Trigger>
+                                    <ContextMenu.Content
+                                        side="right"
+                                        align="start"
+                                        class="w-48"
+                                    >
+                                        {@render bankActionItems(bank, "context")}
+                                    </ContextMenu.Content>
+                                </ContextMenu.Root>
+                                {/each}
+                            </Sidebar.Menu>
+                        </Sidebar.GroupContent>
+                    </Sidebar.Group>
+                {/if}
+            </div>
+        </Sidebar.Content>
+    </div>
 
     <Sidebar.Footer>
         <Sidebar.Menu>
@@ -1175,3 +1250,41 @@
         </Dialog.Footer>
     </Dialog.Content>
 </Dialog.Root>
+
+<style>
+    /*
+     * 题库列表的上下渐变。
+     *
+     * 两个长度走的是**注册过的自定义属性**（`app.css` 里的 `@property`），
+     * 所以能过渡：滚动到能滚 / 不能滚的边界上时遮罩是渐显的，不会「啪」地
+     * 出现——与总览 rail、`ViewShell` 的遮罩同一套观感。
+     *
+     * 擦到「透明」为止，不画任何颜色：遮罩下面露出来的是侧边栏自己的底色
+     * （`bg-sidebar-desktop` 叠在页面底色上），浮层拿不到那个合成色。
+     */
+    .sidebar-list-fade {
+        transition:
+            --sidebar-list-fade-top 200ms var(--ease-emphasized),
+            --sidebar-list-fade-bottom 200ms var(--ease-emphasized);
+        -webkit-mask-image: linear-gradient(
+            to bottom,
+            transparent 0,
+            #000 var(--sidebar-list-fade-top, 0px),
+            #000 calc(100% - var(--sidebar-list-fade-bottom, 0px)),
+            transparent 100%
+        );
+        mask-image: linear-gradient(
+            to bottom,
+            transparent 0,
+            #000 var(--sidebar-list-fade-top, 0px),
+            #000 calc(100% - var(--sidebar-list-fade-bottom, 0px)),
+            transparent 100%
+        );
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sidebar-list-fade {
+            transition-duration: 0ms;
+        }
+    }
+</style>
