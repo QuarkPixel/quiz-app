@@ -1,4 +1,4 @@
-import { OVERVIEW_RAIL_MIN_OVERFLOW } from "@/config/overview";
+import { ScrollEdges } from "@/lib/scrollEdges.svelte";
 
 /**
  * 两次 wheel 事件隔这么久，就算「新的一次手势」。
@@ -12,67 +12,17 @@ const GESTURE_GAP_MS = 300;
 /**
  * 顶部横向 rail 的控制器。
  *
- * 只做两件事：
- *   1. 记住滚动位置 / 视口宽度 / 内容宽度（热力图靠它做横向虚拟化）
- *   2. 把**鼠标滚轮**的纵向滚动映射成横向滚动
+ * 位置 / 视口 / 内容三组读数与「还能往哪边滚」的判断来自 `ScrollEdges`
+ * （与侧边栏题库列表用的是同一份实现），这里只多一件横向 rail 专属的事：
+ * 把**鼠标滚轮**的纵向滚动映射成横向滚动。
  *
  * 左右箭头（一次点击翻一段）已经删掉：它和滚轮抢同一件事，一次跳一大段在触控板上
  * 也很突兀。现在只剩「原生横向滚动」+「鼠标滚轮」两条路，`railMath.ts` 随之删除。
  */
-export class RailScroll {
-    /** 滚动容器（`overflow-x: auto` 的那一层） */
-    el = $state<HTMLElement | null>(null);
-
-    scrollLeft = $state(0);
-    /** 由 `bind:clientWidth` 喂进来 */
-    viewportWidth = $state(0);
-    contentWidth = $state(0);
-
-    /** 还能滚动的总距离（scrollWidth − clientWidth） */
-    readonly maxScroll = $derived(
-        Math.max(0, this.contentWidth - this.viewportWidth),
-    );
-
-    /** 超出几像素不算「能滚」——差一点点不值得亮渐变遮罩 */
-    readonly overflowing = $derived(
-        this.maxScroll > OVERVIEW_RAIL_MIN_OVERFLOW,
-    );
-    readonly canScrollLeft = $derived(this.overflowing && this.scrollLeft > 1);
-    readonly canScrollRight = $derived(
-        this.overflowing && this.scrollLeft < this.maxScroll - 1,
-    );
-
-    /** 从 DOM 读一遍（滚动、尺寸变化都走这里） */
-    sync(): void {
-        const el = this.el;
-        if (!el) return;
-        if (this.scrollLeft !== el.scrollLeft) this.scrollLeft = el.scrollLeft;
-        if (this.viewportWidth !== el.clientWidth) {
-            this.viewportWidth = el.clientWidth;
-        }
-        if (this.contentWidth !== el.scrollWidth) {
-            this.contentWidth = el.scrollWidth;
-        }
+export class RailScroll extends ScrollEdges {
+    constructor() {
+        super("x");
     }
-
-    /**
-     * 内容层测量：内容宽度跟着热力图的列数长，所以用 ResizeObserver 持续跟踪。
-     */
-    observeContent = (node: HTMLElement) => {
-        const update = () => {
-            if (this.contentWidth !== node.offsetWidth) {
-                this.contentWidth = node.offsetWidth;
-            }
-        };
-        update();
-        const observer = new ResizeObserver(update);
-        observer.observe(node);
-        return {
-            destroy() {
-                observer.disconnect();
-            },
-        };
-    };
 
     /**
      * 鼠标滚轮 → 横向滚动。
@@ -113,13 +63,12 @@ export class RailScroll {
 
             if (event.deltaX !== 0 && event.deltaY !== 0) sawDiagonal = true;
             if (!shouldScrollRail(event, sawDiagonal)) return;
-            if (this.maxScroll <= 0) return;
+            if (this.max <= 0) return;
 
             const delta = event.deltaY;
 
             const atStart = node.scrollLeft <= 0 && delta < 0;
-            const atEnd =
-                node.scrollLeft >= this.maxScroll - 1 && delta > 0;
+            const atEnd = node.scrollLeft >= this.max - 1 && delta > 0;
             if (atStart || atEnd) return;
 
             // deltaMode 1 = 按行，2 = 按页
@@ -132,7 +81,7 @@ export class RailScroll {
 
             event.preventDefault();
             node.scrollLeft = Math.min(
-                this.maxScroll,
+                this.max,
                 Math.max(0, node.scrollLeft + delta * scale),
             );
         };

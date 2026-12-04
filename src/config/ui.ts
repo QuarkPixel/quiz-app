@@ -50,6 +50,14 @@ export const CARD_HIGHLIGHT_MS = 1600;
 export const SCROLL_TOP_THRESHOLD_PX = 256;
 
 /**
+ * 滚动容器两端的「还能滚」判定阈值（像素）。
+ *
+ * 超出部分小于这个数就不提示——差几像素不值得亮起边缘渐变遮罩。
+ * 总览横向 rail 与侧边栏题库列表共用（见 `@/lib/scrollEdges.svelte`）。
+ */
+export const SCROLL_EDGE_MIN_OVERFLOW_PX = 8;
+
+/**
  * 「换一屏」的时长（毫秒）：换题、换题库、记忆模式进出学习 / 复习。
  *
  * **只有这一个值**——三处是同一段观感（缩放 + 淡入淡出），各配一个数只会让人

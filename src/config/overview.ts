@@ -66,8 +66,5 @@ export const OVERVIEW_CELL_CHECK_SIZE = 6;
 /** 热力图左右各多渲染几列，避免快速滚动时边缘露白。 */
 export const OVERVIEW_HEATMAP_BUFFER_COLUMNS = 3;
 
-/** 横向还能滚动的距离小于这个值（像素）就不显示渐变遮罩——差几像素不值得提示。 */
-export const OVERVIEW_RAIL_MIN_OVERFLOW = 8;
-
 /** 热力图每列的高度：`rows` 个格子（每个都是 stride 见方）。 */
 export const OVERVIEW_HEATMAP_HEIGHT = OVERVIEW_CELL_ROWS * OVERVIEW_CELL_STRIDE;

@@ -218,13 +218,13 @@
      *
      * 坐标直接取「格子在滚动容器视口里的 x」：`gridRect.left - railRect.left`，
      * 它已经把滚动量算进去了，不需要再自己减 `scrollLeft`。
-     * 依赖里显式读 `rail.scrollLeft / viewportWidth`，是为了让滚动与尺寸变化触发重算。
+     * 依赖里显式读 `rail.pos / rail.viewport`，是为了让滚动与尺寸变化触发重算。
      */
     $effect(() => {
         const total = columns;
         const grid = gridEl;
-        const scrolled = rail ? rail.scrollLeft : 0;
-        const viewportWidth = rail ? rail.viewportWidth : 0;
+        const scrolled = rail ? rail.pos : 0;
+        const viewportWidth = rail ? rail.viewport : 0;
         if (!grid) return;
 
         // 没有 rail（组件单测 / 独立使用）：不虚拟化，全渲染
@@ -383,7 +383,7 @@
 
     /** 横向滚动时旧坐标立刻失效，先收起，免得黑框停在原地 */
     $effect(() => {
-        void rail?.scrollLeft;
+        void rail?.pos;
         untrack(() => {
             if (hovered) hovered = null;
         });

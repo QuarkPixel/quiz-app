@@ -57,7 +57,7 @@
 <div class="relative shrink-0" style="height: {OVERVIEW_RAIL_HEIGHT}px">
     <div
         bind:this={rail.el}
-        bind:clientWidth={rail.viewportWidth}
+        bind:clientWidth={rail.viewport}
         onscroll={() => rail.sync()}
         use:rail.wheel
         role="group"
@@ -79,27 +79,27 @@
     <!--
         两条遮罩**常驻**，只在「能滚 / 不能滚」之间切 opacity。
 
-        以前是 `{#if rail.canScrollLeft}` 直接挂载 / 卸载，边缘那 28px 会在滚动
+        以前是 `{#if rail.canScrollStart}` 直接挂载 / 卸载，边缘那 28px 会在滚动
         开始与结束的一瞬间「啪」地出现和消失，比遮罩本身还显眼。现在与
         `ViewShell` 的上下遮罩同一套写法：`transition-opacity duration-200`。
     -->
     <div
         aria-hidden="true"
-        data-slot="overview-rail-mask-left"
+        data-slot="overview-rail-mask-start"
         class={cn(
             "pointer-events-none absolute inset-y-0 left-0 w-7 bg-linear-to-r transition-opacity duration-200",
             MASK_FADE[surface],
-            rail.canScrollLeft ? "opacity-100" : "opacity-0",
+            rail.canScrollStart ? "opacity-100" : "opacity-0",
         )}
     ></div>
 
     <div
         aria-hidden="true"
-        data-slot="overview-rail-mask-right"
+        data-slot="overview-rail-mask-end"
         class={cn(
             "pointer-events-none absolute inset-y-0 right-0 w-7 bg-linear-to-l transition-opacity duration-200",
             MASK_FADE[surface],
-            rail.canScrollRight ? "opacity-100" : "opacity-0",
+            rail.canScrollEnd ? "opacity-100" : "opacity-0",
         )}
     ></div>
 </div>
