@@ -1,7 +1,8 @@
 <script lang="ts">
-    import { onMount, onDestroy, type Component } from "svelte";
+    import { onMount, onDestroy } from "svelte";
+    import { LazyComponent } from "@/lib/lazyComponent.svelte";
     import { slide } from "svelte/transition";
-    import { cubicOut } from "svelte/easing";
+    import { EASE_OUT } from "@/config/motion";
     import { Button } from "$lib/components/ui/button";
     import { Input } from "$lib/components/ui/input";
     import { Label } from "$lib/components/ui/label";
@@ -85,19 +86,24 @@
     let guideOpen = $state(false);
 
     /**
-     * 说明抽屉是**按需加载**的。
+     * 说明抽屉是**按需加载**的（统一走 `LazyComponent`）。
      *
      * 它写着一份很长的说明，还带着 `vaul-svelte`（抽屉组件，约 26 kB + 5 kB CSS）
      * ——而这些只有真的点开「说明」才用得上，没必要跟着面板一起进主包。
-     * 第一次点开时拉一次，之后一直复用。
      */
-    let GuideDrawer = $state<Component<{ open: boolean }> | null>(null);
+    const guideDrawerLoader = new LazyComponent<{ open: boolean }>(
+        () => import("./SyncGuideDrawer.svelte"),
+        {
+            onError: (message) => {
+                guideOpen = false;
+                toastStore.show("加载失败", message, "destructive");
+            },
+        },
+    );
 
     $effect(() => {
-        if (!guideOpen || GuideDrawer !== null) return;
-        void import("./SyncGuideDrawer.svelte").then((module) => {
-            GuideDrawer = module.default;
-        });
+        if (!guideOpen) return;
+        void guideDrawerLoader.load();
     });
     /**
      * 相对时间的「心跳」。
@@ -521,7 +527,8 @@
     }
 </script>
 
-{#if GuideDrawer}
+{#if guideDrawerLoader.current}
+    {@const GuideDrawer = guideDrawerLoader.current}
     <GuideDrawer bind:open={guideOpen} />
 {/if}
 
@@ -653,7 +660,7 @@
             class="flex flex-col gap-3"
             transition:slide={{
                 duration: prefersReducedMotion ? 0 : 220,
-                easing: cubicOut,
+                easing: EASE_OUT,
             }}
         >
             {#if syncEngine.storageBlocked}
@@ -728,7 +735,7 @@
                         class="flex flex-col gap-2"
                         transition:slide={{
                             duration: prefersReducedMotion ? 0 : 200,
-                            easing: cubicOut,
+                            easing: EASE_OUT,
                         }}
                     >
                         <p class="text-xs font-medium">选择代码片段</p>
@@ -996,7 +1003,7 @@
                             class="mt-2 flex items-center gap-2"
                             transition:slide={{
                                 duration: prefersReducedMotion ? 0 : 200,
-                                easing: cubicOut,
+                                easing: EASE_OUT,
                             }}
                         >
                             <!-- 提示直接挂在这个 label 上：不用再多一个小问号按钮 -->

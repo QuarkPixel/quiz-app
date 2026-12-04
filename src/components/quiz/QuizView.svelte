@@ -1,25 +1,33 @@
 <script lang="ts" module>
     import { LazyComponent } from "@/lib/lazyComponent.svelte";
+    import { toastStore } from "@/features/toast.svelte";
+
+    const notifyPanelError = (message: string) => {
+        toastStore.show("加载失败", message, "destructive");
+    };
 
     const poolDrawerLoader = new LazyComponent<{
         open: boolean;
         onOpenChange?: (open: boolean) => void;
-    }>(() => import("./PoolDrawer.svelte"));
+    }>(() => import("./PoolDrawer.svelte"), { onError: notifyPanelError });
 
     const quizSettingsLoader = new LazyComponent<{
         open: boolean;
         hash: string;
         bankName: string;
-    }>(() => import("../settings/Settings.svelte"));
+    }>(() => import("../settings/Settings.svelte"), {
+        onError: notifyPanelError,
+    });
 
     const quizOverviewLoader = new LazyComponent<{
         open: boolean;
         onOpenChange: (open: boolean) => void;
-    }>(() => import("@/components/overview/QuizOverview.svelte"));
+    }>(() => import("@/components/overview/QuizOverview.svelte"), {
+        onError: notifyPanelError,
+    });
 </script>
 
 <script lang="ts">
-    import { toastStore } from "@/features/toast.svelte";
     import FlashContainer from "./FlashContainer.svelte";
     import PoolPanel from "./PoolPanel.svelte";
     import ProgressBar from "./ProgressBar.svelte";

@@ -1,11 +1,18 @@
 <script lang="ts" module>
     import { LazyComponent } from "@/lib/lazyComponent.svelte";
+    import { toastStore } from "@/features/toast.svelte";
+
+    const notifyPanelError = (message: string) => {
+        toastStore.show("加载失败", message, "destructive");
+    };
 
     const memorySettingsLoader = new LazyComponent<{
         open: boolean;
         hash: string;
         bankName: string;
-    }>(() => import("../settings/MemorySettings.svelte"));
+    }>(() => import("../settings/MemorySettings.svelte"), {
+        onError: notifyPanelError,
+    });
 
     const memoryOverviewLoader = new LazyComponent<{
         open: boolean;
@@ -13,13 +20,14 @@
         focusId?: string | null;
         onFocusHandled?: () => void;
         openedByJump?: boolean;
-    }>(() => import("@/components/overview/MemoryOverview.svelte"));
+    }>(() => import("@/components/overview/MemoryOverview.svelte"), {
+        onError: notifyPanelError,
+    });
 </script>
 
 <script lang="ts">
     import type { MemoryBank } from "@/source/types";
     import { onMount, untrack } from "svelte";
-    import { toastStore } from "@/features/toast.svelte";
     import { subscribeStoredStateWrite } from "@/store";
     import { activeWork } from "@/features/sync/activeWork.svelte";
     import { MemorySession } from "@/features/memory/MemorySession.svelte";
