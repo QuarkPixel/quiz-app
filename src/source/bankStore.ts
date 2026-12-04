@@ -7,8 +7,9 @@ import { loadGeneralConfig, updateGeneralConfig } from "../generalConfig";
 import { exportProgress, importProgress } from "../features/importExport";
 import { formatBankFile, parseBankFileJson } from "../lib/bankFile";
 import { hashQuestionsJson } from "../lib/hash";
+import { nextRev } from "../lib/rev";
 import { loadStoredState } from "../store";
-import { subscribeStorageWrite } from "../lib/storageBus";
+import { notifyStorageWrite, subscribeStorageWrite } from "../lib/storageBus";
 import type { Question, MemoryQuestion } from "../types";
 import type {
   ApplyStateResult,
@@ -182,8 +183,13 @@ export class BankStore implements QuizSource {
       addedAt: Date.now(),
     };
     const nextIndex = [...this.index, newSummary];
+    const nextActiveHash = this.activeHash === null ? hash : this.activeHash;
     try {
-      updateGeneralConfig({ library: nextIndex });
+      updateGeneralConfig(
+        this.activeHash === null
+          ? { library: nextIndex, activeBank: hash }
+          : { library: nextIndex },
+      );
     } catch (e) {
       // 回滚 questions blob，保持原子性
       try {
@@ -196,17 +202,8 @@ export class BankStore implements QuizSource {
     }
 
     this.index = nextIndex;
+    this.activeHash = nextActiveHash;
     this.questionsCache.set(hash, parsed.questions);
-
-    // 首次导入：自动设为 active
-    if (this.activeHash === null) {
-      this.activeHash = hash;
-      try {
-        updateGeneralConfig({ activeBank: hash });
-      } catch {
-        /* ignore */
-      }
-    }
 
     // 还原进度（如有）。题库本身已经入库，state 失败用 stateError 让 UI 显式告知用户。
     let stateError: string | undefined;
@@ -240,7 +237,7 @@ export class BankStore implements QuizSource {
     if (!this.index.some((b) => b.hash === hash)) {
       return { ok: false, error: "题库不存在" };
     }
-    const questions = await this.readQuestions(hash);
+    const questions = this.readQuestions(hash);
     if (!questions) return { ok: false, error: "题库不存在" };
 
     let decoded;
@@ -249,11 +246,19 @@ export class BankStore implements QuizSource {
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "解码失败" };
     }
+    // 覆盖导入等同于一次重置：盖上递增 resetRev 防止云同步把旧进度并回来
+    const previous = loadStoredState(hash);
+    const stamped = {
+      ...decoded,
+      resetRev: nextRev(previous.resetRev ?? 0),
+    };
+    const key = stateKey(hash);
     try {
-      localStorage.setItem(stateKey(hash), JSON.stringify(decoded));
+      localStorage.setItem(key, JSON.stringify(stamped));
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "写入失败" };
     }
+    notifyStorageWrite(key);
     this.emit();
     return { ok: true };
   }
@@ -262,7 +267,7 @@ export class BankStore implements QuizSource {
     const summary = this.index.find((b) => b.hash === hash);
     if (!summary) return null;
 
-    const questions = await this.readQuestions(hash);
+    const questions = this.readQuestions(hash);
     if (!questions) return null;
 
     // 库里存的就是 canonical 形式，bank.hash 就是 canonical hash，直接用即可。
@@ -343,7 +348,16 @@ export class BankStore implements QuizSource {
     if (idx === -1) return;
 
     const nextIndex = this.index.filter((b) => b.hash !== hash);
-    if (!this.persistLibrary(nextIndex, "Failed to update library index:")) {
+    const nextActiveHash =
+      this.activeHash === hash ? (nextIndex[0]?.hash ?? null) : this.activeHash;
+    try {
+      updateGeneralConfig(
+        this.activeHash === hash
+          ? { library: nextIndex, activeBank: nextActiveHash }
+          : { library: nextIndex },
+      );
+    } catch (e) {
+      console.warn("Failed to update library index:", e);
       return;
     }
 
@@ -360,16 +374,8 @@ export class BankStore implements QuizSource {
     }
 
     this.index = nextIndex;
+    this.activeHash = nextActiveHash;
     this.questionsCache.delete(hash);
-
-    if (this.activeHash === hash) {
-      this.activeHash = nextIndex[0]?.hash ?? null;
-      try {
-        updateGeneralConfig({ activeBank: this.activeHash });
-      } catch {
-        /* ignore */
-      }
-    }
     this.emit();
   }
 
@@ -385,9 +391,9 @@ export class BankStore implements QuizSource {
   }
 
   /** 读取并缓存某个题库的题目数组。 */
-  private async readQuestions(
+  private readQuestions(
     hash: string,
-  ): Promise<Question[] | MemoryQuestion[] | null> {
+  ): Question[] | MemoryQuestion[] | null {
     const cached = this.questionsCache.get(hash);
     if (cached) return cached;
 

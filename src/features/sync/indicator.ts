@@ -33,6 +33,7 @@
  */
 
 import type { SyncConflict, SyncStatus } from "./types";
+import type { StorageProbeResult } from "./storage";
 
 /** 同步阶段。`SyncStatus["phase"]` 的别名，不另立一套枚举。 */
 export type SyncPhase = SyncStatus["phase"];
@@ -243,7 +244,7 @@ export function labelOf(indicator: SyncIndicator): string {
  * 两个不同结论，**不可能同时成立**——这正是原来两个布尔丢掉的那条不变式。
  */
 export function storageHealthFromProbe(
-  probe: "ok" | "silent" | "blocked",
+  probe: StorageProbeResult,
 ): StorageHealth {
   if (probe === "blocked") return "blocked";
   if (probe === "silent") return "hook-silent";

@@ -248,4 +248,33 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
     expect(exported!.warning).toBeUndefined();
     expect(typeof JSON.parse(exported!.content).state).toBe("string");
   });
+
+  it("applyStateToBank 覆盖进度时递增 resetRev 并通过 storageBus 广播", async () => {
+    const { subscribeStorageWrite } = await import("../src/lib/storageBus");
+    const source = new BankStore();
+    await source.importBank(
+      "记忆题库",
+      JSON.stringify({ mode: "memory", questions: memoryQuestions }),
+    );
+    const hash = source.listBanks()[0].hash;
+    const exported = await source.exportBank(hash);
+    const stateStr = JSON.parse(exported!.content).state as string;
+
+    const stateKey = STORAGE_PREFIX_STATE + hash;
+    localStorage.setItem(stateKey, JSON.stringify({ masteredIds: [], resetRev: 50 }));
+
+    const notified: string[] = [];
+    const unsubscribe = subscribeStorageWrite((key) => notified.push(key));
+    try {
+      const result = await source.applyStateToBank(hash, stateStr);
+      expect(result).toEqual({ ok: true });
+      const written = JSON.parse(localStorage.getItem(stateKey) ?? "{}") as {
+        resetRev?: number;
+      };
+      expect(written.resetRev).toBeGreaterThan(50);
+      expect(notified).toContain(stateKey);
+    } finally {
+      unsubscribe();
+    }
+  });
 });

@@ -25,7 +25,7 @@ import { readLocal } from "./storage";
 // 规范化与哈希是叶子工具（合并、卡片排序也要用），实现放在 `hash.ts`。
 // 这里 re-export 是为了不动老的调用点；新代码请直接 import "./hash"。
 import { canonicalJson, stableHash } from "./hash";
-import { stripDeviceLocal } from "./model/policy";
+import { stripDeviceLocal, stripDeviceLocalGeneral } from "./model/policy";
 
 export { canonicalJson, stableHash };
 import {
@@ -182,8 +182,12 @@ function listKeysWithPrefix(prefix: string): string[] {
 /** 把任意来源的 general 值净化为 `GeneralSnapshot`。 */
 export const normalizeGeneral = normalizeGeneralSnapshot;
 
-/**
- * 收集当前 localStorage 里的全部可同步内容。
+/** general 配置可同步部分的稳定哈希（不含设备本地字段 `activeBank`）。 */
+export function syncableGeneralHash(general: GeneralSnapshot): string {
+  return stableHash(stripDeviceLocalGeneral(general));
+}
+
+/** 收集当前 localStorage 里的全部可同步内容。
  *
  * 需要 `localAtOf` 是因为「本地修改时间」记在 `quiz_app_sync_mtime:<键>` 里，
  * 那是 storage.ts 的职责；这里只负责组装。
@@ -248,7 +252,7 @@ export function collectLocalState(
 
   return {
     general,
-    generalHash: stableHash(general),
+    generalHash: syncableGeneralHash(general),
     generalLocalAt: localAtOf(generalKey),
     // 只有「空壳」才算没动过：题库列表为空且没有激活题库
     generalHasEdits: general.library.length > 0 || general.activeBank !== null,

@@ -20,6 +20,7 @@ import {
   bankProgressHash,
   collectLocalState,
   stableHash,
+  syncableGeneralHash,
   type BankRecord,
   type CollectedState,
 } from "@/features/sync/collect";
@@ -123,7 +124,7 @@ function localState(
   const normalized = normalizeGeneralSnapshot(general);
   return {
     general: normalized,
-    generalHash: stableHash(normalized),
+    generalHash: syncableGeneralHash(normalized),
     generalLocalAt: 0,
     generalHasEdits: normalized.library.length > 0 || normalized.activeBank !== null,
     banks: new Map(banks.map((bank) => [bank.hash, bank])),
@@ -157,8 +158,8 @@ function remoteState(
     });
   }
   const normalized = general === null ? null : normalizeGeneralSnapshot(general);
-  // 哈希口径要和引擎一致：对**解出来的 JSON 内容**取 stableHash
-  const generalHash = normalized === null ? "" : stableHash(normalized);
+  // 哈希口径要和引擎一致：对可同步的 general 字段取 syncableGeneralHash
+  const generalHash = normalized === null ? "" : syncableGeneralHash(normalized);
   if (normalized !== null) {
     files.push({
       name: GIST_GENERAL_FILE,
@@ -1072,10 +1073,11 @@ describe("「设置也变了」这条信号", () => {
 
   test("只有云端改过设置 → 设置变了", () => {
     const local = localState([localBank(HASH_A, "题库一")], {
+      globalSettings: { soundEnabled: false },
       library: [{ hash: HASH_A, name: "题库一" }],
     });
     const remote = remoteState([remoteBank(HASH_A, "题库一")], {
-      activeBank: HASH_A,
+      globalSettings: { soundEnabled: true },
       library: [{ hash: HASH_A, name: "题库一" }],
     });
 
@@ -1085,6 +1087,7 @@ describe("「设置也变了」这条信号", () => {
       meta: metaWith(
         { [bankRowKey(HASH_A)]: local.banks.get(HASH_A)!.contentHash },
         normalizeGeneralSnapshot({
+          globalSettings: { soundEnabled: false },
           library: [{ hash: HASH_A, name: "题库一" }],
         }),
       ),
@@ -1431,6 +1434,33 @@ describe("本地改动时间", () => {
     localStorage.setItem("quiz_app_general", "{}");
     expect(loadSyncMeta().rows["quiz_app_general"]).toBeUndefined();
     expect(loadSyncMeta().bootstrapped).toBe(false);
+  });
+
+  test("activeBank 是设备本地字段：仅切换当前题库不算设置变动也不触发推送", async () => {
+    const { sameSettings } = await import("../src/features/sync/general");
+    const { syncableGeneralHash } = await import("../src/features/sync/collect");
+    const { activeWork } = await import("../src/features/sync/activeWork.svelte");
+
+    const g1 = normalizeGeneralSnapshot({
+      activeBank: HASH_A,
+      library: [
+        { hash: HASH_A, name: "题库一", mode: "quiz", count: 1 },
+        { hash: HASH_B, name: "题库二", mode: "quiz", count: 1 },
+      ],
+    });
+    const g2 = normalizeGeneralSnapshot({ ...g1, activeBank: HASH_B });
+    expect(sameSettings(g1, g2)).toBe(true);
+    expect(syncableGeneralHash(g1)).toBe(syncableGeneralHash(g2));
+
+    // 同题库重挂载：旧视图的 cleanup 不得误清掉新视图
+    activeWork.reset();
+    const leaveOld = activeWork.enter(HASH_A);
+    const leaveNew = activeWork.enter(HASH_A);
+    activeWork.setBusy(HASH_A, true);
+    leaveOld();
+    expect(activeWork.isBusy(HASH_A)).toBe(true);
+    leaveNew();
+    expect(activeWork.isBusy(HASH_A)).toBe(false);
   });
 });
 

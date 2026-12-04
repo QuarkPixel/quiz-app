@@ -67,13 +67,18 @@
  * （自检也会写 `status`，却不改 delta / target 的判定基准）。
  */
 
-import { STORAGE_KEY_GENERAL } from "@/config";
+import {
+  STORAGE_KEY_GENERAL,
+  STORAGE_PREFIX_QUESTIONS,
+  STORAGE_PREFIX_STATE,
+} from "@/config";
 import {
   bankFullHash,
   buildShardSnapshot,
   collectLocalState,
   filesOfState,
   stableHash,
+  syncableGeneralHash,
   type CollectedState,
   type LocalFile,
 } from "./collect";
@@ -417,7 +422,18 @@ export class SyncEngine {
     };
 
     this.unlisten.push(
-      onLocalChange(() => {
+      onLocalChange((key) => {
+        // 仅仅切换 `activeBank` 也会写 `quiz_app_general`：它是设备本地字段，
+        // 若可同步部分相对基准没变，就不该把同步点标黄或排队上传。
+        if (key === STORAGE_KEY_GENERAL && this.delta === "clean") {
+          const baseline = loadSyncMeta().generalBaseline;
+          if (baseline !== null) {
+            const current = collectLocalState(mtimeOf).general;
+            if (syncableGeneralHash(current) === syncableGeneralHash(baseline)) {
+              return;
+            }
+          }
+        }
         // 本地一有写入就先标成「还没同步」（这里不做全量比对：每次答题都会
         // 走到这儿，扫一遍所有题库太贵）。同步成功之后再按真实数据重算。
         this.markDelta("dirty");
@@ -1256,14 +1272,16 @@ export class SyncEngine {
         // 后面第 ③ 步再从本地重建分片推上去——于是两台设备的进度都在，
         // 不需要用户去「保留本地 / 保留云端」里二选一。
         const hash = action.hash;
+        const questionsKey = STORAGE_PREFIX_QUESTIONS + hash;
+        const stateKey = STORAGE_PREFIX_STATE + hash;
         const merged = action.merged as { questions: unknown[]; state?: unknown };
         applyRemoteValue(
-          `quiz_app_questions_${hash}`,
+          questionsKey,
           JSON.stringify(merged.questions),
         );
         applyRemoteState(hash, merged.state);
-        clearMtime(`quiz_app_questions_${hash}`);
-        clearMtime(`quiz_app_state_${hash}`);
+        clearMtime(questionsKey);
+        clearMtime(stateKey);
         outcome.progressMerged += action.progressMerged === true ? 1 : 0;
       } else if (action.kind === "download") {
         const bank = remote.banks.get(action.hash);
@@ -1569,7 +1587,12 @@ export class SyncEngine {
 
     // 从来没同步成功过 → 当然还没同步
     if (meta.generalBaseline === null) return true;
-    if (stableHash(local.general) !== stableHash(meta.generalBaseline)) return true;
+    if (
+      syncableGeneralHash(local.general) !==
+      syncableGeneralHash(meta.generalBaseline)
+    ) {
+      return true;
+    }
 
     const seen = new Set<string>();
     for (const bank of local.banks.values()) {

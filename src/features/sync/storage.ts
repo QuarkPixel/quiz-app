@@ -108,7 +108,7 @@ export function removeLocal(key: string): void {
  *   - `blocked` 写不进去（隐私模式 / 系统拦截）——连进度都存不下来
  *   - `silent`  写得进去，但钩子不通知（iOS 上踩过：覆盖 `setItem` 没生效）
  */
-export type StorageHealth = "ok" | "blocked" | "silent";
+export type StorageProbeResult = "ok" | "blocked" | "silent";
 
 /** 探针用的键：形状像可同步键（这样钩子会通知），写完立刻删掉。 */
 const PROBE_KEY = `${STORAGE_PREFIX_STATE}__probe__`;
@@ -123,7 +123,7 @@ const PROBE_KEY = `${STORAGE_PREFIX_STATE}__probe__`;
  *
  * **要在引擎注册自己的监听之前调用**，不然探针会顺带把 pendingChanges 标脏。
  */
-export function probeStorageHealth(): StorageHealth {
+export function probeStorageHealth(): StorageProbeResult {
   installStorageHook();
   if (!hookState) return "blocked";
 
@@ -334,7 +334,6 @@ export function loadSyncMeta(): SyncMeta {
   }
 }
 
-/** 写入同步元数据。 */
 /**
  * 写同步账本。**返回有没有写成功**——调用方必须看返回值。
  *
@@ -383,5 +382,5 @@ export function clearSyncMeta(): void {
     /* ignore */
   }
   for (const key of keys) removeLocal(key);
-  removeLocal("quiz_app_sync_meta");
+  removeLocal(STORAGE_KEY_SYNC_META);
 }

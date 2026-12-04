@@ -380,10 +380,6 @@ export function loadStoredState(hash: string): StoredState {
 }
 
 /**
- * 保存指定 bank 的状态到 localStorage。
- * 配额异常仅 warn 不抛错——做题流不应因此被打断。
- */
-/**
  * `saveState` 落盘的那一份（**逐字段**，不是整份 `state`）。
  *
  * 为什么不是整个对象丢进去：`StoredState` 里有些字段是**运行期才有的**、

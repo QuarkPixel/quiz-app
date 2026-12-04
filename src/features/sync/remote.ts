@@ -5,7 +5,12 @@
  * 全混在一起。这里只做「把远端读成结构」，不做任何决策。
  */
 
-import { bankContentHash, bankProgressHash, normalizeGeneral } from "./collect";
+import {
+  bankContentHash,
+  bankProgressHash,
+  normalizeGeneral,
+  syncableGeneralHash,
+} from "./collect";
 import { stripDeviceLocal } from "./model/policy";
 import {
   GIST_GENERAL_FILE,
@@ -31,8 +36,6 @@ export function remoteJunkFiles(remote: RemoteState): string[] {
   return junk.sort();
 }
 
-/** 从本地 / 云端两边算出完整计划。 */
-
 export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
   const banks = new Map<string, RemoteBank>();
   const shardBanks = new Map<number, string[]>();
@@ -43,8 +46,10 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
 
   for (const file of files) {
     if (file.name === GIST_GENERAL_FILE) {
-      generalHash = file.hash;
       general = parseGeneral(file.json);
+      // 解析成功时用可同步字段口径算哈希（剥掉设备本地字段 `activeBank`），
+      // 解析失败时保留原始 `file.hash`（非空）以便 `remoteReadDamage` 识别损坏。
+      generalHash = general === null ? file.hash : syncableGeneralHash(general);
       continue;
     }
     const index = shardIndexFromFileName(file.name);
@@ -137,15 +142,17 @@ export function bankContentHashInRemoteFiles(
     const parsed = JSON.parse(file.json) as { banks?: Record<string, unknown> };
     const bank = parsed?.banks?.[hash];
     if (bank === null || typeof bank !== "object") return undefined;
-    const snapshot = bank as BankSnapshot;
-    if (!Array.isArray(snapshot.questions)) return undefined;
-    return bankContentHash(snapshot);
+    const rawSnapshot = bank as BankSnapshot;
+    if (!Array.isArray(rawSnapshot.questions)) return undefined;
+    // 与 `buildRemoteState` 保持相同口径：缺省或非法 mode 一律按 "quiz" 归一
+    return bankContentHash({
+      ...rawSnapshot,
+      mode: rawSnapshot.mode === "memory" ? "memory" : "quiz",
+    });
   } catch {
     return undefined;
   }
 }
-
-/** 「用本地覆盖云端」：无条件把本地全部推上去，云端多出来的题库删掉。 */
 
 /** 远端「读不出来」的东西（读不出来 ≠ 没有，见 `remoteReadDamage`）。 */
 export interface RemoteDamage {

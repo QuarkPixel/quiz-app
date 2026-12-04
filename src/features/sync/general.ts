@@ -55,27 +55,19 @@ export function summarize(
 }
 
 /**
- * 合并 `_general.json`。
+ * 两份 general 的「设置部分」是不是一样——**不看题库的增删，也不看设备本地字段 `activeBank`**。
  *
- * `library` **不是**简单选一边：它得如实反映合并之后的题库集合——两台设备
- * 各自导入的题库都要在列表里出现，被删掉的要消失。名字与顺序这类元数据
- * 才走「哪边改过听哪边」。
- */
-/**
- * 两份 general 的「设置部分」是不是一样——**不看题库的增删**。
- *
- * 比的是：当前题库 / 全局设置 / 默认设置，题库列表里**两边都有**的那些条目的
+ * 比的是：全局设置 / 默认设置，题库列表里**两边都有**的那些条目的
  * 字段（改名、换模式、题数都算），以及这些条目之间的**相对顺序**（拖一下顺序
  * 也是改动，而且是最容易同步不过去的那种）。
  *
  * 只在一边出现的题库条目**不比**：那是「新增 / 删除」，由题库那两项在报；
  * 掺进来就会变成「导入一个题库」也顺带说「设置已更新」。
  */
-
 export function sameSettings(a: GeneralSnapshot, b: GeneralSnapshot): boolean {
   if (
-    stableHash([a.activeBank, a.defaultSettings, a.globalSettings]) !==
-    stableHash([b.activeBank, b.defaultSettings, b.globalSettings])
+    stableHash([a.defaultSettings, a.globalSettings]) !==
+    stableHash([b.defaultSettings, b.globalSettings])
   ) {
     return false;
   }
@@ -101,6 +93,13 @@ export function sameSettings(a: GeneralSnapshot, b: GeneralSnapshot): boolean {
   return sameList(sequence(a), sequence(b));
 }
 
+/**
+ * 合并 `_general.json`。
+ *
+ * `library` **不是**简单选一边：它得如实反映合并之后的题库集合——两台设备
+ * 各自导入的题库都要在列表里出现，被删掉的要消失。名字与顺序这类元数据
+ * 才走「哪边改过听哪边」。
+ */
 export function mergeGeneral(params: {
   local: GeneralSnapshot;
   remote: GeneralSnapshot | null;

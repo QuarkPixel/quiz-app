@@ -9,7 +9,12 @@
  * 旧版在这里还会按 mtime 改判一次，于是同一份数据能算出两个方向——不要再来一遍。
  */
 
-import { stableHash, type BankRecord, type CollectedState } from "./collect";
+import {
+  stableHash,
+  syncableGeneralHash,
+  type BankRecord,
+  type CollectedState,
+} from "./collect";
 import { decideBankSync } from "./decision";
 import { debugLog, sessionSummary } from "@/lib/debug";
 import { mergeGeneral, sameSettings } from "./general";
@@ -166,13 +171,13 @@ export function buildSyncPlan(params: {
   const generalPush =
     remoteGeneralHash === null
       ? local.generalHasEdits || local.banks.size > 0
-      : stableHash(general) !== remoteGeneralHash;
+      : syncableGeneralHash(general) !== remoteGeneralHash;
 
   return {
     actions,
     general,
     generalPush,
-    generalChangedLocal: stableHash(general) !== local.generalHash,
+    generalChangedLocal: stableHash(general) !== stableHash(local.general),
     settingsChanged:
       // 本地那份会被改写（设置从云端下来了），或者云端那份会被改写（本地设置推上去）
       !sameSettings(local.general, general) ||
@@ -242,7 +247,15 @@ export function forcePullPlan(
   local: CollectedState,
   remote: RemoteState,
 ): SyncPlan {
-  const plan = emptyPlan(remote.general ?? local.general);
+  const remoteGeneral = remote.general ?? local.general;
+  // `activeBank` 是设备本地字段：本地正在看的题库若在云端仍存在就保留它，否则退回云端值
+  const activeBank =
+    local.general.activeBank !== null && remote.banks.has(local.general.activeBank)
+      ? local.general.activeBank
+      : remoteGeneral.activeBank !== null && remote.banks.has(remoteGeneral.activeBank)
+        ? remoteGeneral.activeBank
+        : null;
+  const plan = emptyPlan({ ...remoteGeneral, activeBank });
   for (const bank of remote.banks.values()) {
     plan.actions.push({
       hash: bank.hash,
@@ -402,10 +415,3 @@ export function applyResolution(
     ),
   };
 }
-
-/**
- * 计划里会不会写本机的题库进度（供引擎在"用户正在做题"时让路）。
- *
- * 直接按 `actionWritesLocal(kind)` 过滤，不另存一个"要写本地"的布尔——
- * 「写本地」与「上传」都只由 `kind` 决定。
- */

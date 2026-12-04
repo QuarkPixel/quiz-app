@@ -106,6 +106,21 @@ export const DEVICE_LOCAL_GENERAL_FIELDS = [
   "activeBank", // 当前在看哪个题库是设备本地的事（URL 才是它的第二个真相）
 ] as const;
 
+/**
+ * 从 `GeneralSnapshot` 摘出可同步字段（白名单 `SYNCED_GENERAL_FIELDS`，剥掉 `activeBank`）。
+ *
+ * 用于哈希比对与变更检测，避免仅仅切换当前题库就触发同步或把本机标脏。
+ */
+export function stripDeviceLocalGeneral(
+  general: GeneralSnapshot,
+): Pick<GeneralSnapshot, (typeof SYNCED_GENERAL_FIELDS)[number]> {
+  return {
+    library: general.library,
+    defaultSettings: general.defaultSettings,
+    globalSettings: general.globalSettings,
+  };
+}
+
 type Json = Record<string, unknown>;
 
 function asRecord(value: unknown): Json | undefined {

@@ -276,6 +276,16 @@ function mergeMemorySection(
   return merged;
 }
 
+/** 从合并后的记忆进度投影已掌握卡片 ID（有序，满足交换律与幂等律）。 */
+function masteredIdsFromMemoryProgress(progress: unknown): string[] {
+  const map = asRecord(progress);
+  if (map === undefined) return [];
+  return Object.entries(map)
+    .filter(([, item]) => asRecord(item)?.state === "mastered")
+    .map(([id]) => id)
+    .sort();
+}
+
 /**
  * 合并一份题库的可同步状态。三个输入都可能是 `undefined`
  * （老数据没有 `state`、或某一边压根没有进度）。
@@ -333,13 +343,17 @@ export function mergeBankState(params: {
 
   const merged: Json = {};
   if (resetWinner) {
-    // 重置过的那一侧整段赢：不再跟另一侧做并集 / 逐键取大
-    merged.masteredIds = strArray(resetWinner.masteredIds);
+    // 重置过的那一侧整段赢：不再跟另一侧做并集 / 逐键取大；
+    // 记忆模式下 `masteredIds` 仍由已过滤旧戳的 `mergedMemory.progress` 推导，保持单一真相。
+    merged.masteredIds =
+      params.mode === "memory" && hasMemory
+        ? masteredIdsFromMemoryProgress(mergedMemory.progress)
+        : strArray(resetWinner.masteredIds);
     merged.masteredMistakes = asRecord(resetWinner.masteredMistakes) ?? {};
   } else {
     merged.masteredIds =
       params.mode === "memory" && hasMemory
-        ? ((mergedMemory.masteredIds as string[] | undefined) ?? [])
+        ? masteredIdsFromMemoryProgress(mergedMemory.progress)
         : // 记忆模式**但两边都没有 `memory` 段**时不能走上面那条：投影会得到 `[]`，
           // 把掌握的题抹掉。这种形状只在"题库模式变了"之类的边界上出现，退回集合合并。
           mergeHighWaterSet(base?.masteredIds, local?.masteredIds, remote?.masteredIds);

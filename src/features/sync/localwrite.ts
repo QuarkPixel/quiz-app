@@ -13,7 +13,11 @@
  *     否则下一轮会误判成「云端改过」而把本地改动悄悄拉掉。
  */
 
-import { STORAGE_KEY_GENERAL } from "@/config";
+import {
+  STORAGE_KEY_GENERAL,
+  STORAGE_PREFIX_QUESTIONS,
+  STORAGE_PREFIX_STATE,
+} from "@/config";
 import {
   GIST_GENERAL_FILE,
   bankHashFromRowKey,
@@ -95,7 +99,7 @@ export function pruneConflictSeen(meta: SyncMeta): Record<string, number> {
     if (!(at > 0)) continue;
     const row = meta.rows[bankRowKey(hash)];
     if (row !== undefined && row.syncedAt >= at) continue;
-    if (readLocal(`quiz_app_questions_${hash}`) === null) continue;
+    if (readLocal(STORAGE_PREFIX_QUESTIONS + hash) === null) continue;
     kept[hash] = at;
   }
   return kept;
@@ -133,22 +137,16 @@ export function toConflict(
 // ── 落盘 ────────────────────────────────────────────────────────────────────
 
 /**
- * 把一个题库写进 localStorage（拉取用）。
- *
- * 拉取**不碰 mtime**（见 `applyRemoteValue`）：这份内容来自云端，
- * 不是这台设备改的，记成「本地改动」会让下一次同步白推一遍甚至撞成冲突。
- */
-/**
  * 把「可同步的状态」写回某个题库，**同时保留本机的设备本地字段**。
  *
- * 云端 / 合并结果里没有 `ui` / `filterType` / `activePool` 这些字段
+ * 云端 / 合并结果里没有 `ui` / `filterType` / `quizSession` 这些字段
  * （它们不参与同步，见 `model/policy.ts`）。直接覆盖会让本机的界面状态和
- * 当前这一轮的池子凭空消失——所以写回前先把本机那份贴回去。
+ * 屏上会话凭空消失——所以写回前先把本机那份贴回去。
  *
  * 这里是**唯一**把状态落盘的入口（拉取与合并都走它），漏一处就会丢本机状态。
  */
 export function applyRemoteState(hash: string, syncable: unknown): void {
-  const stateKey = `quiz_app_state_${hash}`;
+  const stateKey = STORAGE_PREFIX_STATE + hash;
   const existing = (() => {
     const raw = readLocal(stateKey);
     if (raw === null) return undefined;
@@ -171,12 +169,18 @@ export function applyRemoteState(hash: string, syncable: unknown): void {
   }
 }
 
+/**
+ * 把一个题库写进 localStorage（拉取用）。
+ *
+ * 拉取**不碰 mtime**（见 `applyRemoteValue`）：这份内容来自云端，
+ * 不是这台设备改的，记成「本地改动」会让下一次同步白推一遍甚至撞成冲突。
+ */
 export function writeBankLocally(bank: {
   hash: string;
   snapshot: { questions: unknown[]; state?: unknown };
 }): void {
-  const questionsKey = `quiz_app_questions_${bank.hash}`;
-  const stateKey = `quiz_app_state_${bank.hash}`;
+  const questionsKey = STORAGE_PREFIX_QUESTIONS + bank.hash;
+  const stateKey = STORAGE_PREFIX_STATE + bank.hash;
 
   applyRemoteValue(questionsKey, JSON.stringify(bank.snapshot.questions));
   // `state == null` = 云端这份没有进度 = 就是没有进度（跟着云端走，别留一份孤儿进度）。
@@ -218,10 +222,12 @@ export function ensureLibraryEntry(hash: string, mode: "quiz" | "memory"): void 
 
 /** 删掉本地一个题库的题目与进度。 */
 export function removeBankLocally(hash: string): void {
-  removeLocal(`quiz_app_questions_${hash}`);
-  removeLocal(`quiz_app_state_${hash}`);
-  clearMtime(`quiz_app_questions_${hash}`);
-  clearMtime(`quiz_app_state_${hash}`);
+  const questionsKey = STORAGE_PREFIX_QUESTIONS + hash;
+  const stateKey = STORAGE_PREFIX_STATE + hash;
+  removeLocal(questionsKey);
+  removeLocal(stateKey);
+  clearMtime(questionsKey);
+  clearMtime(stateKey);
 }
 
 /** 「本地就是云端」时的基准线（第一次创建云端之后写一次）。 */

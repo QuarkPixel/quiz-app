@@ -233,3 +233,31 @@ describe("同序卡片的输出必须一致", () => {
     expect(ab, "两台设备挑出不同的东西，永远不会收敛").toBe(ba);
   });
 });
+
+describe("记忆模式合并：masteredIds 从 memory.progress 推导", () => {
+  it("合并两侧已掌握卡片后 masteredIds 不被清空且有序", () => {
+    const merged = mergeBankState({
+      mode: "memory",
+      local: {
+        masteredIds: ["q2"],
+        memory: {
+          progress: {
+            q2: { state: "mastered", level: 7, streak: 0, nextDue: 0, lapses: 0, rev: 10 },
+            q3: { state: "learning", level: 0, streak: 1, nextDue: 0, lapses: 0, rev: 11 },
+          },
+          settings: { graduateLevel: 7, roundTarget: 5 },
+        },
+      },
+      remote: {
+        masteredIds: ["q1"],
+        memory: {
+          progress: {
+            q1: { state: "mastered", level: 7, streak: 0, nextDue: 0, lapses: 0, rev: 12 },
+          },
+          settings: { graduateLevel: 7, roundTarget: 5 },
+        },
+      },
+    })!;
+    expect(merged.masteredIds).toEqual(["q1", "q2"]);
+  });
+});
