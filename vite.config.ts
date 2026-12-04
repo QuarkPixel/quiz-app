@@ -253,16 +253,15 @@ export default defineConfig(async () => ({
      * vendor 块会涨到 596 kB，警告跟着回来。其余依赖保持自动分包（懒加载的那些
      * 仍然各自成块）。
      *
-     * `includeDependenciesRecursively: false` 必须显式写：默认会把被匹配模块的
-     * 传递依赖一起吞进同一个组，于是 Svelte runtime 会被第一个匹配到的组顺手
-     * 带走，分出来的块跟预想的不是一回事。
+     * `vendor` 包含这些首屏依赖及其自身传递依赖（如 `bits-ui` 依赖的 `tabbable`、
+     * `style-to-object` 等），确保 `vendor` 是纯叶子 chunk，不会反向 import 业务
+     * chunk（例如 `button-*.js`）导致 ES 模块循环依赖与初始化前调用报错。
      *
      * 哪些包在首屏、哪些已经懒加载，见 AGENTS.md「首屏体积」。
      */
     rolldownOptions: {
       output: {
         codeSplitting: {
-          includeDependenciesRecursively: false,
           groups: [
             {
               name: "vendor",

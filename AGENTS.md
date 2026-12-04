@@ -246,7 +246,7 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 - **总览窗口（`src/components/overview/`）**：`OverviewDialog` 自身 `overflow-hidden`，上为横向 `OverviewRail`（无左右箭头，28px 常驻淡入淡出遮罩，颜色随 `surface` 对齐底色；滚轮映射按 300ms 手势窗口区分鼠标与触控板），下为共享 `OverviewFilterBar` + 虚拟列表 `OverviewList`（记忆模式传 `withHeaders={false}` + 自定义行须挂 `data-review-question-id`）。卡片标题 `sticky left-8` 依赖 `OverviewCard` 覆写 `overflow-visible`（水印裁切独立放 `decor` 层）。
 - **热力图（`HeatmapCard.svelte`）**：一格一个最简 `div`（无 `button`，`role="img"`），占位与真格子复用同一批节点；格子 = 底色 `paint` × 标记 `mark`（`kind` × `ink`，点/勾用 Tabler 图标 + `currentColor`，`--heat-cutout` 与调色板 `--heat-1..N` 声明在网格上）；网格级坐标命中（`pointermove`/`click`），tooltip portal 到 `body` 钉在格子正上方；单块 hover 高亮 `animate-heat-pop`；每列 `contain: layout paint style`。常量全在 `src/config/overview.ts`。
 - **填空题（`BlankField.svelte`）**：无框底线输入，只读 diff / 预览与输入态共用同一壳与字号。
-- **首屏体积与已拆分 chunk**（`vite.config.ts` 中 `vendor` 组显式列举首屏依赖并设 `includeDependenciesRecursively: false`）：
+- **首屏体积与已拆分 chunk**（`vite.config.ts` 中 `vendor` 组显式列举首屏依赖并包含其传递依赖，确保 `vendor` 为纯叶子 chunk、不与业务 chunk 产生 ES 模块循环依赖）：
 
 | 懒加载块 | 使用者 | 触发时机 |
 |---|---|---|
