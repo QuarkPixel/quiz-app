@@ -1,179 +1,112 @@
 # 云同步（Gitee Gist）配置指南
 
-定位：**把你浏览器的 localStorage 同步成 Gitee 上的一条私有 Gist**，
-换设备时点一下就能恢复。不需要服务器、不需要数据库、不需要注册任何云服务。
+定位：**把浏览器的 localStorage 同步到 Gitee 上的一条私有 Gist**，换设备时配置令牌即可恢复，无需服务器、数据库或第三方中转。
 
 ## 整体结构
 
 ```text
-你的浏览器 ──► gitee.com/api/v5/gists
-                  └── Authorization: Bearer <你的私人令牌>
+浏览器 ──► gitee.com/api/v5/gists
+              ├── Authorization: Bearer <私人令牌>
+              └── ?access_token=<私人令牌>
 ```
 
-**没有中转层，也没有任何第三方**：Gitee 的 CORS 放行任意源
-（`access-control-allow-origin: *`，预检允许 `authorization` 头），
-所以浏览器可以直接读写 Gist，令牌走请求头、不进 URL。
+**无中转层、无第三方**：Gitee 的 CORS 放行任意源（`access-control-allow-origin: *`，预检允许 `authorization` 头），浏览器可直连读写 Gist（同时携带 Bearer 请求头与官方 spec 约定的查询参数以保证兼容）。
 
-> 这条路径是实测出来的，不是推测：`scripts/gitee-cors-probe.mjs` 负责验证 CORS，
-> `scripts/gitee-probe.mjs` 负责验证增删改查。Gitee 改接口时先跑这两个脚本。
+> 接口约定由 `scripts/gitee-*.mjs` 实测验证；Gitee 接口调整时优先运行这些探针脚本。
 
-## 数据怎么组织
+## 数据组织
 
-**一条 Gist（代码片段）、最多 10 个文件**（Gitee 的硬限制是「最多 10 个文件」，
-实测 11 个就报 `文件不能超过 10 个`）：
+**一条 Gist、最多 10 个文件**（Gitee 硬限制为单条 Gist 最多 10 个文件）：
 
 ```text
 Gitee Gist（私有，描述 "quiz-app sync"）
-├── _general.json     题库列表 + 顺序 + 激活题库 + 全局设置
-├── banks-0.json      { banks: { <hash>: {mode, name, questions, state}, … } }
-├── banks-1.json      同上
+├── _general.json     题库列表 + 顺序 + 默认与全局设置
+├── banks-0.json      { banks: { <hash>: { mode, name, questions, state }, … } }
 ├── …
-└── banks-8.json      9 个分片，题库按 hash 归类到其中一片
+└── banks-8.json      9 个分片，题库按 shardIndexOf(hash) 归类
 ```
 
-**怎么认出哪条片段是本应用的**：描述是固定的 `quiz-app sync`，**并且**里面含
-`_general.json`。两个条件都满足才会出现在设置面板的候选列表里。
-
-题库落在哪一片由 `shardIndexOf(hash)` 决定（稳定的字符串哈希取模）。于是：
-
-- **文件数永远不超过 10**，题库再多也撞不到上限。空的分片不占文件（那一片一个题库
-  都没有就没有这个文件），所以「云端 M 个文件」是动态的；
-- **合并 / 冲突 / 删除都是逐题库判定的**（比内容哈希），同片的题库不会互相牵连；
-- **上传时同片的题库会一起传**——这是分片唯一的代价。实测 200 张卡约 5 KB，
-  20 个题库全打包也才 94 KB，可以接受。
-
-每个文件的内容是压缩过的（`deflateRaw` + base64url，带版本号）：
-
-```json
-{ "v": 1, "d": "3q2+7wAAAAB..." }
-```
-
-实测 200 张卡的题库：**44.2 KB → 5.6 KB**。
-
-**为什么不做字典树**：实测按 hash 归并只省 13.6% 的原始体积，而 deflate 之后
-两者只差 0.1 KB（deflate 本来就是靠引用前面出现过的字符串工作的）。
-
-**为什么是 9 片**：1 个 `_general.json` + 9 个分片 = 10 个文件，正好卡在上限。
-改这个数会让已同步的云端判定成「文件全变了」——不是不能改，但要知道代价。
+- **识别同步片段**：描述为 `quiz-app sync` **且**包含 `_general.json`（`looksLikeSyncGist`）。
+- **逐题库判定、按分片打包**：合并、冲突与删除都以单个题库为粒度；上传时仅重建发生变动的分片，空分片会被自动回收。
+- **压缩格式**：每个文件经 `deflateRaw` + base64url 压缩为 `{ "v": 1, "d": "..." }`（实测 200 张卡约 44.2 KB → 5.6 KB）。
 
 ## 一、Gitee 侧（一次性）
 
-在 [gitee.com/profile/personal_access_tokens](https://gitee.com/profile/personal_access_tokens)
-生成一个私人令牌，**只勾 `gists` 权限**即可（不要勾 repo 之类）。
-
-复制那串令牌（形如 `35fe6113451a4e4a17b98e8a79264af6`）。
-
-Gist 不用你建——第一次同步时自动创建一条私有的，并把 ID 存在本地。
+在 [gitee.com/profile/personal_access_tokens](https://gitee.com/profile/personal_access_tokens) 生成私人令牌，仅勾选 `gists` 权限并复制。Gist 无需手动创建，首次同步时可自动新建。
 
 ## 二、应用侧（每台设备一次）
 
-1. 打开应用 → 侧边栏左下角 **全局设置**（滑块图标）→ 底部 **云同步**。
-2. 把令牌填进唯一的那个输入框（默认打码，点右侧眼睛图标可临时看清）。
-3. 点 **保存并测试**。应该看到：
-   - `接口：https://gitee.com/api/v5`
-   - `连接正常 · 云端还空着，第一次同步会创建`
-4. 点 **保存**（会自动同步一次）。第一次会把云端已有的题库拉下来、把本地独有的推上去
-   （两边取并集）；只有**同一个题库两边都改过**时才会停下来让你选「保留本地 / 保留云端」。
-   选「新建一条」的话，Gist 会在这一步建出来，「更多操作 → 同步到」里随即显示它的 id。
+1. 打开应用 → 侧边栏左下角 **全局设置**（或快捷键 `⌘⇧I` / `Ctrl+Shift+I`）→ 底部 **云同步**。
+2. 开启云同步，填入私人令牌并点击 **测试连接**，验证通过后列出账号下可用的同步片段（或选择新建一条）。
+3. 点击 **保存**（自动触发一次同步）。已有云端片段时两边题库取并集，题目一致的题库自动按卡合并进度；仅当同一题库的题目内容在两边都发生分叉时才弹窗请用户裁决。
 
-换设备时重复第 1–3 步，点「立即同步」就会把云端那份拉下来（拉完自动刷新一次页面）。
-之后每次**打开 / 刷新页面都会自动对一次账**，不需要再手点。
+换设备时重复上述步骤并选择已有的同步片段即可。之后每次打开页面、窗口重新获得焦点（30 秒节流）、每 3 分钟轮询、点击页头指示点或按 `⌘Y` / `Ctrl+Y` 均可触发同步。
 
-## 同步的是什么
+## 同步范围
 
-| 本地存储键 | 进哪个文件 |
-|---|---|
-| `quiz_app_general` | `_general.json` |
-| `quiz_app_questions_<hash>` | `banks-<shardIndexOf(hash)>.json` |
-| `quiz_app_state_<hash>` | 同上（和题目在同一个分片里） |
+| 本地存储键 | 归属文件 | 说明 |
+|---|---|---|
+| `quiz_app_general` | `_general.json` | 题库列表、顺序、默认设置与全局设置 |
+| `quiz_app_questions_<hash>` | `banks-<0..8>.json` | 题目数组 |
+| `quiz_app_state_<hash>` | `banks-<0..8>.json` | 题库进度与设置（不含设备本地 UI 状态与刷题屏上会话） |
 
-**不上传**的：
-
-| 本地存储键 | 为什么 |
-|---|---|
-| `quiz_app_sync_config` | 里面是 Gitee 令牌和 Gist ID，传上去等于把令牌公开 |
-| `quiz_app_sync_meta` | 本地同步元数据（每个**题库**上次同步到哪 + 每个冲突**第一次看到**的时刻），传上去没有意义 |
-| `quiz_app_sync_mtime:*` | 每个键的本地修改时间，同上 |
+**不上传的键**：`quiz_app_sync_config`（令牌与 Gist ID）、`quiz_app_sync_meta`（本地同步基准账本）、`quiz_app_sync_mtime:*`（本地修改时间戳）。
 
 ## 同步语义
 
-- **本地改动**：停手 20 秒后自动上传（防抖；只重建改动题库所在的那几个**分片**；
-  分片是整体上传的，所以同片的题库会一起传，但判定仍按题库逐条算）。
-- **拉取时机**：**打开 / 刷新页面时先对一次账**、页面重新可见 / 窗口获得焦点
-  （30 秒节流）/ 每 3 分钟轮询 / 点「立即同步」。
-- **冲突**（同一个**题库**两边都改过）：**绝不自动选边**，而且**在你做出选择之前，
-  这一轮同步什么都不做**——不拉、不推、不改本地（所以页面也不会自己刷新）。
-  这是有意的：早期版本会「冲突的题库不动、其余照常同步」，拉到别的题库之后整页刷新，
-  内存里的冲突提示跟着消失，看起来就像「没等我选就自己同步过去了」。
-  面板里列的是**题库名**，选「保留本地」或「保留云端」之后才会继续。
-  两个按钮下面各有一行时间小字（与按钮左边缘对齐，悬停看绝对时间）：**冲突发生时间**
-  （这台设备第一次看到这个冲突的时刻，写一次就不再动——冲突之后你往往还在继续刷题，
-  本地修改时间会一直往前跑，显示的永远是「刚刚」，那个时间没有任何信息量）和
-  **上传时间**（云端那份快照最后被改动的时间，也就是 Gitee 那条 Gist 的 `updated_at`，
-  粒度是整条 Gist）。**改动更晚的那一边是实心按钮**，另一边是描边的：
-  看一眼时间就知道该按哪个。
-  「冲突发生时间」**记在 `quiz_app_sync_meta` 里**（`conflicts` 段），所以刷新页面、
-  关掉再打开云同步都还是原来那个时间；那次冲突裁决并同步之后，这条记录跟着作废。
-- **怎么判断两边谁改了**：
-  - 本地改过没有 → 比「上次同步时间」和这个键的本地修改时间
-  - 云端改过没有 → 比「上次同步时云端的内容哈希」和这次读回来的哈希
-  用内容哈希而不是 Gitee 的 `updated_at`，是因为那个时间戳只在 Gist 级别：
-  你改了题库 A，整个 Gist 的时间就变，题库 B 不该被误判成冲突。
-- **新设备不会清空云端**：刚打开应用时本地那份配置是个空壳（题库列表为空），
-  它只参与「拉」，绝不会被推上去覆盖云端的题库列表。题库列表本身是**合并后的题库集合**：
-  两台设备各自导入的都在，删掉的消失。
-- **第一次接上一条已有的云端**：两边各自独有的题库互相传过去（取并集）；
-  同一份题库两边都有但进度不同时，看哪边有进度——只有一边有过就直接听那边的，
-  两边都改过才停下来问你。
-- **顺序与名称**：侧边栏的顺序（含「置顶」）和题库名都会同步——顺序按「谁动过听谁的」判定，
-  只改动顺序也能传过去。
-- **删除**：在一边删掉一个题库，另一边下次同步会跟着删（少掉最后一个题库时，
-  那个分片文件也会从云端回收）。判据是「这台设备见过它」，
-  **别的设备新增的题库不会被误删**。不想要删除传播就用「用本地覆盖云端 / 用云端覆盖本地」
-  明确指定方向。
-- **拉取后整页刷新**：题目和进度在内存里有好几份缓存，刷新是唯一不会漏掉某一处、
-  也不会把「答题到一半」搞成状态撕裂的做法。只有真的写入了不同内容才刷新。
+- **本地改动**：停止编辑 20 秒后防抖自动上传；本地数据默认只读，仅在云端确有新内容时才写入本地。
+- **判定只看内容，不看时钟**：比对 `bankContentHash`（仅 `{ mode, questions }`）、`bankProgressHash`（剥离设备本地字段后的 `state`）及上次同步基准 `SyncRowMeta`；`mtime` 仅用于展示。
+- **进度自动合并**：两台设备分别刷同一份题库**不报冲突**，按卡片修订戳（逻辑计数器 `rev`）与全序规则自动合并；「已掌握」为终态不回退，重置通过 `resetRev` 传播。
+- **两种打断弹窗**：
+  - **题目冲突**：同一题库在两边都改过题目内容时中止本轮同步，由用户逐题库选择「保留本地」或「保留云端」。
+  - **云端写入确认**：云端要更新用户此刻正在作答的题库时先询问「现在更新 / 稍后」；离开该题库后下次同步静默落地。
+- **无整页刷新**：云端数据经 `applyRemoteState` 落盘并通过 `storageBus` 通知内存中的会话自行重载。
+- **新设备空壳保护**：新设备空的题库列表不会覆盖云端；删除传播需以「本机曾见过该题库且另一侧未修改内容」为前提，删除不会静默压过编辑。
 
-## 手动操作（设置面板 →「更多操作」）
+## 手动操作（设置面板 →「更多设置」）
 
-- **用本地覆盖云端**（二次确认）：把本地整份推上去，云端多出来的分片删掉。慎用。
-- **用云端覆盖本地**（二次确认）：把云端整份拉下来覆盖本地。慎用。
-- **断开云端**：丢掉本地记的 Gist ID 与同步元数据。下次同步会**新建**一条；
-  旧的那条还在你的 Gitee 上，需要的话自己去删。
+- **用本地覆盖云端**（二次确认）：强制将本地完整状态推送到云端并回收多余分片。
+- **用云端覆盖本地**（二次确认）：强制用云端快照覆盖本地。
+- **清空配置**（编辑态）：清除本地 `quiz_app_sync_config` 与 `quiz_app_sync_meta` 并关闭云同步，不动本地题库与远端 Gist。
 
 ## 故障排查
 
-| 现象 | 原因 | 怎么办 |
+| 现象 | 原因 | 处理方式 |
 |---|---|---|
-| 换设备后同步了但本地没变 | 选成了「新建一条」 | 重新进编辑态，改选原来那条（文件最多的） |
-| 列表里看不见我原来那条 | 描述被手改过，或里面没有 `_general.json` | 去 Gitee 把描述改回 `quiz-app sync` |
-| `Gitee 令牌无效或过期` | 令牌抄错 / 被撤销 / 没勾 gists 权限 | 重新生成一个，只勾 gists |
-| `Gitee 拒绝了这次请求` | 令牌权限不够 | 确认勾了 gists |
-| `云端那条 Gist 不见了` | 你在 Gitee 上把它删了 | 「断开云端」后重新同步一次会新建 |
-| `连不上 Gitee` | 网络问题 | 确认浏览器能打开 gitee.com |
-| 一直在「冲突」 | 两台设备都改了**同一个**题库（比如同一份题库两边都刷了题） | 在设置面板里选一边（面板会列出题库名） |
-| 换了题库后进度对不上 | 冲突时选了「保留云端」 | 预期行为，云端那份覆盖了本地 |
+| 换设备后未拉到旧题库 | 保存时选成了「新建一条」 | 点修改配置，改选原有的同步片段 |
+| 列表里看不到已有片段 | 描述被修改或缺少 `_general.json` | 在 Gitee 上将描述改回 `quiz-app sync` |
+| `令牌无效或已过期` / `权限不足` | 令牌错误、失效或未勾选 `gists` | 重新生成仅勾选 `gists` 的私人令牌 |
+| 目标 ID 带删除线「（已被删除）」 | 云端 Gist 已被删除或更换了账号 | 点修改配置，重新选择或新建片段 |
+| `连接 Gitee 失败` | 网络异常或服务不可达 | 检查浏览器能否正常访问 `gitee.com` |
+| 出现题库冲突 | 两台设备分别修改了同一题库的题目内容 | 在弹窗或设置面板中逐题库选择保留哪一侧 |
 
 ## 相关代码
 
-```
-src/features/sync/types.ts             常量与类型（文件名约定、压缩格式、元数据结构）
-src/features/sync/config.svelte.ts     令牌 / Gist ID 的读写与净化
-src/features/sync/target.ts            Gitee API 地址 + 掩码展示
-src/features/sync/storage.ts           可同步键白名单、mtime、同步元数据、localStorage 钩子
-src/features/sync/payload.ts           压缩编解码（deflateRaw + base64url）
-src/features/sync/collect.ts           键 → 逐题库 + 分片文件的组装
-src/features/sync/merge.ts             逐题库三方合并 / general 逐字段合并（纯函数，重点测试对象）
-src/features/sync/gitee.ts             Gitee Gists API 客户端
-src/features/sync/engine.svelte.ts     同步引擎（打开页面即对账 / 防抖 / 轮询 / 冲突 / 换设备）
-src/components/settings/SyncSettings.svelte   全局设置里的同步区块（含逐题库的冲突选择）
-scripts/gitee-probe.mjs                Gitee 增删改查探针（要真实令牌）
-scripts/gitee-cors-probe.mjs           Gitee CORS 探针（要真实令牌）
-scripts/gitee-limits-probe.mjs         探 Gitee 各硬限制（文件数 / 文件名 / 大小）
-tests/sync.test.ts                     逐题库合并判定 / general 合并 / 压缩往返 / 配置净化
-tests/syncSupport.ts                   同步测试脚手架（内存 Gitee 替身 + 多设备 + 可控时钟）
-tests/giteeClient.test.ts              Gitee 客户端契约测试（内存替身，不碰网络）
-tests/syncShards.test.ts               分片收集：文件数永不超 10、题库不漏、片内命名
-tests/syncEngine.test.ts               单设备端到端（推 / 拉 / 覆盖 / 删除回收）
-tests/syncTwoDevice.test.ts            双设备来回（A ↔ B、冲突裁决、删除传播）
+```text
+src/features/sync/
+  types.ts             类型与元数据定义（间隔与存储键在 src/config/）
+  config.svelte.ts     令牌与 Gist ID 的响应式配置存储
+  target.ts            Gitee API 基址解析与令牌掩码
+  storage.ts           可同步键白名单、mtime、元数据读写、localStorage 钩子与健康探针
+  payload.ts           压缩编解码（deflateRaw + base64url）
+  hash.ts              canonicalJson / stableHash
+  collect.ts           本地状态收集、三类哈希与分片组装
+  model/               纯函数合并模型（card / operators / same / policy / merge）
+  decision.ts          逐题库判定（decideBankSync → BankSyncKind）
+  progressMerge.ts     三方进度合并计划
+  planner.ts           同步计划、强制覆盖、冲突裁决与分片回收
+  remote.ts            云端分片解析与损坏检测
+  general.ts           general 三方合并与顺序合并
+  localwrite.ts        唯一本地落盘入口（applyRemoteState）与基准线记账
+  indicator.ts         同步指示点判别联合（SyncIndicator）与 tone/label 投影
+  draft.ts             设置面板编辑态草稿状态机（TokenDraft）
+  activeWork.svelte.ts 当前正在作答的题库追踪
+  summary.ts           同步结果摘要文案
+  shortcut.ts          ⌘Y / Ctrl+Y 立即同步快捷键
+  gitee.ts             Gitee Gists API 客户端
+  engine.svelte.ts     同步引擎编排
+src/components/settings/
+  SyncSettings.svelte / SyncConflictPanel.svelte / SyncPromptDialog.svelte / SyncGuideDrawer.svelte
+scripts/
+  gitee-probe.mjs / gitee-cors-probe.mjs / gitee-limits-probe.mjs / gitee-list-probe.mjs / gitee-live-check.mjs
 ```
