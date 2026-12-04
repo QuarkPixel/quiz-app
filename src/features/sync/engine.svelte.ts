@@ -358,7 +358,7 @@ export class SyncEngine {
   /** 关掉冲突弹窗后，同一批冲突不再每轮弹一次（签名变了才会再弹）。 */
   private dismissedConflictSignature = "";
 
-  private running: Promise<SyncOutcome> | null = null;
+  private running: { mode: SyncMode; task: Promise<SyncOutcome> } | null = null;
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private unlisten: Array<() => void> = [];
@@ -465,7 +465,7 @@ export class SyncEngine {
       void this.sync();
     }, SYNC_POLL_INTERVAL_MS);
 
-    this.setStatus("idle", this.idleMessage());
+    this.setStatus(this.isOn() ? "idle" : "disabled", this.idleMessage());
     // 装在钩子之后按真实数据算一次：应用启动时那几次写入（配置规范化 / 迁移）
     // 不该被当成「有改动没同步」——比的是内容，不是 mtime。
     this.markDelta(deltaAfterCheck(this.computePendingChanges()));
@@ -643,7 +643,7 @@ export class SyncEngine {
 
     // 如果此刻正好有一次同步在跑，它已经读过裁决表了——必须先等它结束再跑，
     // 否则用户点了按钮却什么都没发生（裁决还躺在表里等下一轮）。
-    const running = this.running;
+    const running = this.running?.task ?? null;
     if (running !== null) await running.catch(() => {});
 
     // 等它结束**之后**再记"已经批准覆盖"：那一轮的 finally 会把这张表清空，
@@ -661,19 +661,7 @@ export class SyncEngine {
    */
   selectGist(gistId: string, gistUrl = ""): void {
     this.config.update({ gistId: gistId.trim(), gistUrl: gistUrl.trim() });
-    // 换了目标 = 还没验过这条新 Gist 在不在（不是「确认它还在」）
-    this.markTarget("unverified");
-    clearSyncMeta();
-    this.status = {
-      phase: "idle",
-      message: "已选定目标仓库",
-      at: Date.now(),
-      // 换了云端 = 换了基准，旧的「上次同步」不再作数
-      lastSyncAt: 0,
-      remoteCount: 0,
-      remoteBanks: 0,
-      conflicts: [],
-    };
+    this.clearSyncState("已选定目标仓库");
   }
 
   /** 丢弃本地记的 Gist ID，下次同步重新建一条云端（不动旧的）。 */
@@ -690,16 +678,11 @@ export class SyncEngine {
    * 进度一概不动**——这里只清「上次同步到哪」这本账。
    */
   clearSyncState(message: string): void {
-    this.markTarget("unverified");
+    this.resetSessionState();
     // 「第一次看到冲突」的记录就在这本记账里，跟着一起删掉了
     clearSyncMeta();
-    // 需要拍板的事也一起作废：换了目标 / 清了账，旧的覆盖请求没有意义
-    this.prompt = null;
-    this.approvedWrites.clear();
-    this.dismissedWrites.clear();
-    this.dismissedConflictSignature = "";
     this.status = {
-      phase: "idle",
+      phase: this.isOn() ? "idle" : "disabled",
       message,
       at: Date.now(),
       lastSyncAt: 0,
@@ -737,8 +720,10 @@ export class SyncEngine {
     fileCount: number;
     bankCount: number;
   }> {
+    const isDraft = draftToken !== undefined;
     const draft = draftToken?.trim();
-    if (draft === undefined) this.setStatus("checking", "正在检查连接…");
+    const canTouchStatus = !isDraft && this.running === null;
+    if (canTouchStatus) this.setStatus("checking", "正在检查连接…");
     /**
      * 两种自检**不是一回事**：
      *
@@ -749,11 +734,13 @@ export class SyncEngine {
      * 如果这时候还要求旧目标合法，他就会卡在「测试不通过 → 选不了新的 → 存不了」
      * ——等于把钥匙锁在门里面。
      */
-    const target = this.ensureTarget(
-      draft === undefined ? undefined : { token: draft, gistId: "" },
+    const { target, error } = this.resolveTarget(
+      isDraft ? { token: draft ?? "", gistId: "" } : undefined,
     );
     if (!target) {
-      return { ok: false, message: this.status.message, fileCount: 0, bankCount: 0 };
+      const errMsg = error ?? "同步配置不完整";
+      if (canTouchStatus) this.setStatus("error", errMsg);
+      return { ok: false, message: errMsg, fileCount: 0, bankCount: 0 };
     }
 
     const client = new GiteeClient(target);
@@ -762,7 +749,7 @@ export class SyncEngine {
 
     // 只有「查当前目标」的那种自检才有资格改这个状态位：
     // 草稿自检压根没看目标，不能把它清掉
-    if (draft === undefined) {
+    if (!isDraft) {
       this.markTarget(targetAfterProbe(result.missingTarget !== true));
     }
 
@@ -775,7 +762,7 @@ export class SyncEngine {
 
       // 令牌与 Gist 都通的情况下顺手回填 id 与它的网页地址。
       // 草稿模式不回填：那些值还没被用户保存过。
-      if (draft === undefined) {
+      if (!isDraft) {
         const patch: { gistId?: string; gistUrl?: string } = {};
         if (client.id !== this.config.value.gistId) patch.gistId = client.id;
         if (!this.config.value.gistUrl && result.gist.htmlUrl) {
@@ -791,7 +778,8 @@ export class SyncEngine {
         : "连接正常 · 云端为空"
       : (result.error ?? "连接失败");
 
-    if (draft === undefined) {
+    // 若并发有一轮 sync 正在跑，不覆写引擎状态（避免把 syncing 盖回 idle）
+    if (!isDraft && this.running === null) {
       this.status = {
         phase: result.ok ? "idle" : "error",
         message,
@@ -817,8 +805,10 @@ export class SyncEngine {
     const id = gistId.trim();
     if (!id) return;
     const draft = draftToken?.trim();
-    const target = this.ensureTarget(draft ? { token: draft } : undefined);
-    if (!target) throw new Error(this.status.message);
+    const { target, error } = this.resolveTarget(
+      draft ? { token: draft } : undefined,
+    );
+    if (!target) throw new Error(error ?? "同步配置不完整");
     await new GiteeClient({ ...target, gistId: id }).deleteGist();
   }
 
@@ -836,15 +826,17 @@ export class SyncEngine {
     return "还没同步过";
   }
 
-  /**
-   * 解析出同步目标。
-   *
-   * `override` 用来按**还没保存的草稿**试一次（编辑态里的令牌），
-   * 不传就是配置里那份。
-   */
-  private ensureTarget(override?: Partial<SyncConfig>): SyncTarget | null {
+  /** 只读解析同步目标，不修改引擎状态（供草稿自检 / 删除 Gist 使用）。 */
+  private resolveTarget(override?: Partial<SyncConfig>): {
+    target: SyncTarget | null;
+    error?: string;
+  } {
     const config = override ? { ...this.config.value, ...override } : this.config.value;
-    const { target, error } = resolveSyncTarget(config, this.apiBase);
+    return resolveSyncTarget(config, this.apiBase);
+  }
+
+  private ensureTarget(override?: Partial<SyncConfig>): SyncTarget | null {
+    const { target, error } = this.resolveTarget(override);
     if (!target) {
       this.setStatus("error", error ?? "同步配置不完整");
       return null;
@@ -905,25 +897,25 @@ export class SyncEngine {
     if (config.token.length > 0 && config.autoSync) void this.sync();
   }
 
-  /** 关掉总开关：把内存里的同步状态清空（盘上的基准线不动）。 */
-  private clearDisabledState(): void {
-    // 关掉之后不再声称「目标没了」：这条判断属于同步，而同步已经停了
+  /** 复位所有会话期内存状态（`selectGist` / `clearSyncState` / `clearDisabledState` 唯一出口）。 */
+  private resetSessionState(): void {
     this.markTarget("unverified");
     if (this.pushTimer !== null) {
       clearTimeout(this.pushTimer);
       this.pushTimer = null;
     }
     this.resolutions.clear();
-    // 关掉总开关就不该再有任何「等你拍板」的弹窗
     this.prompt = null;
     this.approvedWrites.clear();
     this.dismissedWrites.clear();
     this.dismissedConflictSignature = "";
-    // 「第一次看到冲突」的记录在盘上的记账里，这里**不动它**：关掉再打开开关、
-    // 或者刷新页面，那个时间还得是原来那个。真要连它一起忘掉，「清空配置」
-    // 那条路会把整本记账删掉。
     this.lastConflictSignature = "";
     this.lastErrorSignature = "";
+  }
+
+  /** 关掉总开关：把内存里的同步状态清空（盘上的基准线不动）。 */
+  private clearDisabledState(): void {
+    this.resetSessionState();
 
     this.status = {
       phase: "disabled",
@@ -973,13 +965,22 @@ export class SyncEngine {
     void this.sync();
   }
 
-  /** 串行化：同一时刻只跑一次同步，后来者复用同一个 promise。 */
+  /**
+   * 串行化：同模式或普通 `merge` 复用在跑的那一轮；
+   * 显式 `push` / `pull` 若撞上正在跑的其它模式，则等其结束后顺序执行，避免静默丢失。
+   */
   private run(mode: SyncMode): Promise<SyncOutcome> {
-    if (this.running) return this.running;
+    if (this.running) {
+      if (this.running.mode === mode || mode === "merge") {
+        return this.running.task;
+      }
+      const previous = this.running.task;
+      return previous.catch(() => IDLE_OUTCOME).then(() => this.run(mode));
+    }
     const task = this.runOnce(mode).finally(() => {
-      this.running = null;
+      if (this.running?.task === task) this.running = null;
     });
-    this.running = task;
+    this.running = { mode, task };
     return task;
   }
 
@@ -1063,17 +1064,17 @@ export class SyncEngine {
           newOnCloud: local.banks.size,
         };
         if (firstMetaSaved) {
-          this.finishStatus(outcome, gist.files.size, local.banks.size);
+          this.finishStatus(outcome, gist.files.size, local.banks.size, {
+            syncedMessage: "已备份到云端",
+            alwaysEmit: true,
+          });
         } else {
           // 账本没记上就不能报「已同步」：下一轮会以为"还是第一次同步"，
           // 轻则白建一条 Gist，重则两边的题库列表对不上。
-          this.setStatus("error", "本地存储写不进去，同步记账失败");
+          const message = "本地存储写不进去，同步记账失败";
+          this.setStatus("error", message);
+          this.emit({ kind: "error", message });
         }
-        this.emit({
-          kind: "synced",
-          message: "已备份到云端",
-          result: { pushed: outcome.pushed, pulled: 0 },
-        });
         return outcome;
       }
 
@@ -1183,9 +1184,17 @@ export class SyncEngine {
           };
         }
         // 用户已经点了「稍后」：这一轮**什么都不写**（包括别的题库）。
-        // 不能因为"没人要弹窗"就照常执行——那会把他说"等会儿"的那一份
-        // 直接覆盖掉。等他不做了 / 下一轮再按正常路径落地。
+        // 必须显式切回 `awaiting`，不能让 phase 停留在 `syncing` 卡死指示点。
         if (busyWrites.length > 0) {
+          this.status = {
+            ...this.status,
+            phase: "awaiting",
+            message: "云端有更新，等你确认",
+            at: Date.now(),
+            remoteCount: gist.files.size,
+            remoteBanks: remote.banks.size,
+            conflicts: [],
+          };
           return {
             ...IDLE_OUTCOME,
             awaiting: busyWrites.map((action) => action.hash),
@@ -1392,6 +1401,7 @@ export class SyncEngine {
     outcome: SyncOutcome,
     remoteCount: number,
     remoteBanks: number,
+    options: { syncedMessage?: string; alwaysEmit?: boolean } = {},
   ): void {
     // 走到这里说明这一轮正常收尾了：按真实数据重算「还有没有没推上去的东西」
     this.markDelta(deltaAfterCheck(this.computePendingChanges()));
@@ -1416,6 +1426,7 @@ export class SyncEngine {
 
     // 「设置也动了」也算同步出了结果——否则拖一下顺序同步完，事件里什么都不报
     if (
+      options.alwaysEmit ||
       outcome.pushed > 0 ||
       outcome.pulled > 0 ||
       outcome.removed > 0 ||
@@ -1424,7 +1435,7 @@ export class SyncEngine {
     ) {
       this.emit({
         kind: "synced",
-        message: summary,
+        message: options.syncedMessage ?? summary,
         result: { pushed: outcome.pushed, pulled: outcome.pulled },
       });
     }

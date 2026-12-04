@@ -819,6 +819,52 @@ describe("引擎（端到端，对着替身）", () => {
     expect(h.store("A").value.gistId).toBe("");
     expect(engine.status.message).toContain("暂无题库");
   });
+
+  test("状态机回归：首次建云端只发一次 synced；草稿空令牌自检不污染引擎状态；稍后后不再卡在 syncing", async () => {
+    h.freshDevice("A");
+    const engine = h.open("A", { gistId: "" });
+    h.seedBank(HASH_A, "题库一", "v1");
+
+    const events: string[] = [];
+    engine.subscribe((e) => events.push(e.kind));
+
+    // 首次建云端：仅发一次 synced
+    await engine.sync();
+    h.save("A");
+    expect(events.filter((k) => k === "synced")).toHaveLength(1);
+    const gistId = h.store("A").value.gistId;
+
+    // 草稿空令牌自检：不得污染引擎状态
+    const beforePhase = engine.status.phase;
+    const draftRes = await engine.testConnection("   ");
+    expect(draftRes.ok).toBe(false);
+    expect(engine.status.phase).toBe(beforePhase);
+
+    // 远端更新 + 用户正在做题 → 弹窗点「稍后」→ 下一轮 sync 后 phase 应回到 awaiting 而非卡死 syncing
+    h.freshDevice("B");
+    const engineB = h.open("B", { gistId });
+    await engineB.sync();
+    h.studyBank(HASH_A, 9);
+    await engineB.sync();
+    h.save("B");
+
+    const engineA = h.open("A", { gistId });
+    const { activeWork } = await import("@/features/sync/activeWork.svelte");
+    activeWork.reset();
+    const leave = activeWork.enter(HASH_A);
+    activeWork.setBusy(HASH_A, true);
+    try {
+      await engineA.sync();
+      expect(engineA.status.phase).toBe("awaiting");
+      engineA.dismissPrompt();
+      expect(engineA.prompt).toBeNull();
+
+      await engineA.sync();
+      expect(engineA.status.phase).toBe("awaiting");
+    } finally {
+      leave();
+    }
+  });
 });
 
 // 让类型检查知道 SyncEngine 被用到了（同时钉住导出形状）
