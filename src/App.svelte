@@ -7,18 +7,29 @@
     import Sidebar from "./components/layout/Sidebar.svelte";
     import HeaderSidebarTrigger from "./components/layout/HeaderSidebarTrigger.svelte";
     import * as SidebarUI from "$lib/components/ui/sidebar";
+    import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+    import { Button } from "$lib/components/ui/button";
 
     import { createSource } from "./source";
     import { provideQuizSource } from "./source/context";
     import type { Bank, MemoryBank, QuizBank } from "./source/types";
     import { provideRouter, router } from "./features/routing/context";
     import { globalSettingsStore } from "./features/globalSettings.svelte";
+    import { globalSettingsDialog } from "./features/globalSettingsDialog.svelte";
+    import { bankImportBridge } from "./features/bankImportBridge";
+    import { BANK_PROMPT_META, BANK_PROMPT_MODES } from "./features/bankPrompts";
     import { syncEngine } from "./features/sync/engine.svelte";
     import { appSound } from "./sound";
     import { LazyComponent } from "./lib/lazyComponent.svelte";
     import SwapFade from "./components/shared/SwapFade.svelte";
     import { SWAP_MS } from "./config";
     import IconFishBoneFilled from "@tabler/icons-svelte/icons/fish-bone-filled";
+    import IconFileImport from "@tabler/icons-svelte/icons/file-import";
+    import IconClipboard from "@tabler/icons-svelte/icons/clipboard";
+    import IconCloud from "@tabler/icons-svelte/icons/cloud";
+    import IconPromptCopy from "@tabler/icons-svelte/icons/message-circle-share";
+    import IconRefresh from "@tabler/icons-svelte/icons/refresh";
+    import IconLoader2 from "@tabler/icons-svelte/icons/loader-2";
 
     const quizViewLoader = new LazyComponent<{ bank: QuizBank }>(
         () => import("./components/quiz/QuizView.svelte"),
@@ -100,28 +111,114 @@
     <HeaderSidebarTrigger />
 {/snippet}
 
+{#snippet lazyFallback(loader: LazyComponent<any>)}
+    {#if loader.error}
+        <div class="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+            <p class="text-muted-foreground text-sm">{loader.error}</p>
+            <Button
+                variant="outline"
+                size="sm"
+                onclick={() => void loader.load()}
+            >
+                <IconRefresh size={14} stroke={1.75} />
+                重试
+            </Button>
+        </div>
+    {:else if loader.isSlowLoading}
+        <div class="text-muted-foreground flex flex-1 items-center justify-center gap-2 px-6 text-sm">
+            <IconLoader2 size={16} stroke={1.75} class="animate-spin" />
+            <span>正在加载…</span>
+        </div>
+    {/if}
+{/snippet}
+
 {#snippet bankView()}
     {#if quizBank}
         {#if quizViewLoader.current}
             {@const QuizView = quizViewLoader.current}
             <QuizView bank={quizBank} />
+        {:else}
+            {@render lazyFallback(quizViewLoader)}
         {/if}
     {:else if memoryBank}
         {#if memoryViewLoader.current}
             {@const MemoryView = memoryViewLoader.current}
             <MemoryView bank={memoryBank} />
+        {:else}
+            {@render lazyFallback(memoryViewLoader)}
         {/if}
     {:else}
         <div class="flex flex-1 flex-col items-center justify-center px-6">
-            <div class="flex max-w-md flex-col items-center gap-4 text-center">
+            <div class="flex max-w-md flex-col items-center gap-5 text-center">
                 <IconFishBoneFilled
-                    size={64}
+                    size={56}
                     class="text-muted-foreground"
                 />
-                <p class="text-foreground text-lg font-medium">还没有题库</p>
-                <p class="text-muted-foreground text-sm leading-relaxed">
-                    点击左侧栏「题库」分组右上角的导入按钮，从 JSON 文件开始。
-                </p>
+                <div class="flex flex-col gap-1.5">
+                    <p class="text-foreground text-lg font-medium">还没有题库</p>
+                    <p class="text-muted-foreground text-sm leading-relaxed">
+                        导入 JSON 题库文件，或将文件直接拖入窗口任意位置即可开始。
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <Button
+                        size="sm"
+                        onclick={() => bankImportBridge.openFileImport()}
+                    >
+                        <IconFileImport size={15} stroke={1.75} />
+                        从文件导入
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onclick={() => void bankImportBridge.importFromClipboard()}
+                    >
+                        <IconClipboard size={15} stroke={1.75} />
+                        从剪贴板导入
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onclick={() => globalSettingsDialog.showSync()}
+                    >
+                        <IconCloud size={15} stroke={1.75} />
+                        配置云同步
+                    </Button>
+                </div>
+
+                <DropdownMenu.Root>
+                    <DropdownMenu.Trigger>
+                        {#snippet child({ props })}
+                            <Button
+                                {...props}
+                                variant="ghost"
+                                size="sm"
+                                class="text-muted-foreground hover:text-foreground text-xs"
+                            >
+                                <IconPromptCopy size={14} stroke={1.75} />
+                                复制 AI 题库生成 Prompt
+                            </Button>
+                        {/snippet}
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Content align="center" class="w-56">
+                        {#each BANK_PROMPT_MODES as mode (mode)}
+                            {@const meta = BANK_PROMPT_META[mode]}
+                            <DropdownMenu.Item
+                                class="gap-2"
+                                onSelect={() => void bankImportBridge.copyPrompt(mode)}
+                            >
+                                <meta.icon size={14} stroke={1.75} />
+                                <span class="flex min-w-0 flex-col">
+                                    <span>{meta.label}</span>
+                                    <span class="text-muted-foreground text-[11px]">
+                                        {meta.description}
+                                    </span>
+                                </span>
+                            </DropdownMenu.Item>
+                        {/each}
+                    </DropdownMenu.Content>
+                </DropdownMenu.Root>
             </div>
         </div>
     {/if}

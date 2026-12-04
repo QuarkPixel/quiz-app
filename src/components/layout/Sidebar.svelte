@@ -1,5 +1,6 @@
 <script lang="ts" module>
     import { LazyComponent } from "@/lib/lazyComponent.svelte";
+    import { toastStore } from "@/features/toast.svelte";
 
     /**
      * 全局设置对话框是**按需加载**的（内含设置 + 云同步两块重 UI）。
@@ -7,6 +8,11 @@
      */
     const globalSettingsLoader = new LazyComponent<{ open: boolean }>(
         () => import("../settings/GlobalSettings.svelte"),
+        {
+            onError: (message) => {
+                toastStore.show("加载失败", message, "destructive");
+            },
+        },
     );
 </script>
 
@@ -17,10 +23,13 @@
     import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
     import { Button } from "$lib/components/ui/button";
     import { Input } from "$lib/components/ui/input";
+    import { Label } from "$lib/components/ui/label";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import { modKeyLabel } from "$lib/platform";
+    import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
+    import logoRaw from "/assets/icons/logo.svg?raw";
+    import { cn } from "$lib/utils";
     import IconExport from "@tabler/icons-svelte/icons/upload";
-    import IconAdd from "@tabler/icons-svelte/icons/circle-dashed-plus";
     import IconAddSquare from "@tabler/icons-svelte/icons/code-variable-plus";
     import IconClipboard from "@tabler/icons-svelte/icons/clipboard";
     import IconFileImport from "@tabler/icons-svelte/icons/file-import";
@@ -29,21 +38,29 @@
     import IconEdit from "@tabler/icons-svelte/icons/edit";
     import IconTrash from "@tabler/icons-svelte/icons/trash";
     import IconArrowUp from "@tabler/icons-svelte/icons/arrow-big-up-lines";
-    import IconBooks from "@tabler/icons-svelte/icons/books";
     import IconAdjustments from "@tabler/icons-svelte/icons/adjustments";
-    import { toastStore } from "@/features/toast.svelte";
     import { appSound, attachOverlaySound } from "@/sound";
+    import { bankImportBridge } from "@/features/bankImportBridge";
 
     $effect(() => {
         if (globalSettingsDialog.open) void globalSettingsLoader.load();
     });
+
+    $effect(() =>
+        bankImportBridge.register({
+            openFileImport,
+            importFromClipboard,
+            copyPrompt,
+        }),
+    );
     import { syncEngine } from "@/features/sync/engine.svelte";
     import { labelOf, toneOf } from "@/features/sync/indicator";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
     import { handleGlobalSettingsShortcut } from "@/features/globalSettingsShortcut";
     import { SHORTCUTS } from "@/config";
     import { syncConfigStore } from "@/features/sync/config.svelte";
-    import { exportBank, BankImportSession } from "@/features/bankFiles";
+    import { exportBanks, BankImportSession } from "@/features/bankFiles";
+    import { isUntouchedStoredState, loadStoredState } from "@/store";
     import {
         importIdle,
         importReading,
@@ -72,6 +89,7 @@
 
     let { source }: { source: QuizSource } = $props();
     const sidebar = Sidebar.useSidebar();
+    const showSidebarLogo = $derived(sidebar.isMobile || sidebar.open);
 
     /**
      * 侧边栏开合的声音。
@@ -171,10 +189,17 @@
     type BankDialogState =
         | { kind: "none" }
         | { kind: "rename"; hash: string; name: string }
-        | { kind: "delete"; hashes: string[]; names: string[] };
+        | { kind: "delete"; hashes: string[]; names: string[] }
+        | {
+              kind: "export";
+              hashes: string[];
+              names: string[];
+              hasProgress: boolean;
+          };
 
     let bankDialog = $state<BankDialogState>({ kind: "none" });
     let renameInput = $state("");
+    let exportIncludeProgress = $state(true);
 
     /**
      * 侧边栏自己的四张对话框（重命名 / 导入汇总 / 删除确认 / 覆盖询问）共用
@@ -531,11 +556,28 @@
         appSound.play("banks-moved");
     }
 
-    async function handleExport(hash: string): Promise<void> {
+    function startExport(hashes: string[]): void {
         closeMenus(true);
-        const result = await exportBank(source, hash);
+        const hasProgress = hashes.some(
+            (hash) => !isUntouchedStoredState(loadStoredState(hash)),
+        );
+        exportIncludeProgress = hasProgress;
+        bankDialog = {
+            kind: "export",
+            hashes,
+            names: namesForHashes(hashes),
+            hasProgress,
+        };
+    }
+
+    async function commitExport(): Promise<void> {
+        if (bankDialog.kind !== "export") return;
+        const { hashes, hasProgress } = bankDialog;
+        const includeProgress = hasProgress && exportIncludeProgress;
+        muteCloseSound();
+        bankDialog = { kind: "none" };
+        const result = await exportBanks(source, hashes, { includeProgress });
         if (!result.ok) {
-            // 失败会摊一张对话框，开合音已经是反馈，别再叠 error
             importState = importReport(result.message);
         } else if (result.warning) {
             importState = importReport({
@@ -543,9 +585,14 @@
                 text: result.warning,
             });
         } else {
-            // 纯成功没有对话框：这一声是唯一的反馈
             appSound.play("bank-exported");
         }
+    }
+
+    function exportActionLabel(hash: string): string {
+        return hasMultiSelection(hash)
+            ? `导出已选 ${selectedHashes.length} 个题库…`
+            : "导出…";
     }
 
     function shouldShowSelectionLabel(hash: string): boolean {
@@ -583,9 +630,11 @@
                 <IconEdit size={14} stroke={1.75} />
                 <span>重命名</span>
             </DropdownMenu.Item>
-            <DropdownMenu.Item onSelect={() => handleExport(bank.hash)}>
+            <DropdownMenu.Item
+                onSelect={() => startExport(selectionScopeFor(bank.hash))}
+            >
                 <IconExport size={14} stroke={1.75} />
-                <span>导出</span>
+                <span>{exportActionLabel(bank.hash)}</span>
             </DropdownMenu.Item>
             <DropdownMenu.Separator />
             <DropdownMenu.Label
@@ -601,9 +650,11 @@
                 <IconEdit size={14} stroke={1.75} />
                 <span>重命名</span>
             </ContextMenu.Item>
-            <ContextMenu.Item onSelect={() => handleExport(bank.hash)}>
+            <ContextMenu.Item
+                onSelect={() => startExport(selectionScopeFor(bank.hash))}
+            >
                 <IconExport size={14} stroke={1.75} />
-                <span>导出</span>
+                <span>{exportActionLabel(bank.hash)}</span>
             </ContextMenu.Item>
             <ContextMenu.Separator />
             <ContextMenu.Label
@@ -613,6 +664,22 @@
             </ContextMenu.Label>
             <ContextMenu.Separator />
         {/if}
+    {:else if kind === "dropdown"}
+        <DropdownMenu.Item
+            onSelect={() => startExport(selectionScopeFor(bank.hash))}
+        >
+            <IconExport size={14} stroke={1.75} />
+            <span>{exportActionLabel(bank.hash)}</span>
+        </DropdownMenu.Item>
+        <DropdownMenu.Separator />
+    {:else}
+        <ContextMenu.Item
+            onSelect={() => startExport(selectionScopeFor(bank.hash))}
+        >
+            <IconExport size={14} stroke={1.75} />
+            <span>{exportActionLabel(bank.hash)}</span>
+        </ContextMenu.Item>
+        <ContextMenu.Separator />
     {/if}
 
     {#if kind === "dropdown"}
@@ -718,41 +785,34 @@
         ></button>
     {/if}
 
-    <Sidebar.Header>
-        <Sidebar.Menu>
-            <Sidebar.MenuItem>
-                <Sidebar.MenuButton
-                    size="lg"
-                    class="cursor-default data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-                >
-                    {#snippet child({ props })}
-                        <div {...props}>
-                            <div
-                                class="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg"
-                            >
-                                <IconBooks size={18} stroke={1.75} />
-                            </div>
-                            <div
-                                class="grid flex-1 text-left text-sm leading-tight"
-                            >
-                                <span class="truncate font-semibold"
-                                    >Quiz! bANK.</span
-                                >
-                                <span class="truncate text-xs opacity-70"
-                                    >题库</span
-                                >
-                            </div>
-                        </div>
-                    {/snippet}
-                </Sidebar.MenuButton>
-            </Sidebar.MenuItem>
-        </Sidebar.Menu>
+    <Sidebar.Header class="pt-3.5 pb-2.5">
+        <div class="flex h-10 items-center gap-3 overflow-hidden select-none">
+            <div
+                class="text-sidebar-foreground flex size-8 shrink-0 items-center justify-center [&_svg]:size-6.5"
+                aria-hidden="true"
+            >
+                {@html iconMonoRaw}
+            </div>
+            <div
+                class={cn(
+                    "text-sidebar-foreground flex shrink-0 items-center [&_svg]:h-4.5 [&_svg]:w-auto transition-opacity duration-200 ease-emphasized motion-reduce:transition-none",
+                    showSidebarLogo
+                        ? "opacity-100"
+                        : "pointer-events-none opacity-0",
+                )}
+                role="img"
+                aria-label="Quiz! aPP."
+                aria-hidden={!showSidebarLogo}
+            >
+                {@html logoRaw}
+            </div>
+        </div>
     </Sidebar.Header>
 
     <Sidebar.Content class="select-none">
-        <Sidebar.Group>
-            <Sidebar.GroupLabel>题库</Sidebar.GroupLabel>
-            {#if banks.length != 0}
+        {#if banks.length > 0}
+            <Sidebar.Group>
+                <Sidebar.GroupLabel>题库</Sidebar.GroupLabel>
                 <DropdownMenu.Root>
                     <DropdownMenu.Trigger
                         disabled={importInFlight}
@@ -766,10 +826,9 @@
                     </DropdownMenu.Trigger>
                     {@render importMenuContent()}
                 </DropdownMenu.Root>
-            {/if}
-            <Sidebar.GroupContent>
-                <Sidebar.Menu class="gap-1">
-                    {#each banks as bank (bank.hash)}
+                <Sidebar.GroupContent>
+                    <Sidebar.Menu class="gap-1">
+                        {#each banks as bank (bank.hash)}
                         {@const modeMeta = BANK_MODE_META[bank.mode]}
                         <ContextMenu.Root
                             open={isMenuOpen("context", bank.hash)}
@@ -889,30 +948,11 @@
                                 {@render bankActionItems(bank, "context")}
                             </ContextMenu.Content>
                         </ContextMenu.Root>
-                    {:else}
-                        <Sidebar.MenuItem>
-                            <DropdownMenu.Root>
-                                <DropdownMenu.Trigger
-                                    disabled={importInFlight}
-                                >
-                                    {#snippet child({ props })}
-                                        <Sidebar.MenuButton
-                                            {...props}
-                                            class="text-sidebar-foreground/70 justify-center"
-                                        >
-                                            <IconAdd size={16} stroke={1.75} />
-                                            <span class="sr-only">导入题库</span
-                                            >
-                                        </Sidebar.MenuButton>
-                                    {/snippet}
-                                </DropdownMenu.Trigger>
-                                {@render importMenuContent()}
-                            </DropdownMenu.Root>
-                        </Sidebar.MenuItem>
-                    {/each}
-                </Sidebar.Menu>
-            </Sidebar.GroupContent>
-        </Sidebar.Group>
+                        {/each}
+                    </Sidebar.Menu>
+                </Sidebar.GroupContent>
+            </Sidebar.Group>
+        {/if}
     </Sidebar.Content>
 
     <Sidebar.Footer>
@@ -1040,6 +1080,75 @@
             >
             <Button variant="destructive" onclick={commitDelete}>删除</Button>
         </Dialog.Footer>
+    </Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root
+    open={bankDialog.kind === "export"}
+    onOpenChange={(open) => {
+        if (!open && bankDialog.kind === "export") bankDialog = { kind: "none" };
+    }}
+>
+    <Dialog.Content class="max-w-sm">
+        <form
+            class="flex flex-col gap-4"
+            onsubmit={(e) => {
+                e.preventDefault();
+                void commitExport();
+            }}
+        >
+            <Dialog.Header>
+                <Dialog.Title>导出题库</Dialog.Title>
+                <Dialog.Description>
+                    {#if bankDialog.kind === "export" && bankDialog.hashes.length > 1}
+                        已选 {bankDialog.hashes.length} 个题库，将依次导出为 JSON 文件。
+                    {:else if bankDialog.kind === "export"}
+                        将「{bankDialog.names[0]}」导出为 JSON 文件。
+                    {/if}
+                </Dialog.Description>
+            </Dialog.Header>
+
+            {#if bankDialog.kind === "export"}
+                <Label
+                    for="export-include-progress"
+                    class={cn(
+                        "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm font-normal",
+                        bankDialog.hasProgress
+                            ? "cursor-pointer"
+                            : "cursor-not-allowed opacity-60",
+                    )}
+                >
+                    <input
+                        id="export-include-progress"
+                        type="checkbox"
+                        bind:checked={exportIncludeProgress}
+                        disabled={!bankDialog.hasProgress}
+                        class="accent-primary mt-0.5 size-4 shrink-0 rounded"
+                    />
+                    <span class="flex flex-col gap-0.5">
+                        <span class="font-medium">附带进度</span>
+                        <span class="text-muted-foreground text-xs">
+                            {#if bankDialog.hasProgress}
+                                取消勾选时仅导出题目本身，适合分享给他人。
+                            {:else}
+                                当前尚无学习进度，将仅导出题目本身。
+                            {/if}
+                        </span>
+                    </span>
+                </Label>
+            {/if}
+
+            <Dialog.Footer>
+                <Button
+                    type="button"
+                    variant="outline"
+                    onclick={() => (bankDialog = { kind: "none" })}
+                >
+                    取消
+                </Button>
+                <Button type="submit">导出</Button>
+            </Dialog.Footer>
+        </form>
     </Dialog.Content>
 </Dialog.Root>
 

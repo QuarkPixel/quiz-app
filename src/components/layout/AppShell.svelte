@@ -1,6 +1,7 @@
 <script lang="ts">
     import { untrack, type Snippet } from "svelte";
 
+    import { useSidebar } from "$lib/components/ui/sidebar";
     // @ts-ignore
     import logoRaw from "/assets/icons/logo.svg?raw";
 
@@ -26,6 +27,15 @@
     }
 
     let { headerStart, children }: Props = $props();
+
+    /**
+     * 侧边栏上下文：独立组件单测可能不包 `Sidebar.Provider`，此时 `useSidebar()`
+     * 返回 `undefined`，自然退回常驻显示顶栏 Logo。
+     */
+    const sidebar = useSidebar();
+    const logoRelayed = $derived(
+        Boolean(sidebar && !sidebar.isMobile && sidebar.open),
+    );
 
     /** 云同步关掉时整个指示点都不出现。 */
     const syncEnabled = $derived(syncConfigStore.value.enabled);
@@ -200,9 +210,15 @@
             </div>
 
             <div
-                class="text-muted-foreground mx-auto [&_svg]:h-4 [&_svg]:w-auto"
+                class={cn(
+                    "text-muted-foreground mx-auto [&_svg]:h-4 [&_svg]:w-auto transition-opacity duration-200 ease-emphasized motion-reduce:transition-none",
+                    logoRelayed
+                        ? "pointer-events-none opacity-0"
+                        : "opacity-100",
+                )}
                 role="img"
                 aria-label="Quiz! aPP."
+                aria-hidden={logoRelayed}
             >
                 {@html logoRaw}
             </div>
