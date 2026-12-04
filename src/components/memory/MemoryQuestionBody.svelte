@@ -4,7 +4,7 @@
     import { useMemorySession } from "@/features/memory/context";
     import { prefersReducedMotion } from "$lib/utils";
     import { slide } from "svelte/transition";
-    import { circOut } from "svelte/easing";
+    import { EASE_OUT } from "@/config/motion";
     import { Tween } from "svelte/motion";
 
     /**
@@ -35,7 +35,7 @@
      */
     const textReveal = new Tween(1, {
         duration: prefersReducedMotion ? 0 : 200,
-        easing: circOut,
+        easing: EASE_OUT,
     });
 
     /**
@@ -68,7 +68,7 @@
      */
     const answerSlide = prefersReducedMotion
         ? { duration: 0 }
-        : { duration: 200, easing: circOut };
+        : { duration: 200, easing: EASE_OUT };
 
     /**
      * 答案卡片的配色档位：知道 = 中性、模糊 = 警示、忘记 = 红。

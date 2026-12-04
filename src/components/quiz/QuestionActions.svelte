@@ -6,7 +6,7 @@
     import { appSound } from "@/sound";
     import { useQuizSession } from "@/quiz/session/context";
     import { slide } from "svelte/transition";
-    import { circOut } from "svelte/easing";
+    import { EASE_OUT } from "@/config/motion";
     import IconCircleCheck from "@tabler/icons-svelte/icons/circle-check";
     import IconCircleCheckFilled from "@tabler/icons-svelte/icons/circle-check-filled";
     import IconCircleDashedCheck from "@tabler/icons-svelte/icons/circle-dashed-check";
@@ -35,7 +35,7 @@
     );
     const slideIn = prefersReducedMotion
         ? { duration: 0 }
-        : { duration: 180, easing: circOut };
+        : { duration: 180, easing: EASE_OUT };
 
     /**
      * 手动推进到下一题（按钮 / 键盘共用同一条语义）。

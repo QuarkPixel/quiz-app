@@ -261,7 +261,7 @@
             background-color 500ms var(--ease-spring);
     }
     .mastered-segment.celebrate {
-        animation: mastered-celebrate 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
+        animation: mastered-celebrate 700ms var(--ease-spring);
     }
 
     @keyframes mastered-celebrate {

@@ -365,7 +365,7 @@
                                 ? "translate-y-0 opacity-100"
                                 : "translate-y-4 opacity-0 pointer-events-none",
                             returning === "returning" &&
-                                "scale-120 ease-[cubic-bezier(0.13,-0.54,0.71,-0.84)] duration-500",
+                                "scale-120 ease-spring duration-500",
                         )}
                         aria-label="回到顶部"
                         onclick={scrollToTop}

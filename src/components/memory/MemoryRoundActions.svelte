@@ -5,7 +5,7 @@
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { Kbd } from "$lib/components/ui/kbd";
     import { isCoarsePointer, prefersReducedMotion } from "$lib/utils";
-    import { cubicIn, cubicOut } from "svelte/easing";
+    import { EASE_IN, EASE_OUT } from "@/config/motion";
     import IconArrowLeft from "@tabler/icons-svelte/icons/arrow-left";
     import IconHandStop from "@tabler/icons-svelte/icons/hand-stop";
 
@@ -55,12 +55,12 @@
     const labelIn: RevealOptions = {
         duration: prefersReducedMotion ? 0 : REVEAL_IN_MS,
         delay: 0,
-        easing: cubicOut,
+        easing: EASE_OUT,
     };
     const labelOut: RevealOptions = {
         duration: prefersReducedMotion ? 0 : REVEAL_OUT_MS,
         delay: prefersReducedMotion ? 0 : LABEL_LEAVE_DELAY_MS,
-        easing: cubicIn,
+        easing: EASE_IN,
     };
 
     /**
@@ -226,13 +226,8 @@
      */
     .round-actions {
         --reveal-shift: -8px;
-        --reveal-ease-enter: cubic-bezier(0.215, 0.61, 0.355, 1); /* cubicOut */
-        --reveal-ease-leave: cubic-bezier(
-            0.55,
-            0.055,
-            0.675,
-            0.19
-        ); /* cubicIn */
+        --reveal-ease-enter: var(--ease-out);
+        --reveal-ease-leave: var(--ease-in);
     }
 
     /* 未点亮：待命位置 + 藏起来，而且里面的按钮点不动

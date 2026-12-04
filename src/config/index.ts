@@ -24,3 +24,4 @@ export * from "./matcher";
 export * from "./shortcuts";
 export * from "./sound";
 export * from "./sync";
+export * from "./motion";

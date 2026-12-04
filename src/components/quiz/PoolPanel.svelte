@@ -11,7 +11,7 @@
     import { cn } from "$lib/utils";
     import { flip } from "svelte/animate";
     import { fly } from "svelte/transition";
-    import { backOut, cubicOut } from "svelte/easing";
+    import { EASE_OUT, EASE_SPRING } from "@/config/motion";
     import { onDestroy } from "svelte";
     import StreakIndicator from "./StreakIndicator.svelte";
     import CopyQuestionButton from "./CopyQuestionButton.svelte";
@@ -168,13 +168,13 @@
                     in:fly={{
                         y: -14,
                         duration: POOL_ITEM_FLIP_DURATION_MS,
-                        easing: backOut,
+                        easing: EASE_SPRING,
                         opacity: 0,
                     }}
                     out:fly={{
                         x: -12,
                         duration: POOL_ITEM_OUT_DURATION_MS,
-                        easing: cubicOut,
+                        easing: EASE_OUT,
                         opacity: 0,
                     }}
                     class="pool-item flex flex-col gap-1.5"
@@ -255,7 +255,7 @@
     .pool-answer.pointer-reveal {
         /* `ease-in`：先基本维持不动、末尾才快速淡掉。匀速的话它从第一帧就开始
            变淡，三秒里一直「正在消失」，反而看不清答案 */
-        animation: pool-answer-fade-out 3000ms ease-in forwards;
+        animation: pool-answer-fade-out 3000ms var(--ease-in) forwards;
     }
 
     @keyframes pool-answer-fade-out {

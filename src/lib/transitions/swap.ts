@@ -1,5 +1,5 @@
 import { SWAP_MS } from "@/config";
-import { cubicOut } from "svelte/easing";
+import { EASE_OUT } from "@/config/motion";
 
 /**
  * 「换一屏」的过渡：旧的一层缩到 95% 淡出，新的一层从 95% 淡入。
@@ -53,7 +53,7 @@ export function swapIn(node: Element, params: SwapParams = {}) {
 
   return {
     duration: params.duration ?? SWAP_MS,
-    easing: cubicOut,
+    easing: EASE_OUT,
     css: swapCss,
   };
 }
@@ -81,7 +81,7 @@ export function swapOut(node: Element, params: SwapParams = {}) {
 
   return {
     duration: params.duration ?? SWAP_MS,
-    easing: cubicOut,
+    easing: EASE_OUT,
     css: swapCss,
   };
 }
