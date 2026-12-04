@@ -135,21 +135,25 @@ export function buildLearningSessionOf(params: {
     previous !== undefined &&
     previous.round.cardIds.join("\u0000") === round.cardIds.join("\u0000");
 
+  const remaining = memoryRoundRemaining(round);
+  const remainingSet = new Set(remaining);
   const queue = running
-    ? queueOf(params.flow).filter(
-        (id) => round.cardIds.includes(id) && !round.masteredIds.includes(id),
-      )
+    ? queueOf(params.flow).filter((id) => remainingSet.has(id))
     : sameRound
       ? [...previous.queue]
-      : memoryRoundRemaining(round);
+      : [...remaining];
   // 补齐这一轮还没学、但会话里没有的卡（老数据 / 被剪枝过）
-  for (const id of memoryRoundRemaining(round)) {
-    if (!queue.includes(id)) queue.push(id);
+  const queueSet = new Set(queue);
+  for (const id of remaining) {
+    if (!queueSet.has(id)) {
+      queueSet.add(id);
+      queue.push(id);
+    }
   }
 
   const currentId = running
     ? cardIdOf(params.flow)
-    : previous?.currentId && queue.includes(previous.currentId)
+    : previous?.currentId && queueSet.has(previous.currentId)
       ? previous.currentId
       : null;
   const answered = running ? isAnswered(params.flow) : false;

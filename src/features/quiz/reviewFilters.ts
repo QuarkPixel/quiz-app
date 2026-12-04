@@ -1,11 +1,6 @@
 import type { Question, RuntimeState } from "@/types";
 import { QUESTION_TYPES_LOGIC } from "@/quiz/types/registry-logic";
-import {
-  getCorrectness,
-  getLearningStatus,
-  type Correctness,
-  type LearningStatus,
-} from "./questionClassification";
+import type { Correctness, LearningStatus } from "./questionClassification";
 
 /**
  * 复习页的两层筛选状态。
@@ -60,23 +55,40 @@ export function applyReviewFilter(
   const typeFilter = state.types;
   const hasTypeFilter = typeFilter.size > 0;
 
+  // 预建索引避免 O(N × M) 线性扫描：每道题的学习阶段与正误都在 O(1) 内判定
+  const masteredSet = new Set(runtime.masteredIds);
+  const activePoolMap = new Map(
+    runtime.activePool.map((item) => [item.id, item]),
+  );
+
   return questions.filter((question) => {
-      // 第三层：题型筛选（最先判断，短路掉不匹配的题）
-      if (hasTypeFilter && !typeFilter.has(question.type)) return false;
+    // 第三层：题型筛选（最先判断，短路掉不匹配的题）
+    if (hasTypeFilter && !typeFilter.has(question.type)) return false;
 
-      const status = getLearningStatus(question, runtime);
+    const id = question.id;
+    const isMastered = masteredSet.has(id);
+    const activeItem = isMastered ? undefined : activePoolMap.get(id);
+    const status: LearningStatus = isMastered
+      ? "mastered"
+      : activeItem !== undefined
+        ? "learning"
+        : "unlearned";
 
-      // 第一层：非空时按状态硬筛
-      if (hasLearningFilter && !learningFilter.has(status)) return false;
+    // 第一层：非空时按状态硬筛
+    if (hasLearningFilter && !learningFilter.has(status)) return false;
 
-      // 第二层：mode === "all" 时不过滤
-      if (mode === "all") return true;
+    // 第二层：mode === "all" 时不过滤
+    if (mode === "all") return true;
 
-      // 未学习：仅在被显式选中时展示，忽略第二层
-      if (status === "unlearned") return unlearnedSelected;
+    // 未学习：仅在被显式选中时展示，忽略第二层
+    if (status === "unlearned") return unlearnedSelected;
 
-      // 已掌握 / 学习中：按正误匹配
-      return getCorrectness(question, runtime) === mode;
+    // 已掌握 / 学习中：按正误匹配
+    const mistaken = isMastered
+      ? runtime.masteredMistakes[id] === true
+      : activeItem?.hasEverMistaken === true;
+    const correctness: Correctness = mistaken ? "incorrect" : "correct";
+    return correctness === mode;
   });
 }
 

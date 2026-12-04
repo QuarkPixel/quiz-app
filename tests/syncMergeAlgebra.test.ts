@@ -143,7 +143,7 @@ describe("卡片合并：全序本身的性质", () => {
  * 来回推。顺序不是语义，但对哈希是——所以下面连"输出逐字节相同"一起钉。
  */
 
-import { mergeBankState } from "@/features/sync/model/merge";
+import { mergeBankSnapshot, mergeBankState } from "@/features/sync/model/merge";
 
 function randomState(rnd: () => number): Record<string, unknown> {
   const pick = <T,>(items: readonly T[]): T => items[Math.floor(rnd() * items.length)]!;
@@ -259,5 +259,42 @@ describe("记忆模式合并：masteredIds 从 memory.progress 推导", () => {
       },
     })!;
     expect(merged.masteredIds).toEqual(["q1", "q2"]);
+  });
+
+  it("mergeBankSnapshot 正确解包 base.state 进行三方合并", () => {
+    const base = {
+      mode: "memory",
+      state: {
+        memory: {
+          progress: {},
+          settings: { graduateLevel: 7, roundTarget: 5 },
+        },
+      },
+    };
+    const local = {
+      mode: "memory",
+      name: "词库",
+      questions: [],
+      state: {
+        memory: {
+          progress: {},
+          settings: { graduateLevel: 7, roundTarget: 5 },
+        },
+      },
+    };
+    const remote = {
+      mode: "memory",
+      name: "词库",
+      questions: [],
+      state: {
+        memory: {
+          progress: {},
+          settings: { graduateLevel: 7, roundTarget: 3 },
+        },
+      },
+    };
+    const merged = mergeBankSnapshot({ base, local, remote, mode: "memory" });
+    const memory = (merged.state as { memory: { settings: { roundTarget: number } } }).memory;
+    expect(memory.settings.roundTarget).toBe(3);
   });
 });

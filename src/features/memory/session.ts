@@ -144,13 +144,18 @@ export function createLearningSession(params: {
   rev?: number;
 }): MemoryLearningSession {
   const round = normalizeMemoryRound(params.round) ?? params.round;
-  const remaining = new Set(memoryRoundRemaining(round));
+  const remainingList = memoryRoundRemaining(round);
+  const remaining = new Set(remainingList);
   const queue = uniqueIds(params.queue).filter((id) => remaining.has(id));
-  for (const id of memoryRoundRemaining(round)) {
-    if (!queue.includes(id)) queue.push(id);
+  const queueSet = new Set(queue);
+  for (const id of remainingList) {
+    if (!queueSet.has(id)) {
+      queueSet.add(id);
+      queue.push(id);
+    }
   }
   const currentId =
-    params.currentId && queue.includes(params.currentId) ? params.currentId : null;
+    params.currentId && queueSet.has(params.currentId) ? params.currentId : null;
   return {
     id: params.id?.trim() || createSessionId(),
     day: normalizeDayKey(params.day) ?? 0,
@@ -171,10 +176,15 @@ export function normalizeLearningSession(
   const round = normalizeMemoryRound(raw.round, validIds);
   if (!round) return undefined;
 
-  const remaining = new Set(memoryRoundRemaining(round));
+  const remainingList = memoryRoundRemaining(round);
+  const remaining = new Set(remainingList);
   const queue = uniqueIds(raw.queue, validIds).filter((id) => remaining.has(id));
-  for (const id of memoryRoundRemaining(round)) {
-    if (!queue.includes(id)) queue.push(id);
+  const queueSet = new Set(queue);
+  for (const id of remainingList) {
+    if (!queueSet.has(id)) {
+      queueSet.add(id);
+      queue.push(id);
+    }
   }
 
   const currentId =

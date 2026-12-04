@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Question, ActivePoolItem } from "@/types";
     import { getRequiredStreak } from "@/features/quiz";
-    import { QUESTION_TYPES } from "@/quiz/types/registry";
+    import { QUESTION_TYPES_LOGIC } from "@/quiz/types/registry-logic";
     import {
         POOL_ANSWER_POINTER_REVEAL_MS,
         POOL_ANSWER_POINTER_TAP_TOLERANCE_PX,
@@ -145,7 +145,7 @@
                     session.appState.settings.correctStreakAfterMistake,
                 ),
                 isLatest: i === 0,
-                answerText: QUESTION_TYPES[q.type].formatAnswerText(q),
+                answerText: QUESTION_TYPES_LOGIC[q.type].formatAnswerText(q),
             });
         }
         return result;

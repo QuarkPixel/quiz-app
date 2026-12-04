@@ -247,8 +247,9 @@
                                     <span
                                         class={cn(
                                             // `brightness-100` = 常态滤镜值：`@keyframes wink` 只在中段写
-                                            // `brightness(2)`，两端省略，靠它定住基线
-                                            "size-1.5 rounded-full brightness-100 transition-[filter,box-shadow,width,height] duration-150",
+                                            // `brightness(2)`，两端省略，靠它定住基线；
+                                            // hover 放大走独立 `scale` 属性（不触发布局重排，也不覆盖 wink 的 `transform`）
+                                            "size-1.5 rounded-full brightness-100 transition-[filter,box-shadow,scale] duration-150",
                                             TONE_CLASS,
                                             HALO_CLASS,
                                             syncing && "animate-breathe",
@@ -256,7 +257,7 @@
                                             // 能点的时候才吃 hover：提亮 + 光晕变强 + 稍微长大
                                             // 一点；正在同步时这些 class 根本不在
                                             clickable &&
-                                                "group-hover:brightness-125 group-hover:size-2",
+                                                "group-hover:brightness-125 group-hover:scale-[1.333]",
                                         )}
                                     ></span>
                                 </button>

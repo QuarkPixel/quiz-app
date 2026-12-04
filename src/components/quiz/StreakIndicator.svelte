@@ -147,6 +147,7 @@
     <span
         class={cn(rootClass, "hover:bg-foreground/10")}
         style={variant === "preview" ? undefined : naturalWidthStyle}
+        role="img"
         aria-label={variant === "preview" ? previewLabel : "掌握进度"}
     >
         {#if variant === "preview"}

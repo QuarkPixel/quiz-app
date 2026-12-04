@@ -313,9 +313,9 @@ describe("头部的云同步指示点", () => {
       expect(dot()?.className).toContain(
         "group-hover:shadow-[0_0_12px_var(--tone-color)]",
       );
-      // 能点的时候才吃 hover：提亮 + 圆点自己稍微长大一点（按钮不缩放）
+      // 能点的时候才吃 hover：提亮 + 圆点自己稍微长大一点（独立 scale，不触发布局重排，按钮不缩放）
       expect(dot()?.className).toContain("group-hover:brightness-125");
-      expect(dot()?.className).toContain("group-hover:size-2");
+      expect(dot()?.className).toContain("group-hover:scale-[1.333]");
       expect(indicator()?.className).not.toContain("scale-125");
 
       const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(undefined);

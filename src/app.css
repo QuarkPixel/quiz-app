@@ -415,7 +415,13 @@
 
 @media (prefers-reduced-motion: reduce) {
     [data-slot="dialog-content"][data-state],
-    [data-slot="dialog-overlay"][data-state] {
+    [data-slot="dialog-overlay"][data-state],
+    .animate-breathe,
+    .animate-wink,
+    .animate-heat-pop {
         animation-duration: 0ms;
+    }
+    .filter-collapsible {
+        transition-duration: 0ms;
     }
 }

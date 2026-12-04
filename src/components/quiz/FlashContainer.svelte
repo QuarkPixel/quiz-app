@@ -42,42 +42,39 @@
 </div>
 
 <style>
+    /*
+     * 静态底色 + 仅动画 `opacity`：全屏闪烁完全在合成线程执行，避免 6 秒内逐帧主线程重绘。
+     */
     .flash-correct {
-        animation: flashCorrect 6s ease;
-    }
-    .flash-fuzzy {
-        animation: flashFuzzy 6s ease;
-    }
-    .flash-wrong {
-        animation: flashWrong 6s ease;
-    }
-
-    @keyframes flashCorrect {
-        0%,
-        100% {
-            background: transparent;
-        }
-        10% {
-            background: rgba(129, 145, 47, var(--opacity));
-        }
+        background-color: rgb(129 145 47);
+        animation: flashFade 6s ease both;
     }
     /* 模糊：与答案卡的 `warning` 同一个黄（#e59f41），不绿也不红 */
-    @keyframes flashFuzzy {
+    .flash-fuzzy {
+        background-color: rgb(229 159 65);
+        animation: flashFade 6s ease both;
+    }
+    .flash-wrong {
+        background-color: rgb(224 63 79);
+        animation: flashFade 6s ease both;
+    }
+
+    @keyframes flashFade {
         0%,
         100% {
-            background: transparent;
+            opacity: 0;
         }
         10% {
-            background: rgba(229, 159, 65, var(--opacity));
+            opacity: var(--opacity);
         }
     }
-    @keyframes flashWrong {
-        0%,
-        100% {
-            background: transparent;
-        }
-        10% {
-            background: rgba(224, 63, 79, var(--opacity));
+
+    @media (prefers-reduced-motion: reduce) {
+        .flash-correct,
+        .flash-fuzzy,
+        .flash-wrong {
+            animation: none;
+            opacity: 0;
         }
     }
 </style>

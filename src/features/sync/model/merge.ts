@@ -406,9 +406,10 @@ export function mergeBankSnapshot(params: {
   remote: unknown;
   mode: "quiz" | "memory";
 }): Json {
+  const base = asRecord(params.base);
   const remote = asRecord(params.remote);
   const state = mergeBankState({
-    base: params.base,
+    base: base?.state,
     local: params.local.state,
     remote: remote?.state,
     mode: params.mode,

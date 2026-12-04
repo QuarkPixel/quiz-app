@@ -459,21 +459,34 @@ export class SyncEngine {
     window.addEventListener("online", onOnline);
     this.unlisten.push(() => window.removeEventListener("online", onOnline));
 
+    this.setStatus(this.isOn() ? "idle" : "disabled", this.idleMessage());
+    if (this.isOn()) {
+      this.startPollTimer();
+      // 装在钩子之后按真实数据算一次：应用启动时那几次写入（配置规范化 / 迁移）
+      // 不该被当成「有改动没同步」——比的是内容，不是 mtime。
+      this.markDelta(deltaAfterCheck(this.computePendingChanges()));
+
+      // 打开 / 刷新页面就先对一次账（这就是「每次打开网页都会自动检查」）。
+      // 只在真的配好了（令牌 + 自动同步）时才跑，免得白白发请求。
+      if (this.config.value.token.length > 0 && this.config.value.autoSync) {
+        void this.sync();
+      }
+    }
+  }
+
+  private startPollTimer(): void {
+    if (this.pollTimer !== null) return;
     this.pollTimer = setInterval(() => {
       if (!this.isOn()) return;
       if (document.visibilityState !== "visible") return;
       void this.sync();
     }, SYNC_POLL_INTERVAL_MS);
+  }
 
-    this.setStatus(this.isOn() ? "idle" : "disabled", this.idleMessage());
-    // 装在钩子之后按真实数据算一次：应用启动时那几次写入（配置规范化 / 迁移）
-    // 不该被当成「有改动没同步」——比的是内容，不是 mtime。
-    this.markDelta(deltaAfterCheck(this.computePendingChanges()));
-
-    // 打开 / 刷新页面就先对一次账（这就是「每次打开网页都会自动检查」）。
-    // 只在真的配好了（令牌 + 自动同步）时才跑，免得白白发请求。
-    if (this.isOn() && this.config.value.token.length > 0 && this.config.value.autoSync) {
-      void this.sync();
+  private stopPollTimer(): void {
+    if (this.pollTimer !== null) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
     }
   }
 
@@ -486,8 +499,7 @@ export class SyncEngine {
     this.localPollTimer = null;
     if (this.pushTimer !== null) clearTimeout(this.pushTimer);
     this.pushTimer = null;
-    if (this.pollTimer !== null) clearInterval(this.pollTimer);
-    this.pollTimer = null;
+    this.stopPollTimer();
   }
 
   /**
@@ -894,6 +906,10 @@ export class SyncEngine {
     // 之前是关着的（状态还停在 disabled）→ 这是「重新打开」，先对一次账
     if (this.status.phase !== "disabled") return;
     this.setStatus("idle", this.idleMessage());
+    if (typeof window !== "undefined") {
+      this.startPollTimer();
+    }
+    this.markDelta(deltaAfterCheck(this.computePendingChanges()));
     if (config.token.length > 0 && config.autoSync) void this.sync();
   }
 
@@ -915,6 +931,7 @@ export class SyncEngine {
 
   /** 关掉总开关：把内存里的同步状态清空（盘上的基准线不动）。 */
   private clearDisabledState(): void {
+    this.stopPollTimer();
     this.resetSessionState();
 
     this.status = {
@@ -1003,21 +1020,22 @@ export class SyncEngine {
   private async readRemoteFiles(
     files: Map<string, string>,
   ): Promise<RemoteFile[]> {
-    const result: RemoteFile[] = [];
-    for (const [name, content] of files) {
-      const json = await decodePayload(content);
-      let hash: string;
-      if (json === null) {
-        hash = await sha1Hex(content);
-      } else {
-        try {
-          hash = stableHash(JSON.parse(json));
-        } catch {
+    const result = await Promise.all(
+      [...files].map(async ([name, content]): Promise<RemoteFile> => {
+        const json = await decodePayload(content);
+        let hash: string;
+        if (json === null) {
           hash = await sha1Hex(content);
+        } else {
+          try {
+            hash = stableHash(JSON.parse(json));
+          } catch {
+            hash = await sha1Hex(content);
+          }
         }
-      }
-      result.push({ name, hash, json });
-    }
+        return { name, hash, json };
+      }),
+    );
     result.sort((a, b) => (a.name < b.name ? -1 : 1));
     return result;
   }
@@ -1228,15 +1246,16 @@ export class SyncEngine {
     }
   }
 
-  /** 把本地文件编码成 Gitee 的文件表。 */
+  /** 把本地文件编码成 Gitee 的文件表（并发压缩）。 */
   private async encodeAll(
     local: readonly LocalFile[],
   ): Promise<Record<string, string>> {
-    const result: Record<string, string> = {};
-    for (const file of local) {
-      result[file.name] = await encodePayload(file.snapshot);
-    }
-    return result;
+    const entries = await Promise.all(
+      local.map(
+        async (file) => [file.name, await encodePayload(file.snapshot)] as const,
+      ),
+    );
+    return Object.fromEntries(entries);
   }
 
   /**

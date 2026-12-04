@@ -133,7 +133,14 @@ export function bankContentHashInRemoteFiles(
   remote: RemoteState,
   hash: string,
 ): string | undefined {
+  const cached = remote.banks.get(hash);
+  if (cached !== undefined) return cached.contentHash;
+
   const index = shardIndexOf(hash);
+  // `buildRemoteState` 已经完整解过这一片分片且收录了其中所有合法题库；
+  // 若该片已被解析且 `remote.banks` 里没有 `hash`，无需再重复 JSON.parse。
+  if (remote.shardBanks.has(index)) return undefined;
+
   const file = remote.files.find(
     (candidate) => shardIndexFromFileName(candidate.name) === index,
   );

@@ -7,7 +7,7 @@
  * 就是三个线上 bug 的根因，见 `model/card.ts` 的文件头。
  */
 
-import { mergeBankSnapshot, mergeBankState, mergeProgressMap, sameProgress } from "./model/merge";
+import { mergeBankState, mergeProgressMap, sameProgress } from "./model/merge";
 import { same } from "./model/same";
 import { debugLog, diffSummary, sessionSummary } from "@/lib/debug";
 
@@ -111,13 +111,12 @@ export function planProgressMerge(params: {
       ` remote:${sessionSummary(stateOf(params.remote))}`,
   );
 
+  const localRecord = asRecord(params.local) ?? {};
   return {
     kind: "merge",
-    snapshot: mergeBankSnapshot({
-      base: params.base,
-      local: asRecord(params.local) ?? {},
-      remote: params.remote,
-      mode: modeOf(params.local),
-    }),
+    snapshot: {
+      ...localRecord,
+      ...(merged === undefined ? {} : { state: merged }),
+    },
   };
 }
