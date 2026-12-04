@@ -1,6 +1,6 @@
 <script lang="ts">
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
-    import { startOfDay } from "@/features/memory/algorithm";
+    import { diffDays } from "@/features/memory/algorithm";
     import { memoryStatusLabel } from "@/features/memory/status";
     import type { MemoryProgress } from "@/types";
     import { cn } from "$lib/utils";
@@ -36,7 +36,7 @@
         if (!progress || progress.state !== "reviewing") {
             return memoryStatusLabel(progress);
         }
-        const days = Math.round((startOfDay(progress.nextDue) - today) / 86_400_000);
+        const days = diffDays(today, progress.nextDue);
         if (days < 0) return `逾期 ${-days} 天`;
         if (days === 0) return "今天复习";
         if (days === 1) return "明天复习";

@@ -135,7 +135,7 @@
     }
 
     /*
-     * 聚焦那条：从中间向两边长出来（`transform-origin: center`）。
+     * 聚焦那条：从左侧向右展开（`transform-origin: left center`）。
      * 用 `scaleX` 而不是改 `width`——`transform` 不触发布局，几十个空的题也不会卡。
      */
     .blank-rule::after {

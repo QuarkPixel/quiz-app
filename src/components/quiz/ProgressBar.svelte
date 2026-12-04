@@ -261,16 +261,10 @@
     }
 
     @keyframes mastered-celebrate {
-        0% {
-            filter: brightness(1) saturate(1);
-        }
         35% {
             /* 只有在聚焦状态下才变换长度 */
             width: calc(var(--w) + (5% * var(--focused)));
             filter: brightness(1.45) saturate(1.3);
-        }
-        100% {
-            filter: brightness(1) saturate(1);
         }
     }
 </style>

@@ -56,6 +56,7 @@
         return () => clearTimeout(timer);
     });
     import { syncEngine } from "@/features/sync/engine.svelte";
+    import { labelOf, toneOf } from "@/features/sync/indicator";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
     import { handleGlobalSettingsShortcut } from "@/features/globalSettingsShortcut";
     import { IDLE_PREFETCH_MS, SHORTCUTS } from "@/config";
@@ -173,15 +174,9 @@
      */
     const syncIssue = $derived.by(() => {
         if (!syncConfigStore.value.enabled) return "";
-        if (syncEngine.storageBlocked) {
-            return "本地存储不可写，进度无法保存";
-        }
-        const status = syncEngine.status;
-        if (status.conflicts.length > 0) {
-            return `云同步：${status.conflicts.length} 个题库冲突`;
-        }
-        if (status.phase === "error") return `云同步：${status.message}`;
-        return "";
+        const indicator = syncEngine.indicator;
+        if (toneOf(indicator) !== "danger") return "";
+        return `云同步：${labelOf(indicator)}`;
     });
 
     let selectedHashes = $state<string[]>([]);

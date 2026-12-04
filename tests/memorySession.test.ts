@@ -2397,6 +2397,50 @@ describe("答对自动下一题（全局设置）", () => {
     expect(session.showResult).toBe(true);
     expect(session.currentQuestion!.id).toBe(first);
   });
+
+  it("自评「模糊」即使开启答对自动下一题也停在答案页", () => {
+    const session = makeSession(["a", "b"], { store: storeWith(true) });
+    session.startLearning();
+    const first = session.currentQuestion!.id;
+
+    session.selectedAnswers = [MEMORY_ANSWER_CODE.fuzzy];
+    session.submit();
+    flushSync();
+
+    expect(session.showResult).toBe(true);
+    expect(session.answerKind).toBe("fuzzy");
+    expect(session.currentQuestion!.id).toBe(first);
+  });
+
+  it("复习流：模糊保留已有轮内连对；答案页「知道 → 模糊」回退多算的连对", () => {
+    const hash = "memory_review_fuzzy_rewind_hash";
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: {
+          a: { ...createReviewProgress(BASE_TIME), level: 3, nextDue: startOfDay(BASE_TIME) },
+        },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+    const session = makeSession(["a"], { hash, now: BASE_TIME });
+    session.startReview();
+
+    // 先忘记一次把本轮目标提到 3，再答对一次积累连对 = 1
+    answerKind(session, "forget");
+    answerKind(session, "know");
+    expect(session.reviewStreak).toBe(1);
+
+    // 下一轮先答「知道」（连对暂升到 2），答案页改判「模糊」应回退到 1 而非 2 或 0
+    session.selectedAnswers = [MEMORY_ANSWER_CODE.know];
+    session.submit();
+    flushSync();
+    expect(session.reviewStreak).toBe(2);
+
+    session.markAsFuzzy();
+    flushSync();
+    expect(session.reviewStreak).toBe(1);
+  });
 });
 
 // ---------------------------------------------------------------------------

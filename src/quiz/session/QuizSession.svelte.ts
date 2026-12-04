@@ -747,13 +747,18 @@ export class QuizSession extends ProgressSessionBase {
 
     this.lastAskedId = session.lastAskedId ?? session.currentId;
     this.presentationSeq += 1;
-    this.markCurrentQuestionAsShown();
 
     this.shuffledOptions =
       this.restoreShuffledOptions(question, session.optionOrder) ??
       this.buildShuffledOptions(question);
     this.selectedAnswers = [...session.selectedAnswers];
-    this.blankAnswerInputs = [...session.blankAnswerInputs];
+    const answerCount = Array.isArray(question.answer)
+      ? (question.answer as string[]).length
+      : 1;
+    this.blankAnswerInputs = Array.from(
+      { length: Math.max(answerCount, session.blankAnswerInputs.length) },
+      (_, idx) => session.blankAnswerInputs[idx] ?? "",
+    );
 
     this.flow =
       session.phase === "judged"
@@ -765,6 +770,8 @@ export class QuizSession extends ProgressSessionBase {
             queued: [],
           }
         : ask(question);
+    // 必须在 `this.flow` 赋值之后标记已展示，否则 `this.currentQuestion` 仍为 null
+    this.markCurrentQuestionAsShown();
     this.resetCopyQuestionStatus();
     this.focusBlankInputIfNeeded();
     return true;

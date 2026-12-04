@@ -251,6 +251,7 @@
 
             <div
                 class="text-muted-foreground mx-auto [&_svg]:h-4 [&_svg]:w-auto"
+                role="img"
                 aria-label="Quiz! aPP."
             >
                 {@html logoRaw}
@@ -260,75 +261,82 @@
                 {#if syncEnabled}
                     <Tooltip.Root>
                         <Tooltip.Trigger>
-                            <button
-                                type="button"
-                                data-slot="sync-indicator"
-                                data-syncing={syncing ? "true" : undefined}
-                                style={toneStyle}
-                                class={cn(
-                                    // 命中区域（size-8）和圆点（size-1.5）分开：点起来够大，
-                                    // 看起来仍然是小圆点
-                                    "focus-visible:ring-ring/50 flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2",
-                                    clickable
-                                        ? "group cursor-pointer"
-                                        : "cursor-default",
-                                )}
-                                aria-label={indicatorText}
-                                aria-disabled={!clickable}
-                                onclick={onClick}
-                            >
-                                <!--
-                                    圆点：尺寸与光晕**照搬旧版**（`size-1.5` = 6px，
-                                    光晕是 `box-shadow: 0 0 6px <状态色>`），
-                                    也就是被换掉之前那一版的观感。这里改的只有两点：
-
-                                      1. 「在跑」的动画（`syncing`）——旧版是 `animate-pulse`
-                                         （只淡到 50%），现在用 `animate-breathe` 略强一点
-                                      2. 手动点击跑完那一下 `animate-wink`（见 `flashTone`）；
-                                         成功时同时响一声「答对」音效（音效开着才响）
-
-                                    光晕必须**挂在圆点自己身上**、不能挪到按钮的伪元素上：
-                                    伪元素画出来是「6px 的实心圆 + 3px 模糊」，视觉直径比
-                                    `box-shadow` 大一圈，看着就是「指示灯变大了」（踩过）。
-                                -->
-                                <span
+                            {#snippet child({ props })}
+                                <button
+                                    {...props}
+                                    type="button"
+                                    data-slot="sync-indicator"
+                                    data-syncing={syncing ? "true" : undefined}
+                                    style={toneStyle}
                                     class={cn(
-                                        // `brightness-100` = 常态滤镜值：`@keyframes wink` 只在中段写
-                                        // `brightness(2)`，两端省略，靠它定住基线
-                                        "size-1.5 rounded-full brightness-100 transition-[filter,box-shadow,width,height] duration-150",
-                                        TONE_CLASS,
-                                        HALO_CLASS,
-                                        syncing && "animate-breathe",
-                                        flashTone !== null && "animate-wink",
-                                        // 能点的时候才吃 hover：提亮 + 光晕变强 + 稍微长大
-                                        // 一点；正在同步时这些 class 根本不在
-                                        clickable &&
-                                            "group-hover:brightness-125 group-hover:size-2",
+                                        // 命中区域（size-8）和圆点（size-1.5）分开：点起来够大，
+                                        // 看起来仍然是小圆点
+                                        "focus-visible:ring-ring/50 flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2",
+                                        clickable
+                                            ? "group cursor-pointer"
+                                            : "cursor-default",
                                     )}
-                                ></span>
-                            </button>
+                                    aria-label={indicatorText}
+                                    aria-disabled={!clickable}
+                                    onclick={onClick}
+                                >
+                                    <!--
+                                        圆点：尺寸与光晕**照搬旧版**（`size-1.5` = 6px，
+                                        光晕是 `box-shadow: 0 0 6px <状态色>`），
+                                        也就是被换掉之前那一版的观感。这里改的只有两点：
+
+                                          1. 「在跑」的动画（`syncing`）——旧版是 `animate-pulse`
+                                             （只淡到 50%），现在用 `animate-breathe` 略强一点
+                                          2. 手动点击跑完那一下 `animate-wink`（见 `flashTone`）；
+                                             成功时同时响一声「答对」音效（音效开着才响）
+
+                                        光晕必须**挂在圆点自己身上**、不能挪到按钮的伪元素上：
+                                        伪元素画出来是「6px 的实心圆 + 3px 模糊」，视觉直径比
+                                        `box-shadow` 大一圈，看着就是「指示灯变大了」（踩过）。
+                                    -->
+                                    <span
+                                        class={cn(
+                                            // `brightness-100` = 常态滤镜值：`@keyframes wink` 只在中段写
+                                            // `brightness(2)`，两端省略，靠它定住基线
+                                            "size-1.5 rounded-full brightness-100 transition-[filter,box-shadow,width,height] duration-150",
+                                            TONE_CLASS,
+                                            HALO_CLASS,
+                                            syncing && "animate-breathe",
+                                            flashTone !== null && "animate-wink",
+                                            // 能点的时候才吃 hover：提亮 + 光晕变强 + 稍微长大
+                                            // 一点；正在同步时这些 class 根本不在
+                                            clickable &&
+                                                "group-hover:brightness-125 group-hover:size-2",
+                                        )}
+                                    ></span>
+                                </button>
+                            {/snippet}
                         </Tooltip.Trigger>
                         <Tooltip.Content
-                            side={"bottom-end" as
-                                "top" | "right" | "bottom" | "left" | undefined}
+                            side="bottom"
+                            align="end"
                             sideOffset={-10}
                             class="relative px-2"
                         >
                             <span>{indicatorLabel}</span>
-                            <div
-                                class={cn(
-                                    "text-foreground/70 pointer-events-none",
-                                    "absolute bottom-0 translate-y-full right-0 w-max",
-                                    "flex items-center gap-1",
-                                )}
-                            >
-                                <Kbd.Group
-                                    class="*:bg-muted! *:text-muted-foreground!"
+                            {#if clickable}
+                                <div
+                                    class={cn(
+                                        "text-foreground/70 pointer-events-none",
+                                        "absolute bottom-0 translate-y-full right-0 w-max",
+                                        "flex items-center gap-1",
+                                    )}
                                 >
-                                    <Kbd.Root>{modKeyLabel}</Kbd.Root>
-                                    <Kbd.Root>Y</Kbd.Root>
-                                </Kbd.Group>单击以立即同步
-                            </div>
+                                    <Kbd.Group
+                                        class="*:bg-muted! *:text-muted-foreground!"
+                                    >
+                                        <Kbd.Root>{modKeyLabel}</Kbd.Root>
+                                        <Kbd.Root>{APP_SHORTCUTS.syncNow.kbd}</Kbd.Root>
+                                    </Kbd.Group>{settledTone === "danger"
+                                        ? "单击打开设置"
+                                        : "单击以立即同步"}
+                                </div>
+                            {/if}
                         </Tooltip.Content>
                     </Tooltip.Root>
                 {/if}

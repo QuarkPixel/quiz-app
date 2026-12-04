@@ -2,7 +2,7 @@
     import { tick } from "svelte";
     import { CARD_HIGHLIGHT_MS } from "@/config";
     import { useMemorySession } from "@/features/memory/context";
-    import { startOfDay, studyDay } from "@/features/memory/algorithm";
+    import { diffDays, studyDay } from "@/features/memory/algorithm";
     import {
         createMemoryFilterState,
         describeMemoryScope,
@@ -95,7 +95,7 @@
             const item = session.progress[question.id];
             const daysUntilDue =
                 item?.state === "reviewing"
-                    ? Math.round((startOfDay(item.nextDue) - today) / 86_400_000)
+                    ? diffDays(today, item.nextDue)
                     : null;
             return { question, item, daysUntilDue };
         }),

@@ -87,6 +87,7 @@ export function swapOut(node: Element, params: SwapParams = {}) {
 }
 
 function clearOutroStyles(node: Element): void {
+  node.removeAttribute(SWAP_LEAVING_ATTR);
   const el = node as HTMLElement;
   if (el.style === undefined) return;
 

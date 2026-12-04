@@ -83,7 +83,7 @@
     {:else if memoryBank}
         <MemoryView bank={memoryBank} />
     {:else}
-        <main class="flex flex-1 flex-col items-center justify-center px-6">
+        <div class="flex flex-1 flex-col items-center justify-center px-6">
             <div class="flex max-w-md flex-col items-center gap-4 text-center">
                 <IconFishBoneFilled
                     size={64}
@@ -94,7 +94,7 @@
                     点击左侧栏「题库」分组右上角的导入按钮，从 JSON 文件开始。
                 </p>
             </div>
-        </main>
+        </div>
     {/if}
 {/snippet}
 

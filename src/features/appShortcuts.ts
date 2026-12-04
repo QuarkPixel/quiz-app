@@ -16,7 +16,6 @@
 
 import { SHORTCUTS, SHORTCUT_IDS, type ShortcutId } from "@/config";
 import { appSound } from "@/sound";
-import { isGlobalSettingsShortcut } from "@/features/globalSettingsShortcut";
 import {
   hasSelectedText,
   isEditingTarget,
@@ -175,11 +174,6 @@ export function createAppKeyboardHandler(
   return (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing) return;
 
-    // ⌘⇧I 是应用级快捷键，必须在这里整体让出去：下面的题目级分发不认修饰键，
-    // `i` 在第 9 个选项存在时正好是它的字母——拦不住就会顺手选中 I 选项，
-    // 开着自动提交还会直接提交。
-    if (isGlobalSettingsShortcut(event)) return;
-
     const isMod = event.metaKey || event.ctrlKey;
     const target =
       typeof Element !== "undefined" && event.target instanceof Element
@@ -196,6 +190,10 @@ export function createAppKeyboardHandler(
       if (modHandlers[id]?.(event)) event.preventDefault();
       return;
     }
+
+    // 任何带修饰键（⌘ / Ctrl / Alt）的组合都不进入题目级分发：
+    // 浏览器快捷键（如 ⌘⌥I 开发者工具、⌘⇧I 全局设置、Ctrl+Shift+C）必须原样放行。
+    if (isMod || event.altKey) return;
 
     // 弹窗内：只剩「Enter 让输入框失焦」这一件事——输入框靠 `onchange`
     // 落盘，不 blur 的话改了数字也不会生效。

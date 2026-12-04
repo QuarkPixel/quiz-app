@@ -1,4 +1,5 @@
 import type { Question, RuntimeState } from "@/types";
+import { stageOf } from "@/store";
 
 /** 题目在学习进度上的归属：已掌握 / 学习中 / 未学习。 */
 export type LearningStatus = "mastered" | "learning" | "unlearned";
@@ -7,19 +8,15 @@ export type LearningStatus = "mastered" | "learning" | "unlearned";
 export type Correctness = "correct" | "incorrect" | "none";
 
 /**
- * 归一化的题目分类入口。
- *
- * 之前 ReviewView 的总览、筛选各自内联判断「是否掌握 / 是否错过」，口径零散。
- * 这里提供唯一实现，所有需要判断题目学习状态或正误的地方都走这一份。
+ * 归一化的题目分类入口（基于 `stageOf` 单一真相）。
  */
 export function getLearningStatus(
   question: Question,
   state: RuntimeState,
 ): LearningStatus {
-  if (state.masteredIds.includes(question.id)) return "mastered";
-  if (state.activePool.some((item) => item.id === question.id)) {
-    return "learning";
-  }
+  const stage = stageOf(state, question.id);
+  if (stage === "mastered") return "mastered";
+  if (stage === "active") return "learning";
   return "unlearned";
 }
 

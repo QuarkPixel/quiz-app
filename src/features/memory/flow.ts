@@ -81,6 +81,11 @@ export type MemoryCard =
        * 所以反复改判不会叠加。
        */
       rewind: RuntimeState;
+      /**
+       * 判分前的复习记账快照（仅复习流存在）：改判时同步回退 `streaks` / `target` /
+       * `failed` / `touched`，避免「知道 → 模糊」残留多算的一次连对。
+       */
+      rewindReview?: MemoryReviewRun;
     };
 
 export interface MemoryFlow {
@@ -178,17 +183,26 @@ export function answerCard(
   rewind: RuntimeState,
 ): MemoryFlow {
   if (flow.card?.kind !== "asking") return flow;
+  const rewindReview =
+    flow.run.kind === "reviewing" ? cloneReview(flow.run.review) : undefined;
   return {
     run: flow.run,
-    card: { kind: "answered", id: flow.card.id, rating, correct, rewind },
+    card: {
+      kind: "answered",
+      id: flow.card.id,
+      rating,
+      correct,
+      rewind,
+      ...(rewindReview ? { rewindReview } : {}),
+    },
   };
 }
 
 /**
  * 答案页改判（「记错了」/「模糊」）：答案页 → 答案页，换一档自评。
  *
- * 以调用方给的判分前快照重算，所以反复改判不会叠加。题干页调不动
- * （没判分就没有「改判」这回事）。
+ * 以调用方给的判分前快照重算，并同步回退复习记账快照，所以反复改判不会叠加。
+ * 题干页调不动（没判分就没有「改判」这回事）。
  */
 export function reAnswer(
   flow: MemoryFlow,
@@ -197,9 +211,21 @@ export function reAnswer(
   rewind: RuntimeState,
 ): MemoryFlow {
   if (flow.card?.kind !== "answered") return flow;
+  const rewindReview = flow.card.rewindReview;
+  const run =
+    flow.run.kind === "reviewing" && rewindReview
+      ? { ...flow.run, review: cloneReview(rewindReview) }
+      : flow.run;
   return {
-    run: flow.run,
-    card: { kind: "answered", id: flow.card.id, rating, correct, rewind },
+    run,
+    card: {
+      kind: "answered",
+      id: flow.card.id,
+      rating,
+      correct,
+      rewind,
+      ...(rewindReview ? { rewindReview } : {}),
+    },
   };
 }
 

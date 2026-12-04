@@ -305,6 +305,21 @@ describe("Mod 快捷键派发", () => {
     // 不吃按键：拦下它、打开全局设置的是窗口级的应用快捷键
     expect(ev.preventDefault).not.toHaveBeenCalled();
   });
+
+  it("带修饰键的浏览器快捷键（如 ⌘⌥I / Ctrl+Shift+A）不穿透到题目级选项", () => {
+    const session = makeSessionStub(false, { questionType: "single" });
+    const handler = createAppKeyboardHandler(session, makeUiStub());
+
+    const devtools = mkEvent({ key: "a", code: "KeyA", metaKey: true, altKey: true });
+    handler(devtools);
+    expect(devtools.preventDefault).not.toHaveBeenCalled();
+    expect(session.selectedAnswers).toEqual([]);
+
+    const ctrlShift = mkEvent({ key: "a", code: "KeyA", ctrlKey: true, shiftKey: true });
+    handler(ctrlShift);
+    expect(ctrlShift.preventDefault).not.toHaveBeenCalled();
+    expect(session.selectedAnswers).toEqual([]);
+  });
 });
 
 // ---------------------------------------------------------------------------

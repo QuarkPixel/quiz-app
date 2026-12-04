@@ -917,17 +917,19 @@ export class MemorySession extends ProgressSessionBase {
     const stored = this.savedSessions?.review;
     const sameDay = stored !== undefined && stored.day === today;
 
-    // 盘上的顺序（同一天才有意义）→ 补上今天新到期的（新的一天打散）→ 当前题回队头
+    // 盘上的顺序（仅同一天有意义）→ 补上今天新到期的（新的一天打散）→ 当前题回队头
     const allowed = new Set(todayIds);
-    const queue = (stored?.queue ?? []).filter((id) => allowed.has(id));
+    const prevQueue = sameDay ? (stored?.queue ?? []) : [];
+    const prevCurrentId = sameDay ? (stored?.currentId ?? null) : null;
+    const queue = prevQueue.filter((id) => allowed.has(id));
     const fresh = todayIds.filter((id) => !queue.includes(id));
     queue.push(...(sameDay ? fresh : shuffle(fresh)));
-    const orderedQueue = promoteToHead(queue, stored?.currentId ?? null);
+    const orderedQueue = promoteToHead(queue, prevCurrentId);
 
     const session = createReviewSession({
       day: today,
       queue: orderedQueue,
-      currentId: stored?.currentId ?? null,
+      currentId: prevCurrentId,
       // 跨天：计数归零，卡片按常规到期重来（昨天差一次没补完不是今天的包袱）
       answered: sameDay ? stored?.answered : false,
       doneIds: sameDay ? stored?.doneIds : [],
@@ -1381,8 +1383,8 @@ export class MemorySession extends ProgressSessionBase {
     appSound.play(sound);
 
     // 「答对自动下一题」是全局设置（⌘N 切换）：刷题模式在 submit 末尾做同一件事，
-    // 记忆模式的「答对」= 自评「知道」。
-    if (this.globalSettings.autoNextOnCorrect && correct) {
+    // 记忆模式的「答对」仅指自评「知道」（「模糊」需停在答案页对照）。
+    if (this.globalSettings.autoNextOnCorrect && kind === "know") {
       this.advanceQuestionFlow();
     }
   }
@@ -1630,7 +1632,10 @@ export class MemorySession extends ProgressSessionBase {
         this.flow = setReviewTarget(this.flow, question.id, this.streakToLearn);
         this.flow = addFailed(this.flow, question.id);
         this.flow = addTouched(this.flow, question.id);
-        this.flow = setReviewStreak(this.flow, question.id, 0);
+        // 模糊保持已有轮内连对不变；只有忘记才把连对清零
+        if (kind === "forget") {
+          this.flow = setReviewStreak(this.flow, question.id, 0);
+        }
         const next = kind === "fuzzy"
           ? fuzzyReview(item, this.now)
           : resetReview(item, this.now);
@@ -1857,10 +1862,32 @@ export class MemorySession extends ProgressSessionBase {
 
   async copyCurrentQuestion(
     options: CopyQuestionOptions = {},
+    pattern?: QuestionCopyPattern,
   ): Promise<CopyQuestionResult> {
     const question = this.currentQuestion;
     if (!question) return "unavailable";
-    return this.copyQuestion(question, options);
+    const typeDef = QUESTION_TYPES[question.type];
+    if (!typeDef) return "unavailable";
+
+    const context: QuestionCopyContext = {
+      shuffledOptions: [],
+      selectedAnswers: this.selectedAnswers,
+      blankAnswerInputs: [],
+    };
+    const resolvedPattern =
+      pattern ??
+      (this.showResult
+        ? QuestionCopyPattern.QuestionWithAnswer
+        : QuestionCopyPattern.QuestionOnly);
+
+    return this.copyToClipboard(
+      question,
+      typeDef,
+      context,
+      options,
+      resolvedPattern,
+      true,
+    );
   }
 
   /**
@@ -1868,10 +1895,7 @@ export class MemorySession extends ProgressSessionBase {
    *
    * 与 `QuizSession.copyQuestion` **同名同签名**（`options` + `pattern`），
    * 这样两个 session 都能直接喂给 `QuestionCopyStatusStore`。
-   * `options.announce` 为真时（快捷键触发）才弹 toast；按钮触发靠
-   * `copyQuestionStatus` 表现，和刷题模式一致。
-   *
-   * 记忆模式没有选项打乱 / 填空输入，复制上下文只带选中的选项。
+   * `trackStatus` 为 `false`，避免总览复制覆盖主视图当前题的复制按钮状态。
    */
   async copyQuestion(
     question: Question,
@@ -1883,7 +1907,7 @@ export class MemorySession extends ProgressSessionBase {
 
     const context: QuestionCopyContext = {
       shuffledOptions: [],
-      selectedAnswers: this.selectedAnswers,
+      selectedAnswers: [],
       blankAnswerInputs: [],
     };
 
@@ -1893,7 +1917,7 @@ export class MemorySession extends ProgressSessionBase {
       context,
       options,
       pattern,
-      true,
+      false,
     );
   }
 
@@ -1942,6 +1966,9 @@ export class MemorySession extends ProgressSessionBase {
     this.reviewSessionDay = null;
     this.reviewSessionRev = 0;
     this.round = null;
+    // 先把流归回首页再退出：否则 `exitSession()` 首行 `save()` 会把旧 `flow` 写回 `sessions`
+    this.flow = finishRun();
+    this.selectedAnswers = [];
     this.exitSession();
   }
 

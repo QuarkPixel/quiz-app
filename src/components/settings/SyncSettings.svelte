@@ -10,7 +10,7 @@
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import Identicon from "../Identicon.svelte";
     import { preloadIdenticon } from "$lib/identicon";
-    import { cn } from "$lib/utils";
+    import { cn, prefersReducedMotion } from "$lib/utils";
     import { formatAbsoluteTime, formatRelativeTime } from "$lib/time";
     import IconCloud from "@tabler/icons-svelte/icons/cloud";
     import IconCloudOff from "@tabler/icons-svelte/icons/cloud-off";
@@ -668,7 +668,10 @@
     {#if enabled}
         <div
             class="flex flex-col gap-3"
-            transition:slide={{ duration: 220, easing: cubicOut }}
+            transition:slide={{
+                duration: prefersReducedMotion ? 0 : 220,
+                easing: cubicOut,
+            }}
         >
             {#if syncEngine.storageBlocked}
                 <p
@@ -740,7 +743,10 @@
                 {#if verifiedDraft}
                     <div
                         class="flex flex-col gap-2"
-                        transition:slide={{ duration: 200, easing: cubicOut }}
+                        transition:slide={{
+                            duration: prefersReducedMotion ? 0 : 200,
+                            easing: cubicOut,
+                        }}
                     >
                         <p class="text-xs font-medium">选择代码片段</p>
 
@@ -812,7 +818,7 @@
                         </Button>
                     {/if}
 
-                    {#if savedGistId.length > 0 && !firstTime}
+                    {#if !firstTime}
                         <ConfirmActionButton
                             variant="ghost"
                             size="sm"
@@ -1006,7 +1012,7 @@
                         <div
                             class="mt-2 flex items-center gap-2"
                             transition:slide={{
-                                duration: 200,
+                                duration: prefersReducedMotion ? 0 : 200,
                                 easing: cubicOut,
                             }}
                         >
