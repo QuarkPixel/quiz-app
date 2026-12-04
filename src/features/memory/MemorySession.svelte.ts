@@ -179,7 +179,7 @@ import {
   sanitizeBankSettings,
 } from "@/bankSettings";
 import { STORAGE_PREFIX_QUESTIONS } from "@/config";
-import { QUESTION_TYPES } from "@/quiz/types/registry";
+import { QUESTION_TYPES_LOGIC } from "@/quiz/types/registry-logic";
 import {
   memoryAnswerKind,
   MEMORY_ANSWER_CODE,
@@ -460,9 +460,11 @@ export class MemorySession extends ProgressSessionBase {
     this.lookupQuestion(cardIdOf(this.flow)),
   );
 
-  /** 当前这道卡的题型定义（题干区靠它选渲染分支）。 */
+  /** 当前这道卡的题型逻辑（复制与键盘分发使用）。 */
   currentTypeDef = $derived(
-    this.currentQuestion ? QUESTION_TYPES[this.currentQuestion.type] : null,
+    this.currentQuestion
+      ? QUESTION_TYPES_LOGIC[this.currentQuestion.type]
+      : null,
   );
 
   /** 是否已经亮出答案。 */
@@ -1731,7 +1733,7 @@ export class MemorySession extends ProgressSessionBase {
   ): Promise<CopyQuestionResult> {
     const question = this.currentQuestion;
     if (!question) return "unavailable";
-    const typeDef = QUESTION_TYPES[question.type];
+    const typeDef = QUESTION_TYPES_LOGIC[question.type];
     if (!typeDef) return "unavailable";
 
     const context: QuestionCopyContext = {
@@ -1767,7 +1769,7 @@ export class MemorySession extends ProgressSessionBase {
     options: CopyQuestionOptions = {},
     pattern: QuestionCopyPattern = QuestionCopyPattern.QuestionWithAnswer,
   ): Promise<CopyQuestionResult> {
-    const typeDef = QUESTION_TYPES[question.type];
+    const typeDef = QUESTION_TYPES_LOGIC[question.type];
     if (!typeDef) return "unavailable";
 
     const context: QuestionCopyContext = {

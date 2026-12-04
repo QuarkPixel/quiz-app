@@ -28,6 +28,8 @@
         /** 按下态（活动池）：写 `aria-pressed` 并加底色 */
         pressed?: boolean;
         onclick: () => void;
+        /** 悬停或聚焦时触发的按需预热回调（用于懒加载弹窗）。 */
+        onPrefetch?: () => void;
     }
 
     let {
@@ -39,6 +41,7 @@
         expanded,
         pressed = false,
         onclick,
+        onPrefetch,
     }: Props = $props();
 
     /** `"⇧I"` → `["⇧", "I"]`：每个键一个 `<Kbd>`，与说明表排版一致。 */
@@ -63,6 +66,20 @@
                 aria-expanded={expanded}
                 aria-pressed={pressed ? true : undefined}
                 {onclick}
+                onpointerenter={(event) => {
+                    (
+                        props.onpointerenter as
+                            | ((e: PointerEvent) => void)
+                            | undefined
+                    )?.(event);
+                    onPrefetch?.();
+                }}
+                onfocus={(event) => {
+                    (
+                        props.onfocus as ((e: FocusEvent) => void) | undefined
+                    )?.(event);
+                    onPrefetch?.();
+                }}
             >
                 <Icon size={22} stroke={1.5} />
             </button>

@@ -22,7 +22,6 @@
  * 不能等下一次 `appState` 变更才落盘）。
  */
 
-import { writeText } from "clipboard-polyfill";
 import type {
   GlobalSettings,
   Question,
@@ -53,7 +52,7 @@ import type { Toast } from "@/features/toast.svelte";
 import type {
   QuestionCopyContext,
   QuestionCopyPattern,
-  QuestionTypeDef,
+  QuestionTypeLogic,
 } from "@/quiz/types/types";
 import type {
   CopyQuestionOptions,
@@ -219,7 +218,7 @@ export abstract class ProgressSessionBase {
    */
   protected async copyToClipboard(
     question: Question,
-    typeDef: QuestionTypeDef,
+    typeDef: QuestionTypeLogic,
     context: QuestionCopyContext,
     options: CopyQuestionOptions,
     pattern: QuestionCopyPattern,
@@ -230,6 +229,7 @@ export abstract class ProgressSessionBase {
       : undefined;
 
     try {
+      const { writeText } = await import("clipboard-polyfill");
       await writeText(typeDef.formatCopyText(question, context, pattern));
       onStatus?.("copied");
       if (options.announce) {

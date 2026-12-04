@@ -89,14 +89,20 @@ export const appSound: SoundPlayer = {
   },
 
   applyPreferences(next) {
-    // 引擎没加载时不用记：它创建时就用 `getPreferences` 读最新值，
-    // 加载期间改的开关 / 音量不会漏。
-    if (loader.kind === "ready") loader.service.applyPreferences(next);
+    if (loader.kind === "ready") {
+      loader.service.applyPreferences(next);
+    } else if (next.soundEnabled && typeof window !== "undefined") {
+      // 用户打开音效时再安排加载（默认静音下整份 uisfx 不会下载）。
+      scheduleLoad();
+    }
   },
 };
 
 if (typeof window !== "undefined") {
-  scheduleLoad();
+  // 只有用户开启了音效才在空闲时预加载合成器；静音状态下不浪费带宽与解析开销。
+  if (globalSettingsStore.value.soundEnabled) {
+    scheduleLoad();
+  }
   // HMR 换模块时把 AudioContext 关掉：否则每次热更新都会留下一个悬挂的上下文。
   if (import.meta.hot) {
     import.meta.hot.dispose(() => {

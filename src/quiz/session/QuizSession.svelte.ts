@@ -63,7 +63,7 @@ import {
   shuffle,
   type FilterChangeActivePoolPolicy,
 } from "@/features/quiz";
-import { QUESTION_TYPES } from "../types/registry";
+import { QUESTION_TYPES_LOGIC } from "../types/registry-logic";
 import {
   QuestionCopyPattern,
   type QuestionCopyContext,
@@ -154,7 +154,7 @@ export class QuizSession extends ProgressSessionBase {
   // === derived ===
   stats = $derived(getStats(this.questions, this.appState));
   currentTypeDef = $derived(
-    this.currentQuestion ? QUESTION_TYPES[this.currentQuestion.type] : null,
+    this.currentQuestion ? QUESTION_TYPES_LOGIC[this.currentQuestion.type] : null,
   );
   currentPoolItem: ActivePoolItem | undefined = $derived(
     this.currentQuestion
@@ -557,7 +557,7 @@ export class QuizSession extends ProgressSessionBase {
     const question = this.currentNewQuestion;
     if (!question) return "unavailable";
 
-    const typeDef = QUESTION_TYPES[question.type];
+    const typeDef = QUESTION_TYPES_LOGIC[question.type];
     if (!typeDef) return "unavailable";
 
     return this.copyToClipboard(
@@ -576,7 +576,7 @@ export class QuizSession extends ProgressSessionBase {
     options: CopyQuestionOptions = {},
     pattern: QuestionCopyPattern = QuestionCopyPattern.QuestionWithAnswer,
   ): Promise<CopyQuestionResult> {
-    const typeDef = QUESTION_TYPES[question.type];
+    const typeDef = QUESTION_TYPES_LOGIC[question.type];
     if (!typeDef) return "unavailable";
 
     return this.copyToClipboard(

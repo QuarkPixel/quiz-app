@@ -1,3 +1,21 @@
+<script lang="ts" module>
+    import { LazyComponent } from "@/lib/lazyComponent.svelte";
+
+    const memorySettingsLoader = new LazyComponent<{
+        open: boolean;
+        hash: string;
+        bankName: string;
+    }>(() => import("../settings/MemorySettings.svelte"));
+
+    const memoryOverviewLoader = new LazyComponent<{
+        open: boolean;
+        onOpenChange: (open: boolean) => void;
+        focusId?: string | null;
+        onFocusHandled?: () => void;
+        openedByJump?: boolean;
+    }>(() => import("@/components/overview/MemoryOverview.svelte"));
+</script>
+
 <script lang="ts">
     import type { MemoryBank } from "@/source/types";
     import { onMount, untrack } from "svelte";
@@ -12,8 +30,6 @@
     import MemoryQuestionMeta from "./MemoryQuestionMeta.svelte";
     import MemoryQuestionActions from "./MemoryQuestionActions.svelte";
     import MemoryRoundActions from "./MemoryRoundActions.svelte";
-    import MemorySettings from "../settings/MemorySettings.svelte";
-    import MemoryOverview from "@/components/overview/MemoryOverview.svelte";
     import MemoryProgressBar from "./MemoryProgressBar.svelte";
     import ViewShell from "../layout/ViewShell.svelte";
     import SwapFade from "../shared/SwapFade.svelte";
@@ -131,6 +147,14 @@
         }
     }
 
+    $effect(() => {
+        if (showSettings) void memorySettingsLoader.load();
+    });
+
+    $effect(() => {
+        if (showOverview) void memoryOverviewLoader.load();
+    });
+
     /**
      * 窗口级快捷键：**与刷题模式共用同一份分发**（`@/features/appShortcuts`）。
      *
@@ -219,6 +243,7 @@
             rotateClass="hover:rotate-[30deg]"
             expanded={showSettings}
             onclick={() => (showSettings = !showSettings)}
+            onPrefetch={() => void memorySettingsLoader.load()}
         />
 
         <ToolbarIconButton
@@ -228,6 +253,7 @@
             rotateClass="hover:rotate-[10deg]"
             expanded={showOverview}
             onclick={() => setOverviewOpen(!showOverview)}
+            onPrefetch={() => void memoryOverviewLoader.load()}
         />
     </div>
 {/snippet}
@@ -306,19 +332,25 @@
     </SwapFade>
 </ViewShell>
 
-<MemorySettings
-    bind:open={showSettings}
-    hash={bank.hash}
-    bankName={bank.name}
-/>
+{#if memorySettingsLoader.current}
+    {@const MemorySettings = memorySettingsLoader.current}
+    <MemorySettings
+        bind:open={showSettings}
+        hash={bank.hash}
+        bankName={bank.name}
+    />
+{/if}
 
-<MemoryOverview
-    open={showOverview}
-    onOpenChange={setOverviewOpen}
-    focusId={overviewFocusId}
-    onFocusHandled={clearOverviewFocus}
-    openedByJump={overviewOpenedByJump}
-/>
+{#if memoryOverviewLoader.current}
+    {@const MemoryOverview = memoryOverviewLoader.current}
+    <MemoryOverview
+        open={showOverview}
+        onOpenChange={setOverviewOpen}
+        focusId={overviewFocusId}
+        onFocusHandled={clearOverviewFocus}
+        openedByJump={overviewOpenedByJump}
+    />
+{/if}
 
 <ImportProgressDialog
     text={session.importConfirmText}

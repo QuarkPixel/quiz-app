@@ -57,14 +57,25 @@ describe("音效引擎懒加载", () => {
     expect(created, "没有引擎可建：这一步必须零成本").toHaveLength(0);
   });
 
-  it("页面空下来会自己加载（不用等业务调用）", async () => {
+  it("默认静音时不自动加载引擎（不浪费首屏与空闲带宽）", async () => {
     const { appSound } = await loadFacade();
+    expect(created).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(created, "静音状态下不应加载音效引擎").toHaveLength(0);
+    expect(appSound.play("answer-correct")).toBe(false);
+  });
+
+  it("开启音效后，页面空下来会自己加载", async () => {
+    const { appSound } = await loadFacade();
+    appSound.applyPreferences({ soundEnabled: true, soundVolume: 0.8 });
     expect(created).toHaveLength(0);
 
     // happy-dom 没有 requestIdleCallback，走的是 setTimeout 兜底
     await vi.advanceTimersByTimeAsync(200);
 
-    expect(created, "空闲后应该已经把引擎拉起来了").toHaveLength(1);
+    expect(created, "开启音效并空闲后应该已经把引擎拉起来了").toHaveLength(1);
     expect(appSound.play("answer-correct")).toBe(true);
   });
 

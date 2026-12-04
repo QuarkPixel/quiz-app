@@ -46,12 +46,6 @@ export const COPY_STATUS_RESET_MS = 1800;
 /** 总览里从热力图跳到某道卡时，高亮那一下的时长（毫秒）。 */
 export const CARD_HIGHLIGHT_MS = 1600;
 
-/**
- * 首屏之后预热「全局设置」面板的延迟（毫秒）。
- * 支持 `requestIdleCallback` 的浏览器走 idle 回调，这条只是兜底。
- */
-export const IDLE_PREFETCH_MS = 2000;
-
 /** 「回到顶部」按钮的出现阈值（像素）：滚过这么多才显示。 */
 export const SCROLL_TOP_THRESHOLD_PX = 256;
 

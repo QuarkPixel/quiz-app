@@ -2,7 +2,7 @@
     import CopyQuestionButton from "../quiz/CopyQuestionButton.svelte";
     import StreakIndicator from "../quiz/StreakIndicator.svelte";
     import { useMemorySession } from "@/features/memory/context";
-    import { QUESTION_TYPES } from "@/quiz/types/registry";
+    import IconCards from "@tabler/icons-svelte/icons/cards";
 
     /**
      * 记忆模式答题区顶部那一行：题型图标 · 题号 · 复制 · 连对进度。
@@ -14,12 +14,6 @@
      */
     const session = useMemorySession();
 
-    const typeIcon = $derived(
-        session.currentQuestion
-            ? (QUESTION_TYPES[session.currentQuestion.type]?.icon ?? null)
-            : null,
-    );
-
     /** 只有「需要连对多次」才值得显示进度点 */
     const showStreak = $derived(
         session.currentPoolItem !== undefined && session.requiredStreak > 1,
@@ -28,16 +22,11 @@
 
 {#if session.currentQuestion}
     <div class="flex min-h-8 items-center gap-3">
-        {#if typeIcon}
-            {#key session.currentQuestion.type}
-                {@const TypeIcon = typeIcon}
-                <TypeIcon
-                    size={16}
-                    stroke={1.75}
-                    class="text-muted-foreground shrink-0"
-                />
-            {/key}
-        {/if}
+        <IconCards
+            size={16}
+            stroke={1.75}
+            class="text-muted-foreground shrink-0"
+        />
 
         <div class="flex min-w-0 items-center gap-1 text-muted-foreground">
             <span class="truncate text-xs font-mono">

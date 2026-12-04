@@ -253,9 +253,9 @@ describe("刷题模式：设置面板", () => {
         expect(dialogTitles(), "一开始不该有对话框").toEqual([]);
 
         toolbarButton("当前题库设置").click();
-        flushSync();
-
-        expect(dialogTitles().join()).toContain("当前题库设置");
+        await vi.waitFor(() => {
+            expect(dialogTitles().join()).toContain("当前题库设置");
+        });
     });
 
     it("⌘I 也能打开", async () => {
@@ -263,15 +263,18 @@ describe("刷题模式：设置面板", () => {
 
         pressModKey("i");
 
-        expect(dialogTitles().join()).toContain("当前题库设置");
+        await vi.waitFor(() => {
+            expect(dialogTitles().join()).toContain("当前题库设置");
+        });
     });
 
     it("弹窗里自带的关闭按钮能把它关掉", async () => {
         view = await mountView(QUIZ_BANK);
 
         toolbarButton("当前题库设置").click();
-        flushSync();
-        expect(dialogTitles().join()).toContain("当前题库设置");
+        await vi.waitFor(() => {
+            expect(dialogTitles().join()).toContain("当前题库设置");
+        });
 
         await closeDialogs();
 
@@ -282,8 +285,9 @@ describe("刷题模式：设置面板", () => {
         view = await mountView(QUIZ_BANK);
 
         toolbarButton("当前题库设置").click();
-        flushSync();
-        expect(dialogTitles().join()).toContain("当前题库设置");
+        await vi.waitFor(() => {
+            expect(dialogTitles().join()).toContain("当前题库设置");
+        });
 
         // 键盘层在对话内整体早退，这是刻意的：否则「⌘I 打开 → 同一次按键又关掉」
         // 这类自相矛盾的回归会重新冒出来
@@ -312,9 +316,9 @@ describe("记忆模式：设置面板", () => {
         expect(dialogTitles()).toEqual([]);
 
         toolbarButton("当前题库设置").click();
-        flushSync();
-
-        expect(dialogTitles().join()).toContain("当前题库设置");
+        await vi.waitFor(() => {
+            expect(dialogTitles().join()).toContain("当前题库设置");
+        });
     });
 
     it("⌘I 也能打开", async () => {
@@ -322,7 +326,9 @@ describe("记忆模式：设置面板", () => {
 
         pressModKey("i");
 
-        expect(dialogTitles().join()).toContain("当前题库设置");
+        await vi.waitFor(() => {
+            expect(dialogTitles().join()).toContain("当前题库设置");
+        });
     });
 });
 
@@ -345,8 +351,9 @@ describe("两个模式的其它工具栏入口", () => {
         view = await mountView(QUIZ_BANK);
 
         toolbarButton("总览").click();
-        flushSync();
-        expect(dialogTitles().join()).toContain("总览");
+        await vi.waitFor(() => {
+            expect(dialogTitles().join()).toContain("总览");
+        });
 
         // 筛选面板在总览里：展开它就等于渲染了共享 FilterBar 的全部分组
         const filterButton = document.querySelector<HTMLElement>(
@@ -363,8 +370,9 @@ describe("两个模式的其它工具栏入口", () => {
         view = await mountView(MEMORY_BANK);
 
         toolbarButton("总览").click();
-        flushSync();
-        expect(dialogTitles().join()).toContain("总览");
+        await vi.waitFor(() => {
+            expect(dialogTitles().join()).toContain("总览");
+        });
 
         const filterButton = document.querySelector<HTMLElement>(
             'button[aria-label="筛选"]',

@@ -1,4 +1,3 @@
-import { readText } from "clipboard-polyfill";
 import type { ImportBankResult, QuizSource } from "../source/types";
 
 const CLIPBOARD_DISPLAY_NAME = "剪贴板内容";
@@ -262,7 +261,12 @@ async function importBankClipboard(
   source: QuizSource,
   readText_?: () => Promise<string>,
 ): Promise<FileImportStep> {
-  const reader = readText_ ?? readText;
+  const reader =
+    readText_ ??
+    (async () => {
+      const { readText } = await import("clipboard-polyfill");
+      return readText();
+    });
 
   let text: string;
   try {

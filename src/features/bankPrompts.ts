@@ -1,5 +1,3 @@
-import quizPrompt from "/assets/prompts/quiz.md?raw";
-import memoryPrompt from "/assets/prompts/memory.md?raw";
 import type { IconComponent } from "@/quiz/types/types";
 import type { BankMode } from "@/types";
 import { BANK_MODE_META } from "./bankModeMeta";
@@ -12,17 +10,17 @@ import { BANK_MODE_META } from "./bankModeMeta";
  * - `quiz.md`   → `mode: "quiz"`   带 type / options / answer 的刷题题库
  * - `memory.md` → `mode: "memory"` 只有 id / question / answer 的记忆卡片
  *
- * UI 入口：
- * - 侧边栏题库导入菜单 →「复制 Prompt」子菜单（两个模式各一项）
- * - 记忆模式总览右上角 →「复制 Prompt」（复制记忆模式那一份）
+ * Prompt 文本仅在用户点击「复制 Prompt」时才用到，走动态 `import(?raw)` 懒加载，
+ * 避免把长段 Markdown 模板塞进首屏主包。
  */
-const BANK_PROMPTS: Record<BankMode, string> = {
-  quiz: quizPrompt,
-  memory: memoryPrompt,
+const BANK_PROMPT_LOADERS: Record<BankMode, () => Promise<{ default: string }>> = {
+  quiz: () => import("/assets/prompts/quiz.md?raw"),
+  memory: () => import("/assets/prompts/memory.md?raw"),
 };
 
-export function getBankPrompt(mode: BankMode): string {
-  return BANK_PROMPTS[mode];
+export async function loadBankPrompt(mode: BankMode): Promise<string> {
+  const module = await BANK_PROMPT_LOADERS[mode]();
+  return module.default;
 }
 
 /** 「复制 Prompt」菜单/提示里用的元信息，按模式一一对应。 */

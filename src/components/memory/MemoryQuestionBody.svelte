@@ -1,5 +1,6 @@
 <script lang="ts">
     import SwapFade from "../shared/SwapFade.svelte";
+    import MemoryInput from "@/quiz/types/memory/Input.svelte";
     import { useMemorySession } from "@/features/memory/context";
     import { prefersReducedMotion } from "$lib/utils";
     import { slide } from "svelte/transition";
@@ -105,10 +106,9 @@
             </p>
         {/if}
 
-        {#if session.showResult && session.currentQuestion && session.currentTypeDef}
-            {@const InputComponent = session.currentTypeDef.Input}
+        {#if session.showResult && session.currentQuestion}
             <div in:slide={answerSlide}>
-                <InputComponent
+                <MemoryInput
                     question={session.currentQuestion}
                     showResult={session.showResult}
                     isCorrect={session.isCorrect}

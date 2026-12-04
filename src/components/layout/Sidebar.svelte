@@ -1,5 +1,16 @@
+<script lang="ts" module>
+    import { LazyComponent } from "@/lib/lazyComponent.svelte";
+
+    /**
+     * 全局设置对话框是**按需加载**的（内含设置 + 云同步两块重 UI）。
+     * 仅在悬停/聚焦入口按钮或打开对话框时拉取，不在首屏空闲时无条件预热。
+     */
+    const globalSettingsLoader = new LazyComponent<{ open: boolean }>(
+        () => import("../settings/GlobalSettings.svelte"),
+    );
+</script>
+
 <script lang="ts">
-    import { onMount, type Component } from "svelte";
     import * as Sidebar from "$lib/components/ui/sidebar";
     import * as Dialog from "$lib/components/ui/dialog";
     import * as ContextMenu from "$lib/components/ui/context-menu";
@@ -8,7 +19,6 @@
     import { Input } from "$lib/components/ui/input";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import { modKeyLabel } from "$lib/platform";
-    import { writeText } from "clipboard-polyfill";
     import IconExport from "@tabler/icons-svelte/icons/upload";
     import IconAdd from "@tabler/icons-svelte/icons/circle-dashed-plus";
     import IconAddSquare from "@tabler/icons-svelte/icons/code-variable-plus";
@@ -24,42 +34,14 @@
     import { toastStore } from "@/features/toast.svelte";
     import { appSound, attachOverlaySound } from "@/sound";
 
-    /**
-     * 全局设置对话框是**按需加载**的。
-     *
-     * 它一直挂在侧边栏上（哪怕从没打开过），而里面是「设置 + 云同步」两整块 UI。
-     * 现在改成：首屏之后空闲时预热一次（不跟首屏抢带宽），真要用（点齿轮 / 快捷键）
-     * 时确保它在加载——通常预热早就完成了，所以打开时感觉不到等待。
-     */
-    let SettingsDialog = $state<Component<{ open: boolean }> | null>(null);
-    let loadingDialog = false;
-
-    function loadSettingsDialog(): void {
-        if (loadingDialog || SettingsDialog !== null) return;
-        loadingDialog = true;
-        void import("../settings/GlobalSettings.svelte").then((module) => {
-            SettingsDialog = module.default;
-        });
-    }
-
     $effect(() => {
-        if (globalSettingsDialog.open) loadSettingsDialog();
-    });
-
-    onMount(() => {
-        // 空闲了再拉：不抢首屏带宽，但用户点齿轮时基本已经就绪
-        if (typeof requestIdleCallback === "function") {
-            const handle = requestIdleCallback(() => loadSettingsDialog());
-            return () => cancelIdleCallback(handle);
-        }
-        const timer = setTimeout(loadSettingsDialog, IDLE_PREFETCH_MS);
-        return () => clearTimeout(timer);
+        if (globalSettingsDialog.open) void globalSettingsLoader.load();
     });
     import { syncEngine } from "@/features/sync/engine.svelte";
     import { labelOf, toneOf } from "@/features/sync/indicator";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
     import { handleGlobalSettingsShortcut } from "@/features/globalSettingsShortcut";
-    import { IDLE_PREFETCH_MS, SHORTCUTS } from "@/config";
+    import { SHORTCUTS } from "@/config";
     import { syncConfigStore } from "@/features/sync/config.svelte";
     import { exportBank, BankImportSession } from "@/features/bankFiles";
     import {
@@ -77,7 +59,7 @@
     import {
         BANK_PROMPT_META,
         BANK_PROMPT_MODES,
-        getBankPrompt,
+        loadBankPrompt,
     } from "@/features/bankPrompts";
     import { BANK_MODE_META } from "@/features/bankModeMeta";
     import type { BankMode } from "@/types";
@@ -315,8 +297,11 @@
 
     /** 复制指定模式的题库生成 Prompt（两个入口在导入菜单的「复制 Prompt」子菜单）。 */
     async function copyPrompt(mode: BankMode): Promise<void> {
-        const prompt = getBankPrompt(mode);
         try {
+            const [prompt, { writeText }] = await Promise.all([
+                loadBankPrompt(mode),
+                import("clipboard-polyfill"),
+            ]);
             await writeText(prompt);
             toastStore.show(
                 `已复制「${BANK_PROMPT_META[mode].label}」Prompt`,
@@ -935,6 +920,8 @@
             <Sidebar.MenuItem>
                 <Sidebar.MenuButton
                     onclick={() => globalSettingsDialog.show()}
+                    onpointerenter={() => void globalSettingsLoader.load()}
+                    onfocus={() => void globalSettingsLoader.load()}
                 >
                     {#snippet tooltipContent()}
                         <span>{syncIssue || "全局设置"}</span>
@@ -967,7 +954,8 @@
     <Sidebar.Rail />
 </Sidebar.Root>
 
-{#if SettingsDialog}
+{#if globalSettingsLoader.current}
+    {@const SettingsDialog = globalSettingsLoader.current}
     <SettingsDialog bind:open={globalSettingsDialog.open} />
 {/if}
 

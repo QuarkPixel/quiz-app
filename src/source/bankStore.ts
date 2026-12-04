@@ -4,7 +4,6 @@ import {
   STORAGE_PREFIX_STATE,
 } from "../config";
 import { loadGeneralConfig, updateGeneralConfig } from "../generalConfig";
-import { exportProgress, importProgress } from "../features/importExport";
 import { formatBankFile, parseBankFileJson } from "../lib/bankFile";
 import { hashQuestionsJson } from "../lib/hash";
 import { nextRev } from "../lib/rev";
@@ -209,6 +208,7 @@ export class BankStore implements QuizSource {
     let stateError: string | undefined;
     if (parsed.state !== undefined) {
       try {
+        const { importProgress } = await import("../features/importExport");
         const decoded = await importProgress(
           parsed.state,
           hash,
@@ -242,6 +242,7 @@ export class BankStore implements QuizSource {
 
     let decoded;
     try {
+      const { importProgress } = await import("../features/importExport");
       decoded = await importProgress(stateStr, hash, questions);
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "解码失败" };
@@ -277,6 +278,7 @@ export class BankStore implements QuizSource {
     let stateEncoded: string | undefined;
     let warning: string | undefined;
     try {
+      const { exportProgress } = await import("../features/importExport");
       stateEncoded = await exportProgress(storedState, hash, questions);
     } catch (e) {
       stateEncoded = undefined;

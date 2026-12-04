@@ -1,8 +1,26 @@
+<script lang="ts" module>
+    import { LazyComponent } from "@/lib/lazyComponent.svelte";
+
+    const poolDrawerLoader = new LazyComponent<{
+        open: boolean;
+        onOpenChange?: (open: boolean) => void;
+    }>(() => import("./PoolDrawer.svelte"));
+
+    const quizSettingsLoader = new LazyComponent<{
+        open: boolean;
+        hash: string;
+        bankName: string;
+    }>(() => import("../settings/Settings.svelte"));
+
+    const quizOverviewLoader = new LazyComponent<{
+        open: boolean;
+        onOpenChange: (open: boolean) => void;
+    }>(() => import("@/components/overview/QuizOverview.svelte"));
+</script>
+
 <script lang="ts">
     import { toastStore } from "@/features/toast.svelte";
     import FlashContainer from "./FlashContainer.svelte";
-    import QuizOverview from "@/components/overview/QuizOverview.svelte";
-    import Settings from "../settings/Settings.svelte";
     import PoolPanel from "./PoolPanel.svelte";
     import ProgressBar from "./ProgressBar.svelte";
     import QuestionBody from "./QuestionBody.svelte";
@@ -21,7 +39,7 @@
     import { provideQuizSession } from "@/quiz/session/context";
     import { provideQuizUiActions } from "@/quiz/session/uiContext";
     import { createAppKeyboardHandler } from "@/features/appShortcuts";
-    import { onMount, type Component } from "svelte";
+    import { onMount } from "svelte";
     import { subscribeStoredStateWrite } from "@/store";
     import { activeWork } from "@/features/sync/activeWork.svelte";
     import { MediaQuery } from "svelte/reactivity";
@@ -96,23 +114,16 @@
     // 断点用同一个 `COMPACT_LAYOUT_QUERY`，与 `ViewShell` 内部那个 `MediaQuery` 同源。
     const compact = new MediaQuery(COMPACT_LAYOUT_QUERY);
 
-    interface PoolDrawerProps {
-        open: boolean;
-        onOpenChange?: (open: boolean) => void;
-    }
-
-    /**
-     * 抽屉是**懒加载**的：它拖着 `vaul-svelte`（约 16 kB gzip），而首屏
-     * 99% 的情况用不到——`AGENTS.md` 的「首屏体积」一节明确要求别往主包里塞。
-     * 只在真的落到窄版面时才把那个 chunk 拉下来（模式与 `SyncGuideDrawer` 一致）。
-     */
-    let PoolDrawer = $state<Component<PoolDrawerProps> | null>(null);
+    $effect(() => {
+        if (compact.current) void poolDrawerLoader.load();
+    });
 
     $effect(() => {
-        if (!compact.current || PoolDrawer !== null) return;
-        void import("./PoolDrawer.svelte").then((module) => {
-            PoolDrawer = module.default;
-        });
+        if (showSettings) void quizSettingsLoader.load();
+    });
+
+    $effect(() => {
+        if (showReview) void quizOverviewLoader.load();
     });
 
     const handleKeydown = createAppKeyboardHandler(session, {
@@ -136,6 +147,7 @@
             rotateClass="hover:rotate-[30deg]"
             expanded={showSettings}
             onclick={uiActions.toggleSettings}
+            onPrefetch={() => void quizSettingsLoader.load()}
         />
 
         <ToolbarIconButton
@@ -145,6 +157,7 @@
             rotateClass="hover:rotate-[10deg]"
             expanded={showReview}
             onclick={uiActions.toggleReview}
+            onPrefetch={() => void quizOverviewLoader.load()}
         />
     </div>
 {/snippet}
@@ -216,19 +229,26 @@
     所以任何时刻只有一份池子的 DOM。`onOpenChange` 把抽屉自己的关闭动作写回
     `ui.showPool`——否则宽窄切换时会「明明关掉了、再切回来又弹出来」。
 -->
-{#if compact.current && PoolDrawer}
+{#if compact.current && poolDrawerLoader.current}
+    {@const PoolDrawer = poolDrawerLoader.current}
     <PoolDrawer
         open={session.appState.ui.showPool}
         onOpenChange={(open) => session.setPoolOpen(open)}
     />
 {/if}
 
-<Settings bind:open={showSettings} hash={bank.hash} bankName={bank.name} />
+{#if quizSettingsLoader.current}
+    {@const Settings = quizSettingsLoader.current}
+    <Settings bind:open={showSettings} hash={bank.hash} bankName={bank.name} />
+{/if}
 
-<QuizOverview
-    open={showReview}
-    onOpenChange={(o) => (showReview = o)}
-/>
+{#if quizOverviewLoader.current}
+    {@const QuizOverview = quizOverviewLoader.current}
+    <QuizOverview
+        open={showReview}
+        onOpenChange={(o) => (showReview = o)}
+    />
+{/if}
 
 <ImportProgressDialog
     text={session.importConfirmText}

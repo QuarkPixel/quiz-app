@@ -1,9 +1,4 @@
-import { writeText, readText } from "clipboard-polyfill";
-import {
-  exportProgress,
-  importProgress,
-  type ProgressQuestion,
-} from "../importExport";
+import type { ProgressQuestion } from "../importExport";
 import type { RuntimeState, StoredState } from "@/types";
 
 export type CopyResult = { ok: true } | { ok: false; error: string };
@@ -14,6 +9,10 @@ export async function copyProgressToClipboard(
   questions: readonly ProgressQuestion[],
 ): Promise<CopyResult> {
   try {
+    const [{ exportProgress }, { writeText }] = await Promise.all([
+      import("../importExport"),
+      import("clipboard-polyfill"),
+    ]);
     const encoded = await exportProgress(state, hash, questions);
     await writeText(encoded);
     return { ok: true };
@@ -29,6 +28,7 @@ export type ReadClipboardResult =
 export async function readProgressFromClipboard(): Promise<ReadClipboardResult> {
   let text: string;
   try {
+    const { readText } = await import("clipboard-polyfill");
     text = await readText();
   } catch {
     return { ok: false, error: "剪贴板不可用，请检查权限。" };
@@ -50,6 +50,7 @@ export async function parseImportedProgress(
   questions: readonly ProgressQuestion[],
 ): Promise<ParseResult> {
   try {
+    const { importProgress } = await import("../importExport");
     const state = await importProgress(text, hash, questions);
     return { ok: true, state };
   } catch (e) {

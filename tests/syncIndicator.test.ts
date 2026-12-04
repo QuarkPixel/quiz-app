@@ -14,6 +14,7 @@ import AppShellHarness from "./AppShellHarness.svelte";
 import SidebarHarness from "./SidebarHarness.svelte";
 import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
+import { preloadSound } from "@/sound/app";
 import { syncConfigStore } from "@/features/sync/config.svelte";
 import { syncEngine } from "@/features/sync/engine.svelte";
 import { installStorageHook } from "@/features/sync/storage";
@@ -681,6 +682,7 @@ describe("头部的云同步指示点", () => {
         autoSync: false,
       });
       globalSettingsStore.update({ soundEnabled: true });
+      await preloadSound();
 
       render();
       // 点之前不该自己响
@@ -750,6 +752,7 @@ describe("头部的云同步指示点", () => {
         autoSync: false,
       });
       globalSettingsStore.update({ soundEnabled: true });
+      await preloadSound();
 
       render();
       const run = syncEngine.sync;
