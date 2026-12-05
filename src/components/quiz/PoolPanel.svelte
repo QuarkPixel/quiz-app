@@ -13,6 +13,9 @@
     import { fly } from "svelte/transition";
     import { EASE_OUT, EASE_SPRING } from "@/config/motion";
     import { onDestroy } from "svelte";
+    import { MediaQuery } from "svelte/reactivity";
+    import { COMPACT_LAYOUT_QUERY } from "@/config";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import StreakIndicator from "./StreakIndicator.svelte";
     import CopyQuestionButton from "./CopyQuestionButton.svelte";
     import { QuestionCopyStatusStore } from "./useQuestionCopyStatus.svelte";
@@ -21,6 +24,7 @@
 
     const session = useQuizSession();
     const copy = new QuestionCopyStatusStore(session);
+    const compact = new MediaQuery(COMPACT_LAYOUT_QUERY);
 
     const questionMap = $derived(
         new Map(session.questions.map((q) => [q.id, q])),
@@ -152,9 +156,13 @@
     });
 </script>
 
-<div
-    class="pool-mask min-h-0 overflow-visible lg:flex-1 lg:overflow-y-auto"
-    aria-label="活动题目池"
+<ScrollFade
+    enabled={!compact.current}
+    fadeSize={20}
+    hideScrollbar
+    class="min-h-0 flex-1"
+    viewportClass="overflow-visible lg:overflow-y-auto"
+    viewportProps={{ "aria-label": "活动题目池" }}
 >
     {#if entries.length === 0}
         <p class="text-muted-foreground/60 px-3 py-12 text-center text-xs">
@@ -249,7 +257,7 @@
             {/each}
         </ul>
     {/if}
-</div>
+</ScrollFade>
 
 <style>
     .pool-answer.pointer-reveal {
@@ -270,25 +278,6 @@
     @media (hover: hover) and (pointer: fine) {
         .pool-item:hover .pool-answer {
             opacity: 1;
-        }
-    }
-
-    @media (min-width: 64rem) {
-        /* 仅大屏侧栏模式下使用内部滚动和上下 20px 渐变蒙版。 */
-        .pool-mask {
-            --mask: linear-gradient(
-                to bottom,
-                transparent 0,
-                black 20px,
-                black calc(100% - 20px),
-                transparent 100%
-            );
-            -webkit-mask-image: var(--mask);
-            mask-image: var(--mask);
-            scrollbar-width: none;
-        }
-        .pool-mask::-webkit-scrollbar {
-            display: none;
         }
     }
 

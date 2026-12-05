@@ -1,5 +1,6 @@
 <script lang="ts">
     import * as Drawer from "$lib/components/ui/drawer";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import PoolPanel from "./PoolPanel.svelte";
 
     /**
@@ -39,8 +40,8 @@
         </Drawer.Header>
 
         <!-- 抽屉自己的滚动区：`min-h-0` 不能省，否则 flex 子项会把高度顶回去 -->
-        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3">
+        <ScrollFade class="min-h-0 flex-1" viewportClass="px-3">
             <PoolPanel />
-        </div>
+        </ScrollFade>
     </Drawer.Content>
 </Drawer.Root>

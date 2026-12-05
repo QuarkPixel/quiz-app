@@ -9,6 +9,7 @@
     import { Switch } from "$lib/components/ui/switch";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import Identicon from "../Identicon.svelte";
     import { preloadIdenticon } from "$lib/identicon";
     import { cn, prefersReducedMotion } from "$lib/utils";
@@ -748,10 +749,14 @@
                             干脆摊成一份常驻的单选列表，每条两行：一行说「选哪条」，
                             一行放时间与 id。没有浮层，也就没有层级和裁剪的问题。
                         -->
-                        <div
-                            role="radiogroup"
-                            aria-label="选择代码片段"
-                            class="border-input divide-border/60 max-h-56 divide-y overflow-y-auto rounded-lg border"
+                        <ScrollFade
+                            fadeSize={16}
+                            class="border-input max-h-56 rounded-lg border"
+                            contentClass="divide-border/60 divide-y"
+                            viewportProps={{
+                                role: "radiogroup",
+                                "aria-label": "选择代码片段",
+                            }}
                         >
                             {@render gistOption(
                                 NEW_GIST,
@@ -773,7 +778,7 @@
                                         : `更新于 ${formatTime(gist.updatedAt)}`,
                                 )}
                             {/each}
-                        </div>
+                        </ScrollFade>
                     </div>
                 {/if}
 

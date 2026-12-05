@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import * as Dialog from "$lib/components/ui/dialog";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import { attachOverlaySound } from "@/sound";
 
     /**
@@ -41,10 +42,14 @@
         </Dialog.Header>
 
         <!-- 滚动只发生在内容区：面板比视口高时（记忆模式带调试区还要更高），
-             标题栏得钉在原地，所以外层的 overflow-hidden 与这里的 overflow-y-auto
+             标题栏得钉在原地，所以外层的 overflow-hidden 与这里的 ScrollFade
              是一对，别把滚动挪到 Content 上 -->
-        <div class="flex flex-col gap-4 overflow-y-auto px-5 py-4">
+        <ScrollFade
+            class="min-h-0 flex-1"
+            viewportClass="px-5 py-4"
+            contentClass="flex flex-col gap-4"
+        >
             {@render children()}
-        </div>
+        </ScrollFade>
     </Dialog.Content>
 </Dialog.Root>

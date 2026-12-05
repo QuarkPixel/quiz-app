@@ -85,7 +85,7 @@
         selectSidebarItem,
         selectSidebarItemFromContextMenu,
     } from "@/features/sidebarSelection";
-    import { ScrollEdges } from "@/lib/scrollEdges.svelte";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import type { QuizSource } from "@/source/types";
 
     let { source }: { source: QuizSource } = $props();
@@ -93,53 +93,11 @@
     const showSidebarLogo = $derived(sidebar.isMobile || sidebar.open);
 
     /**
-     * 题库列表两端渐变遮罩的长度（像素）。
-     *
-     * 24 够柔化被切断的半行，又不至于把整条菜单项吞掉。总览 rail 那条横向的
-     * 用 28（`w-7`），两者不必对齐——一个擦的是 8px 高的字，一个是卡片边缘。
-     */
-    const SIDEBAR_LIST_FADE_PX = 24;
-
-    /**
-     * 题库列表「上下还有被切掉的内容」的状态。
-     *
-     * 判据与总览顶部那条横向 rail 是同一份（`ScrollEdges`），只是轴换成纵向：
-     * 超出阈值才算能滚、离两端 1px 以内算贴边。遮罩长度本身由下面两个 `$derived`
-     * 投影出来，不再另存一份「是否在滚动 / 是否到头」的平行布尔值。
-     */
-    const bankListScroll = new ScrollEdges("y");
-
-    /**
-     * 内容层的高矮变化（增删题库）不会触发 `scroll`，靠 `observeContent` 盯住
-     * 它；视口尺寸变化（开合侧边栏、窗口缩放）则靠这里盯住滚动容器本身。
-     */
-    let bankListEl = $state<HTMLElement | null>(null);
-    $effect(() => {
-        const el = bankListEl;
-        bankListScroll.el = el;
-        if (!el) return;
-        bankListScroll.sync();
-        const observer = new ResizeObserver(() => bankListScroll.sync());
-        observer.observe(el);
-        return () => observer.disconnect();
-    });
-
-    /**
      * 收起成图标栏时 `Sidebar.Content` 是 `overflow-hidden`，列表根本不滚；
      * 此时若还按读数亮遮罩，只会把一列图标上下擦淡。
      */
     const bankListScrolls = $derived(
         sidebar.isMobile || sidebar.state === "expanded",
-    );
-    const bankListFadeTop = $derived(
-        bankListScrolls && bankListScroll.canScrollStart
-            ? SIDEBAR_LIST_FADE_PX
-            : 0,
-    );
-    const bankListFadeBottom = $derived(
-        bankListScrolls && bankListScroll.canScrollEnd
-            ? SIDEBAR_LIST_FADE_PX
-            : 0,
     );
 
     /**
@@ -659,105 +617,49 @@
     bank: (typeof banks)[number],
     kind: "dropdown" | "context",
 )}
+    {@const Menu = kind === "dropdown" ? DropdownMenu : ContextMenu}
     {#if shouldShowSelectionLabel(bank.hash)}
-        {#if kind === "dropdown"}
-            <DropdownMenu.Label>
-                已选 {selectedHashes.length} 个题库
-            </DropdownMenu.Label>
-            <DropdownMenu.Separator />
-        {:else}
-            <ContextMenu.Label>
-                已选 {selectedHashes.length} 个题库
-            </ContextMenu.Label>
-            <ContextMenu.Separator />
-        {/if}
+        <Menu.Label>
+            已选 {selectedHashes.length} 个题库
+        </Menu.Label>
+        <Menu.Separator />
     {/if}
 
     {#if shouldShowSingleBankDetails(bank.hash)}
-        {#if kind === "dropdown"}
-            <DropdownMenu.Item
-                onSelect={() => startRename(bank.hash, bank.name)}
-            >
-                <IconEdit size={14} stroke={1.75} />
-                <span>重命名</span>
-            </DropdownMenu.Item>
-            <DropdownMenu.Item
-                onSelect={() => startExport(selectionScopeFor(bank.hash))}
-            >
-                <IconExport size={14} stroke={1.75} />
-                <span>{exportActionLabel(bank.hash)}</span>
-            </DropdownMenu.Item>
-            <DropdownMenu.Separator />
-            <DropdownMenu.Label
-                class="text-muted-foreground/60 font-mono text-[11px] font-normal"
-            >
-                {bank.hash}
-            </DropdownMenu.Label>
-            <DropdownMenu.Separator />
-        {:else}
-            <ContextMenu.Item
-                onSelect={() => startRename(bank.hash, bank.name)}
-            >
-                <IconEdit size={14} stroke={1.75} />
-                <span>重命名</span>
-            </ContextMenu.Item>
-            <ContextMenu.Item
-                onSelect={() => startExport(selectionScopeFor(bank.hash))}
-            >
-                <IconExport size={14} stroke={1.75} />
-                <span>{exportActionLabel(bank.hash)}</span>
-            </ContextMenu.Item>
-            <ContextMenu.Separator />
-            <ContextMenu.Label
-                class="text-muted-foreground/60 font-mono text-[11px] font-normal"
-            >
-                {bank.hash}
-            </ContextMenu.Label>
-            <ContextMenu.Separator />
-        {/if}
-    {:else if kind === "dropdown"}
-        <DropdownMenu.Item
-            onSelect={() => startExport(selectionScopeFor(bank.hash))}
-        >
+        <Menu.Item onSelect={() => startRename(bank.hash, bank.name)}>
+            <IconEdit size={14} stroke={1.75} />
+            <span>重命名</span>
+        </Menu.Item>
+        <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.hash))}>
             <IconExport size={14} stroke={1.75} />
             <span>{exportActionLabel(bank.hash)}</span>
-        </DropdownMenu.Item>
-        <DropdownMenu.Separator />
+        </Menu.Item>
+        <Menu.Separator />
+        <Menu.Label
+            class="text-muted-foreground/60 font-mono text-[11px] font-normal"
+        >
+            {bank.hash}
+        </Menu.Label>
+        <Menu.Separator />
     {:else}
-        <ContextMenu.Item
-            onSelect={() => startExport(selectionScopeFor(bank.hash))}
-        >
+        <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.hash))}>
             <IconExport size={14} stroke={1.75} />
             <span>{exportActionLabel(bank.hash)}</span>
-        </ContextMenu.Item>
-        <ContextMenu.Separator />
+        </Menu.Item>
+        <Menu.Separator />
     {/if}
 
-    {#if kind === "dropdown"}
-        <DropdownMenu.Item onSelect={() => moveSelectionToTop(bank.hash)}>
-            <IconArrowUp size={14} stroke={1.75} />
-            <span>{moveToTopActionLabel(bank.hash)}</span>
-        </DropdownMenu.Item>
-        <DropdownMenu.Item
-            variant="destructive"
-            onSelect={() => startDelete(selectionScopeFor(bank.hash))}
-        >
-            <IconTrash size={14} stroke={1.75} />
-            <span>{deleteActionLabel(bank.hash)}</span>
-        </DropdownMenu.Item>
-    {:else}
-        <ContextMenu.Item onSelect={() => moveSelectionToTop(bank.hash)}>
-            <IconArrowUp size={14} stroke={1.75} />
-            <span>{moveToTopActionLabel(bank.hash)}</span>
-        </ContextMenu.Item>
-        <ContextMenu.Item
-            variant="destructive"
-            onSelect={() => startDelete(selectionScopeFor(bank.hash))}
-        >
-            <IconTrash size={14} stroke={1.75} />
-            <span>{deleteActionLabel(bank.hash)}</span>
-        </ContextMenu.Item>
-    {/if}
+    <Menu.Item onSelect={() => moveSelectionToTop(bank.hash)}>
+        <IconArrowUp size={14} stroke={1.75} />
+        <span>{moveToTopActionLabel(bank.hash)}</span>
+    </Menu.Item>
+    <Menu.Item
+        variant="destructive"
+        onSelect={() => startDelete(selectionScopeFor(bank.hash))}
+    >
+        <IconTrash size={14} stroke={1.75} />
+        <span>{deleteActionLabel(bank.hash)}</span>
+    </Menu.Item>
 {/snippet}
 
 {#snippet importMenuContent()}
@@ -862,21 +764,18 @@
 
     <!--
         题库多到装不下时，上下两端各留一段渐变，提示「这边还有」。
-        **用 `mask-image` 而不是渐变色的浮层**：侧边栏的底色是
-        `bg-sidebar-desktop`（半透明）叠在页面底色上，浮层拿不到那个合成色，
-        写 `from-sidebar` 深色下会比真实底色暗一档，看起来就是一条脏带子。
-        mask 是把内容本身擦成透明，露出的一定是真实底色，两个主题都不用调。
+        由通用 `<ScrollFade>` 经 `mask-image` 擦淡，露出来的是侧边栏真实底色。
     -->
-    <div
-        class="sidebar-list-fade relative flex min-h-0 flex-1 flex-col"
-        style="--sidebar-list-fade-top: {bankListFadeTop}px; --sidebar-list-fade-bottom: {bankListFadeBottom}px"
+    <ScrollFade
+        class="min-h-0 flex-1"
+        enabled={bankListScrolls}
+        hideScrollbar
+        viewportClass="no-scrollbar gap-0 flex flex-col overflow-auto group-data-[collapsible=icon]:overflow-hidden select-none"
+        viewportProps={{
+            "data-slot": "sidebar-content",
+            "data-sidebar": "content",
+        }}
     >
-        <Sidebar.Content
-            bind:ref={bankListEl}
-            onscroll={() => bankListScroll.sync()}
-            class="select-none"
-        >
-            <div use:bankListScroll.observeContent>
                 {#if banks.length > 0}
                     <Sidebar.Group>
                         <Sidebar.GroupLabel>题库</Sidebar.GroupLabel>
@@ -1026,9 +925,7 @@
                         </Sidebar.GroupContent>
                     </Sidebar.Group>
                 {/if}
-            </div>
-        </Sidebar.Content>
-    </div>
+    </ScrollFade>
 
     <Sidebar.Footer>
         <Sidebar.Menu>
@@ -1250,41 +1147,3 @@
         </Dialog.Footer>
     </Dialog.Content>
 </Dialog.Root>
-
-<style>
-    /*
-     * 题库列表的上下渐变。
-     *
-     * 两个长度走的是**注册过的自定义属性**（`app.css` 里的 `@property`），
-     * 所以能过渡：滚动到能滚 / 不能滚的边界上时遮罩是渐显的，不会「啪」地
-     * 出现——与总览 rail、`ViewShell` 的遮罩同一套观感。
-     *
-     * 擦到「透明」为止，不画任何颜色：遮罩下面露出来的是侧边栏自己的底色
-     * （`bg-sidebar-desktop` 叠在页面底色上），浮层拿不到那个合成色。
-     */
-    .sidebar-list-fade {
-        transition:
-            --sidebar-list-fade-top 200ms var(--ease-emphasized),
-            --sidebar-list-fade-bottom 200ms var(--ease-emphasized);
-        -webkit-mask-image: linear-gradient(
-            to bottom,
-            transparent 0,
-            #000 var(--sidebar-list-fade-top, 0px),
-            #000 calc(100% - var(--sidebar-list-fade-bottom, 0px)),
-            transparent 100%
-        );
-        mask-image: linear-gradient(
-            to bottom,
-            transparent 0,
-            #000 var(--sidebar-list-fade-top, 0px),
-            #000 calc(100% - var(--sidebar-list-fade-bottom, 0px)),
-            transparent 100%
-        );
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .sidebar-list-fade {
-            transition-duration: 0ms;
-        }
-    }
-</style>

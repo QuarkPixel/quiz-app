@@ -5,6 +5,7 @@
     // 面板本身要短，说明要长，两者不该挤在同一个滚动区里。
     import * as Drawer from "$lib/components/ui/drawer";
     import { Button } from "$lib/components/ui/button";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import IconExternalLink from "@tabler/icons-svelte/icons/external-link";
 
     interface Props {
@@ -29,8 +30,10 @@
             </Drawer.Description>
         </Drawer.Header>
 
-        <div
-            class="text-muted-foreground flex flex-col gap-8 leading-10 overflow-y-auto px-5 py-4 text-base max-w-160 m-auto"
+        <ScrollFade
+            class="min-h-0 flex-1"
+            viewportClass="px-5 py-4"
+            contentClass="text-muted-foreground flex flex-col gap-8 leading-10 text-base max-w-160 m-auto"
         >
             <section class="flex flex-col gap-2">
                 <h3 class="text-foreground text-lg font-bold">它是做什么的</h3>
@@ -178,7 +181,7 @@
                     不需要。自动同步会处理日常改动，只有在刚配好、换了目标， 或者想立刻确认云端状态时才需要点「立即同步」。
                 </p>
             </section>
-        </div>
+        </ScrollFade>
         <Drawer.Footer class="border-t pt-3">
             <div
                 class="flex items-center justify-end max-w-160 gap-2 w-full mx-auto"

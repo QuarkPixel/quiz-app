@@ -28,6 +28,8 @@
     import { toastStore } from "@/features/toast.svelte";
     import { globalSettingsStore } from "@/features/globalSettings.svelte";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
+    import { downloadTextFile } from "@/features/bankFiles";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import {
         createLocalBackup,
         parseLocalBackup,
@@ -104,15 +106,7 @@
     function handleExportBackup(): void {
         try {
             const { filename, content, bankCount } = createLocalBackup();
-            const blob = new Blob([content], { type: "application/json" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            downloadTextFile(filename, content);
             appSound.play("bank-exported");
             showToast(
                 "完整备份已导出",
@@ -190,7 +184,11 @@
             </Dialog.Title>
         </Dialog.Header>
 
-        <div class="flex flex-col gap-4 overflow-y-auto px-5 py-4">
+        <ScrollFade
+            class="min-h-0 flex-1"
+            viewportClass="px-5 py-4"
+            contentClass="flex flex-col gap-4"
+        >
             <section class="flex flex-col gap-2.5">
                 <div class="flex items-center justify-between gap-3">
                     <Label
@@ -371,7 +369,7 @@
                     {@html logoRaw}
                 </div>
             </div>
-        </div>
+        </ScrollFade>
     </Dialog.Content>
 </Dialog.Root>
 
