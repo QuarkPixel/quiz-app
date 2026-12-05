@@ -3,19 +3,21 @@
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 /*
- * 侧边栏题库列表上下渐变遮罩的长度（像素，`Sidebar.svelte` 写入、这里注册）。
+ * 通用滚动边缘渐变遮罩的长度（像素，`ScrollFade.svelte` 写入、这里注册）。
  *
  * 必须注册成 `<length>` 才能被 `transition` 动起来：`mask-image` 里渐变的
  * 停靠点本身不可过渡，**注册过的自定义属性**可以。于是遮罩随滚动「渐显」，
  * 而不是在能滚 / 不能滚的边界上「啪」地出现。
+ *
+ * `inherits: false` 保证多个嵌套或并列的 `<ScrollFade>` 实例互不干扰。
  */
-@property --sidebar-list-fade-top {
+@property --scroll-fade-start {
     syntax: "<length>";
     inherits: false;
     initial-value: 0px;
 }
 
-@property --sidebar-list-fade-bottom {
+@property --scroll-fade-end {
     syntax: "<length>";
     inherits: false;
     initial-value: 0px;

@@ -3,25 +3,29 @@ import { SCROLL_EDGE_MIN_OVERFLOW_PX } from "@/config/ui";
 /**
  * 一根滚动轴两端的边缘状态。
  *
- * 两个消费方：总览顶部那条**横向** rail（`components/overview/rail.svelte.ts`）
- * 与侧边栏的**纵向**题库列表。两者只差一个轴——横向读
- * `scrollLeft / clientWidth / scrollWidth`，纵向读
- * `scrollTop / clientHeight / scrollHeight`；判据必须完全一样：
+ * 所有带有边缘渐变提示的滚动容器（`<ScrollFade>`、总览顶部横向 rail、
+ * 侧边栏题库列表等）共用这份读数与判据：
  *
  *   - **超出阈值才算「能滚」**：差几像素不值得亮遮罩，否则末尾那一条
  *     永远亮着的边缘渐变会显得很脏；
  *   - **离两端 1px 以内算贴边**：亚像素残差（`scrollTop` 剩 0.5）会让
  *     遮罩永远挂着。
- *
- * 这份读数与判据只写一次。抄两份的结果一定是「同一份代码，两个文件里
- * 各改了一半」。
  */
 export type ScrollAxis = "x" | "y";
 
+export interface ScrollEdgesOptions {
+    /** 判定「能滚」的最小溢出像素（默认 `SCROLL_EDGE_MIN_OVERFLOW_PX`）。 */
+    minOverflowPx?: number;
+    /** 判定「贴边」的容差像素（默认 `1`，兼容亚像素残差）。 */
+    edgeSlackPx?: number;
+}
+
 export class ScrollEdges {
     readonly axis: ScrollAxis;
+    private readonly minOverflowPx: number;
+    private readonly edgeSlackPx: number;
 
-    /** 滚动容器（`overflow-*: auto` 的那一层），由 `bind:this` 接进来。 */
+    /** 滚动容器（`overflow-*: auto` 的那一层），由 `observeViewport` 或 `bind:this` 接进来。 */
     el = $state<HTMLElement | null>(null);
     /** 滚动位置：横向是 `scrollLeft`，纵向是 `scrollTop`。 */
     pos = $state(0);
@@ -34,21 +38,29 @@ export class ScrollEdges {
     readonly max = $derived(Math.max(0, this.content - this.viewport));
 
     /** 超出阈值才算「能滚」 */
-    readonly overflowing = $derived(this.max > SCROLL_EDGE_MIN_OVERFLOW_PX);
+    readonly overflowing: boolean;
 
     /** 起点那一侧还有被切掉的内容（横向 = 左边，纵向 = 上方） */
-    readonly canScrollStart = $derived(this.overflowing && this.pos > 1);
+    readonly canScrollStart: boolean;
 
     /** 终点那一侧还有被切掉的内容（横向 = 右边，纵向 = 下方） */
-    readonly canScrollEnd = $derived(
-        this.overflowing && this.pos < this.max - 1,
-    );
+    readonly canScrollEnd: boolean;
 
-    constructor(axis: ScrollAxis) {
+    constructor(axis: ScrollAxis, options: ScrollEdgesOptions = {}) {
         this.axis = axis;
+        this.minOverflowPx =
+            options.minOverflowPx ?? SCROLL_EDGE_MIN_OVERFLOW_PX;
+        this.edgeSlackPx = options.edgeSlackPx ?? 1;
+        this.overflowing = $derived(this.max > this.minOverflowPx);
+        this.canScrollStart = $derived(
+            this.overflowing && this.pos > this.edgeSlackPx,
+        );
+        this.canScrollEnd = $derived(
+            this.overflowing && this.pos < this.max - this.edgeSlackPx,
+        );
     }
 
-    /** 从 DOM 读一遍（滚动、尺寸变化都走这里） */
+    /** 从 DOM 读一遍（滚动、视口或内容尺寸变化都走这里） */
     sync(): void {
         const el = this.el;
         if (!el) return;
@@ -65,23 +77,39 @@ export class ScrollEdges {
     }
 
     /**
-     * 内容层测量。
+     * 视口层监听（Svelte action）：绑定滚动容器、监听 `scroll` 与容器尺寸变化。
+     */
+    observeViewport = (node: HTMLElement) => {
+        this.el = node;
+        this.sync();
+
+        const onScroll = (): void => this.sync();
+        node.addEventListener("scroll", onScroll, { passive: true });
+        const observer = new ResizeObserver(() => this.sync());
+        observer.observe(node);
+
+        return {
+            destroy: () => {
+                node.removeEventListener("scroll", onScroll);
+                observer.disconnect();
+                if (this.el === node) {
+                    this.el = null;
+                }
+            },
+        };
+    };
+
+    /**
+     * 内容层测量（Svelte action）：
      *
-     * 内容长高 / 变宽（新增题库、热力图列数变化）**不会**触发 `scroll` 事件，
-     * 得靠 `ResizeObserver` 盯住内容那一层。传给滚动容器的直接子元素用
-     * `use:edges.observeContent`。
+     * 内容长高 / 变宽（增删列表项、热力图列数变化等）不会触发 `scroll` 事件，
+     * 靠 `ResizeObserver` 盯住内容层，并在变化时统一通过 `sync()` 读取滚动容器的
+     * `scrollWidth / scrollHeight`（与 `clientWidth / clientHeight` 口径一致，避免
+     * 因容器 `padding` 导致读数偏差）。
      */
     observeContent = (node: HTMLElement) => {
-        const measure = (): number =>
-            this.axis === "x" ? node.offsetWidth : node.offsetHeight;
-
-        const update = (): void => {
-            const next = measure();
-            if (this.content !== next) this.content = next;
-        };
-
-        update();
-        const observer = new ResizeObserver(update);
+        this.sync();
+        const observer = new ResizeObserver(() => this.sync());
         observer.observe(node);
         return {
             destroy() {
