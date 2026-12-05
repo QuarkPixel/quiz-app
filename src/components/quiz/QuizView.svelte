@@ -36,7 +36,6 @@
     import QuestionActions from "./QuestionActions.svelte";
     import ViewShell from "../layout/ViewShell.svelte";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
-    import ImportProgressDialog from "../settings/ImportProgressDialog.svelte";
 
     import IconBook2 from "@tabler/icons-svelte/icons/book-2";
     import IconStack2 from "@tabler/icons-svelte/icons/stack-2";
@@ -257,9 +256,3 @@
         onOpenChange={(o) => (showReview = o)}
     />
 {/if}
-
-<ImportProgressDialog
-    text={session.importConfirmText}
-    onCancel={() => session.cancelImport()}
-    onConfirm={() => session.commitImport()}
-/>

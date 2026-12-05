@@ -471,7 +471,7 @@ export class BankImportSession {
   }
 }
 
-function downloadTextFile(filename: string, content: string): void {
+export function downloadTextFile(filename: string, content: string): void {
   const blob = new Blob([content], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

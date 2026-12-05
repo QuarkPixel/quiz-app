@@ -224,4 +224,43 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     expect(prompt.message.title).toBe("导入失败");
     expect(prompt.message.text).toContain("尚未导入");
   });
+
+  it("拒绝题目结构非法的备份，并在 overwrite 恢复时递增 resetRev", async () => {
+    const badBackup = JSON.stringify({
+      kind: LOCAL_BACKUP_KIND,
+      version: LOCAL_BACKUP_VERSION,
+      exportedAt: 1700000000000,
+      general: { activeBank: null, library: [], defaultSettings: {}, globalSettings: {} },
+      banks: {
+        badhash: {
+          mode: "quiz",
+          name: "坏题库",
+          questions: [{ id: "q1", type: "unknown", question: "bad" }],
+        },
+      },
+    });
+    const badParsed = parseLocalBackup(badBackup);
+    expect(badParsed.ok).toBe(false);
+
+    const store = new BankStore();
+    const res = await store.importBank(
+      "覆盖测试",
+      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_A }),
+    );
+    expect(res.kind).toBe("ok");
+    if (res.kind !== "ok") return;
+
+    const state = loadStoredState(res.hash);
+    state.masteredIds = ["q1"];
+    state.resetRev = 3;
+    writeState(res.hash, state);
+
+    const exported = createLocalBackup();
+    const parsed = parseLocalBackup(exported.content);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    restoreLocalBackup(parsed.data, "overwrite");
+    expect(loadStoredState(res.hash).resetRev).toBeGreaterThan(3);
+  });
 });

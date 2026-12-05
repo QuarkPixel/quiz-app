@@ -22,6 +22,9 @@ import {
   STORAGE_PREFIX_STATE,
 } from "@/config";
 import { notifyStorageWrite } from "@/lib/storageBus";
+import { nextRev } from "@/lib/rev";
+import { memoryModeDef } from "@/quiz/modes/memory";
+import { quizModeDef } from "@/quiz/modes/quiz";
 import { collectLocalState } from "./collect";
 import { attachDeviceLocal } from "./model/policy";
 import { mergeBankState } from "./model/merge";
@@ -131,7 +134,23 @@ export function parseLocalBackup(raw: string): ParseLocalBackupResult {
     if (!isRecord(entry) || !Array.isArray(entry.questions)) {
       return { ok: false, error: `题库「${hash}」的数据结构无效。` };
     }
-    const mode = entry.mode === "memory" ? "memory" : "quiz";
+    const mode =
+      entry.mode === "memory"
+        ? "memory"
+        : entry.mode === "quiz" || entry.mode === undefined
+          ? "quiz"
+          : null;
+    if (mode === null) {
+      return { ok: false, error: `题库「${hash}」的模式无效。` };
+    }
+    const validated =
+      mode === "memory"
+        ? memoryModeDef.validateQuestions(entry.questions)
+        : quizModeDef.validateQuestions(entry.questions);
+    if (!validated.ok) {
+      const detail = validated.errors.slice(0, 2).join("；");
+      return { ok: false, error: `题库「${hash}」题目无效：${detail}` };
+    }
     const name =
       typeof entry.name === "string" && entry.name.trim().length > 0
         ? entry.name
@@ -139,7 +158,7 @@ export function parseLocalBackup(raw: string): ParseLocalBackupResult {
     banks[hash] = {
       mode,
       name,
-      questions: entry.questions,
+      questions: validated.questions,
       ...(entry.state !== undefined ? { state: entry.state } : {}),
     };
   }
@@ -183,10 +202,27 @@ function removeAndNotify(key: string): void {
   notifyStorageWrite(key);
 }
 
-function writeBankStatePreservingLocal(hash: string, syncable: unknown): void {
+function writeBankStatePreservingLocal(
+  hash: string,
+  syncable: unknown,
+  stampResetRev = false,
+): void {
   const stateKey = STORAGE_PREFIX_STATE + hash;
   const existing = readLocalJson(stateKey);
-  const next = attachDeviceLocal(syncable, existing);
+  let payload = syncable;
+  if (stampResetRev && isRecord(syncable)) {
+    const prevRev =
+      isRecord(existing) && typeof existing.resetRev === "number"
+        ? existing.resetRev
+        : 0;
+    const incomingRev =
+      typeof syncable.resetRev === "number" ? syncable.resetRev : 0;
+    payload = {
+      ...syncable,
+      resetRev: nextRev(Math.max(prevRev, incomingRev)),
+    };
+  }
+  const next = attachDeviceLocal(payload, existing);
   if (next === undefined) {
     removeAndNotify(stateKey);
   } else {
@@ -242,7 +278,7 @@ export function restoreLocalBackup(
         STORAGE_PREFIX_QUESTIONS + hash,
         JSON.stringify(bank.questions),
       );
-      writeBankStatePreservingLocal(hash, bank.state);
+      writeBankStatePreservingLocal(hash, bank.state, true);
     }
 
     const library: LibraryEntry[] = [];
@@ -293,7 +329,7 @@ export function restoreLocalBackup(
         STORAGE_PREFIX_QUESTIONS + hash,
         JSON.stringify(bank.questions),
       );
-      writeBankStatePreservingLocal(hash, bank.state);
+      writeBankStatePreservingLocal(hash, bank.state, true);
       if (!localHashes.has(hash)) {
         nextLibrary.push(
           buildLibraryEntry(hash, bank, backup.general.library),

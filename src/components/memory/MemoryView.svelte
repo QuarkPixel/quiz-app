@@ -43,7 +43,6 @@
     import SwapFade from "../shared/SwapFade.svelte";
     import { swapIn } from "@/lib/transitions/swap";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
-    import ImportProgressDialog from "../settings/ImportProgressDialog.svelte";
     import { SWAP_MS } from "@/config";
     import { prefersReducedMotion } from "$lib/utils";
     import IconSettings from "@tabler/icons-svelte/icons/settings";
@@ -359,9 +358,3 @@
         openedByJump={overviewOpenedByJump}
     />
 {/if}
-
-<ImportProgressDialog
-    text={session.importConfirmText}
-    onCancel={() => session.cancelImport()}
-    onConfirm={() => session.commitImport()}
-/>
