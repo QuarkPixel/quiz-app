@@ -35,13 +35,13 @@
     edges={rail}
     hideScrollbar
     class="shrink-0"
-    viewportClass="h-full touch-pan-x"
+    style="height: {OVERVIEW_RAIL_HEIGHT}px"
+    viewportClass="touch-pan-x"
     contentClass="flex h-full w-max min-w-full items-stretch justify-between gap-3 px-5"
     viewportAction={rail.wheel}
     viewportProps={{
         role: "group",
         "aria-label": label,
-        style: `height: ${OVERVIEW_RAIL_HEIGHT}px`,
     }}
 >
     {@render children()}

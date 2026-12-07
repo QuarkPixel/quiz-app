@@ -24,6 +24,8 @@
         hideScrollbar?: boolean;
         /** 外层容器类名（控制自身在父布局中的尺寸与定位）。 */
         class?: string;
+        /** 外层容器行内样式（如固定高度 `height: 128px`，避免把高度写在内层 `flex-1` 视口上被 `flex-basis: 0%` 覆盖）。 */
+        style?: string;
         /** 内层滚动视口类名（控制 `overflow`、内边距、`overscroll-contain` 等）。 */
         viewportClass?: string;
         /** 内容包裹层类名（`ResizeObserver` 监听这一层的尺寸变化）。 */
@@ -47,6 +49,7 @@
         enabled = true,
         hideScrollbar = false,
         class: className,
+        style,
         viewportClass,
         contentClass,
         edges: externalEdges,
@@ -82,7 +85,7 @@
         axis === "x" && "scroll-fade-x",
         className,
     )}
-    style="--scroll-fade-start: {fadeStart}px; --scroll-fade-end: {fadeEnd}px"
+    style="--scroll-fade-start: {fadeStart}px; --scroll-fade-end: {fadeEnd}px{style ? `; ${style}` : ""}"
 >
     <div
         {...viewportProps}

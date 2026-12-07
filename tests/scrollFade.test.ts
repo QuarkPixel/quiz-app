@@ -40,6 +40,7 @@ function renderScrollFade(props: {
   axis?: "x" | "y";
   fadeSize?: number;
   enabled?: boolean;
+  style?: string;
 }) {
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -108,6 +109,26 @@ describe("ScrollFade", () => {
       const el = renderScrollFade({ axis: "y", fadeSize: 24, enabled: false });
       expect(el.style.getPropertyValue("--scroll-fade-start")).toBe("0px");
       expect(el.style.getPropertyValue("--scroll-fade-end")).toBe("0px");
+    } finally {
+      restore();
+    }
+  });
+
+  it("外层 style 与遮罩变量共存", () => {
+    const restore = stubScrollMetrics({
+      scrollLeft: 0,
+      clientWidth: 300,
+      scrollWidth: 800,
+    });
+    try {
+      const el = renderScrollFade({
+        axis: "x",
+        fadeSize: 28,
+        style: "height: 128px",
+      });
+      expect(el.style.height).toBe("128px");
+      expect(el.style.getPropertyValue("--scroll-fade-start")).toBe("0px");
+      expect(el.style.getPropertyValue("--scroll-fade-end")).toBe("28px");
     } finally {
       restore();
     }
