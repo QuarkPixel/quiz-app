@@ -102,9 +102,7 @@
                     </Tooltip.Trigger>
                     <Tooltip.Content side="top" align="center">
                         <span class="max-w-56 text-pretty">
-                            开轮时按「目标每轮学习数」挑好这一轮的题就不再换了，
-                            学会一道也不补新的进来。关掉时每学会一道就补一道，
-                            池子始终是满的。
+                            开启后，每轮只学固定的一批题目，掌握后不再补充新题；关闭时每掌握一题会自动补充新题，直至完成本轮目标。
                         </span>
                     </Tooltip.Content>
                 </Tooltip.Root>
