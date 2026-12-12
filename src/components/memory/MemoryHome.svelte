@@ -159,7 +159,10 @@
     );
 </script>
 
-{#snippet cardProgressBar(progress: MemoryRoundProgress)}
+{#snippet cardProgressBar(
+    progress: MemoryRoundProgress,
+    variant: "default" | "outline",
+)}
     {@const total = Math.max(0, progress.total)}
     {@const done = Math.min(Math.max(0, progress.done), total)}
     {@const seen = Math.min(
@@ -199,6 +202,13 @@
             {/if}
         {/if}
     </span>
+    <!-- 同按钮背景色的内描边：盖在进度条外缘，修饰进度条贴边一侧的过渡 -->
+    <span
+        aria-hidden="true"
+        class={variant === "default"
+            ? "ring-primary pointer-events-none absolute inset-0 z-20 rounded-[inherit] ring-2 ring-inset"
+            : "ring-background pointer-events-none absolute inset-0 z-20 rounded-[inherit] ring-2 ring-inset"}
+    ></span>
 {/snippet}
 
 <div class="flex w-full flex-col gap-5">
@@ -229,7 +239,7 @@
                 <span class="text-sm font-semibold">{learnCard.title}</span>
                 <span class="text-xs opacity-60">{learnCard.hint}</span>
             </span>
-            {@render cardProgressBar(learnProgress)}
+            {@render cardProgressBar(learnProgress, learnVariant)}
         </Button>
 
         <Button
@@ -246,7 +256,7 @@
                 <span class="text-sm font-semibold">{reviewCard.title}</span>
                 <span class="text-xs opacity-60">{reviewCard.hint}</span>
             </span>
-            {@render cardProgressBar(reviewProgress)}
+            {@render cardProgressBar(reviewProgress, reviewVariant)}
         </Button>
     </div>
 
