@@ -16,6 +16,7 @@
     import { MediaQuery } from "svelte/reactivity";
     import { COMPACT_LAYOUT_QUERY } from "@/config";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
+    import RichText from "@/components/shared/RichText.svelte";
     import StreakIndicator from "./StreakIndicator.svelte";
     import CopyQuestionButton from "./CopyQuestionButton.svelte";
     import { QuestionCopyStatusStore } from "./useQuestionCopyStatus.svelte";
@@ -232,9 +233,9 @@
                     </div>
 
                     <p
-                        class="text-foreground/90 line-clamp-2 text-[13px] leading-snug whitespace-pre-wrap"
+                        class="text-foreground/90 line-clamp-2 text-[13px] leading-snug"
                     >
-                        {entry.question.question}
+                        <RichText text={entry.question.question} inline />
                     </p>
 
                     {#key revealedAnswerKeys[entry.item.id] ?? 0}
@@ -250,7 +251,7 @@
                                       : "opacity-0",
                             )}
                         >
-                            {entry.answerText}
+                            <RichText text={entry.answerText} inline />
                         </p>
                     {/key}
                 </li>

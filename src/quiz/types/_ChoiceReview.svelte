@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { QuestionReviewProps } from "./types";
+    import RichText from "@/components/shared/RichText.svelte";
     import { cn } from "$lib/utils";
     import IconCheck from "@tabler/icons-svelte/icons/check";
 
@@ -27,16 +28,16 @@
                 >
                     {String.fromCharCode(65 + i)}
                 </span>
-                <span
+                <RichText
+                    text={opt.text}
+                    inline
                     class={cn(
                         "flex-1 text-sm leading-snug",
                         isCorrect
                             ? "text-success font-semibold"
                             : "text-muted-foreground",
                     )}
-                >
-                    {opt.text}
-                </span>
+                />
                 {#if isCorrect}
                     <IconCheck
                         size={14}

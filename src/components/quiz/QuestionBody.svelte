@@ -2,6 +2,7 @@
     import { Button } from "$lib/components/ui/button";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import SwapFade from "../shared/SwapFade.svelte";
+    import RichText from "../shared/RichText.svelte";
     import { cn } from "$lib/utils";
     import { QUESTION_TYPES } from "@/quiz/types/registry";
     import { useQuizSession } from "@/quiz/session/context";
@@ -96,11 +97,10 @@
 
 {#if question && typeDef && inputProps}
     <SwapFade seq={swapKey}>
-        <p
-            class="text-foreground text-lg leading-relaxed font-medium whitespace-pre-wrap"
-        >
-            {question.question}
-        </p>
+        <RichText
+            text={question.question}
+            class="text-foreground text-lg leading-relaxed font-medium"
+        />
 
         <div
             class={cn(

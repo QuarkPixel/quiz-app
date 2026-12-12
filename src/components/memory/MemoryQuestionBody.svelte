@@ -1,5 +1,6 @@
 <script lang="ts">
     import SwapFade from "../shared/SwapFade.svelte";
+    import RichText from "../shared/RichText.svelte";
     import MemoryInput from "@/quiz/types/memory/Input.svelte";
     import { useMemorySession } from "@/features/memory/context";
     import { prefersReducedMotion } from "$lib/utils";
@@ -98,12 +99,12 @@
     -->
     <div class="question-stage flex flex-col gap-2.5">
         {#if session.currentQuestion}
-            <p
-                class="question-text text-foreground whitespace-pre-wrap"
+            <div
+                class="question-text text-foreground"
                 style:--reveal={textReveal.current}
             >
-                {session.currentQuestion.question}
-            </p>
+                <RichText text={session.currentQuestion.question} />
+            </div>
         {/if}
 
         {#if session.showResult && session.currentQuestion}

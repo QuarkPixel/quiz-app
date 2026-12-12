@@ -4,6 +4,7 @@
     import type { HTMLAttributes } from "svelte/elements";
     import { cn } from "$lib/utils";
     import { QUESTION_TYPES } from "@/quiz/types/registry";
+    import RichText from "@/components/shared/RichText.svelte";
     import IconCheck from "@tabler/icons-svelte/icons/check";
 
     interface Props extends HTMLAttributes<HTMLDivElement> {
@@ -67,12 +68,11 @@
 
     <div class="flex min-w-0 flex-1 flex-col gap-2">
         <div class="flex gap-2">
-            <div class="flex flex-1 items-center">
-                <span
-                    class="text-foreground text-sm leading-relaxed font-medium whitespace-pre-wrap"
-                >
-                    {question.question}
-                </span>
+            <div class="flex flex-1 items-start gap-1">
+                <RichText
+                    text={question.question}
+                    class="text-foreground flex-1 text-sm leading-relaxed font-medium"
+                />
                 {@render action?.()}
             </div>
             {#if trailing}

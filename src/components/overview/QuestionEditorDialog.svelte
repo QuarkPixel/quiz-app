@@ -373,16 +373,18 @@
                                             {letter}
                                         {/if}
                                     </Button>
-                                    <Input
+                                    <textarea
+                                        rows={1}
                                         value={optText}
+                                        use:autoGrow={optText}
                                         oninput={(e) =>
                                             updateOptionText(
                                                 index,
                                                 e.currentTarget.value,
                                             )}
                                         placeholder={`选项 ${letter}`}
-                                        class="flex-1"
-                                    />
+                                        class={cn(TEXTAREA_CLASS, "flex-1")}
+                                    ></textarea>
                                     <Button
                                         type="button"
                                         variant="ghost"

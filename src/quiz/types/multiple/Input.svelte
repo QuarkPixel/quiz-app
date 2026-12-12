@@ -2,6 +2,7 @@
     import type { QuestionInputProps } from "../types";
     import { blurPointerActivatedButton } from "../activation";
     import { playOptionDeselect, playOptionSelect } from "../optionFeedback";
+    import RichText from "@/components/shared/RichText.svelte";
     import { cn } from "$lib/utils";
 
     let {
@@ -71,15 +72,15 @@
         >
             {displayLetter}
         </span>
-        <span
+        <RichText
+            text={opt.text}
+            inline
             class={cn(
                 "flex-1 leading-relaxed",
                 isPreviewCorrect && "text-warning",
                 isOptionCorrect && !isPreviewCorrect && "text-success",
                 isWrong && "text-destructive",
             )}
-        >
-            {opt.text}
-        </span>
+        />
     </button>
 {/each}
