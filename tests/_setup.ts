@@ -1,6 +1,39 @@
+import {
+  CompressionStream as NodeCompressionStream,
+  DecompressionStream as NodeDecompressionStream,
+  ReadableStream as NodeReadableStream,
+  TransformStream as NodeTransformStream,
+  WritableStream as NodeWritableStream,
+} from "node:stream/web";
 import { installLocalStoragePolyfill } from "./_localStoragePolyfill";
 
 installLocalStoragePolyfill();
+
+/**
+ * `pool: "vmThreads"` 下 happy-dom 运行在独立的 `node:vm` 上下文中，默认不会把
+ * Node 的 Web Streams API 透传进沙箱（且 happy-dom 自带的 WritableStream 缺
+ * `getWriter`）。从 `node:stream/web` 补齐，让压缩/流式测试与浏览器环境一致。
+ */
+function installWebStreamsPolyfill(): void {
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g.CompressionStream === "undefined") {
+    g.CompressionStream = NodeCompressionStream;
+  }
+  if (typeof g.DecompressionStream === "undefined") {
+    g.DecompressionStream = NodeDecompressionStream;
+  }
+  if (
+    typeof g.WritableStream === "undefined" ||
+    typeof (g.WritableStream as { prototype?: { getWriter?: unknown } }).prototype
+      ?.getWriter !== "function"
+  ) {
+    g.ReadableStream = NodeReadableStream;
+    g.WritableStream = NodeWritableStream;
+    g.TransformStream = NodeTransformStream;
+  }
+}
+
+installWebStreamsPolyfill();
 
 /**
  * 动画环境：组件测试不测动画，只测 DOM 结构，所以这里把 Web Animations API

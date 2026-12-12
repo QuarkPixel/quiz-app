@@ -9,6 +9,7 @@ import {
   restoreLocalBackup,
 } from "../src/features/sync/localBackup";
 import { exportProgress } from "../src/features/importExport";
+import { hashQuestionsJson } from "../src/lib/hash";
 import { STORAGE_PREFIX_STATE } from "../src/config";
 import { loadStoredState } from "../src/store";
 import type { Question, StoredState } from "../src/types";
@@ -189,9 +190,16 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     expect(res.kind).toBe("ok");
     if (res.kind !== "ok") return;
 
-    const state = loadStoredState(res.hash);
-    state.masteredIds = ["q1"];
-    const code = await exportProgress(state, res.hash, QUIZ_QUESTIONS_A);
+    const existing = loadStoredState(res.hash);
+    existing.masteredIds = ["q2"];
+    writeState(res.hash, existing);
+
+    const incoming = loadStoredState(res.hash);
+    incoming.masteredIds = ["q1"];
+    const contentHash = await hashQuestionsJson(
+      JSON.stringify(QUIZ_QUESTIONS_A),
+    );
+    const code = await exportProgress(incoming, contentHash, QUIZ_QUESTIONS_A);
 
     const session = await BankImportSession.createFromClipboard(
       store,
@@ -200,10 +208,15 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     const prompt = session.currentPrompt();
     expect(prompt.kind).toBe("overwrite");
     if (prompt.kind !== "overwrite") return;
-    expect(prompt.request.hash).toBe(res.hash);
-    expect(prompt.request.bankName).toBe("旧进度测试");
+    expect(prompt.request.kind).toBe("progress-only");
+    expect(prompt.request.matches).toEqual([
+      { hash: res.hash, name: "旧进度测试", hasProgress: true },
+    ]);
 
-    const done = await session.resolveOverwrite(true);
+    const done = await session.resolveOverwrite({
+      kind: "overwrite",
+      targetHash: res.hash,
+    });
     expect(done.kind).toBe("summary");
     expect(loadStoredState(res.hash).masteredIds).toEqual(["q1"]);
   });
@@ -219,7 +232,7 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     expect(prompt.kind).toBe("summary");
     if (prompt.kind !== "summary") return;
     expect(prompt.message.title).toBe("导入失败");
-    expect(prompt.message.text).toContain("尚未导入");
+    expect(prompt.message.text).toContain("找不到与该进度匹配的题库");
   });
 
   it("拒绝题目结构非法的备份，并在 overwrite 恢复时递增 resetRev", async () => {

@@ -207,6 +207,7 @@ export default defineConfig(async () => ({
   },
   test: {
     include: ["tests/**/*.test.ts"],
+    pool: "vmThreads",
     environment: "happy-dom",
     setupFiles: ["./tests/_setup.ts"],
     /**

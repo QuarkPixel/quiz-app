@@ -143,7 +143,7 @@ beforeEach(() => {
   toastStore.dismiss();
   syncConfigStore.reload();
   syncConfigStore.update({ enabled: true, token: "tok", gistId: "" });
-  vi.stubGlobal("location", { ...globalThis.location, reload: () => {} });
+  vi.spyOn(globalThis.location, "reload").mockImplementation(() => {});
   target = document.createElement("div");
   document.body.appendChild(target);
 });
@@ -152,6 +152,7 @@ afterEach(() => {
   if (app) unmount(app);
   app = null;
   target.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
 });
