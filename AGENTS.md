@@ -71,7 +71,7 @@ This file provides guidance to coding agents working in this repository.
 两种题库模式（`BankMode`）：
 
 - `quiz`（刷题模式）：`judgment` / `single` / `multiple` / `blank` 四种题型，基于活动题目池与加权间隔重复算法。
-- `memory`（记忆模式）：第五种题型 `type: "memory"`（仅题干与答案），用户三档自评「知道 / 模糊 / 忘记」，分「学习新的题目」（按轮掌握 `roundTarget` 题）与「复习」（1/2/4/8… 天翻倍间隔，走完 `graduateLevel` 级毕业）两个入口。
+- `memory`（记忆模式）：第五种题型 `type: "memory"`（仅题干与答案），用户三档自评「知道 / 模糊 / 忘记」，分「学习新的题目」（按轮掌握 `roundTarget` 题）与「复习」（基于 FSRS-5 幂律遗忘曲线与 DSR 模型，首夜 1 天验货后动态拉长间隔，达到 `graduateReviews` 次对应的记忆稳定期即毕业）两个入口。
 
 ```bash
 pnpm dev                       # 开发服务器
@@ -124,12 +124,12 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
   - `session/`：`ProgressSessionBase.svelte.ts`（双模式共享基类：进度导入导出、复制、全局开关）、`QuizSession.svelte.ts`、`quizFlow.ts`（纯状态机 `empty | asking | judged | preview`）、`quizSession.ts`（跨刷新屏上记录，`phase: "asking" | "judged"` 判别联合）、`types.ts`（共享类型如 `FlashTone` / `KeyboardUiActions`）、`context.ts`、`uiContext.ts`
 - `src/features/` — 业务特性层：
   - `appShortcuts.ts` — 双模式共用窗口级快捷键分发（`createAppKeyboardHandler`）；与会话无关的 ⌘⇧I（`globalSettingsShortcut.ts`）和 ⌘Y（`sync/shortcut.ts`）独立挂载
-  - `bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` 按需懒加载 / `BANK_PROMPT_META`）、`importExport.ts`（进度编解码 v4–v9，按需懒加载）
+  - `bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` 按需懒加载 / `BANK_PROMPT_META`）、`importExport.ts`（进度编解码 v4–v10，按需懒加载）
   - `globalSettings.svelte.ts` / `globalSettingsActions.ts` / `globalSettingsDialog.svelte.ts` / `globalSettingsShortcut.ts`
   - `sidebarSelection.ts`（侧边栏多选逻辑）、`toast.svelte.ts`（唯一全局提示单例 `toastStore`，显式三态 `idle | showing | fading`）
   - `routing/`：`route.ts`（纯路径解析，支持 `/<hash>`、`/<hash>/learn`、`/<hash>/review` 与 `#/...` 兼容读取）、`router.svelte.ts`（`Router`）、`context.ts`
   - `quiz/`：`runtime.ts`、`answer.ts`、`answerMatcher.ts`、`filters.ts`、`reviewFilters.ts`、`questionClassification.ts`、`learningProgress.ts`、`overview.ts`、`progressActions.ts`、`settings.ts`、`keyboard.ts`
-  - `memory/`：`algorithm.ts`、`answer.ts`（纯自评状态转移）、`day.ts`、`devClock.ts`、`round.ts`、`flow.ts`、`session.ts`、`sessionStore.ts`、`sessionQueries.ts`、`MemorySession.svelte.ts`、`normalize.ts`、`settings.ts`、`filters.ts`、`overview.ts`、`status.ts`、`context.ts`
+  - `memory/`：`fsrs.ts`（FSRS-5 纯数学核心）、`algorithm.ts`、`answer.ts`（纯自评状态转移）、`day.ts`、`devClock.ts`、`round.ts`、`flow.ts`、`session.ts`、`sessionStore.ts`、`sessionQueries.ts`、`MemorySession.svelte.ts`、`normalize.ts`、`settings.ts`、`filters.ts`、`overview.ts`、`status.ts`、`context.ts`
   - `overview/`：`types.ts`（热力图 `HeatmapCell` / `HeatmapInk` / `HeatmapMark` 数据契约）、`exportBank.ts`（`exportFilteredAsNewBank`，双模式总览共享筛选导出）
   - `sync/`：云同步完整子系统：
     - `types.ts`、`config.svelte.ts`、`target.ts`、`storage.ts`、`payload.ts`、`hash.ts`、`collect.ts`
@@ -166,7 +166,7 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 - 旧版拆分的 `quiz_app_library` / `quiz_app_active_bank` / `quiz_app_default_settings` 在 `loadGeneralConfig()` 首次加载时一次性迁移并清理。
 - **题库哈希**（`hashQuestionsJson`）：SHA-1 hex 前 16 字符，**只覆盖 canonical 化的 `questions` 数组**（不含 `mode`/`title`/`state`），确保历史进度可继承。
 - **题库文件格式**（`src/lib/bankFile.ts`）：最外层必须为对象 `{ "mode"?: "quiz" | "memory", "title"?: string, "state"?: string, "questions": [...] }`，裸数组会被拒绝；`mode` 缺省按 `"quiz"` 解析，因此记忆题库必须显式声明 `"mode": "memory"`，单题可省略 `type`（校验时补为 `"memory"`）；题目 `id` 必须唯一。导出（`formatBankFile`）写出 `{ mode, title?, state?, questions }`；`BankStore.exportBank` 进度编码失败时降级为空 `state` 并附带 `warning`。
-- **进度备份（`src/features/importExport.ts`，`FORMAT_VERSION = 9`）**：格式 `{hash}.{base64url-deflate}`，仅装长期进度（不含短周期 `quizSession` / `memory.sessions`）。刷题为 9 元数组，记忆为 10 元数组（第 10 项 `memoryPayload = [progress[][], memorySettings[], trailing]`，其中 `memorySettings = [graduateLevel, roundTarget, lockRoundPool?]`）。压缩流读写必须并发 `Promise.all` 防背压死锁；`nextDue` 校验须为非负安全整数且不超过 `MAX_DUE_TIMESTAMP`。
+- **进度备份（`src/features/importExport.ts`，`FORMAT_VERSION = 10`）**：格式 `{hash}.{base64url-deflate}`，仅装长期进度（不含短周期 `quizSession` / `memory.sessions`）。刷题为 9 元数组，记忆为 10 元数组（第 10 项 `memoryPayload = [progress[][], memorySettings[], trailing]`，其中 v10 `progress` 复习中条目含 `stability / difficulty / lastReview`，`memorySettings = [graduateReviews, roundTarget, lockRoundPool, targetRetention]`；保留 v4–v9 解码分支，v9 旧版 `graduateLevel` 无损迁移）。压缩流读写必须并发 `Promise.all` 防背压死锁；`nextDue` 校验须为非负安全整数且不超过 `MAX_DUE_TIMESTAMP`。
 - **重置传播（`StoredState.resetRev`）**：`masteredIds` 是高水位集合，重置与导入进度时盖上递增 `resetRev`；合并时 `resetRev` 大的一侧整段作基，另一侧只贡献 `rev > resetRev` 的池子/记忆进度条目。
 
 ### 刷题模式（`quiz`）
@@ -180,14 +180,14 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 ### 记忆模式（`memory`）
 
-- **卡片状态机**：`未学习`（`progress[id]` 不存在）→ `学习中`（`state: "learning"`，看轮内 `streak`）→ `复习中`（`state: "reviewing"`，看掌握阶梯 `level` 与 `nextDue`）→ `已掌握`（`state: "mastered"`，终态）。复习降级只调阶梯，不退回 `learning`。
+- **卡片状态机**：`未学习`（`progress[id]` 不存在）→ `学习中`（`state: "learning"`，看轮内 `streak`）→ `复习中`（`state: "reviewing"`，看 FSRS 的 `stability` / `difficulty` / `lastReview` 与 `nextDue`）→ `已掌握`（`state: "mastered"`，终态）。复习降级不退回 `learning`。老数据缺少 FSRS 字段时由 `level`（`2^(level-1)`）与 `lapses` 无损推导，原有 `nextDue` 不变。
 - **两个分开的概念**：
   - **轮内连对**：学习流用 `progress.streak`，复习流用 `sessions.review.streaks`（按天作废）。学习需连对 N 次；复习默认 1 次，答「忘记 / 模糊」后本轮目标 `targets[id]` 提到 N 次。
-  - **掌握阶梯**：第 `level` 次复习间隔 `2^(level-1)` 天（1, 2, 4, 8… 封顶 365 天，默认 `graduateLevel = 7` 累计 127 天）。答对本身不升阶梯，**本轮复习达标且本轮未降级**才推进 `level + 1`。
+  - **FSRS-5 复习计划（`src/features/memory/fsrs.ts` + `algorithm.ts`）**：学完新题首夜固定隔 1 天验货（$S_0 = 1$），之后按幂律遗忘曲线与 DSR 模型动态推算间隔（默认目标留存率 `targetRetention = 0.90`、掌握阈值 `graduateReviews = 4` 次，典型节奏 `1 → 4 → 14 → 43` 天，单次间隔封顶 365 天）；支持逾期答对增益。答对本身不推进稳定性，**本轮复习达标且本轮未降级**才推进并在稳定期达到 `graduateDaysForSettings(graduateReviews, targetRetention)` 后毕业。
 - **三档自评与反馈**：
-  - `知道`（1）：连对 +1；绿光 + `check`。
-  - `模糊`（2）：轮内连对不变；复习阶梯退一级（`max(1, level - 1)`）、目标提至 N 且记入 `failed`（补完连对后不升阶梯）；黄光 + `warning`。
-  - `忘记`（0）：连对清零、阶梯归零（`level = 1`，明天到期）、`lapses + 1`、目标提至 N 且记入 `failed`；红光 + `error`。
+  - `知道`（1）：连对 +1；复习达标按 FSRS Good（3）推进稳定性；绿光 + `check`。
+  - `模糊`（2）：轮内连对不变；复习按 FSRS Hard（2）调高难度并施加折减、目标提至 N 且记入 `failed`（补完连对后不再额外推进）；黄光 + `warning`。
+  - `忘记`（0）：连对清零、复习按 FSRS Again（1）调高难度并按原稳定性幂次保留部分底子（最低 1 天）、`lapses + 1`、目标提至 N 且记入 `failed`；红光 + `error`。
   - 答案页降级矩阵（`memoryAnswerDowngrades`）：选「知道」可改判「模糊 / 记错了」，选「模糊」可改判「记错了」，选「忘记」不可再降级；基于 `preSubmitState` 重算不叠加。
 - **学习轮（`src/features/memory/round.ts`）**：
   - `round = { goal, cardIds, masteredIds, answers }`，三条不变式：`masteredIds ⊆ cardIds`、`1 ≤ goal ≤ cardIds.length`（目标在开轮时收敛到 `min(roundTarget, 实际可学数)`）、池子投影 = `cardIds - masteredIds`。
@@ -200,7 +200,7 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
   - 队列走完后保留当天 `sessions.review`；跨天开轮重置计数、按 `reviewQueueTodayOf` 重建队列。首页标熟需同步剔除落盘复习会话（`dropFromSavedReview`）。
 - **记忆模式 `activePool`**：仅为运行时投影，`save()` 永远写空池；出题判据（`selectNext`）看会话事实（`review.reviewed` / `round.masteredIds` / `lookupQuestion`），不以 `activePool` 为真相。
 - **子路径路由**：`/<hash>/learn`、`<hash>/review` 通过 `replaceState` 同步；`MemoryView` 的两个路由 effect 互不依赖执行顺序——`会话 → URL` 仅在从非 `idle` 退回 `idle` 时写回首页，`URL → 会话` 在 `/learn` 仅当 `hasOngoingRound` 为真才续学（防止刷新凭空开新轮）。
-- **调试时钟**：`src/features/memory/devClock.ts` 与时间修改控件仅在 `debugOn()` 开启时可见；`MemoryView` 每分钟推进 `clockTick` 使跨凌晨 5 点自动刷新。
+- **调试时钟**：`src/features/memory/devClock.ts` 与时间修改控件仅在 `debugOn()` 开启时可见；重置进度、导入带进度题库或覆盖导入进度时自动清零偏移；`MemoryView` 每分钟推进 `clockTick` 使跨凌晨 5 点自动刷新。
 
 ### 路由与部署
 
