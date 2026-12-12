@@ -625,4 +625,23 @@ describe("模式能力分发", () => {
 
     expect(ev.preventDefault).not.toHaveBeenCalled();
   });
+
+  it("弹窗内单行 input 按 Enter 会失焦，textarea 按 Enter 不失焦以保留换行", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const input = document.createElement("input");
+    const textarea = document.createElement("textarea");
+    dialog.append(input, textarea);
+
+    const inputBlur = vi.spyOn(input, "blur");
+    const textareaBlur = vi.spyOn(textarea, "blur");
+
+    const handler = createAppKeyboardHandler(makeSessionStub(), makeUiStub());
+
+    handler(mkEvent({ code: "Enter", key: "Enter", target: input }));
+    expect(inputBlur).toHaveBeenCalledOnce();
+
+    handler(mkEvent({ code: "Enter", key: "Enter", target: textarea }));
+    expect(textareaBlur).not.toHaveBeenCalled();
+  });
 });

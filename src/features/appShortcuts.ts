@@ -21,6 +21,7 @@ import {
   isEditingTarget,
   isInsideDialog,
   isInteractiveTarget,
+  isMultilineEditingTarget,
 } from "@/features/quiz";
 import type {
   CopyQuestionOptions,
@@ -185,10 +186,14 @@ export function createAppKeyboardHandler(
     // 浏览器快捷键（如 ⌘⌥I 开发者工具、⌘⇧I 全局设置、Ctrl+Shift+C）必须原样放行。
     if (isMod || event.altKey) return;
 
-    // 弹窗内：只剩「Enter 让输入框失焦」这一件事——输入框靠 `onchange`
-    // 落盘，不 blur 的话改了数字也不会生效。
+    // 弹窗内：单行输入框按 Enter 失焦（让依赖 `onchange` 落盘的设置项立即生效）；
+    // 多行编辑区（textarea / contenteditable）保留原生换行，不触发失焦。
     if (inDialog) {
-      if (event.code === "Enter" && isEditingTarget(event)) {
+      if (
+        event.code === "Enter" &&
+        isEditingTarget(event) &&
+        !isMultilineEditingTarget(event)
+      ) {
         (target as HTMLElement | null)?.blur();
       }
       return;

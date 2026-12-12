@@ -44,6 +44,19 @@ export function isEditingTarget(event: KeyboardEvent): boolean {
   );
 }
 
+/**
+ * 焦点是否位于多行编辑区（textarea / contenteditable），此时 Enter 应保留原生换行。
+ */
+export function isMultilineEditingTarget(event: KeyboardEvent): boolean {
+  const target = eventTargetElement(event);
+  if (!target) return false;
+
+  return (
+    target.closest("textarea, [contenteditable]") !== null ||
+    (target instanceof HTMLElement && target.isContentEditable)
+  );
+}
+
 export function isInteractiveTarget(event: KeyboardEvent): boolean {
   const target = eventTargetElement(event);
   if (!target) return false;

@@ -9,6 +9,7 @@ export {
   isEditingTarget,
   isInsideDialog,
   isInteractiveTarget,
+  isMultilineEditingTarget,
 } from "./keyboard";
 export {
   getCorrectness,
