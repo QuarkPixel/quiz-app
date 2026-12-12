@@ -190,8 +190,15 @@ export function isUntouchedStoredState(
   state: StoredState,
   defaults: StoredState = createEmptyStoredState(),
 ): boolean {
+  const hasActivePoolProgress = state.activePool.some(
+    (item) =>
+      item.consecutiveCorrect > 0 ||
+      item.hasEverMistaken ||
+      item.hasBeenShown,
+  );
   return (
     state.masteredIds.length === 0 &&
+    !hasActivePoolProgress &&
     Object.keys(state.masteredMistakes ?? {}).length === 0 &&
     state.filterType === defaults.filterType &&
     sameJson(state.settings, defaults.settings) &&
