@@ -43,7 +43,8 @@
                 size="icon-xs"
                 class={cn(
                     status === "copied" && "text-success hover:text-success",
-                    status === "error" && "text-destructive hover:text-destructive",
+                    status === "error" &&
+                        "text-destructive hover:text-destructive",
                 )}
                 aria-label={label}
                 {onclick}
@@ -62,7 +63,7 @@
             </Button>
         {/snippet}
     </Tooltip.Trigger>
-    <Tooltip.Content side="bottom" align="end">
+    <Tooltip.Content>
         <span>{label}</span>
     </Tooltip.Content>
 </Tooltip.Root>
