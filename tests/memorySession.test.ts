@@ -6,10 +6,15 @@ import {
   advanceReview,
   createLearningProgress,
   createReviewProgress,
-  cumulativeIntervalDays,
+  diffDays,
+  effectiveDifficulty,
+  effectiveStability,
+  graduateDaysForSettings,
   isDue,
-  memoryIntervalDays,
+  legacyGraduateLevelToReviews,
+  legacyIntervalDays,
   overdueDays,
+  previewMemoryPlan,
   resetReview,
   reviewProgress,
   startOfDay,
@@ -129,18 +134,45 @@ afterEach(() => {
 // 1. 算法：间隔曲线
 // ---------------------------------------------------------------------------
 
-describe("记忆模式：间隔曲线", () => {
-  it("按 1 / 2 / 4 / 8 / 16… 翻倍，并在 365 天封顶", () => {
-    expect([1, 2, 3, 4, 5, 6, 7].map(memoryIntervalDays)).toEqual([
-      1, 2, 4, 8, 16, 32, 64,
-    ]);
-    expect(memoryIntervalDays(10)).toBe(365);
-    expect(memoryIntervalDays(0)).toBe(1);
+describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
+  it("首夜 1 天验货后，默认 90% 留存率 4 次复习按 FSRS-5 拉开间隔", () => {
+    const plan = previewMemoryPlan(4, 0.9);
+    // 第 1 次固定 1 天，随后约 4 → 14 → 43 天
+    expect(plan.intervals).toHaveLength(4);
+    expect(plan.intervals[0]).toBe(1);
+    expect(plan.intervals[1]).toBeGreaterThanOrEqual(3);
+    expect(plan.intervals[1]).toBeLessThanOrEqual(5);
+    expect(plan.totalDays).toBe(
+      plan.intervals.reduce((a, b) => a + b, 0),
+    );
+    // 更高留存率间隔更密、总天数更短；更低留存率间隔更疏、总天数更长
+    const strict = previewMemoryPlan(4, 0.95);
+    const relaxed = previewMemoryPlan(4, 0.85);
+    expect(strict.intervals).toHaveLength(4);
+    expect(relaxed.intervals).toHaveLength(4);
+    expect(strict.totalDays).toBeLessThan(relaxed.totalDays);
   });
 
-  it("掌握阈值对应一条固定天数表", () => {
-    expect(cumulativeIntervalDays(1)).toBe(1);
-    expect(cumulativeIntervalDays(7)).toBe(127);
+  it("老数据无损迁移：legacyIntervalDays 与 legacyGraduateLevelToReviews 保持合理映射", () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map(legacyIntervalDays)).toEqual([
+      1, 2, 4, 8, 16, 32, 64,
+    ]);
+    expect(legacyIntervalDays(10)).toBe(365);
+    expect(legacyGraduateLevelToReviews(4)).toBe(2);
+    expect(legacyGraduateLevelToReviews(6)).toBe(3);
+    expect(legacyGraduateLevelToReviews(7)).toBe(4);
+    expect(legacyGraduateLevelToReviews(8)).toBe(5);
+    expect(legacyGraduateLevelToReviews(10)).toBe(7);
+
+    const legacyCard = {
+      state: "reviewing" as const,
+      level: 5,
+      streak: 0,
+      nextDue: addDays(startOfDay(BASE_TIME), 16),
+      lapses: 2,
+    };
+    expect(effectiveStability(legacyCard)).toBe(16);
+    expect(effectiveDifficulty(legacyCard)).toBeGreaterThan(5.5);
   });
 
   it("日期推进按本地自然日计算", () => {
@@ -205,19 +237,67 @@ describe("记忆模式：状态流转", () => {
     expect(stateOf(progress)).toBe("reviewing");
   });
 
-  it("答对推进一级；走完阈值后变成已掌握", () => {
-    let progress = createReviewProgress(BASE_TIME);
-    for (let level = 1; level <= 6; level++) {
-      progress = advanceReview(progress, 7, BASE_TIME);
-      expect(progress.level).toBe(level + 1);
+  it("答对按 FSRS 推进稳定性；达到毕业稳定性阈值后变成已掌握", () => {
+    let now = BASE_TIME;
+    let progress = createReviewProgress(now);
+    let steps = 0;
+    while (progress.state === "reviewing" && steps < 10) {
+      now = progress.nextDue + 6 * 3600_000;
+      const prevStability = effectiveStability(progress);
+      progress = advanceReview(progress, 90, now, 0.9);
+      steps += 1;
+      if (progress.state === "reviewing") {
+        expect(effectiveStability(progress)).toBeGreaterThan(prevStability);
+      }
     }
-    progress = advanceReview(progress, 7, BASE_TIME);
     expect(progress.state).toBe("mastered");
     expect(progress.nextDue).toBe(0);
+    expect(progress.stability).toBeUndefined();
+    expect(steps).toBeLessThanOrEqual(5);
   });
 
-  it("答错归零：留在复习中，从第 1 级（1 天）重来", () => {
-    let progress = advanceReview(createReviewProgress(BASE_TIME), 7, BASE_TIME);
+  it("逾期后答对获得更大的稳定性增益（间隔效应）", () => {
+    const start = createReviewProgress(BASE_TIME);
+    const day1 = addDays(startOfDay(BASE_TIME), 1) + 6 * 3600_000;
+    const after1 = advanceReview(start, 90, day1, 0.9);
+    const onTime = advanceReview(
+      after1,
+      90,
+      after1.nextDue + 6 * 3600_000,
+      0.9,
+    );
+    const overdue = advanceReview(
+      after1,
+      90,
+      addDays(after1.nextDue, 10) + 6 * 3600_000,
+      0.9,
+    );
+    expect(effectiveStability(overdue)).toBeGreaterThan(
+      effectiveStability(onTime),
+    );
+  });
+
+  it("成熟卡遗忘后保留部分底层稳定性（不再一刀切打回 1 天）", () => {
+    const mature = {
+      state: "reviewing" as const,
+      level: 4,
+      streak: 0,
+      nextDue: startOfDay(BASE_TIME),
+      lapses: 0,
+      stability: 45,
+      difficulty: 5.28,
+      lastReview: addDays(startOfDay(BASE_TIME), -45),
+    };
+    const failed = resetReview(mature, BASE_TIME);
+    expect(failed.state).toBe("reviewing");
+    expect(failed.level).toBe(1);
+    expect(failed.lapses).toBe(1);
+    expect(effectiveStability(failed)).toBeGreaterThan(1);
+    expect(effectiveStability(failed)).toBeLessThan(45);
+  });
+
+  it("答错归零：留在复习中，level 回到 1", () => {
+    let progress = advanceReview(createReviewProgress(BASE_TIME), 90, BASE_TIME);
     const failed = resetReview(progress, BASE_TIME);
     expect(failed.state).toBe("reviewing");
     expect(failed.level).toBe(1);
@@ -231,11 +311,19 @@ describe("记忆模式：状态流转", () => {
     expect(overdueDays(progress, BASE_TIME + 3 * DAY)).toBe(2);
   });
 
-  it("复习进度越接近阈值越接近 1", () => {
-    expect(reviewProgress(createReviewProgress(BASE_TIME), 7)).toBe(0);
-    expect(
-      reviewProgress({ ...createReviewProgress(BASE_TIME), level: 5 }, 7),
-    ).toBeCloseTo(4 / 7);
+  it("复习进度按对数稳定性单调递增并趋近 1", () => {
+    expect(reviewProgress(createReviewProgress(BASE_TIME), 90)).toBe(0);
+    const early = reviewProgress(
+      { ...createReviewProgress(BASE_TIME), stability: 4 },
+      90,
+    );
+    const late = reviewProgress(
+      { ...createReviewProgress(BASE_TIME), stability: 45 },
+      90,
+    );
+    expect(early).toBeGreaterThan(0);
+    expect(late).toBeGreaterThan(early);
+    expect(late).toBeLessThan(1);
   });
 });
 
@@ -623,9 +711,10 @@ describe("记忆模式：复习流", () => {
     answer(session, true);
 
     expect(session.progress.a.level).toBe(2);
-    expect(session.progress.a.nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 1 + 2),
-    );
+    // 首夜 1 天答对后，FSRS-5 90% 留存率推进到约 4 天后
+    expect(
+      diffDays(addDays(startOfDay(BASE_TIME), 1), session.progress.a.nextDue),
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it("复习答错：阶梯归零、本轮要连对 N 次才算复习完", () => {
@@ -1855,14 +1944,15 @@ describe("记忆模式：本轮收尾", () => {
 describe("记忆模式：已掌握卡的不变量", () => {
   it("走完阈值：level / streak / nextDue 一起清零", () => {
     const progress = advanceReview(
-      { ...createReviewProgress(BASE_TIME), level: 7 },
-      7,
-      BASE_TIME,
+      { ...createReviewProgress(BASE_TIME), level: 5, stability: 45 },
+      90,
+      addDays(BASE_TIME, 45),
     );
     expect(progress.state).toBe("mastered");
     expect(progress.level).toBe(0);
     expect(progress.streak).toBe(0);
     expect(progress.nextDue).toBe(0);
+    expect(progress.stability).toBeUndefined();
   });
 
   it("净化把已掌握卡残留的 level / nextDue 也清掉", () => {
@@ -1975,8 +2065,8 @@ describe("记忆模式：进度变更的落盘时机", () => {
 
     const stored = loadStoredState(hash);
     expect(stored.memory?.progress[answeredId].level).toBe(2);
-    expect(stored.memory?.progress[answeredId].nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 3),
+    expect(stored.memory?.progress[answeredId].nextDue).toBeGreaterThan(
+      addDays(startOfDay(BASE_TIME), 2),
     );
   });
 
@@ -2029,13 +2119,29 @@ describe("记忆模式：净化", () => {
     ).toEqual({ state: "learning", level: 0, streak: 2, nextDue: 0, lapses: 0, rev: 0 });
   });
 
-  it("设置净化把越界值钳到边界", () => {
-    expect(sanitizeMemorySettings({ graduateLevel: -2 })).toMatchObject({
-      graduateLevel: 3,
+  it("设置净化把越界值钳到边界，并无损迁移旧版 graduateLevel", () => {
+    expect(sanitizeMemorySettings({ graduateReviews: 1 })).toMatchObject({
+      graduateReviews: 2,
     });
-    expect(sanitizeMemorySettings({ graduateLevel: 99 })).toMatchObject({
-      graduateLevel: 10,
+    expect(sanitizeMemorySettings({ graduateReviews: 99 })).toMatchObject({
+      graduateReviews: 7,
     });
+    expect(sanitizeMemorySettings({ targetRetention: 0.5 })).toMatchObject({
+      targetRetention: 0.8,
+    });
+    expect(sanitizeMemorySettings({ targetRetention: 0.99 })).toMatchObject({
+      targetRetention: 0.95,
+    });
+    // 旧版 graduateLevel 无损迁移（7 → 4 次，6 → 3 次）
+    expect(sanitizeMemorySettings({ graduateLevel: 6 })).toMatchObject({
+      graduateReviews: 3,
+      targetRetention: 0.9,
+    });
+    expect(sanitizeMemorySettings({ graduateLevel: 7 })).toMatchObject({
+      graduateReviews: 4,
+      targetRetention: 0.9,
+    });
+    expect(graduateDaysForSettings(4, 0.9)).toBeGreaterThan(90);
     expect(sanitizeMemorySettings(undefined)).toEqual(
       createDefaultMemorySettings(),
     );
@@ -2159,14 +2265,20 @@ describe("记忆模式：模糊", () => {
     expect(session.progress.a.streak).toBe(0);
   });
 
-  it("复习流：模糊让阶梯退一级（不清零），并按新阶梯安排下次复习", () => {
+  it("复习流：模糊调高难度并按 FSRS Hard 安排巩固间隔（不算答错）", () => {
     const hash = "memory_fuzzy_level_hash";
+    const before = {
+      ...createReviewProgress(BASE_TIME),
+      level: 4,
+      stability: 8,
+      difficulty: 5.28,
+      lastReview: addDays(startOfDay(BASE_TIME), -8),
+      nextDue: startOfDay(BASE_TIME),
+    };
     saveState(hash, {
       ...emptyState(),
       memory: {
-        progress: {
-          a: { ...createReviewProgress(BASE_TIME), level: 4, nextDue: startOfDay(BASE_TIME) },
-        },
+        progress: { a: before },
         settings: createDefaultMemorySettings(),
       },
     });
@@ -2175,22 +2287,29 @@ describe("记忆模式：模糊", () => {
     session.startReview();
     answerKind(session, "fuzzy");
 
-    // 4 → 3；下次复习 = 今天 + 2^(3-1) = 4 天
     expect(session.progress.a.state).toBe("reviewing");
-    expect(session.progress.a.level).toBe(3);
-    expect(session.progress.a.nextDue).toBe(addDays(startOfDay(BASE_TIME), 4));
+    expect(session.progress.a.difficulty).toBeGreaterThan(before.difficulty);
+    expect(session.progress.a.nextDue).toBeGreaterThan(startOfDay(BASE_TIME));
+    // 模糊比干净答对增长得明显更保守
+    const goodNext = advanceReview(before, 90, BASE_TIME, 0.9);
+    expect(effectiveStability(session.progress.a)).toBeLessThan(
+      effectiveStability(goodNext),
+    );
     // 模糊不算答错（lapses 不动）
     expect(session.progress.a.lapses).toBe(0);
   });
 
-  it("复习流：第 1 级模糊仍停在第 1 级（明天再来）", () => {
+  it("复习流：第 1 级模糊调高难度并推到将来（间隔短于知道）", () => {
     const hash = "memory_fuzzy_level1_hash";
+    const before = {
+      ...createReviewProgress(BASE_TIME),
+      lastReview: addDays(startOfDay(BASE_TIME), -1),
+      nextDue: startOfDay(BASE_TIME),
+    };
     saveState(hash, {
       ...emptyState(),
       memory: {
-        progress: {
-          a: { ...createReviewProgress(BASE_TIME), nextDue: startOfDay(BASE_TIME) },
-        },
+        progress: { a: before },
         settings: createDefaultMemorySettings(),
       },
     });
@@ -2200,16 +2319,25 @@ describe("记忆模式：模糊", () => {
     answerKind(session, "fuzzy");
 
     expect(session.progress.a.level).toBe(1);
-    expect(session.progress.a.nextDue).toBe(addDays(startOfDay(BASE_TIME), 1));
+    expect(session.progress.a.nextDue).toBeGreaterThan(startOfDay(BASE_TIME));
+    const goodNext = advanceReview(before, 90, BASE_TIME, 0.9);
+    expect(session.progress.a.nextDue).toBeLessThan(goodNext.nextDue);
   });
 
-  it("复习流：模糊后本轮要重新连对 N 次，且完成时不再推进阶梯", () => {
+  it("复习流：模糊后本轮要重新连对 N 次，且完成时不再额外推进稳定性", () => {
     const hash = "memory_fuzzy_round_hash";
     saveState(hash, {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), level: 4, nextDue: startOfDay(BASE_TIME) },
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            level: 4,
+            stability: 8,
+            difficulty: 5.28,
+            lastReview: addDays(startOfDay(BASE_TIME), -8),
+            nextDue: startOfDay(BASE_TIME),
+          },
         },
         settings: createDefaultMemorySettings(),
       },
@@ -2218,6 +2346,8 @@ describe("记忆模式：模糊", () => {
     const session = makeSession(["a"], { hash, now: BASE_TIME });
     session.startReview();
     answerKind(session, "fuzzy");
+    const afterFuzzyDue = session.progress.a.nextDue;
+    const afterFuzzyStability = session.progress.a.stability;
 
     // 本轮目标提到 N=3：连对 2 次还不算复习完
     expect(session.requiredStreak).toBe(3);
@@ -2228,11 +2358,11 @@ describe("记忆模式：模糊", () => {
     expect(session.reviewStreak).toBe(2);
     expect(session.run).toBe("reviewing");
 
-    // 第 3 次连对 = 本轮复习完成；本轮降级过 → 阶梯不推进，仍是 level 3
+    // 第 3 次连对 = 本轮复习完成；本轮降级过 → 不再额外推进稳定性
     answerKind(session, "know");
     expect(session.run).toBe("idle");
-    expect(session.progress.a.level).toBe(3);
-    expect(session.progress.a.nextDue).toBe(addDays(startOfDay(BASE_TIME), 4));
+    expect(session.progress.a.stability).toBe(afterFuzzyStability);
+    expect(session.progress.a.nextDue).toBe(afterFuzzyDue);
     // 待办也清掉了
     expect(
       loadStoredState(hash).memory?.sessions?.review?.targets,

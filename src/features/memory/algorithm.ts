@@ -1,28 +1,50 @@
 /**
- * 记忆模式（memory）的纯算法层。
+ * 记忆模式（memory）的纯算法层（基于 FSRS-5）。
  *
  * 生词的生命周期：
  *
- *   未学习 ──「学习新的题目」──▶ 学习中 ──连续 N 次「知道」──▶ 复习中 ──走完 1/2/4/8… 间隔──▶ 已掌握
+ *   未学习 ──「学习新的题目」──▶ 学习中 ──连续 N 次「知道」──▶ 复习中 ──稳定性达到毕业线──▶ 已掌握
  *                                  ▲                              │
- *                                  └──── 复习时「忘记 / 记错了」，间隔归零 ────┘
+ *                                  └──── 复习时「忘记 / 模糊」，按 FSRS 调整稳定性与难度 ────┘
  *
  * 关键约定：
- *   - 复习曲线是「按次数」的阶梯：第 k 次复习的间隔 = 2^(k-1) 天（1、2、4、8、16…）。
- *     阈值（掌握前要复习的次数）按次数设置，天数由 `memoryIntervalDays` 直接算出来。
- *   - 复习失败不回到「学习中」，只把「复习阶梯」清零重来（level 1，nextDue = 明天）。
- *     学习中失败（「记错了」）只把连续答对清零。
- *   - 复习答错后，本轮目标提升为连续 N 次答对；没有固定的重试次数。
+ *   - 刚学完出池的卡赋予初始稳定性 S0 = 1 天（次日首夜验货），随后由 FSRS-5 的
+ *     DSR（难度 / 稳定性 / 可提取性）与幂律遗忘曲线计算下次复习间隔。
+ *   - 复习「忘记」不回到「学习中」，也不会把长期积累的稳定性一刀切清零，
+ *     而是按 FSRS 遗忘后稳定性公式保留部分底层记忆（下限 1 天）。
+ *   - 复习「模糊」调高卡片难度并施加 Hard 折减，本轮目标同样提到连对 N 次。
+ *   - 老数据兼容：缺少 `stability` / `difficulty` / `lastReview` 的旧进度条，
+ *     按旧版 `2^(level-1)` 与 `lapses` 无损推导，原有 `nextDue` 保持不变。
  */
 
 import type { MemoryProgress } from "@/types";
 import { dayAnchor, dayKeyOf } from "./day";
+import {
+  FSRS_DEFAULT_RETENTION,
+  FSRS_INITIAL_STABILITY,
+  FSRS_MAX_DIFFICULTY,
+  FSRS_MIN_DIFFICULTY,
+  FSRS_RETENTION_BOUNDS,
+  fsrsInitialDifficultyWithLapses,
+  fsrsIntervalDays,
+  fsrsNextDifficulty,
+  fsrsNextForgetStability,
+  fsrsNextRecallStability,
+  fsrsRetrievability,
+  simulateFsrsGoodSteps,
+} from "./fsrs";
 
-/** 默认掌握阈值：走完第 7 次复习（间隔 64 天）后算已掌握。 */
-export const MEMORY_DEFAULT_GRADUATE_LEVEL = 7;
+/** 默认掌握阈值次数：标准卡一路答对 4 次后达到毕业稳定性（默认 90% 留存率下约 1→4→14→43 天）。 */
+export const MEMORY_DEFAULT_GRADUATE_REVIEWS = 4;
 
-/** 掌握阈值允许的范围（按复习次数算）。 */
-export const MEMORY_GRADUATE_LEVEL_BOUNDS = { min: 3, max: 10 } as const;
+/** 掌握阈值次数的允许范围（2–7 次）。 */
+export const MEMORY_GRADUATE_REVIEWS_BOUNDS = { min: 2, max: 7 } as const;
+
+/** 默认目标记忆留存率（90%）。 */
+export const MEMORY_DEFAULT_RETENTION = FSRS_DEFAULT_RETENTION;
+
+/** 允许的目标留存率边界（80%–95%）。 */
+export const MEMORY_RETENTION_BOUNDS = FSRS_RETENTION_BOUNDS;
 
 /** 一轮学习默认要掌握几题。 */
 export const MEMORY_DEFAULT_ROUND_TARGET = 5;
@@ -30,33 +52,124 @@ export const MEMORY_DEFAULT_ROUND_TARGET = 5;
 /** 一轮掌握题数的边界。 */
 export const MEMORY_ROUND_TARGET_BOUNDS = { min: 1, max: 50 } as const;
 
-/** 间隔天数上限：阈值拉到 10 次时 2^9=512 天，封顶在一年，避免出现离谱日期。 */
+/** 单次间隔天数上限：封顶在一年，避免出现离谱日期。 */
 export const MEMORY_MAX_INTERVAL_DAYS = 365;
 
 export type MemoryState = "new" | "learning" | "reviewing" | "mastered";
 
+// ── 旧版数据无损迁移工具 ──────────────────────────────────────────────────────
+
 /**
- * 第 `level` 次复习时安排的间隔（天）。level 从 1 开始。
- *   1 → 1 天，2 → 2 天，3 → 4 天，4 → 8 天，5 → 16 天，6 → 32 天，7 → 64 天 …
+ * 旧版 `2^(level-1)` 间隔公式（仅用于老数据无 `stability` 字段时的无损推导）。
  */
-export function memoryIntervalDays(level: number): number {
-  // 非法输入（NaN / 负数）统一按第 1 级处理，避免算出 Invalid Date
+export function legacyIntervalDays(level: number): number {
   const safeLevel = Number.isFinite(level) ? Math.max(1, Math.floor(level)) : 1;
-  // 先封顶指数再取幂，避免 2 ** 1000 变成 Infinity
   const exponent = Math.min(safeLevel - 1, 30);
   return Math.min(MEMORY_MAX_INTERVAL_DAYS, 2 ** exponent);
 }
 
-/** 走完第 `threshold` 次复习（并答对）之后算已掌握时，整条曲线累计的天数。 */
-export function cumulativeIntervalDays(threshold: number): number {
-  if (!Number.isFinite(threshold)) return memoryIntervalDays(1);
-  const safeThreshold = Math.max(1, Math.floor(threshold));
-  let total = 0;
-  for (let level = 1; level <= safeThreshold; level++) {
-    total += memoryIntervalDays(level);
-  }
-  return total;
+/**
+ * 将旧版设置 `graduateLevel`（3..10，默认 7）映射到等价的掌握阈值次数（2..7，默认 4）。
+ */
+export function legacyGraduateLevelToReviews(level: number): number {
+  const safe = Number.isFinite(level) ? Math.round(level) : 7;
+  return Math.min(
+    MEMORY_GRADUATE_REVIEWS_BOUNDS.max,
+    Math.max(MEMORY_GRADUATE_REVIEWS_BOUNDS.min, safe - 3),
+  );
 }
+
+/**
+ * 由「掌握阈值次数 + 目标留存率」推导实际毕业所需的记忆稳定性阈值（天）。
+ *
+ * 取标准卡完成 `graduateReviews` 次「知道」后最终稳定性的 95%（向下取整，封顶 365 天）：
+ * - 普通卡一路答对恰好在第 `graduateReviews` 次毕业；
+ * - 遇到「模糊 / 忘记」的难卡则自然多复习几次，直到真正达到同一稳定期门槛。
+ */
+export function graduateDaysForSettings(
+  graduateReviews: number,
+  desiredRetention = MEMORY_DEFAULT_RETENTION,
+): number {
+  const { finalStability } = simulateFsrsGoodSteps(
+    graduateReviews,
+    desiredRetention,
+    MEMORY_MAX_INTERVAL_DAYS,
+  );
+  return Math.min(
+    MEMORY_MAX_INTERVAL_DAYS,
+    Math.max(1, Math.floor(finalStability * 0.95)),
+  );
+}
+
+export interface MemoryPlanPreview {
+  intervals: number[];
+  totalDays: number;
+  graduateDays: number;
+}
+
+/** 预览当前设置下，标准卡一路答对的复习节奏、累计天数与毕业稳定期（单一真相来源）。 */
+export function previewMemoryPlan(
+  graduateReviews: number,
+  desiredRetention = MEMORY_DEFAULT_RETENTION,
+): MemoryPlanPreview {
+  const { intervals, totalDays, finalStability } = simulateFsrsGoodSteps(
+    graduateReviews,
+    desiredRetention,
+    MEMORY_MAX_INTERVAL_DAYS,
+  );
+  const graduateDays = Math.min(
+    MEMORY_MAX_INTERVAL_DAYS,
+    Math.max(1, Math.floor(finalStability * 0.95)),
+  );
+  return { intervals, totalDays, graduateDays };
+}
+
+/** 读取一条进度的有效稳定性 S（天）；老数据自动由 `level` 无损推导。 */
+export function effectiveStability(progress: MemoryProgress): number {
+  if (
+    typeof progress.stability === "number" &&
+    Number.isFinite(progress.stability) &&
+    progress.stability > 0
+  ) {
+    return progress.stability;
+  }
+  return legacyIntervalDays(progress.level);
+}
+
+/** 读取一条进度的有效难度 D（1–10）；老数据自动由 `lapses` 无损推导。 */
+export function effectiveDifficulty(progress: MemoryProgress): number {
+  if (
+    typeof progress.difficulty === "number" &&
+    Number.isFinite(progress.difficulty) &&
+    progress.difficulty >= FSRS_MIN_DIFFICULTY &&
+    progress.difficulty <= FSRS_MAX_DIFFICULTY
+  ) {
+    return progress.difficulty;
+  }
+  return fsrsInitialDifficultyWithLapses(progress.lapses);
+}
+
+/** 读取一条进度的最近复习日锚点；老数据由 `nextDue - stability` 反推。 */
+export function effectiveLastReview(
+  progress: MemoryProgress,
+  fallbackNow: number,
+): number {
+  if (
+    typeof progress.lastReview === "number" &&
+    Number.isFinite(progress.lastReview) &&
+    progress.lastReview > 0
+  ) {
+    return startOfDay(progress.lastReview);
+  }
+  if (progress.nextDue > 0) {
+    return addDays(
+      progress.nextDue,
+      -Math.max(1, Math.round(effectiveStability(progress))),
+    );
+  }
+  return studyDay(fallbackNow);
+}
+
 
 // ── 日期工具（全部以「本地日」为单位，避免时区/夏令时把差一天算错） ──────────────
 
@@ -71,12 +184,6 @@ export function startOfDay(timestamp: number): number {
  * 「今天」是哪一天的锚点：返回值仍是当天 0 点的毫秒时间戳，
  * 只是「算哪一天」按凌晨 5 点切换。
  *   凌晨 3 点 → 前一天的 0 点；早上 6 点 → 当天的 0 点。
- *
- * 返回值故意留在 0 点而不是 5 点：`nextDue` 存的一直是「到期日期」，
- * 这样老数据（同样存在 0 点）不需要任何迁移。
- *
- * 内部走 `dayKeyOf` + `dayAnchor`：和 DayKey 用同一份「哪天」的定义，
- * 不会出现「学习日按 5 点算、锚点按 0 点算」两套边界。
  */
 export function studyDay(timestamp: number): number {
   return dayAnchor(dayKeyOf(timestamp));
@@ -116,17 +223,21 @@ export function stateOf(progress: MemoryProgress): MemoryState {
   return "learning";
 }
 
-/** 创建一条「刚学出来的」进度：进入复习中，第 1 次复习安排在明天。 */
+/** 创建一条「刚学出来的」进度：进入复习中，首夜验货安排在明天（S0 = 1 天）。 */
 export function createReviewProgress(
   now: number,
   lapses = 0,
 ): MemoryProgress {
+  const today = studyDay(now);
   return {
     state: "reviewing",
     level: 1,
     streak: 0,
-    nextDue: addDays(studyDay(now), memoryIntervalDays(1)),
+    nextDue: addDays(today, 1),
     lapses,
+    stability: FSRS_INITIAL_STABILITY,
+    difficulty: fsrsInitialDifficultyWithLapses(lapses),
+    lastReview: today,
   };
 }
 
@@ -145,83 +256,141 @@ export function createLearningProgress(
 }
 
 /**
- * 复习中答对：推进一级。
- * 走完 `threshold` 级后进入已掌握（`level` / `streak` / `nextDue` 一起清零）。
+ * 复习中答对（「知道」→ FSRS Good=3）：按实际经过天数与幂律遗忘曲线推进稳定性；
+ * 稳定性达到 `graduateDays` 后进入已掌握终态。
  */
 export function advanceReview(
   progress: MemoryProgress,
-  threshold: number,
+  graduateDays: number,
   now: number,
+  desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): MemoryProgress {
-  const nextLevel = progress.level + 1;
-  if (nextLevel > threshold) {
+  const today = studyDay(now);
+  const s = effectiveStability(progress);
+  const d = effectiveDifficulty(progress);
+  const last = effectiveLastReview(progress, now);
+  const elapsed = Math.max(1, diffDays(last, today));
+  const r = fsrsRetrievability(elapsed, s);
+
+  const nextD = fsrsNextDifficulty(d, 3);
+  const nextS = fsrsNextRecallStability(nextD, s, r, 3);
+  const safeTarget = Math.max(1, graduateDays);
+
+  if (nextS >= safeTarget) {
     return {
-      ...progress,
       state: "mastered",
       level: 0,
       streak: 0,
       nextDue: 0,
+      lapses: progress.lapses,
+      ...(progress.rev === undefined ? {} : { rev: progress.rev }),
     };
   }
+
+  const interval = fsrsIntervalDays(
+    nextS,
+    desiredRetention,
+    MEMORY_MAX_INTERVAL_DAYS,
+  );
   return {
     ...progress,
     state: "reviewing",
-    level: nextLevel,
+    level: Math.max(1, progress.level) + 1,
     streak: 0,
-    nextDue: addDays(studyDay(now), memoryIntervalDays(nextLevel)),
+    nextDue: addDays(today, interval),
+    stability: nextS,
+    difficulty: nextD,
+    lastReview: today,
   };
 }
 
 /**
- * 复习失败（「忘记 / 记错了」）：复习阶梯归零，从第 1 级重来。
- * 用户口径：不会回到「学习中」，而是继续留在复习中，明天重新开始 1/2/4/8…
+ * 复习失败（「忘记 / 记错了」→ FSRS Again=1）：
+ * 调高难度，并按 FSRS 遗忘后稳定性公式保留部分底层记忆（不再一刀切打回 1 天，
+ * 最低仍为 1 天），继续留在复习中。
  */
 export function resetReview(
   progress: MemoryProgress,
   now: number,
   lapsesDelta = 1,
+  desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): MemoryProgress {
+  const today = studyDay(now);
+  const s = effectiveStability(progress);
+  const d = effectiveDifficulty(progress);
+  const last = effectiveLastReview(progress, now);
+  const elapsed = Math.max(1, diffDays(last, today));
+  const r = fsrsRetrievability(elapsed, s);
+
+  const nextD = fsrsNextDifficulty(d, 1);
+  const nextS = fsrsNextForgetStability(nextD, s, r);
+  const interval = fsrsIntervalDays(
+    nextS,
+    desiredRetention,
+    MEMORY_MAX_INTERVAL_DAYS,
+  );
+
   return {
     ...progress,
     state: "reviewing",
     level: 1,
     streak: 0,
-    nextDue: addDays(studyDay(now), memoryIntervalDays(1)),
+    nextDue: addDays(today, interval),
     lapses: progress.lapses + lapsesDelta,
+    stability: nextS,
+    difficulty: nextD,
+    lastReview: today,
   };
 }
 
 /**
- * 复习中「模糊」：掌握阶梯**退一级**（不清零，最低停在第 1 级），
- * 并按新阶梯安排下次复习；轮内连对次数不动（模糊不加也不减），
- * 本轮目标由调用方提到 N（和「忘记」一样要重新连对够次数才算本轮复习完）。
- *
- * 对比：`resetReview`（忘记）直接把阶梯打回第 1 级。
+ * 复习中「模糊」（→ FSRS Hard=2）：
+ * 调高难度并按 Hard 折减计算新稳定性，安排较短的巩固间隔；
+ * 绝不直接毕业（仅干净答对「知道」可毕业）。
  */
 export function fuzzyReview(
   progress: MemoryProgress,
   now: number,
+  desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): MemoryProgress {
-  const level = Math.max(1, progress.level - 1);
+  const today = studyDay(now);
+  const s = effectiveStability(progress);
+  const d = effectiveDifficulty(progress);
+  const last = effectiveLastReview(progress, now);
+  const elapsed = Math.max(1, diffDays(last, today));
+  const r = fsrsRetrievability(elapsed, s);
+
+  const nextD = fsrsNextDifficulty(d, 2);
+  const nextS = fsrsNextRecallStability(nextD, s, r, 2);
+  const interval = fsrsIntervalDays(
+    nextS,
+    desiredRetention,
+    MEMORY_MAX_INTERVAL_DAYS,
+  );
+
   return {
     ...progress,
     state: "reviewing",
-    level,
-    nextDue: addDays(studyDay(now), memoryIntervalDays(level)),
+    level: Math.max(1, progress.level),
+    nextDue: addDays(today, interval),
+    stability: nextS,
+    difficulty: nextD,
+    lastReview: today,
   };
 }
 
 /**
- * 复习进度（0–1）：越接近掌握阈值越接近 1。
- * 已掌握恒为 1，刚进入复习中为 0。
+ * 复习进度（0–1）：越接近掌握稳定性阈值越接近 1。
+ * 稳定性大致呈指数增长，因此采用对数刻度 `ln(S) / ln(graduateDays)`，
+ * 让每次成功复习在热力图与进度条上的推进视觉均匀。
  */
 export function reviewProgress(
   progress: MemoryProgress,
-  threshold: number,
+  graduateDays: number,
 ): number {
   if (progress.state === "mastered") return 1;
   if (progress.state !== "reviewing") return 0;
-  const safeThreshold = Math.max(1, Math.floor(threshold));
-  // level 表示「已经安排到第几级」，走过 level-1 级
-  return Math.min(1, Math.max(0, (progress.level - 1) / safeThreshold));
+  const target = Math.max(2, graduateDays);
+  const s = Math.max(1, effectiveStability(progress));
+  return Math.min(1, Math.max(0, Math.log(s) / Math.log(target)));
 }

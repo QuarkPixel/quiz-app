@@ -8,6 +8,7 @@
  */
 
 import type { MemoryProgress } from "@/types";
+import { effectiveStability } from "./algorithm";
 
 export type MemoryLearningStatus =
   | "unlearned"
@@ -97,7 +98,8 @@ function compareMastery(
     return a.streak - b.streak;
   }
   if (a?.state === "reviewing" && b?.state === "reviewing") {
-    if (a.level !== b.level) return a.level - b.level;
+    const stabDiff = effectiveStability(a) - effectiveStability(b);
+    if (stabDiff !== 0) return stabDiff;
     return a.nextDue - b.nextDue;
   }
   return 0;

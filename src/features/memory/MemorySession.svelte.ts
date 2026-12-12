@@ -62,7 +62,7 @@ import type { MemoryBank } from "@/source/types";
 import {
   advanceReview,
   createReviewProgress,
-  memoryIntervalDays,
+  graduateDaysForSettings,
 } from "@/features/memory/algorithm";
 import { applyMemoryAnswerTransition } from "@/features/memory/answer";
 import { dayKeyOf } from "@/features/memory/day";
@@ -404,6 +404,8 @@ export class MemorySession extends ProgressSessionBase {
     if (this.isReloading) return;
     this.isReloading = true;
     try {
+      // 外部覆盖导入进度时会清零 devClock，同步内存里的偏移快照
+      this.debugOffset = devDayOffset();
       const stored = loadStoredState(this.hash);
       const next = this.loadState(stored);
       const disk = next.memory?.sessions;
@@ -1631,13 +1633,22 @@ export class MemorySession extends ProgressSessionBase {
   }
 
   /**
-   * 推进掌握阶梯：level +1，间隔按 `2^(level-1)` 天安排；
-   * 超过掌握阈值 就变成「已掌握」，level / streak 一起清零。
+   * 推进 FSRS 记忆稳定性：达到 `graduateDays` 阈值后变成「已掌握」，
+   * level / streak / nextDue / FSRS 字段一起清零。
    */
   private advanceMastery(id: string): RuntimeState {
     const current = this.appState.memory?.progress[id];
     const item = current ?? createReviewProgress(this.now);
-    const next = advanceReview(item, this.memorySettings.graduateLevel, this.now);
+    const graduateDays = graduateDaysForSettings(
+      this.memorySettings.graduateReviews,
+      this.memorySettings.targetRetention,
+    );
+    const next = advanceReview(
+      item,
+      graduateDays,
+      this.now,
+      this.memorySettings.targetRetention,
+    );
     return {
       ...this.appState,
       memory: this.writeProgress(this.appState, id, next),
@@ -1677,6 +1688,7 @@ export class MemorySession extends ProgressSessionBase {
       streakToLearn: this.streakToLearn,
       requiredStreak: this.requiredStreak,
       now: this.now,
+      desiredRetention: this.memorySettings.targetRetention,
       savedSessions: this.savedSessions,
     });
     this.flow = result.flow;
@@ -1902,6 +1914,7 @@ export class MemorySession extends ProgressSessionBase {
   // 记忆模式的运行时状态上」。
 
   protected applyImportedState(state: StoredState): void {
+    this.debugResetDays();
     this.appState = withSyncedMasteredIds(
       buildRuntimeState(this.questions, {
         ...state,
@@ -2042,6 +2055,3 @@ function promoteToHead(queue: readonly string[], id: string | null): string[] {
 function createEmptyState(): StoredState {
   return createEmptyStoredState(createDefaultBankSettings());
 }
-
-/** 复习间隔（天），供 UI 文案使用。 */
-export { memoryIntervalDays };

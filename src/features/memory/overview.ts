@@ -2,7 +2,12 @@ import type { MemorySession } from "@/features/memory/MemorySession.svelte";
 import type { MemoryProgress } from "@/types";
 import { ACTIONABLE_DOT, MASTERED_CHECK, type HeatmapCell } from "@/features/overview/types";
 import { getLearningLevelColor } from "@/features/quiz/learningProgress";
-import { isDue, reviewProgress } from "./algorithm";
+import {
+    effectiveStability,
+    graduateDaysForSettings,
+    isDue,
+    reviewProgress,
+} from "./algorithm";
 import { memoryStatusLabel } from "./status";
 
 /**
@@ -44,7 +49,10 @@ function learningColor(streak: number, target: number): string {
 }
 
 export function memoryHeatmapCells(session: MemorySession): HeatmapCell[] {
-    const threshold = Math.max(1, session.memorySettings.graduateLevel);
+    const graduateDays = graduateDaysForSettings(
+        session.memorySettings.graduateReviews,
+        session.memorySettings.targetRetention,
+    );
     // 学习阶段的门槛就是「连对 N 次学会」里的那个 N（同一个设置项）
     const learnTarget = Math.max(
         1,
@@ -86,8 +94,9 @@ export function memoryHeatmapCells(session: MemorySession): HeatmapCell[] {
         }
 
         // 复习中：今天到期 → 加一个点；还没到期 → 只上色，别催
-        const label = `复习中 ${item.level - 1}/${threshold}`;
-        const paint = { color: reviewColor(item, threshold) };
+        const stabilityDays = Math.max(1, Math.round(effectiveStability(item)));
+        const label = `复习中 · 稳定 ${stabilityDays}/${graduateDays} 天`;
+        const paint = { color: reviewColor(item, graduateDays) };
         if (!isDue(item, now)) {
             return { id: question.id, status: label, paint };
         }

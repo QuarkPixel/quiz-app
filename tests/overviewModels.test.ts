@@ -84,7 +84,10 @@ const MEMORY_QUESTIONS: MemoryQuestion[] = [
   mq("m-done"),
 ];
 
-const MEMORY_GRADUATE_LEVEL = 7;
+import { graduateDaysForSettings } from "../src/features/memory/algorithm";
+
+const MEMORY_GRADUATE_REVIEWS = 4;
+const MEMORY_GRADUATE_DAYS = graduateDaysForSettings(MEMORY_GRADUATE_REVIEWS, 0.9);
 
 const MEMORY_PROGRESS: MemoryProgressMap = {
   "m-learning": {
@@ -143,7 +146,12 @@ function memorySession(): MemorySession {
     ...baseState(),
     memory: {
       progress: MEMORY_PROGRESS,
-      settings: { graduateLevel: MEMORY_GRADUATE_LEVEL, roundTarget: 5 },
+      settings: {
+        graduateReviews: MEMORY_GRADUATE_REVIEWS,
+        targetRetention: 0.9,
+        roundTarget: 5,
+        lockRoundPool: false,
+      },
     },
   });
   return new MemorySession(
@@ -277,9 +285,13 @@ describe("记忆模式：热力图格子", () => {
       kind: "dot",
       ink: { tone: "cutout" },
     });
-    expect(cells.get("m-late")!.status).toBe("复习中 5/7，今天到期");
+    expect(cells.get("m-late")!.status).toBe(
+      `复习中 · 稳定 32/${MEMORY_GRADUATE_DAYS} 天，今天到期`,
+    );
     expect(cells.get("m-early")!.mark, "还没到期 → 别催").toBeUndefined();
-    expect(cells.get("m-early")!.status).toBe("复习中 2/7");
+    expect(cells.get("m-early")!.status).toBe(
+      `复习中 · 稳定 4/${MEMORY_GRADUATE_DAYS} 天`,
+    );
   });
 
   it("复习中走橙色 → 绿色插值，复习得越深越绿", () => {

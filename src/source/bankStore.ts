@@ -10,6 +10,7 @@ import { nextRev } from "../lib/rev";
 import { BANK_MODES } from "../quiz/modes";
 import { isUntouchedStoredState, loadStoredState } from "../store";
 import { notifyStorageWrite, subscribeStorageWrite } from "../lib/storageBus";
+import { devResetDays } from "../features/memory/devClock";
 import type { Question, MemoryQuestion } from "../types";
 import type {
   ApplyStateResult,
@@ -221,6 +222,8 @@ export class BankStore implements QuizSource {
         );
         try {
           localStorage.setItem(stateKey(hash), JSON.stringify(decoded));
+          // 导入带进度的题库时清零调试时间偏移，避免旧偏移让到期日期错位
+          devResetDays();
         } catch (e) {
           stateError = e instanceof Error ? e.message : "写入失败";
         }
@@ -307,6 +310,7 @@ export class BankStore implements QuizSource {
     const key = stateKey(hash);
     try {
       localStorage.setItem(key, JSON.stringify(stamped));
+      devResetDays();
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "写入失败" };
     }

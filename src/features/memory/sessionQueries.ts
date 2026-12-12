@@ -17,7 +17,7 @@ import type {
   MemorySessionsState,
   RuntimeState,
 } from "@/types";
-import { isDue } from "./algorithm";
+import { graduateDaysForSettings, isDue, reviewProgress } from "./algorithm";
 import { dayKeyOf } from "./day";
 import { memoryRoundDone, memoryRoundRemaining } from "./round";
 import { queueOf, reviewOf, type MemoryFlow } from "./flow";
@@ -376,8 +376,14 @@ export function bankLearningProgressOf(
   if (total === 0) return { done: 0, seen: 0, total: 0, segments: [] };
 
   const progress = progressOf(input);
-  const graduateLevel = Math.max(1, settingsOf(input).graduateLevel);
-  const maxLevel = graduateLevel + 1;
+  const memSettings = settingsOf(input);
+  const graduateDays = graduateDaysForSettings(
+    memSettings.graduateReviews,
+    memSettings.targetRetention,
+  );
+  // 复习中卡片按对数稳定进度分成 6 个色阶（1=最接近已掌握的绿端，6=刚进复习）
+  const reviewBuckets = 6;
+  const maxLevel = reviewBuckets + 1;
 
   let done = 0;
   const seenLevels: number[] = [];
@@ -388,9 +394,10 @@ export function bankLearningProgressOf(
     if (item.state === "mastered") {
       done += 1;
     } else if (item.state === "reviewing") {
+      const ratio = reviewProgress(item, graduateDays);
       const remaining = Math.min(
-        graduateLevel,
-        Math.max(1, graduateLevel - Math.max(1, item.level) + 1),
+        reviewBuckets,
+        Math.max(1, Math.round((1 - ratio) * (reviewBuckets - 1)) + 1),
       );
       seenLevels.push(remaining);
     } else {

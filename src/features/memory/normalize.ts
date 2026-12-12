@@ -15,6 +15,11 @@ import type {
 import { sanitizeMemorySettings } from "./settings";
 import { normalizeDayKey } from "./day";
 import {
+  FSRS_MAX_DIFFICULTY,
+  FSRS_MIN_DIFFICULTY,
+  roundFsrsNumber,
+} from "./fsrs";
+import {
   createReviewSession,
   normalizeSessions,
   uniqueIds,
@@ -60,9 +65,45 @@ export function normalizeMemoryProgress(
     return { state, level: 0, streak, nextDue: 0, lapses, rev };
   }
   if (state === "mastered") {
-    // 已掌握是终态：阶梯与到期日一起清零（和 advanceReview 写出的形状一致）
+    // 已掌握是终态：阶梯、到期日与 FSRS 字段一起清零（和 advanceReview 写出的形状一致）
     return { state, level: 0, streak: 0, nextDue: 0, lapses, rev };
   }
+
+  // FSRS 扩展字段：老数据没有时保持省略（读取时按 level / lapses 无损推导），
+  // 有值时做边界收敛并保留两位小数，确保同步哈希收敛。
+  const rawStability =
+    typeof value.stability === "number" ? value.stability : Number(value.stability);
+  const stability =
+    value.stability !== undefined &&
+    value.stability !== null &&
+    Number.isFinite(rawStability) &&
+    rawStability > 0
+      ? roundFsrsNumber(Math.min(10000, rawStability))
+      : undefined;
+
+  const rawDifficulty =
+    typeof value.difficulty === "number"
+      ? value.difficulty
+      : Number(value.difficulty);
+  const difficulty =
+    value.difficulty !== undefined &&
+    value.difficulty !== null &&
+    Number.isFinite(rawDifficulty) &&
+    rawDifficulty > 0
+      ? roundFsrsNumber(
+          Math.min(
+            FSRS_MAX_DIFFICULTY,
+            Math.max(FSRS_MIN_DIFFICULTY, rawDifficulty),
+          ),
+        )
+      : undefined;
+
+  const rawLastReview = toInt(value.lastReview, 0, 0);
+  const lastReview =
+    rawLastReview > 0 && rawLastReview <= MAX_DUE_TIMESTAMP
+      ? rawLastReview
+      : undefined;
+
   return {
     state,
     level: Math.max(1, level),
@@ -72,6 +113,9 @@ export function normalizeMemoryProgress(
     streak: 0,
     nextDue,
     lapses,
+    ...(stability === undefined ? {} : { stability }),
+    ...(difficulty === undefined ? {} : { difficulty }),
+    ...(lastReview === undefined ? {} : { lastReview }),
     rev,
   };
 }

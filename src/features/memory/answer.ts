@@ -32,6 +32,7 @@ export interface ApplyMemoryAnswerParams {
   streakToLearn: number;
   requiredStreak: number;
   now: number;
+  desiredRetention?: number;
   savedSessions: MemorySessionsState | undefined;
 }
 
@@ -56,6 +57,7 @@ export function applyMemoryAnswerTransition(
     streakToLearn,
     requiredStreak,
     now,
+    desiredRetention,
     savedSessions,
   } = params;
   let flow = params.flow;
@@ -91,7 +93,9 @@ export function applyMemoryAnswerTransition(
         flow = setReviewStreak(flow, questionId, 0);
       }
       const next =
-        kind === "fuzzy" ? fuzzyReview(item, now) : resetReview(item, now);
+        kind === "fuzzy"
+          ? fuzzyReview(item, now, desiredRetention)
+          : resetReview(item, now, 1, desiredRetention);
       return {
         flow,
         state: {

@@ -150,8 +150,8 @@ export interface UiPreferences {
 export interface MemoryProgress {
   state: "learning" | "reviewing" | "mastered";
   /**
-   * 复习阶梯，从 1 开始。第 `level` 次复习安排的间隔 = 2^(level-1) 天
-   * （1、2、4、8、16…）。`learning` / `mastered` 时为 0。
+   * 复习次数计数（从 1 开始；`learning` / `mastered` 时为 0）。
+   * 老数据缺少 `stability` 时，也作为 `2^(level-1)` 的无损迁移依据。
    */
   level: number;
   /** 学习中的连续答对次数；进入复习后归 0 */
@@ -160,6 +160,21 @@ export interface MemoryProgress {
   nextDue: number;
   /** 累计答错次数（`忘记` / `记错了`），仅用于统计 */
   lapses: number;
+  /**
+   * FSRS 记忆稳定性 S（天）：可提取性从 100% 降至 90% 所需的天数。
+   * 仅 `reviewing` 状态有效；老数据缺失时由 `level` 按 `2^(level-1)` 无损推导。
+   */
+  stability?: number;
+  /**
+   * FSRS 卡片难度 D（1–10）。
+   * 仅 `reviewing` 状态有效；老数据缺失时由默认初始难度与 `lapses` 无损推导。
+   */
+  difficulty?: number;
+  /**
+   * 最近一次进入或完成复习的学习日锚点（本地当天 0 点毫秒戳）。
+   * 用于计算实际经过天数（支持逾期增益）；老数据缺失时由 `nextDue - stability` 反推。
+   */
+  lastReview?: number;
   /**
    * 这条进度最后一次被改动的时刻（毫秒）。**合并并发更新时唯一的排序依据**
    * （见 `src/lib/rev.ts`：没有它就只能拿 `level` 当替身，而 `level` 既不是时钟
@@ -176,21 +191,22 @@ export interface MemoryProgress {
 export type MemoryProgressMap = Record<string, MemoryProgress>;
 
 /**
- * 记忆模式特有的按题库设置（复习阶梯那一套）。
+ * 记忆模式特有的按题库设置（FSRS 复习计划）。
  *
  * 「连对几次算学会 / 学习顺序」直接复用刷题模式的 `BankSettings`
- *（`correctStreakToMaster` / `selectionMode`）。学习池大小与本轮目标共用
+ * （`correctStreakToMaster` / `selectionMode`）。学习池大小与本轮目标共用
  * `roundTarget`，不再单独使用 `activePoolSize`。
  *
- * - `graduateLevel`：复习到第几级算已掌握；对应天数由 `2^(level-1)` 累加得出
+ * - `graduateReviews`：掌握阈值次数（2–7，默认 4）；结合 `targetRetention` 由 FSRS-5
+ *   推导出实际毕业所需的记忆稳定期阈值（普通卡一路答对恰好在该次数毕业）
+ * - `targetRetention`：目标记忆留存率（0.80–0.95，默认 0.90），决定 FSRS 间隔疏密
  * - `roundTarget`：一轮学习要掌握几题才算这一轮结束（默认 5）
  *
- * 复习答错后这道卡在本轮要重新连对 N 次（见 `MemoryReviewSession.targets`）；
- * 连对次数就是
- * `BankSettings.correctStreakToMaster`，没有单独的设置项。
+ * 老数据里的 `graduateLevel` / `graduateDays` 会在 `sanitizeMemorySettings` 中无损迁移。
  */
 export interface MemoryBankSettings {
-  graduateLevel: number;
+  graduateReviews: number;
+  targetRetention: number;
   roundTarget: number;
   /**
    * 每轮限定题数：开轮时挑一批卡（数量 = `roundTarget`）就把这一轮的题定死，
