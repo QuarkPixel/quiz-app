@@ -159,10 +159,7 @@
     );
 </script>
 
-{#snippet cardProgressBar(
-    progress: MemoryRoundProgress,
-    variant: "default" | "outline",
-)}
+{#snippet cardProgressBar(progress: MemoryRoundProgress)}
     {@const total = Math.max(0, progress.total)}
     {@const done = Math.min(Math.max(0, progress.done), total)}
     {@const seen = Math.min(
@@ -202,13 +199,6 @@
             {/if}
         {/if}
     </span>
-    <!-- 同按钮背景色的内描边：盖在进度条外缘，修饰进度条贴边一侧的过渡 -->
-    <span
-        aria-hidden="true"
-        class={variant === "default"
-            ? "ring-primary pointer-events-none absolute inset-0 z-20 rounded-[inherit] ring-2 ring-inset"
-            : "ring-background pointer-events-none absolute inset-0 z-20 rounded-[inherit] ring-2 ring-inset"}
-    ></span>
 {/snippet}
 
 <div class="flex w-full flex-col gap-5">
@@ -227,7 +217,11 @@
              不可点击时仅禁用交互而不退回透明 ghost。 -->
         <Button
             variant={learnVariant}
-            class="relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
+            class={learnClickable
+                ? learnVariant === "default"
+                    ? "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left outline-1 -outline-offset-1 outline-primary/35 disabled:opacity-80"
+                    : "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left outline-1 -outline-offset-1 outline-background/35 disabled:opacity-80"
+                : "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"}
             disabled={!learnClickable}
             onclick={() => session.startLearning()}
         >
@@ -239,12 +233,14 @@
                 <span class="text-sm font-semibold">{learnCard.title}</span>
                 <span class="text-xs opacity-60">{learnCard.hint}</span>
             </span>
-            {@render cardProgressBar(learnProgress, learnVariant)}
+            {@render cardProgressBar(learnProgress)}
         </Button>
 
         <Button
             variant={reviewVariant}
-            class="relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
+            class={reviewState === "due"
+                ? "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left outline-1 -outline-offset-1 outline-primary/35 disabled:opacity-80"
+                : "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"}
             disabled={reviewState !== "due"}
             onclick={() => session.startReview()}
         >
@@ -256,7 +252,7 @@
                 <span class="text-sm font-semibold">{reviewCard.title}</span>
                 <span class="text-xs opacity-60">{reviewCard.hint}</span>
             </span>
-            {@render cardProgressBar(reviewProgress, reviewVariant)}
+            {@render cardProgressBar(reviewProgress)}
         </Button>
     </div>
 
