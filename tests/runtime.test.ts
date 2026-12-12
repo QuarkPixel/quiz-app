@@ -290,12 +290,12 @@ describe("rebuildRuntimeState", () => {
       activePoolSize: 30,
     };
     const state = baseRuntime({
-      masteredIds: ["x", "y"],
+      masteredIds: ["a", "b"],
       currentRound: 17,
       settings,
     });
     const rebuilt = rebuildRuntimeState(questions, state, "single");
-    expect(rebuilt.masteredIds).toEqual(["x", "y"]);
+    expect(rebuilt.masteredIds).toEqual(["a", "b"]);
     expect(rebuilt.currentRound).toBe(17);
     expect(rebuilt.settings.notifyNewQuestionInPool).toBe(true);
     expect(rebuilt.settings.activePoolSize).toBe(30);

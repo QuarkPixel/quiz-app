@@ -277,4 +277,49 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       unsubscribe();
     }
   });
+
+  it("applyStateToBank 严格校验内容哈希：不同题库拒绝，同内容不同随机 ID 允许", async () => {
+    const source = new BankStore();
+    const res1 = await source.importBank(
+      "库 A",
+      JSON.stringify({ mode: "memory", questions: memoryQuestions }),
+    );
+    const res2 = await source.importBank(
+      "库 A 副本",
+      JSON.stringify({ mode: "memory", questions: memoryQuestions }),
+    );
+    const resOther = await source.importBank(
+      "库 B",
+      JSON.stringify({
+        mode: "memory",
+        questions: [{ id: "m1", question: "完全不同的题干", answer: "答案" }],
+      }),
+    );
+    if (res1.kind !== "ok" || res2.kind !== "ok" || resOther.kind !== "ok") {
+      throw new Error("expected imports to succeed");
+    }
+
+    const exported = await source.exportBank(res1.hash, {
+      includeQuestions: false,
+      includeProgress: true,
+    });
+    expect(exported).not.toBeNull();
+
+    // 同内容不同随机 ID：校验通过
+    const okResult = await source.applyStateToBank(
+      res2.hash,
+      exported!.content,
+    );
+    expect(okResult).toEqual({ ok: true });
+
+    // 不同内容：内容哈希不匹配，拒绝导入
+    const badResult = await source.applyStateToBank(
+      resOther.hash,
+      exported!.content,
+    );
+    expect(badResult.ok).toBe(false);
+    if (!badResult.ok) {
+      expect(badResult.error).toContain("题库内容不匹配");
+    }
+  });
 });

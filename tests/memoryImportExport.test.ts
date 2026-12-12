@@ -176,7 +176,7 @@ describe("记忆模式进度：导入导出往返", () => {
     expect(decoded.memory?.settings.lockRoundPool).toBe(false);
   });
 
-  it("题目数量或 hash 不匹配时报错", async () => {
+  it("题目数量不匹配时报错，不同题库 ID 前缀仍可兼容导入", async () => {
     const encoded = await exportProgress(
       baseState({
         progress: { m1: createLearningProgress(1) },
@@ -186,9 +186,8 @@ describe("记忆模式进度：导入导出往返", () => {
       QUESTIONS,
     );
 
-    await expect(importProgress(encoded, "otherhash0000000", QUESTIONS)).rejects.toThrow(
-      /题库版本不匹配/,
-    );
+    const restored = await importProgress(encoded, "otherhash0000000", QUESTIONS);
+    expect(restored.memory?.progress.m1?.streak).toBe(1);
     await expect(
       importProgress(encoded, HASH, QUESTIONS.slice(0, 2)),
     ).rejects.toThrow(/题目数量不匹配/);

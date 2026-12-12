@@ -552,6 +552,9 @@ export function buildRuntimeState(
 ): RuntimeState {
   const questionIds = new Set(questions.map((q) => q.id));
 
+  const cleanedMasteredIds = storedState.masteredIds.filter((id) =>
+    questionIds.has(id),
+  );
   const cleanedActivePool = storedState.activePool.filter((item) =>
     questionIds.has(item.id),
   );
@@ -559,12 +562,13 @@ export function buildRuntimeState(
     storedState.masteredMistakes,
   );
   const cleanedMasteredMistakes: Record<string, boolean> = {};
-  for (const id of storedState.masteredIds) {
+  for (const id of cleanedMasteredIds) {
     cleanedMasteredMistakes[id] = sourceMasteredMistakes[id] === true;
   }
 
   const cleanedState: StoredState = {
     ...storedState,
+    masteredIds: cleanedMasteredIds,
     masteredMistakes: cleanedMasteredMistakes,
     activePool: cleanedActivePool,
     // 屏上会话跟着题库走：题目被删 / id 改了之后，那条「停在这道题上」的记录

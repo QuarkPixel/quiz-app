@@ -38,19 +38,22 @@ export type ImportBankResult =
       stateError?: string;
     }
   | { kind: "invalid"; errors: string[] }
-  | {
-      kind: "duplicate";
-      hash: string;
-      /** 文件里附带的进度备份字符串。UI 可据此询问用户是否覆盖现有进度 */
-      stateStr?: string;
-    }
   | { kind: "quota" };
+
+/** 更新题库题目列表的结果 */
+export type UpdateBankQuestionsResult =
+  | { ok: true }
+  | { ok: false; kind: "not-found" }
+  | { ok: false; kind: "invalid"; errors: string[] }
+  | { ok: false; kind: "quota" };
 
 /** 进度覆盖结果 */
 export type ApplyStateResult = { ok: true } | { ok: false; error: string };
 
 /** 导出题库的可选项 */
 export interface ExportBankOptions {
+  /** 是否导出题库内容（默认 true；为 false 且 includeProgress 为 true 时仅导出进度备份文本） */
+  includeQuestions?: boolean;
   /** 是否在导出文件中附带学习进度（默认 true） */
   includeProgress?: boolean;
 }
@@ -83,6 +86,10 @@ export interface QuizSource {
   setActiveBank(hash: string): void;
   importBank(name: string, rawJson: string): Promise<ImportBankResult>;
   renameBank(hash: string, name: string): void;
+  updateBankQuestions(
+    hash: string,
+    questions: Question[] | MemoryQuestion[],
+  ): UpdateBankQuestionsResult;
   removeBank(hash: string): void;
   moveBanksToTop(hashes: string[]): void;
 

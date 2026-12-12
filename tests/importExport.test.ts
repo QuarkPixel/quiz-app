@@ -418,11 +418,15 @@ describe("filterType / settings / ui round-trip", () => {
 });
 
 describe("importProgress 错误处理", () => {
-  it("hash 不匹配抛错", async () => {
-    const encoded = await exportProgress(makeState(), HASH, QUESTIONS);
-    await expect(
-      importProgress(encoded, "differenthash0000", QUESTIONS),
-    ).rejects.toThrow(/题库版本不匹配/);
+  it("不同题库 ID 前缀在题目数量与结构匹配时仍可导入（随机 ID 兼容）", async () => {
+    const state = makeState();
+    const encoded = await exportProgress(state, HASH, QUESTIONS);
+    const restored = await importProgress(
+      encoded,
+      "differenthash0000",
+      QUESTIONS,
+    );
+    expect(restored.masteredIds).toEqual(state.masteredIds);
   });
 
   it("无分隔符抛 '找不到版本分隔符'", async () => {

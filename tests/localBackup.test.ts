@@ -94,18 +94,15 @@ describe("本地完整备份与恢复（localBackup）", () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    // 模拟另一台设备：只有 A 且掌握了 q2，没有 B
+    // 模拟另一台设备：拥有同一个题库 A（同一随机 ID），但掌握了 q2，没有 B
     localStorage.clear();
+    restoreLocalBackup(parsed.data, "overwrite");
     const localStore = new BankStore();
-    const localResA = await localStore.importBank(
-      "题库A",
-      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_A }),
-    );
-    expect(localResA.kind).toBe("ok");
-    if (localResA.kind !== "ok") return;
-    const localStateA = loadStoredState(localResA.hash);
+    localStore.removeBank(resB.hash);
+    const localStateA = loadStoredState(resA.hash);
     localStateA.masteredIds = ["q2"];
-    writeState(localResA.hash, localStateA);
+    delete localStateA.resetRev;
+    writeState(resA.hash, localStateA);
 
     const summary = restoreLocalBackup(parsed.data, "merge");
     expect(summary.addedBanks).toBe(1);

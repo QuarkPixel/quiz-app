@@ -21,7 +21,13 @@ function createSource(
   applyStateToBank: ReturnType<typeof vi.fn>;
 } {
   const summaries: BankSummary[] = [
-    { hash: "existing", name: "既有题库", mode: "quiz", count: 1, addedAt: 0 },
+    {
+      hash: "0123456789abcdef",
+      name: "既有题库",
+      mode: "quiz",
+      count: 1,
+      addedAt: 0,
+    },
   ];
   const queue = [...importResults];
 
@@ -31,6 +37,7 @@ function createSource(
     listBanks: () => summaries,
     setActiveBank: () => undefined,
     renameBank: () => undefined,
+    updateBankQuestions: () => ({ ok: true }),
     removeBank: () => undefined,
     moveBanksToTop: () => undefined,
     importBank: vi.fn(async () => {
@@ -48,13 +55,13 @@ describe("bank file import session", () => {
     const source = createSource([
       { kind: "ok", hash: "ok" },
       { kind: "invalid", errors: ["第 1 题缺少 question"] },
-      { kind: "duplicate", hash: "duplicate" },
+      { kind: "quota" },
     ]);
 
     const session = await BankImportSession.create(source, [
       jsonFile("ok.json"),
       jsonFile("bad.json"),
-      jsonFile("duplicate.json"),
+      jsonFile("quota.json"),
     ]);
     const prompt = session.currentPrompt();
 
@@ -64,36 +71,34 @@ describe("bank file import session", () => {
     expect(prompt.message.text).toContain(
       "- bad.json：第 1 题缺少 question",
     );
-    expect(prompt.message.text).toContain("- duplicate.json：题库已存在。");
+    expect(prompt.message.text).toContain(
+      "- quota.json：浏览器存储空间不足，无法导入。",
+    );
   });
 
-  it("asks for duplicate progress overwrite before the final summary", async () => {
-    const source = createSource([
-      { kind: "invalid", errors: ["JSON 解析失败"] },
-      { kind: "duplicate", hash: "existing", stateStr: "state-backup" },
-    ]);
+  it("asks for legacy clipboard progress overwrite before the final summary", async () => {
+    const source = createSource([]);
+    const code = "0123456789abcdef.eJxL";
 
-    const session = await BankImportSession.create(source, [
-      jsonFile("bad.json"),
-      jsonFile("existing.json"),
-    ]);
+    const session = await BankImportSession.createFromClipboard(
+      source,
+      async () => code,
+    );
     let prompt = session.currentPrompt();
 
     expect(prompt.kind).toBe("overwrite");
     if (prompt.kind !== "overwrite") throw new Error("expected overwrite");
-    expect(prompt.request.fileName).toBe("existing.json");
     expect(prompt.request.bankName).toBe("既有题库");
 
     prompt = await session.resolveOverwrite(true);
 
     expect(source.applyStateToBank).toHaveBeenCalledWith(
-      "existing",
-      "state-backup",
+      "0123456789abcdef",
+      code,
     );
     expect(prompt.kind).toBe("summary");
     if (prompt.kind !== "summary") throw new Error("expected summary");
-    expect(prompt.message.text).toContain("1 个成功，1 个失败。");
-    expect(prompt.message.text).toContain("- bad.json：JSON 解析失败");
+    expect(prompt.message.title).toBe("导入成功");
   });
 
   it("uses concise copy for a single successful file", async () => {

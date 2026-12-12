@@ -514,6 +514,11 @@ function decodeBankSettings(raw: unknown[], version: number): BankSettings {
   };
 }
 
+export interface ImportProgressOptions {
+  /** 是否严格校验前缀内容哈希（右键「导入进度」时开启，防止把其他题库的进度导错库） */
+  verifyHash?: boolean;
+}
+
 /**
  * 从编码字符串导入学习进度（异步）
  * 成功返回 StoredState，失败抛出 Error（message 为中文，可直接展示给用户）
@@ -522,6 +527,7 @@ export async function importProgress(
   encoded: string,
   hash: string,
   questions: readonly ProgressQuestion[],
+  options: ImportProgressOptions = {},
 ): Promise<StoredState> {
   const { ids } = buildQuestionIndex(questions);
   const dotIndex = encoded.indexOf(".");
@@ -532,10 +538,9 @@ export async function importProgress(
   const importedHash = encoded.slice(0, dotIndex);
   const base64urlPart = encoded.slice(dotIndex + 1);
 
-  // 校验题库版本
-  if (importedHash !== hash) {
+  if (options.verifyHash && importedHash !== hash) {
     throw new Error(
-      `题库版本不匹配，无法导入。\n当前版本：${hash}\n导入版本：${importedHash}\n请使用相同题库导出的进度数据。`,
+      `题库内容不匹配，无法导入进度。\n当前题库哈希：${hash}\n进度文件哈希：${importedHash}\n请确认该进度文件是由相同题库导出的。`,
     );
   }
 

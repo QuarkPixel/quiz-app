@@ -29,12 +29,6 @@ export async function exportFilteredAsNewBank(params: {
         "success",
       );
       break;
-    case "duplicate":
-      toastStore.show(
-        "题库已存在",
-        "内容与现有题库相同，未重复导入。",
-      );
-      break;
     case "invalid":
       toastStore.show("导出失败", result.errors.join("；"), "destructive");
       break;

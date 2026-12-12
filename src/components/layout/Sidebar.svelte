@@ -1,5 +1,8 @@
 <script lang="ts" module>
     import { LazyComponent } from "@/lib/lazyComponent.svelte";
+    import IconListDetails from "@tabler/icons-svelte/icons/list-details";
+    import IconHistory from "@tabler/icons-svelte/icons/history";
+    import { parseBankFileJson } from "@/lib/bankFile";
     import { toastStore } from "@/features/toast.svelte";
 
     /**
@@ -154,6 +157,8 @@
     });
 
     let fileInput: HTMLInputElement | null = $state(null);
+    let progressFileInput: HTMLInputElement | null = $state(null);
+    let progressImportTarget: { hash: string; name: string } | null = null;
 
     /**
      * 导入进程此刻走到哪一步。四个字段（是否在读、会话、覆盖询问、汇总）原本
@@ -208,6 +213,7 @@
 
     let bankDialog = $state<BankDialogState>({ kind: "none" });
     let renameInput = $state("");
+    let exportIncludeQuestions = $state(true);
     let exportIncludeProgress = $state(true);
 
     /**
@@ -565,11 +571,73 @@
         appSound.play("banks-moved");
     }
 
+    function startImportProgress(hash: string, name: string): void {
+        closeMenus(true);
+        progressImportTarget = { hash, name };
+        progressFileInput?.click();
+    }
+
+    async function handleProgressFileChange(event: Event): Promise<void> {
+        const input = event.currentTarget as HTMLInputElement;
+        const file = input.files?.[0];
+        input.value = "";
+        const target = progressImportTarget;
+        progressImportTarget = null;
+        if (!file || !target) return;
+
+        let rawText: string;
+        try {
+            rawText = (await file.text()).trim();
+        } catch (e) {
+            appSound.play("action-failed");
+            importState = importReport({
+                title: "导入进度失败",
+                text: `读取文件失败：${e instanceof Error ? e.message : "未知错误"}`,
+            });
+            return;
+        }
+
+        if (!rawText) {
+            appSound.play("action-failed");
+            importState = importReport({
+                title: "导入进度失败",
+                text: "所选文件内容为空。",
+            });
+            return;
+        }
+
+        // 既支持纯进度备份文本（.txt），也支持从导出的题库 JSON 中提取 state 字段
+        let stateStr = rawText;
+        if (rawText.startsWith("{")) {
+            const parsed = parseBankFileJson(rawText);
+            if (parsed.ok && parsed.state !== undefined) {
+                stateStr = parsed.state;
+            }
+        }
+
+        const result = await source.applyStateToBank(target.hash, stateStr);
+        if (!result.ok) {
+            appSound.play("action-failed");
+            importState = importReport({
+                title: "导入进度失败",
+                text: result.error,
+            });
+            return;
+        }
+        appSound.play("data-imported");
+        toastStore.show(
+            "进度已导入",
+            `已导入「${target.name}」的学习进度。`,
+            "success",
+        );
+    }
+
     function startExport(hashes: string[]): void {
         closeMenus(true);
         const hasProgress = hashes.some(
             (hash) => !isUntouchedStoredState(loadStoredState(hash)),
         );
+        exportIncludeQuestions = true;
         exportIncludeProgress = hasProgress;
         bankDialog = {
             kind: "export",
@@ -582,10 +650,15 @@
     async function commitExport(): Promise<void> {
         if (bankDialog.kind !== "export") return;
         const { hashes, hasProgress } = bankDialog;
+        const includeQuestions = exportIncludeQuestions;
         const includeProgress = hasProgress && exportIncludeProgress;
+        if (!includeQuestions && !includeProgress) return;
         muteCloseSound();
         bankDialog = { kind: "none" };
-        const result = await exportBanks(source, hashes, { includeProgress });
+        const result = await exportBanks(source, hashes, {
+            includeQuestions,
+            includeProgress,
+        });
         if (!result.ok) {
             importState = importReport(result.message);
         } else if (result.warning) {
@@ -633,6 +706,10 @@
         <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.hash))}>
             <IconExport size={14} stroke={1.75} />
             <span>{exportActionLabel(bank.hash)}</span>
+        </Menu.Item>
+        <Menu.Item onSelect={() => startImportProgress(bank.hash, bank.name)}>
+            <IconFileImport size={14} stroke={1.75} />
+            <span>导入进度…</span>
         </Menu.Item>
         <Menu.Separator />
         <Menu.Label
@@ -980,6 +1057,13 @@
     class="hidden"
     onchange={onFileChosen}
 />
+<input
+    bind:this={progressFileInput}
+    type="file"
+    accept=".txt,.json,text/plain,application/json"
+    class="hidden"
+    onchange={handleProgressFileChange}
+/>
 
 <Dialog.Root
     open={bankDialog.kind === "rename"}
@@ -1081,45 +1165,82 @@
             </Dialog.Header>
 
             {#if bankDialog.kind === "export"}
-                <Label
-                    for="export-include-progress"
-                    class={cn(
-                        "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm font-normal",
-                        bankDialog.hasProgress
-                            ? "cursor-pointer"
-                            : "cursor-not-allowed opacity-60",
-                    )}
-                >
-                    <input
-                        id="export-include-progress"
-                        type="checkbox"
-                        bind:checked={exportIncludeProgress}
-                        disabled={!bankDialog.hasProgress}
-                        class="accent-primary mt-0.5 size-4 shrink-0 rounded"
-                    />
-                    <span class="flex flex-col gap-0.5">
-                        <span class="font-medium">附带进度</span>
-                        <span class="text-muted-foreground text-xs">
-                            {#if bankDialog.hasProgress}
-                                取消勾选时仅导出题目本身，适合分享给他人。
-                            {:else}
-                                当前尚无学习进度，将仅导出题目本身。
-                            {/if}
+                {@const canExport =
+                    exportIncludeQuestions ||
+                    (bankDialog.hasProgress && exportIncludeProgress)}
+                <div class="flex flex-col gap-3 py-1">
+                    <Label
+                        for="export-include-questions"
+                        class="flex cursor-pointer items-start gap-2.5 text-sm font-normal"
+                    >
+                        <input
+                            id="export-include-questions"
+                            type="checkbox"
+                            bind:checked={exportIncludeQuestions}
+                            class="accent-primary mt-0.5 size-4 shrink-0 rounded"
+                        />
+                        <span class="flex flex-col gap-0.5">
+                            <span class="inline-flex items-center gap-1.5 font-medium">
+                                <IconListDetails
+                                    size={15}
+                                    stroke={1.75}
+                                    class="text-muted-foreground"
+                                />
+                                题目
+                            </span>
+                            <span class="text-muted-foreground text-xs">
+                                导出完整题目内容；取消勾选时仅导出进度，导入前需已有对应题库。
+                            </span>
                         </span>
-                    </span>
-                </Label>
-            {/if}
+                    </Label>
 
-            <Dialog.Footer>
-                <Button
-                    type="button"
-                    variant="outline"
-                    onclick={() => (bankDialog = { kind: "none" })}
-                >
-                    取消
-                </Button>
-                <Button type="submit">导出</Button>
-            </Dialog.Footer>
+                    <Label
+                        for="export-include-progress"
+                        class={cn(
+                            "flex items-start gap-2.5 text-sm font-normal",
+                            bankDialog.hasProgress
+                                ? "cursor-pointer"
+                                : "cursor-not-allowed opacity-60",
+                        )}
+                    >
+                        <input
+                            id="export-include-progress"
+                            type="checkbox"
+                            bind:checked={exportIncludeProgress}
+                            disabled={!bankDialog.hasProgress}
+                            class="accent-primary mt-0.5 size-4 shrink-0 rounded"
+                        />
+                        <span class="flex flex-col gap-0.5">
+                            <span class="inline-flex items-center gap-1.5 font-medium">
+                                <IconHistory
+                                    size={15}
+                                    stroke={1.75}
+                                    class="text-muted-foreground"
+                                />
+                                学习进度
+                            </span>
+                            <span class="text-muted-foreground text-xs">
+                                {#if bankDialog.hasProgress}
+                                    附带当前学习进度；仅勾选此项时导出进度备份文件。
+                                {:else}
+                                    当前尚无学习进度。
+                                {/if}
+                            </span>
+                        </span>
+                    </Label>
+                </div>
+
+                <Dialog.Footer>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onclick={() => (bankDialog = { kind: "none" })}
+                    >
+                        取消
+                    </Button>
+                    <Button type="submit" disabled={!canExport}>导出</Button>
+                </Dialog.Footer>
+            {/if}
         </form>
     </Dialog.Content>
 </Dialog.Root>

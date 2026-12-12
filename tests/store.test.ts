@@ -658,10 +658,10 @@ describe("buildRuntimeState", () => {
     expect(runtime.pendingIds).toEqual(["a", "b", "c"]);
   });
 
-  it("保留原 StoredState 的其它字段", () => {
+  it("保留原 StoredState 的其它字段，并剔除题库中已不存在的 masteredIds", () => {
     const questions = [makeQuestion("a")];
     const state: StoredState = {
-      masteredIds: ["x"],
+      masteredIds: ["a", "deleted-id"],
       activePool: [],
       currentRound: 42,
       filterType: "all",
@@ -669,7 +669,7 @@ describe("buildRuntimeState", () => {
     };
     const runtime = buildRuntimeState(questions, state);
     expect(runtime.currentRound).toBe(42);
-    expect(runtime.masteredIds).toEqual(["x"]);
+    expect(runtime.masteredIds).toEqual(["a"]);
     expect(runtime.settings.notifyNewQuestionInPool).toBe(true);
   });
 });

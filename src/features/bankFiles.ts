@@ -18,7 +18,6 @@ export type BankImportFailure =
   | { kind: "unexpected"; fileName: string; detail: string }
   | { kind: "clipboard"; fileName: string; detail: string }
   | { kind: "invalid"; fileName: string; errors: readonly string[] }
-  | { kind: "duplicate"; fileName: string }
   | { kind: "quota"; fileName: string }
   | { kind: "state-restore"; fileName: string; detail: string }
   | { kind: "overwrite-declined"; fileName: string }
@@ -37,8 +36,6 @@ export function formatImportFailureReason(failure: BankImportFailure): string {
           : "";
       return head + rest;
     }
-    case "duplicate":
-      return "题库已存在。";
     case "quota":
       return "浏览器存储空间不足，无法导入。";
     case "state-restore":
@@ -179,28 +176,29 @@ function formatUnknownError(e: unknown): string {
   return e instanceof Error ? e.message : "未知错误";
 }
 
-function getBankName(source: QuizSource, hash: string): string {
-  return source.listBanks().find((b) => b.hash === hash)?.name ?? "该题库";
-}
-
 function mapImportResult(
   source: QuizSource,
   fileName: string,
   result: ImportBankResult,
 ): FileImportStep {
   switch (result.kind) {
-    case "ok":
+    case "ok": {
+      // 优先展示题库最终入库的名称（含 JSON 里的 title），避免剪贴板导入只提示「剪贴板内容」
+      const importedName =
+        source.listBanks().find((b) => b.hash === result.hash)?.name ??
+        fileName;
       return {
         kind: "done",
         outcome:
           result.stateError === undefined
-            ? success(fileName)
+            ? success(importedName)
             : failure({
                 kind: "state-restore",
-                fileName,
+                fileName: importedName,
                 detail: result.stateError,
               }),
       };
+    }
     case "invalid":
       return {
         kind: "done",
@@ -210,21 +208,6 @@ function mapImportResult(
           errors: result.errors,
         }),
       };
-    case "duplicate":
-      return result.stateStr === undefined
-        ? {
-            kind: "done",
-            outcome: failure({ kind: "duplicate", fileName }),
-          }
-        : {
-            kind: "needs-overwrite",
-            request: {
-              fileName,
-              hash: result.hash,
-              stateStr: result.stateStr,
-              bankName: getBankName(source, result.hash),
-            },
-          };
     case "quota":
       return {
         kind: "done",
@@ -472,7 +455,10 @@ export class BankImportSession {
 }
 
 export function downloadTextFile(filename: string, content: string): void {
-  const blob = new Blob([content], { type: "application/json" });
+  const mimeType = filename.endsWith(".txt")
+    ? "text/plain;charset=utf-8"
+    : "application/json";
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
