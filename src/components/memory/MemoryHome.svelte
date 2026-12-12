@@ -173,7 +173,7 @@
     <span
         aria-hidden="true"
         class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[5px]"
-        style="background-color: color-mix(in oklab, var(--foreground) 15%, var(--background))"
+        style="background-color: color-mix(in oklab, var(--foreground) 90%, var(--background))"
     >
         {#if total > 0}
             {#if done > 0}
@@ -218,9 +218,7 @@
         <Button
             variant={learnVariant}
             class={learnClickable
-                ? learnVariant === "default"
-                    ? "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left outline-1 -outline-offset-1 outline-primary/35 disabled:opacity-80"
-                    : "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left outline-1 -outline-offset-1 outline-background/35 disabled:opacity-80"
+                ? "relative h-auto w-full justify-start gap-3 overflow-hidden border-primary/80 px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
                 : "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"}
             disabled={!learnClickable}
             onclick={() => session.startLearning()}
@@ -239,7 +237,7 @@
         <Button
             variant={reviewVariant}
             class={reviewState === "due"
-                ? "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left outline-1 -outline-offset-1 outline-primary/35 disabled:opacity-80"
+                ? "relative h-auto w-full justify-start gap-3 overflow-hidden border-primary/80 px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
                 : "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"}
             disabled={reviewState !== "due"}
             onclick={() => session.startReview()}
