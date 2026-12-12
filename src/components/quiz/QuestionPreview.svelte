@@ -9,11 +9,11 @@
 
     interface Props extends HTMLAttributes<HTMLDivElement> {
         question: Question;
-        /** 题干右侧紧贴的内联内容（如复制按钮）。 */
-        action?: Snippet;
-        /** 整行最右侧内容（如进度指示器、题号、编辑按钮）。 */
-        trailing?: Snippet;
-        /** 是否显示左侧勾选框（总览筛选面板展开时开启） */
+        /** 顶部元数据行：题号右侧的附加状态（如连对进度指示器 / 记忆标熟按钮）。 */
+        status?: Snippet;
+        /** 顶部元数据行最右侧的操作按钮（如复制、编辑）。 */
+        actions?: Snippet;
+        /** 是否显示顶部左侧勾选框（总览筛选面板展开时开启） */
         selectable?: boolean;
         /** 勾选状态 */
         checked?: boolean;
@@ -23,8 +23,8 @@
 
     let {
         question,
-        action,
-        trailing,
+        status,
+        actions,
         selectable = false,
         checked = false,
         onToggleSelect,
@@ -37,51 +37,68 @@
 
 <div
     class={cn(
-        "border-border/60 bg-muted/40 flex gap-3 rounded-lg border px-4 py-3 transition-[background-color,border-color,box-shadow] duration-300",
+        "border-border/60 bg-muted/40 flex flex-col gap-2.5 rounded-lg border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300",
         selectable && checked && "border-primary/40 bg-primary/5",
         className,
     )}
     {...rest}
 >
-    {#if selectable}
-        <button
-            type="button"
-            role="checkbox"
-            aria-checked={checked}
-            aria-label={`选择题目 ${question.id}`}
-            onclick={(e) => {
-                e.stopPropagation();
-                onToggleSelect?.();
-            }}
-            class={cn(
-                "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                checked
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-foreground/25 bg-background hover:border-foreground/50",
-            )}
-        >
-            {#if checked}
-                <IconCheck size={12} stroke={2.5} />
-            {/if}
-        </button>
-    {/if}
-
-    <div class="flex min-w-0 flex-1 flex-col gap-2">
-        <div class="flex gap-2">
-            <div class="flex flex-1 items-start gap-1">
-                <RichText
-                    text={question.question}
-                    class="text-foreground flex-1 text-sm leading-relaxed font-medium"
-                />
-                {@render action?.()}
-            </div>
-            {#if trailing}
-                <div class="flex shrink-0 items-center gap-2 pt-0.5">
-                    {@render trailing()}
+    <!-- 第一行：左（滑入式复选框 + 题号 + 状态），右（复制 / 编辑等操作） -->
+    <div class="flex min-h-6 items-center justify-between gap-2">
+        <div class="flex min-w-0 items-center">
+            <div
+                class={cn("select-checkbox-slot", selectable && "open")}
+                inert={!selectable}
+            >
+                <div class="select-checkbox-slot-inner">
+                    <div class="p-0.5">
+                        <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={checked}
+                            aria-label={`选择题目 ${question.id}`}
+                            onclick={(e) => {
+                                e.stopPropagation();
+                                onToggleSelect?.();
+                            }}
+                            class={cn(
+                                "flex size-4 shrink-0 items-center justify-center rounded border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                checked
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-foreground/25 bg-background hover:border-foreground/50",
+                            )}
+                        >
+                            {#if checked}
+                                <IconCheck size={12} stroke={2.5} />
+                            {/if}
+                        </button>
+                    </div>
                 </div>
-            {/if}
+            </div>
+
+            <div class="flex min-w-0 items-center gap-2">
+                <span class="text-muted-foreground shrink-0 font-mono text-xs">
+                    {question.id}
+                </span>
+                {@render status?.()}
+            </div>
         </div>
 
-        <ReviewComponent {question} />
+        {#if actions}
+            <div
+                class="text-muted-foreground flex shrink-0 items-center gap-0.5"
+            >
+                {@render actions()}
+            </div>
+        {/if}
     </div>
+
+    <!-- 第二行：题干（独占整行，自然换行、支持多段 / 列表 / 代码块） -->
+    <RichText
+        text={question.question}
+        class="text-foreground text-sm leading-relaxed font-medium"
+    />
+
+    <!-- 第三行：答案 / 选项预览 -->
+    <ReviewComponent {question} />
 </div>

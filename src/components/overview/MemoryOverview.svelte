@@ -387,22 +387,19 @@
                 highlight && "ring-2 ring-foreground/20",
             )}
         >
-            {#snippet action()}
-                <CopyQuestionButton
-                    status={copy.get(question.id)}
-                    onclick={(e) => copy.copy(e, question)}
-                />
-            {/snippet}
-            {#snippet trailing()}
+            {#snippet status()}
                 <!-- 状态文字本身就是「标熟」按钮：点两下确认 -->
                 <MemoryMasteryButton
                     {item}
                     {today}
                     onMaster={() => session.masterQuestion(question.id)}
                 />
-                <span class="text-muted-foreground font-mono text-xs">
-                    {question.id}
-                </span>
+            {/snippet}
+            {#snippet actions()}
+                <CopyQuestionButton
+                    status={copy.get(question.id)}
+                    onclick={(e) => copy.copy(e, question)}
+                />
                 <Tooltip.Root>
                     <Tooltip.Trigger>
                         {#snippet child({ props })}

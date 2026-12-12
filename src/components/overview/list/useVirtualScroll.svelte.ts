@@ -34,7 +34,7 @@ export interface VirtualScrollOptions {
  */
 export class VirtualScroll {
   grouped = $state<QuestionGroup[]>([]);
-  listEl: HTMLDivElement | null = $state(null);
+  listEl: HTMLElement | null = $state(null);
   scrollTop = $state(0);
   viewportHeight = $state(400);
   /** 持久化的真实高度缓存：渲染过的题目高度切换筛选后仍可复用（单一真相）。 */

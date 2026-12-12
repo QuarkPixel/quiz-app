@@ -20,6 +20,10 @@
         fadeSize?: number;
         /** 是否启用滚动边缘渐变（如侧边栏折叠成图标栏或窄屏禁用时可传 `false`）。 */
         enabled?: boolean;
+        /** 是否启用起始端（顶 / 左）渐变（默认 `true`；有吸顶分组头时可关闭以免擦淡吸顶条）。 */
+        fadeStart?: boolean;
+        /** 是否启用末端（底 / 右）渐变（默认 `true`）。 */
+        fadeEnd?: boolean;
         /** 是否隐藏原生滚动条。 */
         hideScrollbar?: boolean;
         /** 外层容器类名（控制自身在父布局中的尺寸与定位）。 */
@@ -47,6 +51,8 @@
         axis = "y",
         fadeSize = 24,
         enabled = true,
+        fadeStart = true,
+        fadeEnd = true,
         hideScrollbar = false,
         class: className,
         style,
@@ -63,10 +69,12 @@
     // svelte-ignore state_referenced_locally
     const edges = externalEdges ?? new ScrollEdges(axis);
 
-    const fadeStart = $derived(
-        enabled && edges.canScrollStart ? fadeSize : 0,
+    const startFade = $derived(
+        enabled && fadeStart && edges.canScrollStart ? fadeSize : 0,
     );
-    const fadeEnd = $derived(enabled && edges.canScrollEnd ? fadeSize : 0);
+    const endFade = $derived(
+        enabled && fadeEnd && edges.canScrollEnd ? fadeSize : 0,
+    );
 
     function runViewportAction(node: HTMLElement) {
         const result = viewportAction?.(node);
@@ -85,7 +93,7 @@
         axis === "x" && "scroll-fade-x",
         className,
     )}
-    style="--scroll-fade-start: {fadeStart}px; --scroll-fade-end: {fadeEnd}px{style ? `; ${style}` : ""}"
+    style="--scroll-fade-start: {startFade}px; --scroll-fade-end: {endFade}px{style ? `; ${style}` : ""}"
 >
     <div
         {...viewportProps}

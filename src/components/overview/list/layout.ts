@@ -29,17 +29,17 @@ export function estimateQuestionHeight(question: Question): number {
     case "single":
     case "multiple": {
       const n = question.options?.length ?? 4;
-      return 62 + n * 31.25 + extraStemPx;
+      return 98 + n * 31.25 + extraStemPx;
     }
     case "memory": {
       const answerLen =
         typeof question.answer === "string" ? question.answer.length : 0;
       const answerLines = Math.max(1, Math.ceil(answerLen / 34));
-      return 66 + extraStemPx + Math.min(answerLines, 4) * 18;
+      return 102 + extraStemPx + Math.min(answerLines, 4) * 18;
     }
     case "judgment":
     case "blank":
-      return 86 + extraStemPx;
+      return 122 + extraStemPx;
   }
 }
 

@@ -57,13 +57,7 @@
         className,
     )}
 >
-    {#snippet action()}
-        <CopyQuestionButton
-            status={copyStatus}
-            onclick={(e: MouseEvent) => onCopy(e, question)}
-        />
-    {/snippet}
-    {#snippet trailing()}
+    {#snippet status()}
         {#if indicator}
             <StreakIndicator
                 item={indicator.item}
@@ -73,9 +67,12 @@
                 readonly
             />
         {/if}
-        <span class="text-muted-foreground text-xs font-mono">
-            {question.id}
-        </span>
+    {/snippet}
+    {#snippet actions()}
+        <CopyQuestionButton
+            status={copyStatus}
+            onclick={(e: MouseEvent) => onCopy(e, question)}
+        />
         {#if onEdit}
             <Tooltip.Root>
                 <Tooltip.Trigger>

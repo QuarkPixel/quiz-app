@@ -2,6 +2,8 @@
     import type { Snippet } from "svelte";
     import IconFishBoneFilled from "@tabler/icons-svelte/icons/fish-bone-filled";
     import { cn } from "$lib/utils";
+    import { ScrollEdges } from "@/lib/scrollEdges.svelte";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import { QUESTION_TYPES } from "@/quiz/types/registry";
     import { getVisibleRange } from "./list/layout";
     import { VirtualScroll } from "./list/useVirtualScroll.svelte";
@@ -49,6 +51,13 @@
     // 版面选择取构造时的值就够（两个调用方都传常量，中途不会变）
     // svelte-ignore state_referenced_locally
     const vs = new VirtualScroll({ withHeaders });
+    const edges = new ScrollEdges("y");
+
+    // 复用 ScrollFade 的单一 scroll + ResizeObserver 读数喂给虚拟列表
+    $effect(() => {
+        vs.scrollTop = edges.pos;
+        if (edges.viewport > 0) vs.viewportHeight = edges.viewport;
+    });
 
     // 把响应式 prop 喂给控制器，触发其内部 layouts 重算
     $effect(() => {
@@ -76,23 +85,21 @@
         <span class="text-muted-foreground ml-2">{emptyText}</span>
     </div>
 {:else}
-    <div
-        bind:this={vs.listEl}
-        bind:clientHeight={vs.viewportHeight}
-        onscroll={(e) => (vs.scrollTop = e.currentTarget.scrollTop)}
-        class="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3"
+    <ScrollFade
+        {edges}
+        fadeStart={!withHeaders}
+        bind:viewport={vs.listEl}
+        class="min-h-0 flex-1"
+        viewportClass="relative overflow-x-hidden px-3"
+        contentClass="pb-6"
     >
-        <!-- 顶部遮罩：有分组头时是一条实心色带，用来盖住从 sticky 标题条上方
-             露出来的卡片；无分组头时没有要盖的东西，实心色带只会压掉第一张卡
-             的顶边，所以换成渐变——边缘一样是柔的，但不吃内容。 -->
-        <div
-            class={cn(
-                "sticky top-0 left-0 z-10 -mb-6 h-6 w-[calc(100%+1.5rem)] -translate-x-3 -translate-y-1",
-                withHeaders
-                    ? "bg-card"
-                    : "bg-linear-to-b from-card to-transparent",
-            )}
-        ></div>
+        {#if withHeaders}
+            <!-- 有吸顶题型分组头时：关掉 ScrollFade 顶部 mask（避免把吸顶条擦淡），
+                 只留一条薄底色带盖住从圆角分组头上方露出的卡片。 -->
+            <div
+                class="bg-card sticky top-0 left-0 z-10 -mb-6 h-6 w-[calc(100%+1.5rem)] -translate-x-3 -translate-y-1"
+            ></div>
+        {/if}
 
         {#each vs.layouts as section, sectionIndex (section.header?.id ?? `section-${sectionIndex}`)}
             {#if section.header}
@@ -133,7 +140,7 @@
                             style="position: absolute; left: 0; right: 0; top: {section.questionOffsets[idx]}px;"
                             use:vs.measureHeight={qItem.id}
                         >
-                            <div class="pt-2">
+                            <div class="pt-2.5">
                                 {@render row({
                                     question: qItem.question,
                                     highlight: highlightId === qItem.id,
@@ -144,8 +151,5 @@
                 {/if}
             </div>
         {/each}
-        <div
-            class="from-card sticky bottom-0 left-0 z-10 h-16 w-[calc(100%+1.5rem)] -translate-x-3 translate-y-1 bg-linear-to-t to-transparent"
-        ></div>
-    </div>
+    </ScrollFade>
 {/if}

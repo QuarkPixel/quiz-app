@@ -259,6 +259,35 @@
 .filter-collapsible-inner {
     overflow: hidden;
 }
+
+/* ── 总览题目卡片的多选框滑入槽（仅占元数据行左侧，不挤动题干与答案） ── */
+.select-checkbox-slot {
+    display: grid;
+    grid-template-columns: 0fr;
+    margin-left: 0;
+    margin-right: 0;
+    opacity: 0;
+    scale: 0.75;
+    transition:
+        grid-template-columns 200ms var(--ease-emphasized),
+        margin-left 200ms var(--ease-emphasized),
+        margin-right 200ms var(--ease-emphasized),
+        opacity 180ms var(--ease-emphasized),
+        scale 200ms var(--ease-emphasized);
+}
+.select-checkbox-slot.open {
+    grid-template-columns: 1fr;
+    margin-left: -2px;
+    margin-right: 6px;
+    opacity: 1;
+    scale: 1;
+}
+.select-checkbox-slot-inner {
+    overflow: hidden;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+}
 .dotted-leader {
     height: 4px;
     align-self: center;
@@ -448,7 +477,8 @@
     .animate-heat-pop {
         animation-duration: 0ms;
     }
-    .filter-collapsible {
+    .filter-collapsible,
+    .select-checkbox-slot {
         transition-duration: 0ms;
     }
 }

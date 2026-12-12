@@ -40,6 +40,8 @@ function renderScrollFade(props: {
   axis?: "x" | "y";
   fadeSize?: number;
   enabled?: boolean;
+  fadeStart?: boolean;
+  fadeEnd?: boolean;
   style?: string;
 }) {
   const host = document.createElement("div");
@@ -129,6 +131,25 @@ describe("ScrollFade", () => {
       expect(el.style.height).toBe("128px");
       expect(el.style.getPropertyValue("--scroll-fade-start")).toBe("0px");
       expect(el.style.getPropertyValue("--scroll-fade-end")).toBe("28px");
+    } finally {
+      restore();
+    }
+  });
+
+  it("fadeStart / fadeEnd 可独立关闭单侧遮罩", () => {
+    const restore = stubScrollMetrics({
+      scrollTop: 100,
+      clientHeight: 300,
+      scrollHeight: 800,
+    });
+    try {
+      const el = renderScrollFade({
+        axis: "y",
+        fadeSize: 24,
+        fadeStart: false,
+      });
+      expect(el.style.getPropertyValue("--scroll-fade-start")).toBe("0px");
+      expect(el.style.getPropertyValue("--scroll-fade-end")).toBe("24px");
     } finally {
       restore();
     }
