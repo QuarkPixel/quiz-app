@@ -4,12 +4,17 @@ import {
   pendingOverwriteOf,
   promptOf,
   settleOverwrite,
+  type ImportResolveRequest,
   type ImportSessionPhase,
-  type OverwriteImportRequest,
 } from "../src/features/bankFiles";
 
-function request(fileName: string): OverwriteImportRequest {
-  return { fileName, hash: `hash-${fileName}`, stateStr: "{}", bankName: fileName };
+function request(fileName: string): ImportResolveRequest {
+  return {
+    kind: "progress-only",
+    fileName,
+    stateStr: "0123456789abcdef.eJxL",
+    matches: [{ hash: `hash-${fileName}`, name: fileName, hasProgress: true }],
+  };
 }
 
 const ok = (fileName: string) =>

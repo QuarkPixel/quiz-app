@@ -32,7 +32,7 @@ import type {
   BankFileMessage,
   BankImportPrompt,
   BankImportSession,
-  OverwriteImportRequest,
+  ImportResolveRequest,
 } from "@/features/bankFiles";
 
 export type ImportUiState =
@@ -41,17 +41,12 @@ export type ImportUiState =
   /** 文件正在读（`BankImportSession.create` 还没回来），屏上没有任何反馈。 */
   | { kind: "reading" }
   /**
-   * 停在覆盖询问上：这一份文件带的进度要不要替换当前进度。
-   *
-   * `busy` 是「用户已经答了、写盘还没回来」。它没有单独成 `reading`，是因为
-   * 覆盖对话框必须一直挂在屏上：它的 `open` 一旦变 false，关闭回调会把这次
-   * 关闭当成「保留当前进度」，等于替用户又答了一遍。所以「答了」只能记在
-   * `asking` 内部，用它挡重复提交，不改变对话框的去留。
+   * 停在进度冲突/目标选择询问上：由用户决定覆盖某个既有题库，还是新建一份题库副本。
    */
   | {
       kind: "asking";
       session: BankImportSession;
-      request: OverwriteImportRequest;
+      request: ImportResolveRequest;
       busy: boolean;
     }
   /** 这一轮结束了：摊一张汇总（或导出失败 / 警告）的对话框。 */
@@ -86,9 +81,14 @@ export function promptState(
   session: BankImportSession,
   prompt: BankImportPrompt,
 ): ImportUiState {
-  return prompt.kind === "overwrite"
-    ? { kind: "asking", session, request: prompt.request, busy: false }
-    : { kind: "report", message: prompt.message };
+  switch (prompt.kind) {
+    case "overwrite":
+      return { kind: "asking", session, request: prompt.request, busy: false };
+    case "summary":
+      return { kind: "report", message: prompt.message };
+    case "dismiss":
+      return importIdle();
+  }
 }
 
 /** 用户答了覆盖询问，写盘还没回来。 */
@@ -117,10 +117,10 @@ export function isImportInFlight(state: ImportUiState): boolean {
   return state.kind === "reading" || state.kind === "asking";
 }
 
-/** 此刻该问的那张覆盖请求；没在问就是 `null`。 */
+/** 此刻该问的那张覆盖/选择请求；没在问就是 `null`。 */
 export function overwriteRequestOf(
   state: ImportUiState,
-): OverwriteImportRequest | null {
+): ImportResolveRequest | null {
   return state.kind === "asking" ? state.request : null;
 }
 

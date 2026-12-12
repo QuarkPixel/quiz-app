@@ -1,4 +1,7 @@
+import { parseBankFileJson } from "../lib/bankFile";
+import { hashQuestionsJson } from "../lib/hash";
 import type {
+  BankContentMatch,
   ExportBankOptions,
   ImportBankResult,
   QuizSource,
@@ -6,8 +9,8 @@ import type {
 
 const CLIPBOARD_DISPLAY_NAME = "剪贴板内容";
 const CLIPBOARD_BANK_NAME = "剪贴板题库";
-/** 兼容旧版剪贴板进度码格式：`<16位小写hex>.<base64url>` */
-const LEGACY_PROGRESS_CODE_RE = /^([0-9a-f]{16})\.[A-Za-z0-9_-]+$/;
+/** 进度备份码格式：`<16位小写hex内容哈希>.<base64url>` */
+const PROGRESS_CODE_RE = /^([0-9a-f]{16})\.[A-Za-z0-9_-]+$/;
 
 export interface BankFileMessage {
   title: string;
@@ -21,7 +24,8 @@ export type BankImportFailure =
   | { kind: "quota"; fileName: string }
   | { kind: "state-restore"; fileName: string; detail: string }
   | { kind: "overwrite-declined"; fileName: string }
-  | { kind: "overwrite-apply"; fileName: string; detail: string };
+  | { kind: "overwrite-apply"; fileName: string; detail: string }
+  | { kind: "progress-no-match"; fileName: string };
 
 export function formatImportFailureReason(failure: BankImportFailure): string {
   switch (failure.kind) {
@@ -41,55 +45,53 @@ export function formatImportFailureReason(failure: BankImportFailure): string {
     case "state-restore":
       return `题库已导入，但进度备份还原失败：${failure.detail}`;
     case "overwrite-declined":
-      return "题库已存在，已保留当前进度。";
+      return "已取消覆盖，保留原有进度。";
     case "overwrite-apply":
-      return `进度替换失败：${failure.detail}`;
+      return `进度导入失败：${failure.detail}`;
+    case "progress-no-match":
+      return "找不到与该进度匹配的题库，请先导入对应题库。";
   }
 }
 
 export type BankImportOutcome =
   | { kind: "success"; fileName: string }
+  | { kind: "cancelled"; fileName: string }
   | { kind: "failure"; failure: BankImportFailure };
 
-export interface OverwriteImportRequest {
-  fileName: string;
-  hash: string;
-  stateStr: string;
-  bankName: string;
-}
+export type ImportResolveRequest =
+  | {
+      kind: "progress-only";
+      fileName: string;
+      stateStr: string;
+      matches: readonly BankContentMatch[];
+    }
+  | {
+      kind: "bank-with-progress";
+      fileName: string;
+      bankName: string;
+      rawJson: string;
+      stateStr: string;
+      matches: readonly BankContentMatch[];
+    };
 
-/**
- * 「读一个文件」这一步的产出：要么已经有结果了，要么卡在「要不要覆盖」上。
- *
- * 它是 `openImport()` 的输入——把一串 step 摊成导入会话的初始状态。
- */
+export type ImportResolveChoice =
+  | { kind: "cancel" }
+  | { kind: "overwrite"; targetHash: string }
+  | { kind: "create-new" };
+
 export type FileImportStep =
   | { kind: "done"; outcome: BankImportOutcome }
-  | { kind: "needs-overwrite"; request: OverwriteImportRequest };
+  | { kind: "needs-overwrite"; request: ImportResolveRequest };
 
 export type BankImportPrompt =
-  | { kind: "overwrite"; request: OverwriteImportRequest }
-  | { kind: "summary"; message: BankFileMessage };
-
-// ── 导入会话的状态机 ────────────────────────────────────────────────────────
-//
-// 一次导入的进程是**两个阶段轮流**：文件一个个读，读到「题库已存在、备份里
-// 还带着进度」的那种就先停下来问用户要不要覆盖，问完接着读下一个。
-//
-// 以前这件事由三个平行字段拼出来（`outcomes` / `overwriteRequests` /
-// `overwriteIndex`）：待问清单和已出结果分在两个数组里，靠一个整数游标指
-// 「问到第几个」。于是「游标指到数组外面」「清单空了游标还没归零」这类组合
-// 在类型上完全合法，只能靠调用方守规矩才不出事；`currentPrompt()` 也得写
-// 成「取不到就是问完了」这种靠 undefined 兜底的写法。
-//
-// 现在收敛成两支：要么**还有一张要问**（`pending` 是非空元组，「现在问什么」
-// 就是它的头一个，不可能取不到），要么**问完了**（只剩结果可以汇总）。
-// 待问清单一旦为空，类型上就只剩 `done` 这一支，游标这个概念直接消失。
+  | { kind: "overwrite"; request: ImportResolveRequest }
+  | { kind: "summary"; message: BankFileMessage }
+  | { kind: "dismiss" };
 
 export type ImportSessionPhase =
   | {
       kind: "asking";
-      pending: readonly [OverwriteImportRequest, ...OverwriteImportRequest[]];
+      pending: readonly [ImportResolveRequest, ...ImportResolveRequest[]];
       settled: readonly BankImportOutcome[];
     }
   | { kind: "done"; settled: readonly BankImportOutcome[] };
@@ -98,25 +100,19 @@ function donePhase(settled: readonly BankImportOutcome[]): ImportSessionPhase {
   return { kind: "done", settled };
 }
 
-/** 由「头一张待问」和剩余待问拼出 `asking`；没有待问就是 `done`。 */
 function askingPhase(
   settled: readonly BankImportOutcome[],
-  [head, ...rest]: readonly OverwriteImportRequest[],
+  [head, ...rest]: readonly ImportResolveRequest[],
 ): ImportSessionPhase {
   if (head === undefined) return donePhase(settled);
   return { kind: "asking", pending: [head, ...rest], settled };
 }
 
-/**
- * 读完全部文件之后开一轮会话：把每一步摊成「已经出结果的」和「还要问的」。
- *
- * 顺序即用户看到的顺序：结果按文件顺序累积，覆盖询问也按文件顺序排队。
- */
 export function openImport(
   steps: readonly FileImportStep[],
 ): ImportSessionPhase {
   const settled: BankImportOutcome[] = [];
-  const pending: OverwriteImportRequest[] = [];
+  const pending: ImportResolveRequest[] = [];
   for (const step of steps) {
     if (step.kind === "done") settled.push(step.outcome);
     else pending.push(step.request);
@@ -124,19 +120,12 @@ export function openImport(
   return askingPhase(settled, pending);
 }
 
-/** 此刻该问用户的那个覆盖请求；问完了就是 `null`。 */
 export function pendingOverwriteOf(
   phase: ImportSessionPhase,
-): OverwriteImportRequest | null {
+): ImportResolveRequest | null {
   return phase.kind === "asking" ? phase.pending[0] : null;
 }
 
-/**
- * 把「这张覆盖询问的结果」记下来，并前进到下一张（没有了就转 `done`）。
- *
- * `done` 上再结算一次是**空操作**：多调一次不会凭空多出一条结果，
- * 也不会把已经出好的汇总弄乱。
- */
 export function settleOverwrite(
   phase: ImportSessionPhase,
   outcome: BankImportOutcome,
@@ -146,7 +135,6 @@ export function settleOverwrite(
   return askingPhase([...phase.settled, outcome], rest);
 }
 
-/** 当前该给用户看的提示：还有要问的就问，问完了给汇总。 */
 export function promptOf(
   phase: ImportSessionPhase,
   total: number,
@@ -154,10 +142,9 @@ export function promptOf(
   if (phase.kind === "asking") {
     return { kind: "overwrite", request: phase.pending[0] };
   }
-  return {
-    kind: "summary",
-    message: createImportSummary([...phase.settled], total),
-  };
+  const message = createImportSummary([...phase.settled], total);
+  if (message === null) return { kind: "dismiss" };
+  return { kind: "summary", message };
 }
 
 export type BankExportResult =
@@ -180,50 +167,128 @@ function mapImportResult(
   source: QuizSource,
   fileName: string,
   result: ImportBankResult,
-): FileImportStep {
+): BankImportOutcome {
   switch (result.kind) {
     case "ok": {
-      // 优先展示题库最终入库的名称（含 JSON 里的 title），避免剪贴板导入只提示「剪贴板内容」
       const importedName =
         source.listBanks().find((b) => b.hash === result.hash)?.name ??
         fileName;
-      return {
-        kind: "done",
-        outcome:
-          result.stateError === undefined
-            ? success(importedName)
-            : failure({
-                kind: "state-restore",
-                fileName: importedName,
-                detail: result.stateError,
-              }),
-      };
+      return result.stateError === undefined
+        ? success(importedName)
+        : failure({
+            kind: "state-restore",
+            fileName: importedName,
+            detail: result.stateError,
+          });
     }
     case "invalid":
-      return {
-        kind: "done",
-        outcome: failure({
-          kind: "invalid",
-          fileName,
-          errors: result.errors,
-        }),
-      };
+      return failure({
+        kind: "invalid",
+        fileName,
+        errors: result.errors,
+      });
     case "quota":
-      return {
-        kind: "done",
-        outcome: failure({ kind: "quota", fileName }),
-      };
+      return failure({ kind: "quota", fileName });
   }
 }
 
-async function importBankText(
+async function applyDirectlyToMatch(
+  source: QuizSource,
+  match: BankContentMatch,
+  stateStr: string,
+  fileName: string,
+): Promise<FileImportStep> {
+  const applied = await source.applyStateToBank(match.hash, stateStr);
+  return {
+    kind: "done",
+    outcome: applied.ok
+      ? success(match.name)
+      : failure({
+          kind: "overwrite-apply",
+          fileName,
+          detail: applied.error,
+        }),
+  };
+}
+
+/**
+ * 统一解析导入内容（文件与剪贴板共用）：
+ *   1. 纯进度备份（`<contentHash>.<base64url>`）：按内容哈希查找匹配题库
+ *      - 0 匹配 → 报错
+ *      - 1 匹配且无进度 → 直接导入成功
+ *      - 1 匹配且有进度 / ≥2 匹配 → 弹窗由用户决定覆盖或新建题库副本
+ *   2. 题库 + 进度（JSON 含 `questions` 与 `state`）：同上，但 0 匹配时直接导入为新题库
+ *   3. 纯题库（JSON 仅含 `questions`）：直接导入为新题库
+ */
+async function importRawContent(
   source: QuizSource,
   fileName: string,
-  bankName: string,
-  rawJson: string,
+  fallbackBankName: string,
+  rawText: string,
 ): Promise<FileImportStep> {
-  const result = await source.importBank(bankName, rawJson);
-  return mapImportResult(source, fileName, result);
+  const trimmed = rawText.trim();
+
+  // 情况 1：纯进度备份文本
+  const progressMatch = PROGRESS_CODE_RE.exec(trimmed);
+  if (progressMatch) {
+    const contentHash = progressMatch[1];
+    const matches = await source.findBanksByContentHash(contentHash);
+    if (matches.length === 0) {
+      return {
+        kind: "done",
+        outcome: failure({ kind: "progress-no-match", fileName }),
+      };
+    }
+    if (matches.length === 1 && !matches[0].hasProgress) {
+      return applyDirectlyToMatch(source, matches[0], trimmed, fileName);
+    }
+    return {
+      kind: "needs-overwrite",
+      request: {
+        kind: "progress-only",
+        fileName,
+        stateStr: trimmed,
+        matches,
+      },
+    };
+  }
+
+  // 解析 JSON 题库
+  const parsed = parseBankFileJson(trimmed);
+  if (!parsed.ok) {
+    return {
+      kind: "done",
+      outcome: failure({ kind: "invalid", fileName, errors: parsed.errors }),
+    };
+  }
+
+  // 情况 3：只有题目没有进度 → 直接导入新题库
+  if (parsed.state === undefined) {
+    const result = await source.importBank(fallbackBankName, trimmed);
+    return { kind: "done", outcome: mapImportResult(source, fileName, result) };
+  }
+
+  // 情况 2：有题目且带进度
+  const contentHash = await hashQuestionsJson(JSON.stringify(parsed.questions));
+  const matches = await source.findBanksByContentHash(contentHash);
+  if (matches.length === 0) {
+    const result = await source.importBank(fallbackBankName, trimmed);
+    return { kind: "done", outcome: mapImportResult(source, fileName, result) };
+  }
+  if (matches.length === 1 && !matches[0].hasProgress) {
+    return applyDirectlyToMatch(source, matches[0], parsed.state, fileName);
+  }
+  return {
+    kind: "needs-overwrite",
+    request: {
+      kind: "bank-with-progress",
+      fileName,
+      bankName: parsed.title ?? fallbackBankName,
+      rawJson: trimmed,
+      stateStr: parsed.state,
+      matches,
+    },
+  };
 }
 
 async function importBankFile(
@@ -232,8 +297,8 @@ async function importBankFile(
 ): Promise<FileImportStep> {
   try {
     const text = await file.text();
-    const baseName = file.name.replace(/\.json$/i, "");
-    return await importBankText(source, file.name, baseName, text);
+    const baseName = file.name.replace(/\.(json|txt)$/i, "");
+    return await importRawContent(source, file.name, baseName, text);
   } catch (e) {
     return {
       kind: "done",
@@ -271,8 +336,7 @@ async function importBankClipboard(
     };
   }
 
-  const trimmed = text.trim();
-  if (trimmed === "") {
+  if (text.trim() === "") {
     return {
       kind: "done",
       outcome: failure({
@@ -283,38 +347,12 @@ async function importBankClipboard(
     };
   }
 
-  // 向后兼容旧版剪贴板进度码（`<hash>.<base64url>`）：自动匹配现有题库并询问覆盖
-  const progressMatch = LEGACY_PROGRESS_CODE_RE.exec(trimmed);
-  if (progressMatch) {
-    const hash = progressMatch[1];
-    const matched = source.listBanks().find((bank) => bank.hash === hash);
-    if (!matched) {
-      return {
-        kind: "done",
-        outcome: failure({
-          kind: "clipboard",
-          fileName: CLIPBOARD_DISPLAY_NAME,
-          detail: "剪贴板中的进度备份对应的题库尚未导入。",
-        }),
-      };
-    }
-    return {
-      kind: "needs-overwrite",
-      request: {
-        fileName: CLIPBOARD_DISPLAY_NAME,
-        hash,
-        stateStr: trimmed,
-        bankName: matched.name,
-      },
-    };
-  }
-
   try {
-    return await importBankText(
+    return await importRawContent(
       source,
       CLIPBOARD_DISPLAY_NAME,
       CLIPBOARD_BANK_NAME,
-      trimmed,
+      text,
     );
   } catch (e) {
     return {
@@ -328,56 +366,86 @@ async function importBankClipboard(
   }
 }
 
-async function resolveOverwriteImport(
+async function resolveImportChoice(
   source: QuizSource,
-  request: OverwriteImportRequest,
-  overwrite: boolean,
+  request: ImportResolveRequest,
+  choice: ImportResolveChoice,
 ): Promise<BankImportOutcome> {
-  if (!overwrite) {
-    return failure({ kind: "overwrite-declined", fileName: request.fileName });
-  }
+  switch (choice.kind) {
+    case "cancel":
+      return { kind: "cancelled", fileName: request.fileName };
 
-  try {
-    const result = await source.applyStateToBank(request.hash, request.stateStr);
-    return result.ok
-      ? success(request.fileName)
-      : failure({
-          kind: "overwrite-apply",
+    case "overwrite": {
+      const matched = request.matches.find((m) => m.hash === choice.targetHash);
+      try {
+        const result = await source.applyStateToBank(
+          choice.targetHash,
+          request.stateStr,
+        );
+        return result.ok
+          ? success(matched?.name ?? request.fileName)
+          : failure({
+              kind: "overwrite-apply",
+              fileName: request.fileName,
+              detail: result.error,
+            });
+      } catch (e) {
+        return failure({
+          kind: "unexpected",
           fileName: request.fileName,
-          detail: result.error,
+          detail: `进度导入失败：${formatUnknownError(e)}`,
         });
-  } catch (e) {
-    return failure({
-      kind: "unexpected",
-      fileName: request.fileName,
-      detail: `进度替换失败：${formatUnknownError(e)}`,
-    });
+      }
+    }
+
+    case "create-new": {
+      try {
+        const result =
+          request.kind === "bank-with-progress"
+            ? await source.importBank(request.bankName, request.rawJson)
+            : await source.duplicateBankWithState(
+                request.matches[0].hash,
+                request.stateStr,
+              );
+        return mapImportResult(source, request.fileName, result);
+      } catch (e) {
+        return failure({
+          kind: "unexpected",
+          fileName: request.fileName,
+          detail: `新建题库失败：${formatUnknownError(e)}`,
+        });
+      }
+    }
   }
 }
 
 function createImportSummary(
   outcomes: BankImportOutcome[],
   total: number,
-): BankFileMessage {
-  const failures = outcomes.flatMap((outcome) =>
+): BankFileMessage | null {
+  const active = outcomes.filter((outcome) => outcome.kind !== "cancelled");
+  // 用户主动取消导入（单文件取消，或批量全部取消）：直接静默收起，不弹「导入失败」
+  if (active.length === 0) return null;
+
+  const failures = active.flatMap((outcome) =>
     outcome.kind === "failure" ? [outcome.failure] : [],
   );
-  const successCount = outcomes.length - failures.length;
+  const successCount = active.length - failures.length;
 
-  if (total === 1) {
+  if (total === 1 || active.length === 1) {
     if (failures.length === 0) {
       const fileName =
-        outcomes[0]?.kind === "success" ? outcomes[0].fileName : "题库";
+        active[0]?.kind === "success" ? active[0].fileName : "题库";
       return {
         title: "导入成功",
         text: `已导入「${fileName}」。`,
       };
     }
 
-    const failure = failures[0];
+    const fail = failures[0];
     return {
       title: "导入失败",
-      text: `${failure.fileName}\n\n原因：${formatImportFailureReason(failure)}`,
+      text: `${fail.fileName}\n\n原因：${formatImportFailureReason(fail)}`,
     };
   }
 
@@ -394,7 +462,7 @@ function createImportSummary(
       ? "全部失败。"
       : `${successCount} 个成功，${failures.length} 个失败。`;
   const details = failures
-    .map((failure) => `- ${failure.fileName}：${formatImportFailureReason(failure)}`)
+    .map((fail) => `- ${fail.fileName}：${formatImportFailureReason(fail)}`)
     .join("\n");
 
   return {
@@ -440,15 +508,13 @@ export class BankImportSession {
     return promptOf(this.phase, this.total);
   }
 
-  async resolveOverwrite(overwrite: boolean): Promise<BankImportPrompt> {
+  async resolveOverwrite(
+    choice: ImportResolveChoice,
+  ): Promise<BankImportPrompt> {
     const request = pendingOverwriteOf(this.phase);
     if (request === null) return this.currentPrompt();
 
-    const outcome = await resolveOverwriteImport(
-      this.source,
-      request,
-      overwrite,
-    );
+    const outcome = await resolveImportChoice(this.source, request, choice);
     this.phase = settleOverwrite(this.phase, outcome);
     return this.currentPrompt();
   }

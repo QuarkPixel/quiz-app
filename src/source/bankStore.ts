@@ -8,12 +8,13 @@ import { formatBankFile, parseBankFileJson } from "../lib/bankFile";
 import { generateBankId, hashQuestionsJson } from "../lib/hash";
 import { nextRev } from "../lib/rev";
 import { BANK_MODES } from "../quiz/modes";
-import { loadStoredState } from "../store";
+import { isUntouchedStoredState, loadStoredState } from "../store";
 import { notifyStorageWrite, subscribeStorageWrite } from "../lib/storageBus";
 import type { Question, MemoryQuestion } from "../types";
 import type {
   ApplyStateResult,
   Bank,
+  BankContentMatch,
   BankExportFile,
   BankSummary,
   ExportBankOptions,
@@ -232,6 +233,49 @@ export class BankStore implements QuizSource {
     return stateError !== undefined
       ? { kind: "ok", hash, stateError }
       : { kind: "ok", hash };
+  }
+
+  async findBanksByContentHash(
+    contentHash: string,
+  ): Promise<BankContentMatch[]> {
+    const matches: BankContentMatch[] = [];
+    for (const summary of this.index) {
+      const questions = this.readQuestions(summary.hash);
+      if (!questions) continue;
+      const hash = await hashQuestionsJson(JSON.stringify(questions));
+      if (hash === contentHash) {
+        matches.push({
+          hash: summary.hash,
+          name: summary.name,
+          hasProgress: !isUntouchedStoredState(loadStoredState(summary.hash)),
+        });
+      }
+    }
+    return matches;
+  }
+
+  async duplicateBankWithState(
+    sourceHash: string,
+    stateStr: string,
+    name?: string,
+  ): Promise<ImportBankResult> {
+    const summary = this.index.find((b) => b.hash === sourceHash);
+    if (!summary) {
+      return { kind: "invalid", errors: ["找不到对应的源题库。"] };
+    }
+    const questions = this.readQuestions(sourceHash);
+    if (!questions) {
+      return { kind: "invalid", errors: ["找不到对应的源题库内容。"] };
+    }
+
+    const nextName = name?.trim() || `${summary.name}（导入进度）`;
+    const fileContent = formatBankFile({
+      mode: summary.mode,
+      title: nextName,
+      questions,
+      state: stateStr,
+    });
+    return this.importBank(nextName, fileContent);
   }
 
   async applyStateToBank(

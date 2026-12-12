@@ -47,6 +47,14 @@ export type UpdateBankQuestionsResult =
   | { ok: false; kind: "invalid"; errors: string[] }
   | { ok: false; kind: "quota" };
 
+/** 按题目内容哈希匹配到的既有题库信息 */
+export interface BankContentMatch {
+  hash: string;
+  name: string;
+  /** 该题库是否已有学习进度（非初始空态） */
+  hasProgress: boolean;
+}
+
 /** 进度覆盖结果 */
 export type ApplyStateResult = { ok: true } | { ok: false; error: string };
 
@@ -94,8 +102,21 @@ export interface QuizSource {
   moveBanksToTop(hashes: string[]): void;
 
   /**
-   * 把进度备份字符串解码后覆盖到指定 bank 的 state。
-   * UI 在 importBank 返回 duplicate + stateStr 后让用户确认时调用。
+   * 查找与指定题目内容哈希（SHA-1 前 16 位）匹配的全部既有题库。
+   */
+  findBanksByContentHash(contentHash: string): Promise<BankContentMatch[]>;
+
+  /**
+   * 复制指定既有题库的题目为一份新题库（分配新随机 ID），并将给定进度写入新题库。
+   */
+  duplicateBankWithState(
+    sourceHash: string,
+    stateStr: string,
+    name?: string,
+  ): Promise<ImportBankResult>;
+
+  /**
+   * 把进度备份字符串解码后覆盖到指定 bank 的 state（严格校验内容哈希一致）。
    */
   applyStateToBank(hash: string, stateStr: string): Promise<ApplyStateResult>;
 

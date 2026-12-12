@@ -2,7 +2,7 @@
     import { LazyComponent } from "@/lib/lazyComponent.svelte";
     import IconListDetails from "@tabler/icons-svelte/icons/list-details";
     import IconHistory from "@tabler/icons-svelte/icons/history";
-    import { parseBankFileJson } from "@/lib/bankFile";
+    import IconCopyPlus from "@tabler/icons-svelte/icons/copy-plus";
     import { toastStore } from "@/features/toast.svelte";
 
     /**
@@ -62,7 +62,11 @@
     import { handleGlobalSettingsShortcut } from "@/features/globalSettingsShortcut";
     import { SHORTCUTS } from "@/config";
     import { syncConfigStore } from "@/features/sync/config.svelte";
-    import { exportBanks, BankImportSession } from "@/features/bankFiles";
+    import {
+        exportBanks,
+        BankImportSession,
+        type ImportResolveChoice,
+    } from "@/features/bankFiles";
     import { isUntouchedStoredState, loadStoredState } from "@/store";
     import {
         importIdle,
@@ -156,9 +160,9 @@
         clearSelection();
     });
 
+    const CREATE_NEW_CHOICE = "__create_new__";
     let fileInput: HTMLInputElement | null = $state(null);
-    let progressFileInput: HTMLInputElement | null = $state(null);
-    let progressImportTarget: { hash: string; name: string } | null = null;
+    let selectedOverwriteTarget = $state("");
 
     /**
      * 导入进程此刻走到哪一步。四个字段（是否在读、会话、覆盖询问、汇总）原本
@@ -175,7 +179,6 @@
     let dragDepth = $state(0);
     /** 正有文件被拖到窗口上（用于显示投放提示）：计数非零且此刻不忙 */
     const isDraggingFile = $derived(dragDepth > 0 && !importInFlight);
-
 
     /**
      * 需要用户操心的同步问题：**有冲突**或**同步报错**时在「全局设置」上点一个红点
@@ -419,13 +422,20 @@
         await importFiles(Array.from(event.dataTransfer?.files ?? []));
     }
 
-    async function answerOverwrite(overwrite: boolean): Promise<void> {
+    $effect(() => {
+        const req = overwriteRequest;
+        if (req) {
+            selectedOverwriteTarget = req.matches[0]?.hash ?? CREATE_NEW_CHOICE;
+        }
+    });
+
+    async function answerOverwrite(choice: ImportResolveChoice): Promise<void> {
         const state = importState;
         if (state.kind !== "asking" || state.busy) return;
 
         importState = startAnswering(state);
         try {
-            const prompt = await state.session.resolveOverwrite(overwrite);
+            const prompt = await state.session.resolveOverwrite(choice);
             importState = promptState(state.session, prompt);
         } finally {
             importState = stopAnswering(importState);
@@ -571,67 +581,6 @@
         appSound.play("banks-moved");
     }
 
-    function startImportProgress(hash: string, name: string): void {
-        closeMenus(true);
-        progressImportTarget = { hash, name };
-        progressFileInput?.click();
-    }
-
-    async function handleProgressFileChange(event: Event): Promise<void> {
-        const input = event.currentTarget as HTMLInputElement;
-        const file = input.files?.[0];
-        input.value = "";
-        const target = progressImportTarget;
-        progressImportTarget = null;
-        if (!file || !target) return;
-
-        let rawText: string;
-        try {
-            rawText = (await file.text()).trim();
-        } catch (e) {
-            appSound.play("action-failed");
-            importState = importReport({
-                title: "导入进度失败",
-                text: `读取文件失败：${e instanceof Error ? e.message : "未知错误"}`,
-            });
-            return;
-        }
-
-        if (!rawText) {
-            appSound.play("action-failed");
-            importState = importReport({
-                title: "导入进度失败",
-                text: "所选文件内容为空。",
-            });
-            return;
-        }
-
-        // 既支持纯进度备份文本（.txt），也支持从导出的题库 JSON 中提取 state 字段
-        let stateStr = rawText;
-        if (rawText.startsWith("{")) {
-            const parsed = parseBankFileJson(rawText);
-            if (parsed.ok && parsed.state !== undefined) {
-                stateStr = parsed.state;
-            }
-        }
-
-        const result = await source.applyStateToBank(target.hash, stateStr);
-        if (!result.ok) {
-            appSound.play("action-failed");
-            importState = importReport({
-                title: "导入进度失败",
-                text: result.error,
-            });
-            return;
-        }
-        appSound.play("data-imported");
-        toastStore.show(
-            "进度已导入",
-            `已导入「${target.name}」的学习进度。`,
-            "success",
-        );
-    }
-
     function startExport(hashes: string[]): void {
         closeMenus(true);
         const hasProgress = hashes.some(
@@ -706,10 +655,6 @@
         <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.hash))}>
             <IconExport size={14} stroke={1.75} />
             <span>{exportActionLabel(bank.hash)}</span>
-        </Menu.Item>
-        <Menu.Item onSelect={() => startImportProgress(bank.hash, bank.name)}>
-            <IconFileImport size={14} stroke={1.75} />
-            <span>导入进度…</span>
         </Menu.Item>
         <Menu.Separator />
         <Menu.Label
@@ -853,155 +798,150 @@
             "data-sidebar": "content",
         }}
     >
-                {#if banks.length > 0}
-                    <Sidebar.Group>
-                        <Sidebar.GroupLabel>题库</Sidebar.GroupLabel>
-                        <DropdownMenu.Root>
-                            <DropdownMenu.Trigger
-                                disabled={importInFlight}
+        {#if banks.length > 0}
+            <Sidebar.Group>
+                <Sidebar.GroupLabel>题库</Sidebar.GroupLabel>
+                <DropdownMenu.Root>
+                    <DropdownMenu.Trigger disabled={importInFlight}>
+                        {#snippet child({ props })}
+                            <Sidebar.GroupAction {...props} title="导入题库">
+                                <IconAddSquare size={16} stroke={1.75} />
+                                <span class="sr-only">导入题库</span>
+                            </Sidebar.GroupAction>
+                        {/snippet}
+                    </DropdownMenu.Trigger>
+                    {@render importMenuContent()}
+                </DropdownMenu.Root>
+                <Sidebar.GroupContent>
+                    <Sidebar.Menu class="gap-1">
+                        {#each banks as bank (bank.hash)}
+                            {@const modeMeta = BANK_MODE_META[bank.mode]}
+                            <ContextMenu.Root
+                                open={isMenuOpen("context", bank.hash)}
+                                onOpenChange={(open) =>
+                                    handleMenuOpenChange(
+                                        "context",
+                                        bank.hash,
+                                        open,
+                                    )}
                             >
-                                {#snippet child({ props })}
-                                    <Sidebar.GroupAction
-                                        {...props}
-                                        title="导入题库"
-                                    >
-                                        <IconAddSquare
-                                            size={16}
-                                            stroke={1.75}
-                                        />
-                                        <span class="sr-only">导入题库</span>
-                                    </Sidebar.GroupAction>
-                                {/snippet}
-                            </DropdownMenu.Trigger>
-                            {@render importMenuContent()}
-                        </DropdownMenu.Root>
-                        <Sidebar.GroupContent>
-                            <Sidebar.Menu class="gap-1">
-                                {#each banks as bank (bank.hash)}
-                                {@const modeMeta = BANK_MODE_META[bank.mode]}
-                                <ContextMenu.Root
-                                    open={isMenuOpen("context", bank.hash)}
-                                    onOpenChange={(open) =>
-                                        handleMenuOpenChange(
-                                            "context",
-                                            bank.hash,
-                                            open,
-                                        )}
-                                >
-                                    <ContextMenu.Trigger>
-                                        {#snippet child({ props })}
-                                            <Sidebar.MenuItem
-                                                {...props}
-                                                oncontextmenucapture={() =>
-                                                    prepareContextMenu(bank.hash)}
-                                            >
-                                                <Sidebar.MenuButton
-                                                    isActive={bank.hash === activeHash}
-                                                    class={[
-                                                        "group/btn",
-                                                        isSelected(bank.hash)
-                                                            ? "ring-sidebar-ring/50 bg-sidebar-accent/60 text-sidebar-accent-foreground ring-1"
-                                                            : undefined,
-                                                    ]}
-                                                    onclick={(event) =>
-                                                        handleBankClick(
-                                                            event,
-                                                            bank.hash,
-                                                        )}
-                                                    tooltipContent={bank.name}
-                                                >
-                                                    <span
-                                                        class="hidden group-data-[collapsible=icon]:inline-flex"
-                                                        aria-hidden="true"
-                                                    >
-                                                        <!-- 收起态：首字母 + 右下角模式小图标 -->
-                                                        <span
-                                                            class="relative inline-flex size-4 items-center justify-center text-sm font-medium"
-                                                        >
-                                                            {bank.name.charAt(0)}
-                                                            <modeMeta.icon
-                                                                stroke={2.25}
-                                                                class="text-sidebar-foreground absolute left-0 top-0 size-8! group-hover/btn:opacity-10 opacity-0 duration-300"
-                                                            />
-                                                        </span>
-                                                    </span>
-                                                    <!-- 展开态：模式前缀图标 -->
-                                                    <modeMeta.icon
-                                                        size={14}
-                                                        stroke={1.75}
-                                                        class="text-muted-foreground shrink-0 group-data-[collapsible=icon]:hidden"
-                                                    />
-                                                    <span
-                                                        class="flex-1 truncate text-left group-data-[collapsible=icon]:hidden"
-                                                    >
-                                                        {bank.name}
-                                                        <span
-                                                            class="text-sidebar-foreground/50 ml-1 text-[11px] font-normal tabular-nums"
-                                                        >
-                                                            {bank.count}
-                                                        </span>
-                                                    </span>
-                                                </Sidebar.MenuButton>
-
-                                                <DropdownMenu.Root
-                                                    open={isMenuOpen(
-                                                        "dropdown",
+                                <ContextMenu.Trigger>
+                                    {#snippet child({ props })}
+                                        <Sidebar.MenuItem
+                                            {...props}
+                                            oncontextmenucapture={() =>
+                                                prepareContextMenu(bank.hash)}
+                                        >
+                                            <Sidebar.MenuButton
+                                                isActive={bank.hash ===
+                                                    activeHash}
+                                                class={[
+                                                    "group/btn",
+                                                    isSelected(bank.hash)
+                                                        ? "ring-sidebar-ring/50 bg-sidebar-accent/60 text-sidebar-accent-foreground ring-1"
+                                                        : undefined,
+                                                ]}
+                                                onclick={(event) =>
+                                                    handleBankClick(
+                                                        event,
                                                         bank.hash,
                                                     )}
-                                                    onOpenChange={(open) =>
-                                                        handleMenuOpenChange(
-                                                            "dropdown",
-                                                            bank.hash,
-                                                            open,
-                                                        )}
+                                                tooltipContent={bank.name}
+                                            >
+                                                <span
+                                                    class="hidden group-data-[collapsible=icon]:inline-flex"
+                                                    aria-hidden="true"
                                                 >
-                                                    <DropdownMenu.Trigger>
-                                                        {#snippet child({ props })}
-                                                            <Sidebar.MenuAction
-                                                                {...props}
-                                                                onclick={() =>
-                                                                    prepareDropdownMenu(
-                                                                        bank.hash,
-                                                                    )}
-                                                                showOnHover
-                                                            >
-                                                                <IconDots
-                                                                    size={14}
-                                                                    stroke={1.75}
-                                                                />
-                                                                <span class="sr-only"
-                                                                    >操作</span
-                                                                >
-                                                            </Sidebar.MenuAction>
-                                                        {/snippet}
-                                                    </DropdownMenu.Trigger>
-                                                    <DropdownMenu.Content
-                                                        side="right"
-                                                        align="start"
-                                                        class="w-52"
+                                                    <!-- 收起态：首字母 + 右下角模式小图标 -->
+                                                    <span
+                                                        class="relative inline-flex size-4 items-center justify-center text-sm font-medium"
                                                     >
-                                                        {@render bankActionItems(
-                                                            bank,
-                                                            "dropdown",
-                                                        )}
-                                                    </DropdownMenu.Content>
-                                                </DropdownMenu.Root>
-                                            </Sidebar.MenuItem>
-                                        {/snippet}
-                                    </ContextMenu.Trigger>
-                                    <ContextMenu.Content
-                                        side="right"
-                                        align="start"
-                                        class="w-48"
-                                    >
-                                        {@render bankActionItems(bank, "context")}
-                                    </ContextMenu.Content>
-                                </ContextMenu.Root>
-                                {/each}
-                            </Sidebar.Menu>
-                        </Sidebar.GroupContent>
-                    </Sidebar.Group>
-                {/if}
+                                                        {bank.name.charAt(0)}
+                                                        <modeMeta.icon
+                                                            stroke={2.25}
+                                                            class="text-sidebar-foreground absolute left-0 top-0 size-8! group-hover/btn:opacity-10 opacity-0 duration-300"
+                                                        />
+                                                    </span>
+                                                </span>
+                                                <!-- 展开态：模式前缀图标 -->
+                                                <modeMeta.icon
+                                                    size={14}
+                                                    stroke={1.75}
+                                                    class="text-muted-foreground shrink-0 group-data-[collapsible=icon]:hidden"
+                                                />
+                                                <span
+                                                    class="flex-1 truncate text-left group-data-[collapsible=icon]:hidden"
+                                                >
+                                                    {bank.name}
+                                                    <span
+                                                        class="text-sidebar-foreground/50 ml-1 text-[11px] font-normal tabular-nums"
+                                                    >
+                                                        {bank.count}
+                                                    </span>
+                                                </span>
+                                            </Sidebar.MenuButton>
+
+                                            <DropdownMenu.Root
+                                                open={isMenuOpen(
+                                                    "dropdown",
+                                                    bank.hash,
+                                                )}
+                                                onOpenChange={(open) =>
+                                                    handleMenuOpenChange(
+                                                        "dropdown",
+                                                        bank.hash,
+                                                        open,
+                                                    )}
+                                            >
+                                                <DropdownMenu.Trigger>
+                                                    {#snippet child({ props })}
+                                                        <Sidebar.MenuAction
+                                                            {...props}
+                                                            onclick={() =>
+                                                                prepareDropdownMenu(
+                                                                    bank.hash,
+                                                                )}
+                                                            showOnHover
+                                                        >
+                                                            <IconDots
+                                                                size={14}
+                                                                stroke={1.75}
+                                                            />
+                                                            <span
+                                                                class="sr-only"
+                                                            >
+                                                                操作
+                                                            </span>
+                                                        </Sidebar.MenuAction>
+                                                    {/snippet}
+                                                </DropdownMenu.Trigger>
+                                                <DropdownMenu.Content
+                                                    side="right"
+                                                    align="start"
+                                                    class="w-52"
+                                                >
+                                                    {@render bankActionItems(
+                                                        bank,
+                                                        "dropdown",
+                                                    )}
+                                                </DropdownMenu.Content>
+                                            </DropdownMenu.Root>
+                                        </Sidebar.MenuItem>
+                                    {/snippet}
+                                </ContextMenu.Trigger>
+                                <ContextMenu.Content
+                                    side="right"
+                                    align="start"
+                                    class="w-48"
+                                >
+                                    {@render bankActionItems(bank, "context")}
+                                </ContextMenu.Content>
+                            </ContextMenu.Root>
+                        {/each}
+                    </Sidebar.Menu>
+                </Sidebar.GroupContent>
+            </Sidebar.Group>
+        {/if}
     </ScrollFade>
 
     <Sidebar.Footer>
@@ -1018,9 +958,9 @@
                         <KbdGroup>
                             <Kbd>{modKeyLabel}</Kbd>
                             <Kbd>⇧</Kbd>
-                            <Kbd
-                                >{SHORTCUTS.toggleGlobalSettings.toUpperCase()}</Kbd
-                            >
+                            <Kbd>
+                                {SHORTCUTS.toggleGlobalSettings.toUpperCase()}
+                            </Kbd>
                         </KbdGroup>
                     {/snippet}
                     <span class="relative inline-flex">
@@ -1032,9 +972,9 @@
                             ></span>
                         {/if}
                     </span>
-                    <span class="group-data-[collapsible=icon]:hidden"
-                        >全局设置</span
-                    >
+                    <span class="group-data-[collapsible=icon]:hidden">
+                        全局设置
+                    </span>
                 </Sidebar.MenuButton>
             </Sidebar.MenuItem>
         </Sidebar.Menu>
@@ -1048,27 +988,20 @@
     <SettingsDialog bind:open={globalSettingsDialog.open} />
 {/if}
 
-
 <input
     bind:this={fileInput}
     type="file"
-    accept="application/json,.json"
+    accept="application/json,.json,.txt,text/plain"
     multiple
     class="hidden"
     onchange={onFileChosen}
-/>
-<input
-    bind:this={progressFileInput}
-    type="file"
-    accept=".txt,.json,text/plain,application/json"
-    class="hidden"
-    onchange={handleProgressFileChange}
 />
 
 <Dialog.Root
     open={bankDialog.kind === "rename"}
     onOpenChange={(open) => {
-        if (!open && bankDialog.kind === "rename") bankDialog = { kind: "none" };
+        if (!open && bankDialog.kind === "rename")
+            bankDialog = { kind: "none" };
     }}
 >
     <Dialog.Content class="max-w-sm">
@@ -1089,8 +1022,9 @@
             <Button
                 variant="outline"
                 onclick={() => (bankDialog = { kind: "none" })}
-                >取消</Button
             >
+                取消
+            </Button>
             <Button onclick={commitRename}>保存</Button>
         </Dialog.Footer>
     </Dialog.Content>
@@ -1118,7 +1052,8 @@
 <Dialog.Root
     open={bankDialog.kind === "delete"}
     onOpenChange={(open) => {
-        if (!open && bankDialog.kind === "delete") bankDialog = { kind: "none" };
+        if (!open && bankDialog.kind === "delete")
+            bankDialog = { kind: "none" };
     }}
 >
     <Dialog.Content class="max-w-sm">
@@ -1132,8 +1067,9 @@
             <Button
                 variant="outline"
                 onclick={() => (bankDialog = { kind: "none" })}
-                >取消</Button
             >
+                取消
+            </Button>
             <Button variant="destructive" onclick={commitDelete}>删除</Button>
         </Dialog.Footer>
     </Dialog.Content>
@@ -1142,7 +1078,8 @@
 <Dialog.Root
     open={bankDialog.kind === "export"}
     onOpenChange={(open) => {
-        if (!open && bankDialog.kind === "export") bankDialog = { kind: "none" };
+        if (!open && bankDialog.kind === "export")
+            bankDialog = { kind: "none" };
     }}
 >
     <Dialog.Content class="max-w-sm">
@@ -1157,7 +1094,8 @@
                 <Dialog.Title>导出题库</Dialog.Title>
                 <Dialog.Description>
                     {#if bankDialog.kind === "export" && bankDialog.hashes.length > 1}
-                        已选 {bankDialog.hashes.length} 个题库，将依次导出为 JSON 文件。
+                        已选 {bankDialog.hashes.length} 个题库，将依次导出为 JSON
+                        文件。
                     {:else if bankDialog.kind === "export"}
                         将「{bankDialog.names[0]}」导出为 JSON 文件。
                     {/if}
@@ -1180,7 +1118,9 @@
                             class="accent-primary mt-0.5 size-4 shrink-0 rounded"
                         />
                         <span class="flex flex-col gap-0.5">
-                            <span class="inline-flex items-center gap-1.5 font-medium">
+                            <span
+                                class="inline-flex items-center gap-1.5 font-medium"
+                            >
                                 <IconListDetails
                                     size={15}
                                     stroke={1.75}
@@ -1211,7 +1151,9 @@
                             class="accent-primary mt-0.5 size-4 shrink-0 rounded"
                         />
                         <span class="flex flex-col gap-0.5">
-                            <span class="inline-flex items-center gap-1.5 font-medium">
+                            <span
+                                class="inline-flex items-center gap-1.5 font-medium"
+                            >
                                 <IconHistory
                                     size={15}
                                     stroke={1.75}
@@ -1248,23 +1190,102 @@
 <Dialog.Root
     open={overwriteRequest !== null}
     onOpenChange={(open) => {
-        if (!open) void answerOverwrite(false);
+        if (!open) void answerOverwrite({ kind: "cancel" });
     }}
 >
-    <Dialog.Content class="max-w-sm">
-        <Dialog.Header>
-            <Dialog.Title>题库已存在</Dialog.Title>
-            <Dialog.Description>
-                「{overwriteRequest?.bankName}」已经在列表里，导入文件「{overwriteRequest?.fileName}」附带了进度备份。是否用文件中的进度替换当前进度？替换后无法撤销。
-            </Dialog.Description>
-        </Dialog.Header>
-        <Dialog.Footer>
-            <Button variant="outline" onclick={() => answerOverwrite(false)}
-                >保留当前进度</Button
-            >
-            <Button variant="destructive" onclick={() => answerOverwrite(true)}
-                >替换进度</Button
-            >
-        </Dialog.Footer>
+    <Dialog.Content class="max-w-md">
+        {#if overwriteRequest}
+            {@const isCreateNew = selectedOverwriteTarget === CREATE_NEW_CHOICE}
+            {@const chosenMatch = overwriteRequest.matches.find(
+                (m) => m.hash === selectedOverwriteTarget,
+            )}
+            <Dialog.Header>
+                <Dialog.Title>选择导入方式</Dialog.Title>
+                <Dialog.Description>
+                    检测到题目相同的既有题库，请选择要覆盖进度的目标题库，或新建一份题库。
+                </Dialog.Description>
+            </Dialog.Header>
+
+            <div class="flex flex-col gap-3 py-1">
+                {#each overwriteRequest.matches as match (match.hash)}
+                    <Label
+                        for={`import-target-${match.hash}`}
+                        class="flex cursor-pointer items-start gap-2.5 text-sm font-normal"
+                    >
+                        <input
+                            id={`import-target-${match.hash}`}
+                            type="radio"
+                            name="import-overwrite-target"
+                            value={match.hash}
+                            bind:group={selectedOverwriteTarget}
+                            class="accent-primary mt-0.5 size-4 shrink-0"
+                        />
+                        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span class="truncate font-medium">
+                                {match.name}
+                            </span>
+                            {#if match.hasProgress}
+                                <span class="text-muted-foreground text-xs">
+                                    该题库尚无进度，直接写入导入进度。
+                                </span>
+                            {/if}
+                        </span>
+                    </Label>
+                {/each}
+
+                <Label
+                    for="import-target-create-new"
+                    class="flex cursor-pointer items-start gap-2.5 text-sm font-normal"
+                >
+                    <input
+                        id="import-target-create-new"
+                        type="radio"
+                        name="import-overwrite-target"
+                        value={CREATE_NEW_CHOICE}
+                        bind:group={selectedOverwriteTarget}
+                        class="accent-primary mt-0.5 size-4 shrink-0"
+                    />
+                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span class="inline-flex items-center gap-1.5 font-medium">
+                            <IconCopyPlus
+                                size={15}
+                                stroke={1.75}
+                                class="text-muted-foreground"
+                            />
+                            新建题库
+                        </span>
+                        <span class="text-muted-foreground text-xs">
+                            保留已有题库不变，复制一份新题库并写入导入进度。
+                        </span>
+                    </span>
+                </Label>
+            </div>
+
+            <Dialog.Footer>
+                <Button
+                    variant="outline"
+                    onclick={() => void answerOverwrite({ kind: "cancel" })}
+                >
+                    取消
+                </Button>
+                <Button
+                    variant={!isCreateNew && chosenMatch?.hasProgress
+                        ? "destructive"
+                        : "default"}
+                    disabled={!selectedOverwriteTarget}
+                    onclick={() =>
+                        void answerOverwrite(
+                            isCreateNew
+                                ? { kind: "create-new" }
+                                : {
+                                      kind: "overwrite",
+                                      targetHash: selectedOverwriteTarget,
+                                  },
+                        )}
+                >
+                    {isCreateNew ? "新建题库" : "覆盖进度"}
+                </Button>
+            </Dialog.Footer>
+        {/if}
     </Dialog.Content>
 </Dialog.Root>
