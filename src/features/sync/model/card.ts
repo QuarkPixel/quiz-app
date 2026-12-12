@@ -32,6 +32,7 @@
  */
 
 import { revOf } from "@/lib/rev";
+import { effectiveStability } from "@/features/memory/algorithm";
 import type { MemoryProgress } from "@/types";
 import { canonicalJson } from "../hash";
 
@@ -72,7 +73,11 @@ export function compareCards(a: MemoryProgress, b: MemoryProgress): number {
   const bDue = num(b.nextDue);
   if (aDue !== bDue) return aDue - bDue;
 
-  // ④ 阶梯
+  // ④ 稳定性 / 阶梯（FSRS 优先按稳定性，老数据按 level 推导）
+  const aStability = a.state === "reviewing" ? effectiveStability(a) : 0;
+  const bStability = b.state === "reviewing" ? effectiveStability(b) : 0;
+  if (aStability !== bStability) return aStability - bStability;
+
   const aLevel = num(a.level);
   const bLevel = num(b.level);
   if (aLevel !== bLevel) return aLevel - bLevel;

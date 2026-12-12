@@ -6,7 +6,7 @@
  *
  * 最终格式：{16字符hash}.{Base64url压缩数据}
  *
- * 紧凑格式说明（v9 起按题库模式分叉）：
+ * 紧凑格式说明（v9 起按题库模式分叉，v10 起记忆模式升级为 FSRS）：
  *
  *   刷题模式：[version, questionCount, masteredBitmapHex, activePool[][], currentRound,
  *              filterTypeCode, settings[], ui[], masteredMistakesBitmapHex]
@@ -16,11 +16,13 @@
  *     - 前 9 项保持同一套结构（刷题专属字段填空值），这样两种模式可以共用
  *       `StoredState` 的骨架，也方便将来加第三种模式
  *     - memoryPayload = [progress[][], memorySettings[], trailing]
- *       - progress 每项：[questionIndex, stateCode(0=learning/1=reviewing/2=mastered),
- *                         level, streak, nextDue, lapses]
- *       - memorySettings：[graduateLevel, roundTarget, lockRoundPool(0|1)]
- *         —— 第 3 项是后加的：更老的备份在那里是预留位（`[]` 或不写），
- *         读不到 `lockRoundPool` 就按关处理（老行为），所以没有升 FORMAT_VERSION
+ *       - progress 每项（v10）：
+ *         - 6 元（learning / mastered / 未迁移旧卡）：[index, stateCode, level, streak, nextDue, lapses]
+ *         - 9 元（FSRS reviewing）：[index, stateCode, level, streak, nextDue, lapses,
+ *           stability, difficulty, lastReview]
+ *       - memorySettings（v10）：[graduateReviews, roundTarget, lockRoundPool(0|1), targetRetention]
+ *       - memorySettings（v9 历史格式）：[graduateLevel, roundTarget, lockRoundPool(0|1)?]
+ *         —— 解码时由 `sanitizeMemorySettings` 无损迁移到 `graduateReviews` + 默认 `targetRetention`
  *       - trailing：预留的追加字段（当前为 []）
  *
  *   - 题目 id 按当前题库顺序映射为 index
@@ -71,7 +73,7 @@ export interface ProgressQuestion {
 
 // ── filterType 编解码 ──────────────────────────────────────────────────────────
 
-const FORMAT_VERSION = 9;
+const FORMAT_VERSION = 10;
 const MIN_SUPPORTED_FORMAT_VERSION = 4;
 
 /** 记忆模式每条进度的状态编码 */
@@ -420,14 +422,25 @@ async function encodeMemoryProgress(
       return [item, index] as const;
     })
     .sort((a, b) => a[1] - b[1])
-    .map(([item, index]) => [
-      index,
-      MEMORY_STATE_TO_CODE[item.state] ?? 0,
-      item.level,
-      item.streak,
-      item.nextDue,
-      item.lapses,
-    ]);
+    .map(([item, index]) => {
+      const base = [
+        index,
+        MEMORY_STATE_TO_CODE[item.state] ?? 0,
+        item.level,
+        item.streak,
+        item.nextDue,
+        item.lapses,
+      ];
+      if (
+        item.state === "reviewing" &&
+        item.stability !== undefined &&
+        item.difficulty !== undefined &&
+        item.lastReview !== undefined
+      ) {
+        return [...base, item.stability, item.difficulty, item.lastReview];
+      }
+      return base;
+    });
 
   // 记忆分支用不上的刷题字段填空值：mastered bitmap 空串、活动池空数组。
   const compact: unknown[] = [
@@ -442,12 +455,11 @@ async function encodeMemoryProgress(
     "",
     [
       progress,
-      // 第 3 项是「每轮限定题数」（后加的，所以排在最后）：老备份那里是个
-      // 预留的 `[]`，读出来是假 = 关（默认值），正好是老行为
       [
-        settings.graduateLevel,
+        settings.graduateReviews,
         settings.roundTarget,
         settings.lockRoundPool ? 1 : 0,
+        settings.targetRetention,
       ],
       [],
     ],
@@ -637,7 +649,7 @@ export async function importProgress(
 
   // ── 记忆模式分支：只还原记忆进度段，刷题专属字段填空值 ──
   if (isMemoryPayload) {
-    const memory = decodeMemoryPayload(memoryRaw, ids);
+    const memory = decodeMemoryPayload(memoryRaw, ids, version);
     return {
       masteredIds: [],
       masteredMistakes: {},
@@ -673,10 +685,11 @@ export async function importProgress(
   };
 }
 
-/** 解码记忆模式的 memoryPayload（见文件头 v9 说明）。 */
+/** 解码记忆模式的 memoryPayload（兼容 v9 旧阶梯格式与 v10 FSRS 格式）。 */
 function decodeMemoryPayload(
   raw: unknown,
   questionIds: readonly string[],
+  version: number,
 ): MemoryStoredState {
   if (!Array.isArray(raw) || raw.length < 3) {
     throw new Error("数据格式无效：记忆模式进度格式错误。");
@@ -693,11 +706,24 @@ function decodeMemoryPayload(
 
   const progress: MemoryProgressMap = {};
   for (const entry of progressRaw) {
-    if (!Array.isArray(entry) || entry.length !== 6) {
+    const validLength =
+      version >= 10
+        ? Array.isArray(entry) && (entry.length === 6 || entry.length === 9)
+        : Array.isArray(entry) && entry.length === 6;
+    if (!validLength) {
       throw new Error("数据格式无效：记忆模式进度条目格式错误。");
     }
-    const [indexRaw, stateRaw, levelRaw, streakRaw, nextDueRaw, lapsesRaw] =
-      entry as unknown[];
+    const [
+      indexRaw,
+      stateRaw,
+      levelRaw,
+      streakRaw,
+      nextDueRaw,
+      lapsesRaw,
+      stabilityRaw,
+      difficultyRaw,
+      lastReviewRaw,
+    ] = entry as unknown[];
 
     if (
       typeof indexRaw !== "number" ||
@@ -716,7 +742,7 @@ function decodeMemoryPayload(
       throw new Error("数据格式无效：记忆模式状态不支持。");
     }
 
-    progress[questionIds[indexRaw]] = {
+    const item: MemoryProgress = {
       state,
       level: requireNonNegativeInteger(
         levelRaw,
@@ -735,16 +761,53 @@ function decodeMemoryPayload(
         "数据格式无效：记忆模式错误次数格式错误。",
       ),
     };
+
+    if (entry.length === 9 && state === "reviewing") {
+      if (
+        typeof stabilityRaw !== "number" ||
+        !Number.isFinite(stabilityRaw) ||
+        stabilityRaw <= 0
+      ) {
+        throw new Error("数据格式无效：记忆模式稳定性格式错误。");
+      }
+      if (
+        typeof difficultyRaw !== "number" ||
+        !Number.isFinite(difficultyRaw) ||
+        difficultyRaw < 1 ||
+        difficultyRaw > 10
+      ) {
+        throw new Error("数据格式无效：记忆模式难度格式错误。");
+      }
+      item.stability = stabilityRaw;
+      item.difficulty = difficultyRaw;
+      item.lastReview = requireTimestamp(
+        lastReviewRaw,
+        "数据格式无效：记忆模式最近复习时间格式错误。",
+      );
+    }
+
+    progress[questionIds[indexRaw]] = item;
   }
+
+  const settingsInput =
+    version >= 10
+      ? {
+          graduateReviews: settingsRaw[0],
+          roundTarget: settingsRaw[1],
+          ...(settingsRaw[2] === 1 ? { lockRoundPool: true } : {}),
+          ...(settingsRaw[3] !== undefined
+            ? { targetRetention: settingsRaw[3] }
+            : {}),
+        }
+      : {
+          // v9 历史格式：settingsRaw[0] 为旧版 graduateLevel，由 sanitizeMemorySettings 无损迁移
+          graduateLevel: settingsRaw[0],
+          roundTarget: settingsRaw[1],
+          ...(settingsRaw[2] === 1 ? { lockRoundPool: true } : {}),
+        };
 
   return {
     progress,
-    // 只读前两项 + 第 3 项：更老的备份没有第 3 项（那时是个 `[]` 占位），
-    // 读不到 `lockRoundPool` 时净化的默认值就是关，正好是老行为
-    settings: sanitizeMemorySettings({
-      graduateLevel: settingsRaw[0],
-      roundTarget: settingsRaw[1],
-      ...(settingsRaw[2] === 1 ? { lockRoundPool: true } : {}),
-    }),
+    settings: sanitizeMemorySettings(settingsInput),
   };
 }

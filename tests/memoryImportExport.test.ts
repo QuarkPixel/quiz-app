@@ -90,7 +90,7 @@ describe("记忆模式进度：导入导出往返", () => {
         m3: createLearningProgress(2),
         m4: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 5 },
       },
-      settings: { ...createDefaultMemorySettings(), graduateLevel: 6 },
+      settings: { ...createDefaultMemorySettings(), graduateReviews: 5, targetRetention: 0.85 },
     };
 
     const encoded = await exportProgress(baseState(memory), HASH, QUESTIONS);
@@ -108,7 +108,7 @@ describe("记忆模式进度：导入导出往返", () => {
     expect(decoded.currentRound).toBe(3);
   });
 
-  it("导出的版本号是 9；没有 memory 段的题库仍走刷题分支", async () => {
+  it("导出的版本号是 10；没有 memory 段的题库仍走刷题分支", async () => {
     const withMemory = await exportProgress(
       baseState({
         progress: { m1: createLearningProgress(1) },
@@ -123,8 +123,8 @@ describe("记忆模式进度：导入导出往返", () => {
       QUESTIONS,
     );
 
-    expect((await decodePayload(withMemory))[0]).toBe(9);
-    expect((await decodePayload(withoutMemory))[0]).toBe(9);
+    expect((await decodePayload(withMemory))[0]).toBe(10);
+    expect((await decodePayload(withoutMemory))[0]).toBe(10);
 
     // 完全没有 memory 段的（刷题模式）题库，解码后不应多出 memory 段
     const decoded = await importProgress(withoutMemory, HASH, QUESTIONS);
@@ -137,15 +137,20 @@ describe("记忆模式进度：导入导出往返", () => {
     // 导入后 graduateLevel / roundTarget 静默回到默认值。
     const memory: MemoryStoredState = {
       progress: {},
-      settings: { graduateLevel: 3, roundTarget: 9, lockRoundPool: true },
+      settings: {
+        graduateReviews: 3,
+        targetRetention: 0.88,
+        roundTarget: 9,
+        lockRoundPool: true,
+      },
     };
 
     const encoded = await exportProgress(baseState(memory), HASH, QUESTIONS);
     const payload = await decodePayload(encoded);
 
     expect(payload).toHaveLength(10);
-    // 第 10 项才是记忆 payload；设置里第 3 项是「每轮限定题数」
-    expect(payload[9]).toEqual([[], [3, 9, 1], []]);
+    // 第 10 项才是记忆 payload；设置数组为 [graduateReviews, roundTarget, lockRoundPool, targetRetention]
+    expect(payload[9]).toEqual([[], [3, 9, 1, 0.88], []]);
 
     const decoded = await importProgress(encoded, HASH, QUESTIONS);
     expect(
@@ -155,8 +160,8 @@ describe("记忆模式进度：导入导出往返", () => {
     expect(decoded.memory?.progress).toEqual({});
   });
 
-  it("老备份（设置数组里没有第 3 项）：每轮限定题数按关处理", async () => {
-    // 手写一份「设置只有两项」的 v9 payload：解码不该报错，开关取默认的关
+  it("老备份（v9，设置数组只有 graduateLevel 与 roundTarget）：无损迁移到 graduateReviews 并默认关闭 lockRoundPool", async () => {
+    // 手写一份「设置只有两项」的 v9 payload：解码不该报错，graduateLevel=6 自动迁为 3 次
     const legacy = await encodePayload([
       9,
       QUESTIONS.length,
@@ -167,13 +172,19 @@ describe("记忆模式进度：导入导出往返", () => {
       [25, 3, 4, "random", 0],
       [1, 0],
       "",
-      [[], [3, 9], []],
+      [[[0, 1, 4, 0, addDays(BASE_TIME, 5), 1]], [6, 9], []],
     ]);
     const decoded = await importProgress(legacy, HASH, QUESTIONS);
 
-    expect(decoded.memory?.settings.graduateLevel).toBe(3);
+    expect(decoded.memory?.settings.graduateReviews).toBe(3);
+    expect(decoded.memory?.settings.targetRetention).toBe(0.9);
     expect(decoded.memory?.settings.roundTarget).toBe(9);
     expect(decoded.memory?.settings.lockRoundPool).toBe(false);
+    expect(decoded.memory?.progress.m1).toMatchObject({
+      state: "reviewing",
+      level: 4,
+      lapses: 1,
+    });
   });
 
   it("题目数量不匹配时报错，不同题库 ID 前缀仍可兼容导入", async () => {

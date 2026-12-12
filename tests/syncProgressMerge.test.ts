@@ -540,20 +540,20 @@ describe("复习完的卡不能在同步后又变回待复习", () => {
    */
   const beforeToday = () => at({ nextDue: studyDay(Date.now()) });
 
-  test("本地答「模糊」（退一级 + 推到将来）→ 合并后不该被云端退回今天", () => {
+  test("本地答「模糊」（难度上调 + 推到将来）→ 合并后不该被云端退回今天", () => {
     const before = beforeToday();
     const local = fuzzyReview(before, Date.now());
-    expect(local.level, "模糊就是往下退一级").toBe(4);
+    expect(local.nextDue, "模糊后应推到将来").toBeGreaterThan(before.nextDue);
     const merged = mergeProgressMap(
       { q1: before },
       { q1: local },
       { q1: before },
     ).q1;
-    expect(merged.level).toBe(4);
+    expect(merged.nextDue).toBe(local.nextDue);
     expect(isDue(merged, Date.now()), "刚复习完的卡不该又到期").toBe(false);
   });
 
-  test("本地答「忘记」（归零 + 推到明天）→ 合并后不该被云端退回今天", () => {
+  test("本地答「忘记」（重置 + 推到将来）→ 合并后不该被云端退回今天", () => {
     const before = beforeToday();
     const local = resetReview(before, Date.now());
     expect(local.level, "忘记就是打回第 1 级").toBe(1);
@@ -574,7 +574,7 @@ describe("复习完的卡不能在同步后又变回待复习", () => {
       { q1: before },
       { q1: remote },
     ).q1;
-    expect(merged.level).toBe(4);
+    expect(merged.nextDue).toBe(remote.nextDue);
     expect(isDue(merged, Date.now())).toBe(false);
   });
 
@@ -591,7 +591,7 @@ describe("复习完的卡不能在同步后又变回待复习", () => {
     const { gistId } = await twoDevices();
     const now = Date.now();
     const due = { state: "reviewing", level: 5, streak: 0, nextDue: studyDay(now), lapses: 0 };
-    const reviewed = advanceReview(due, 7, now);
+    const reviewed = advanceReview(due, 90, now);
     expect(reviewed.level, "答对推进一级").toBe(6);
 
     h.engine("A");
@@ -649,13 +649,13 @@ describe("复习完的卡不能在同步后又变回待复习", () => {
       localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
     ) as { memory: { progress: Record<string, { level: number; nextDue: number }> } };
     const q1 = state.memory.progress.q1;
-    expect(q1.level, "复习过的卡不该被云端那份旧档位覆盖").toBe(4);
+    expect(q1.nextDue, "复习过的卡不该被云端那份旧到期时间覆盖").toBe(reviewed.nextDue);
     expect(isDue(q1 as never, Date.now()), "同步之后它不该又变成待复习").toBe(false);
 
     const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
-      memory: { progress: Record<string, { level: number }> };
+      memory: { progress: Record<string, { nextDue: number }> };
     };
-    expect(cloud.memory.progress.q1.level).toBe(4);
+    expect(cloud.memory.progress.q1.nextDue).toBe(reviewed.nextDue);
   });
 });
 
@@ -683,10 +683,10 @@ describe("端到端：A 同步过之后，B 复习完再同步", () => {
     const today = studyDay(now);
     const aLevel3 = dueAt(3, today, 1000);
     const aLevel5 = dueAt(5, today, 2000);
-    // B 复习过之后：升一级、推到 8 天后，而且**戳更新**
+    // B 复习过之后：推进稳定性、推到将来，而且**戳更新**
     const bReviewed = (() => {
-      const next = advanceReview(aLevel3 as never, 7, now);
-      return dueAt(next.level, next.nextDue, 3000);
+      const next = advanceReview(aLevel3 as never, 90, now);
+      return { ...next, rev: 3000 };
     })();
 
     // A 建库，两台设备都先看到「第 3 级、今天到期」

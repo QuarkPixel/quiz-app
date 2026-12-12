@@ -56,8 +56,8 @@ function expectShape(name: string, local: MemoryProgress, remote: MemoryProgress
 
 describe("形状矩阵：复习过的卡不许被拽回到期", () => {
   it("A 本地复习过、云端档位更高（线上报的那个）", () => {
-    // 本地：升到第 4 级、推到 8 天后（戳更新）
-    const local = { ...advanceReview(card({ level: 3 }), 7, NOW), rev: 2000 };
+    // 本地：复习通过并推到将来（戳更新）
+    const local = { ...advanceReview(card({ level: 3 }), 90, NOW), rev: 2000 };
     // 云端：第 5 级、今天到期（戳更旧）
     const remote = card({ level: 5, rev: 1000 });
     // 精确断言：**整条**取本地那份（`level` 与 `nextDue` 同源，不会错配）
@@ -70,7 +70,7 @@ describe("形状矩阵：复习过的卡不许被拽回到期", () => {
 
   it("B 镜像：云端复习过、本地档位更高", () => {
     const local = card({ level: 5, rev: 1000 });
-    const remote = { ...advanceReview(card({ level: 3 }), 7, NOW), rev: 2000 };
+    const remote = { ...advanceReview(card({ level: 3 }), 90, NOW), rev: 2000 };
     expect(merge(local, remote), "云端复习过 → 整条听云端的").toEqual(
       winBy(remote, local),
     );
@@ -78,10 +78,10 @@ describe("形状矩阵：复习过的卡不许被拽回到期", () => {
     expect(isDue(merge(local, remote), NOW)).toBe(false);
   });
 
-  it("C 本地答「模糊」（退一级 + 推到将来）、云端档位更高", () => {
+  it("C 本地答「模糊」（难度上调 + 推到将来）、云端档位更高", () => {
     const local = { ...fuzzyReview(card({ level: 6 }), NOW), rev: 2000 };
     const remote = card({ level: 7, rev: 1000 });
-    expect(local.level, "模糊退一级").toBe(5);
+    expect(local.nextDue).toBeGreaterThan(TODAY);
     expect(merge(local, remote), "答模糊 → 整条听本地的").toEqual(winBy(local, remote));
     expect(isDue(merge(local, remote), NOW)).toBe(false);
   });

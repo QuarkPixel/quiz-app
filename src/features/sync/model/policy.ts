@@ -234,7 +234,16 @@ type CoveredMemory = StripMemoryPrefix<AnyField>;
  * 卡片字段：`mergeCard` 是**整条取赢家**，所以每个字段都要明确
  * "跟着赢家走"还是"单独算"（`lapses` 取大）。
  */
-const CARD_FIELDS_FROM_WINNER = ["state", "level", "streak", "nextDue", "rev"] as const;
+const CARD_FIELDS_FROM_WINNER = [
+  "state",
+  "level",
+  "streak",
+  "nextDue",
+  "stability",
+  "difficulty",
+  "lastReview",
+  "rev",
+] as const;
 const CARD_FIELDS_SEPARATE = ["lapses"] as const;
 
 type UncoveredCard = Exclude<
