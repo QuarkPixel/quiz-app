@@ -22,6 +22,12 @@ export interface NumberFlowEngine {
 }
 
 let loading: Promise<NumberFlowEngine> | null = null;
+let loaded: NumberFlowEngine | null = null;
+
+/** 若引擎已完成加载则同步返回，避免新挂载的 `AnimatedNumber` 闪一帧兜底文本。 */
+export function getLoadedNumberFlow(): NumberFlowEngine | null {
+    return loaded;
+}
 
 /**
  * 预热 / 加载引擎；重复调用共用同一个 Promise，不会拉第二次。
@@ -30,10 +36,13 @@ let loading: Promise<NumberFlowEngine> | null = null;
  */
 export function preloadNumberFlow(): Promise<NumberFlowEngine> {
     loading ??= import("@number-flow/svelte")
-        .then((module) => ({
-            Component: module.default,
-            continuous: module.continuous,
-        }))
+        .then((module) => {
+            loaded = {
+                Component: module.default,
+                continuous: module.continuous,
+            };
+            return loaded;
+        })
         .catch((error) => {
             // 失败时清掉缓存的 Promise，避免永久锁死在 rejected 状态
             loading = null;

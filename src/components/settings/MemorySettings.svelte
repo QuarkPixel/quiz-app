@@ -107,15 +107,21 @@
         return 200;
     }
 
-    /** 横向宽度 + 透明度 + 轻缩放过渡：进退场时平滑撑开/收拢宽度，让左右元素自然让位。 */
+    /**
+     * 横向宽度 + 透明度 + 轻缩放过渡：进退场时平滑撑开/收拢宽度，让左右元素自然让位。
+     *
+     * 关键细节：
+     * - 外层容器零 padding（间距放在内层 div），避免 border-box 下 width=0 仍卡住 6px 导致退场末帧跳变；
+     * - 用 `scrollWidth` 测量自然宽度，不受 `scale` 变换或中途打断影响，末帧释放回 auto 时零跳变。
+     */
     function pillSlide(node: Element) {
         const duration = pillTransitionDuration();
-        const width = node.getBoundingClientRect().width;
+        const width = (node as HTMLElement).scrollWidth;
         return {
             duration,
             easing: EASE_OUT,
             css: (t: number) =>
-                `max-width:${(t * width).toFixed(2)}px;opacity:${t};scale:${(0.88 + 0.12 * t).toFixed(3)};`,
+                `width:${(t * width).toFixed(2)}px;opacity:${t};scale:${(0.9 + 0.1 * t).toFixed(3)};`,
         };
     }
 
@@ -339,29 +345,32 @@
             >
                 {#each plan.intervals as days, index (index)}
                     {@const isFinal = index === plan.intervals.length - 1}
-                    {#if index > 0}
-                        <span
-                            aria-hidden="true"
-                            transition:pillSlide
-                            class="text-muted-foreground/50 shrink-0 overflow-hidden pr-1.5 select-none text-xs whitespace-nowrap"
-                        >
-                            →
-                        </span>
-                    {/if}
                     <div
                         data-slot="memory-plan-step"
                         transition:pillSlide
-                        class="shrink-0 overflow-hidden whitespace-nowrap {isFinal
-                            ? ''
-                            : 'pr-1.5'}"
+                        class="shrink-0 overflow-hidden"
                     >
-                        <span
-                            class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium tabular-nums transition-colors duration-200 {isFinal
-                                ? 'bg-success/15 text-success'
-                                : 'bg-background text-foreground border-border/60 border shadow-2xs'}"
+                        <div
+                            class="flex items-center whitespace-nowrap {index > 0
+                                ? 'pl-1.5'
+                                : ''}"
                         >
-                            <AnimatedNumber value={days} />天
-                        </span>
+                            {#if index > 0}
+                                <span
+                                    aria-hidden="true"
+                                    class="text-muted-foreground/50 pr-1.5 select-none text-xs"
+                                >
+                                    →
+                                </span>
+                            {/if}
+                            <span
+                                class="inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium tabular-nums transition-[background-color,color,border-color,box-shadow] duration-200 ease-out {isFinal
+                                    ? 'bg-success/15 text-success border-transparent shadow-none'
+                                    : 'bg-background text-foreground border-border/60 shadow-2xs'}"
+                            >
+                                <AnimatedNumber value={days} />天
+                            </span>
+                        </div>
                     </div>
                 {/each}
             </ScrollFade>

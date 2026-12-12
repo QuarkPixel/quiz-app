@@ -1,5 +1,6 @@
 <script lang="ts">
     import {
+        getLoadedNumberFlow,
         preloadNumberFlow,
         formatNumberFallback,
     } from "$lib/numberFlow";
@@ -24,17 +25,27 @@
     }
 
     let { value, format, class: className }: Props = $props();
+    const syncEngine = getLoadedNumberFlow();
 </script>
 
-{#await preloadNumberFlow()}
-    <span class={className}>{formatNumberFallback(value, format)}</span>
-{:then engine}
-    <engine.Component
-        plugins={[engine.continuous]}
+{#if syncEngine}
+    <syncEngine.Component
+        plugins={[syncEngine.continuous]}
         {value}
         {format}
         class={className}
     />
-{:catch}
-    <span class={className}>{formatNumberFallback(value, format)}</span>
-{/await}
+{:else}
+    {#await preloadNumberFlow()}
+        <span class={className}>{formatNumberFallback(value, format)}</span>
+    {:then engine}
+        <engine.Component
+            plugins={[engine.continuous]}
+            {value}
+            {format}
+            class={className}
+        />
+    {:catch}
+        <span class={className}>{formatNumberFallback(value, format)}</span>
+    {/await}
+{/if}
