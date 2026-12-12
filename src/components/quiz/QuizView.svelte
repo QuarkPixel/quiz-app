@@ -46,7 +46,7 @@
     import { provideQuizSession } from "@/quiz/session/context";
     import { provideQuizUiActions } from "@/quiz/session/uiContext";
     import { createAppKeyboardHandler } from "@/features/appShortcuts";
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import { subscribeStoredStateWrite } from "@/store";
     import { activeWork } from "@/features/sync/activeWork.svelte";
     import { MediaQuery } from "svelte/reactivity";
@@ -73,6 +73,12 @@
             toastStore.show(title, description, variant),
     });
     provideQuizSession(session);
+
+    // 同一题库被原地编辑 / 重命名时，就地同步给当前会话
+    $effect(() => {
+        const next = bank;
+        untrack(() => session.updateBank(next));
+    });
 
     // 同步把盘上那份改写之后，会话要重读一次（理由同记忆模式，见
     // `subscribeStoredStateWrite` 与 `QuizSession.reloadFromStorage`）。

@@ -107,14 +107,10 @@ const EMPTY_COPY_CONTEXT: QuestionCopyContext = {
 };
 
 export class QuizSession extends ProgressSessionBase {
-  readonly bank: QuizBank;
-  // 这些 readonly 字段在 constructor body 中赋值；TS 静态分析认为它们在
-  // 下面的 $derived 字段初始化时 "尚未赋值"，但 $derived 表达式是惰性的
-  // （只在外部访问时求值），那时 constructor body 已执行完，赋值已完成。
-  // 用 ! 显式告诉 TS "我们保证这些字段在被读取前已赋值"。
-  readonly questions!: Question[];
+  bank: QuizBank = $state.raw(null as unknown as QuizBank);
+  questions: Question[] = $state.raw([]);
   readonly hash!: string;
-  readonly filterOptions!: ReturnType<typeof buildFilterOptions>;
+  filterOptions = $derived(buildFilterOptions(this.questions));
 
   // === 答题流 state ===
   appState: RuntimeState = $state(null as unknown as RuntimeState);
@@ -236,8 +232,69 @@ export class QuizSession extends ProgressSessionBase {
     this.bank = bank;
     this.questions = bank.questions;
     this.hash = bank.hash;
-    this.filterOptions = buildFilterOptions(this.questions);
     this.appState = loadRuntimeState(this.questions, this.hash);
+  }
+
+  /**
+   * 同一题库被原地编辑 / 重命名（或云同步更新了题目）→ 就地同步会话与运行时状态，
+   * 避免整棵视图重建（保持总览弹窗等 UI 状态不中断）。
+   */
+  updateBank(nextBank: QuizBank): void {
+    if (nextBank.hash !== this.hash) return;
+    if (
+      nextBank.questions === this.questions &&
+      nextBank.name === this.bank.name
+    ) {
+      return;
+    }
+
+    const questionsChanged = nextBank.questions !== this.questions;
+    this.bank = nextBank;
+    if (!questionsChanged) return;
+
+    this.questions = nextBank.questions;
+    const prevCurrent = this.currentQuestion;
+    this.appState = fillActivePool(
+      rebuildRuntimeState(
+        this.questions,
+        this.appState,
+        this.appState.filterType,
+      ),
+    );
+
+    if (this.flow.kind === "empty") {
+      if (this.appState.activePool.length > 0) {
+        this.selectNext();
+      } else {
+        this.save();
+      }
+      return;
+    }
+
+    const updated = prevCurrent
+      ? this.questions.find((q) => q.id === prevCurrent.id)
+      : undefined;
+    const stillInPool =
+      updated !== undefined &&
+      this.appState.activePool.some((item) => item.id === updated.id);
+
+    if (!updated || !stillInPool) {
+      this.selectNext();
+      return;
+    }
+
+    // 当前题被编辑过（内容/选项/答案变化）：按最新题目重新呈现在题干页
+    if (JSON.stringify(updated) !== JSON.stringify(prevCurrent)) {
+      this.flow = ask(updated);
+      this.shuffledOptions = this.buildShuffledOptions(updated);
+      this.selectedAnswers = [];
+      const answerCount = Array.isArray(updated.answer)
+        ? (updated.answer as string[]).length
+        : 1;
+      this.blankAnswerInputs = Array(answerCount).fill("");
+      this.persistQuizSession({ phase: "asking" });
+    }
+    this.save();
   }
 
   /**

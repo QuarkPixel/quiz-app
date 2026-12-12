@@ -1,6 +1,9 @@
 <script lang="ts">
     import type { Question } from "@/types";
     import { cn } from "$lib/utils";
+    import { Button } from "$lib/components/ui/button";
+    import * as Tooltip from "$lib/components/ui/tooltip";
+    import IconPencil from "@tabler/icons-svelte/icons/pencil";
     import StreakIndicator from "../quiz/StreakIndicator.svelte";
     import CopyQuestionButton from "../quiz/CopyQuestionButton.svelte";
     import QuestionPreview from "../quiz/QuestionPreview.svelte";
@@ -20,6 +23,10 @@
         selected: boolean;
         copyStatus: CopyQuestionStatus;
         onCopy: (event: MouseEvent, question: Question) => void;
+        onEdit?: (question: Question) => void;
+        selectable?: boolean;
+        checked?: boolean;
+        onToggleSelect?: () => void;
         /** 额外的卡片样式（热力图跳转过来的高亮） */
         class?: string;
     }
@@ -30,12 +37,19 @@
         selected,
         copyStatus,
         onCopy,
+        onEdit,
+        selectable = false,
+        checked = false,
+        onToggleSelect,
         class: className,
     }: Props = $props();
 </script>
 
 <QuestionPreview
     {question}
+    {selectable}
+    {checked}
+    {onToggleSelect}
     data-review-question-id={question.id}
     class={cn(
         selected &&
@@ -62,5 +76,26 @@
         <span class="text-muted-foreground text-xs font-mono">
             {question.id}
         </span>
+        {#if onEdit}
+            <Tooltip.Root>
+                <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                        <Button
+                            {...props}
+                            variant="ghost"
+                            size="icon-xs"
+                            onclick={() => onEdit(question)}
+                            aria-label="编辑题目"
+                            class="text-muted-foreground hover:text-foreground shrink-0"
+                        >
+                            <IconPencil size={14} stroke={1.75} />
+                        </Button>
+                    {/snippet}
+                </Tooltip.Trigger>
+                <Tooltip.Content side="top">
+                    <span>编辑题目</span>
+                </Tooltip.Content>
+            </Tooltip.Root>
+        {/if}
     {/snippet}
 </QuestionPreview>
