@@ -172,8 +172,8 @@
     -->
     <span
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[5px]"
-        style="background-color: color-mix(in oklab, var(--foreground) 90%, var(--background))"
+        class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-1.25 backdrop-blur"
+        style="background-color: color-mix(in oklab, var(--foreground) 40%, transparent)"
     >
         {#if total > 0}
             {#if done > 0}
