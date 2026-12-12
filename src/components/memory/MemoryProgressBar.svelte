@@ -19,6 +19,10 @@
     interface Props {
         /** 左侧数字：已完成数量 */
         done: number;
+        /** 中间状态数量：本轮已见过但尚未掌握（显示活动池色带） */
+        learning?: number;
+        /** 中间状态的颜色分段（与刷题模式同一套 OKLCH 色带） */
+        learningSegments?: LearningSegment[];
         /** 右侧数字：总数 */
         total: number;
         /** 中间的文案（默认显示百分比） */
@@ -27,31 +31,44 @@
         ariaLabel?: string;
     }
 
-    let { done, total, label, ariaLabel = "进度" }: Props = $props();
+    let {
+        done,
+        learning = 0,
+        learningSegments = [],
+        total,
+        label,
+        ariaLabel = "进度",
+    }: Props = $props();
 
     const safeTotal = $derived(Math.max(0, total));
     const safeDone = $derived(Math.min(Math.max(0, done), safeTotal));
+    const safeLearning = $derived(
+        Math.min(Math.max(0, learning), Math.max(0, safeTotal - safeDone)),
+    );
+    const safePending = $derived(
+        Math.max(0, safeTotal - safeDone - safeLearning),
+    );
 
     const stats = $derived<Stats>({
         mastered: safeDone,
-        learning: safeTotal - safeDone,
-        pending: 0,
+        learning: safeLearning,
+        pending: safePending,
         total: safeTotal,
     });
 
-    /**
-     * 剩余部分整体一段。
-     *
-     * 颜色与刷题模式的「待学习」段一致（`bg-foreground/15` 的等价 CSS 值）：
-     * 这里要的是内联颜色，不能直接用 Tailwind 类。
-     */
-    const segments = $derived<LearningSegment[]>([
-        {
-            level: 1,
-            widthPercent: 100,
-            color: "color-mix(in oklab, var(--foreground) 15%, transparent)",
-        },
-    ]);
+    const segments = $derived<LearningSegment[]>(
+        safeLearning === 0
+            ? []
+            : learningSegments.length > 0
+              ? learningSegments
+              : [
+                    {
+                        level: 1,
+                        widthPercent: 100,
+                        color: "var(--learning-color-high)",
+                    },
+                ],
+    );
 </script>
 
 <ProgressBar

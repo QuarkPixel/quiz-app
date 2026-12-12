@@ -22,6 +22,10 @@ import { dayKeyOf } from "./day";
 import { memoryRoundDone, memoryRoundRemaining } from "./round";
 import { queueOf, reviewOf, type MemoryFlow } from "./flow";
 import { createDefaultMemorySettings } from "./settings";
+import {
+  getLearningLevelColor,
+  type LearningSegment,
+} from "@/features/quiz/learningProgress";
 
 /** 投影需要的全部输入（都是只读的）。 */
 export interface MemoryQueryInput {
@@ -239,4 +243,169 @@ export function roundMasteredOf(input: MemoryQueryInput): number {
 /** 首页「学习新的题目」这次会学几道。 */
 export function nextBatchSizeOf(input: MemoryQueryInput): number {
   return Math.min(learnableCountOf(input), targetPerRoundOf(input));
+}
+
+/** 记忆模式进度条的三态投影（已完成 / 已见过未掌握 / 总数 + 颜色分段）。 */
+export interface MemoryRoundProgress {
+  done: number;
+  seen: number;
+  total: number;
+  segments: LearningSegment[];
+}
+
+function buildSegmentsFromLevels(
+  levels: readonly number[],
+  maxLevel: number,
+): LearningSegment[] {
+  if (levels.length === 0) return [];
+  const normalizedMax = Math.max(1, maxLevel);
+  const counts = new Map<number, number>();
+  for (const level of levels) {
+    const clamped = Math.min(normalizedMax, Math.max(1, level));
+    counts.set(clamped, (counts.get(clamped) ?? 0) + 1);
+  }
+  const total = levels.length;
+  return Array.from({ length: normalizedMax }, (_, index) => {
+    const level = index + 1;
+    return {
+      level,
+      color: getLearningLevelColor(level, normalizedMax),
+      widthPercent: ((counts.get(level) ?? 0) / total) * 100,
+    };
+  });
+}
+
+/**
+ * 学习轮的三态进度：
+ *   - `done`（绿）：本轮已掌握
+ *   - `seen`（黄/渐变）：本轮已答过但尚未掌握（`progress[id].state === "learning"`）
+ *   - 其余（灰）：本轮从未答过的新卡
+ */
+export function learningRoundProgressOf(
+  input: MemoryQueryInput,
+): MemoryRoundProgress {
+  if (!input.round) {
+    return { done: 0, seen: 0, total: nextBatchSizeOf(input), segments: [] };
+  }
+
+  const total = input.round.goal;
+  const done = Math.min(memoryRoundDone(input.round), total);
+  const remainingSlots = Math.max(0, total - done);
+  const progress = progressOf(input);
+  const maxLevel = Math.max(1, input.appState.settings.correctStreakToMaster);
+
+  const seenLevels: number[] = [];
+  for (const id of memoryRoundRemaining(input.round)) {
+    const item = progress[id];
+    if (item?.state !== "learning") continue;
+    const streak = Math.max(0, item.streak);
+    seenLevels.push(Math.max(1, maxLevel - streak));
+  }
+
+  const seen = Math.min(seenLevels.length, remainingSlots);
+  return {
+    done,
+    seen,
+    total,
+    segments:
+      seen > 0 ? buildSegmentsFromLevels(seenLevels.slice(0, seen), maxLevel) : [],
+  };
+}
+
+/**
+ * 复习轮的三态进度：
+ *   - `done`（绿）：今天已过关（首次即答对且目标为 1 的卡直接进 `done`，跳过中间态）
+ *   - `seen`（黄/渐变）：今天已答过（模糊/忘记或连对未达标）且仍在复习队列中的卡
+ *   - 其余（灰）：今天尚未答过的待复习卡
+ */
+export function reviewRoundProgressOf(
+  input: MemoryQueryInput,
+): MemoryRoundProgress {
+  const { reviewed, total: rawTotal } = reviewedTodayOf(input);
+  const done = reviewed.length;
+  const total = Math.max(rawTotal, done);
+  if (total === 0) {
+    return { done: 0, seen: 0, total: reviewableCountOf(input), segments: [] };
+  }
+
+  const doneSet = new Set(reviewed);
+  const touchedSet = new Set(touchedTodayOf(input));
+  const live = reviewOf(input.flow);
+  const stored = storedReviewTodayOf(input);
+
+  const activeIds = live
+    ? queueOf(input.flow)
+    : reviewQueueTodayOf(input)
+        .map((q) => q.id)
+        .filter((id) => !doneSet.has(id));
+  const targets = live ? live.target : (stored?.targets ?? {});
+  const streaks = live ? live.streaks : (stored?.streaks ?? {});
+  const maxLevel = Math.max(1, input.appState.settings.correctStreakToMaster);
+
+  const seenLevels: number[] = [];
+  for (const id of activeIds) {
+    if (doneSet.has(id) || !touchedSet.has(id)) continue;
+    const target = Math.max(1, targets[id] ?? 1);
+    const streak = Math.max(0, streaks[id] ?? 0);
+    // 答案页刚答对且已达标、尚未点「下一题」结算的卡不进入黄色中间态，直接等待变绿
+    if (streak >= target) continue;
+    seenLevels.push(Math.max(1, target - streak));
+  }
+
+  const remainingSlots = Math.max(0, total - done);
+  const seen = Math.min(seenLevels.length, remainingSlots);
+  return {
+    done,
+    seen,
+    total,
+    segments:
+      seen > 0 ? buildSegmentsFromLevels(seenLevels.slice(0, seen), maxLevel) : [],
+  };
+}
+
+/**
+ * 整份记忆题库的总体学习进度（用于记忆模式首页「学习新的题目」按钮底部进度条）：
+ *   - `done`（纯绿）：已掌握（`mastered`）
+ *   - `seen`（绿→黄渐变色块）：已开始学习（`reviewing` 按阶梯从绿到黄，`learning` 在最暖黄色端）
+ *   - 其余（透明，透出按钮底色）：未学习
+ */
+export function bankLearningProgressOf(
+  input: MemoryQueryInput,
+): MemoryRoundProgress {
+  const total = input.questions.length;
+  if (total === 0) return { done: 0, seen: 0, total: 0, segments: [] };
+
+  const progress = progressOf(input);
+  const graduateLevel = Math.max(1, settingsOf(input).graduateLevel);
+  const maxLevel = graduateLevel + 1;
+
+  let done = 0;
+  const seenLevels: number[] = [];
+
+  for (const question of input.questions) {
+    const item = progress[question.id];
+    if (!item) continue;
+    if (item.state === "mastered") {
+      done += 1;
+    } else if (item.state === "reviewing") {
+      const remaining = Math.min(
+        graduateLevel,
+        Math.max(1, graduateLevel - Math.max(1, item.level) + 1),
+      );
+      seenLevels.push(remaining);
+    } else {
+      // learning：刚学未进入复习，放在最暖的黄端
+      seenLevels.push(maxLevel);
+    }
+  }
+
+  return {
+    done,
+    seen: seenLevels.length,
+    total,
+    segments:
+      seenLevels.length > 0
+        ? buildSegmentsFromLevels(seenLevels, maxLevel)
+        : [],
+  };
 }

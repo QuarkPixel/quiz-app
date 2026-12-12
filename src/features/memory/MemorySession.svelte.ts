@@ -116,17 +116,20 @@ import {
   withSyncedMasteredIds,
 } from "@/features/memory/sessionStore";
 import {
+  bankLearningProgressOf,
   dueCountOf,
   hasOngoingRoundOf,
   isLearnableOf,
   learnableCountOf,
   learnedTodayOf,
   learningCountOf,
+  learningRoundProgressOf,
   masteredCountOf,
   newCountOf,
   nextBatchSizeOf,
   pendingRetryCountOf,
   reviewQueueTodayOf,
+  reviewRoundProgressOf,
   reviewableCountOf,
   reviewedTodayOf,
   reviewingCountOf,
@@ -134,6 +137,7 @@ import {
   targetPerRoundOf,
   touchedTodayOf,
   type MemoryQueryInput,
+  type MemoryRoundProgress,
 } from "@/features/memory/sessionQueries";
 import { nextRev } from "@/lib/rev";
 import { debugLog, sessionSummary } from "@/lib/debug";
@@ -215,9 +219,11 @@ const FEEDBACK_BY_KIND = {
 export type MemorySessionDeps = SessionDeps;
 
 export class MemorySession extends ProgressSessionBase {
-  readonly bank: MemoryBank;
-  readonly questions: MemoryQuestion[];
-  private questionsById: Map<string, MemoryQuestion>;
+  bank: MemoryBank = $state.raw(null as unknown as MemoryBank);
+  questions: MemoryQuestion[] = $state.raw([]);
+  private questionsById = $derived(
+    new Map(this.questions.map((q) => [q.id, q])),
+  );
 
   /**
    * 会话流（首页 / 学习 / 复习 + 屏上那张卡）。
@@ -292,7 +298,6 @@ export class MemorySession extends ProgressSessionBase {
     this.bank = bank;
     this.hash = bank.hash;
     this.questions = bank.questions;
-    this.questionsById = new Map(bank.questions.map((q) => [q.id, q]));
     this.debugOffset = devDayOffset();
     this.fixedNow = options.now ?? null;
     const stored = loadStoredState(bank.hash);
@@ -310,6 +315,76 @@ export class MemorySession extends ProgressSessionBase {
    */
   refreshClock(): void {
     this.clockTick += 1;
+  }
+
+  /**
+   * 同一题库被原地编辑 / 重命名 → 就地同步题目与运行时状态，避免整棵视图重建。
+   */
+  updateBank(nextBank: MemoryBank): void {
+    if (nextBank.hash !== this.hash) return;
+    if (
+      nextBank.questions === this.questions &&
+      nextBank.name === this.bank.name
+    ) {
+      return;
+    }
+
+    const questionsChanged = nextBank.questions !== this.questions;
+    this.bank = nextBank;
+    if (!questionsChanged) return;
+
+    this.questions = nextBank.questions;
+    const validIds = new Set(this.questions.map((q) => q.id));
+    this.appState = buildRuntimeState(this.questions, this.appState);
+    this.savedSessions = this.appState.memory?.sessions;
+    this.round = this.savedSessions?.learning?.round ?? null;
+
+    if (this.run === "learning") {
+      if (!this.round) {
+        this.finishSession();
+        return;
+      }
+      this.syncPoolToRound();
+      const currentId = cardIdOf(this.flow);
+      if (
+        currentId === null ||
+        !validIds.has(currentId) ||
+        !queueOf(this.flow).includes(currentId)
+      ) {
+        this.selectNext();
+      }
+    } else if (this.run === "reviewing") {
+      const review = reviewOf(this.flow);
+      if (review) {
+        const nextQueue = queueOf(this.flow).filter((id) => validIds.has(id));
+        const nextTarget: Record<string, number> = {};
+        for (const [id, count] of Object.entries(review.target)) {
+          if (validIds.has(id)) nextTarget[id] = count;
+        }
+        const nextStreaks: Record<string, number> = {};
+        for (const [id, count] of Object.entries(review.streaks)) {
+          if (validIds.has(id)) nextStreaks[id] = count;
+        }
+        this.flow = patchReview(this.flow, {
+          target: nextTarget,
+          reviewed: review.reviewed.filter((id) => validIds.has(id)),
+          touched: review.touched.filter((id) => validIds.has(id)),
+          failed: review.failed.filter((id) => validIds.has(id)),
+          streaks: nextStreaks,
+        });
+        this.flow = replaceQueue(this.flow, nextQueue);
+        const currentId = cardIdOf(this.flow);
+        if (currentId === null || !validIds.has(currentId)) {
+          if (nextQueue.length === 0) {
+            this.finishSession();
+            return;
+          }
+          this.selectNext();
+        }
+      }
+    }
+
+    this.save();
   }
 
   /**
@@ -668,6 +743,21 @@ export class MemorySession extends ProgressSessionBase {
   /** 复习进度：今天已经复习了几道 */
   get reviewDoneCount(): number {
     return this.reviewedIds.length;
+  }
+
+  /** 本轮学习三态进度（已掌握 / 已见过未掌握 / 总数 + 颜色分段） */
+  get learningRoundProgress(): MemoryRoundProgress {
+    return learningRoundProgressOf(this.query);
+  }
+
+  /** 整份题库的总体学习进度（首页「学习新的题目」按钮底部进度条） */
+  get bankLearningProgress(): MemoryRoundProgress {
+    return bankLearningProgressOf(this.query);
+  }
+
+  /** 本轮复习三态进度（已过关 / 已见过未过关 / 总数 + 颜色分段） */
+  get reviewRoundProgress(): MemoryRoundProgress {
+    return reviewRoundProgressOf(this.query);
   }
 
   /**

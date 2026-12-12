@@ -76,6 +76,12 @@
     });
     provideMemorySession(session);
 
+    // 同一题库被原地编辑 / 重命名时，就地同步给当前会话
+    $effect(() => {
+        const next = bank;
+        untrack(() => session.updateBank(next));
+    });
+
     /**
      * 同步把**这个题库**的状态写进 localStorage 之后，会话要重读一次。
      *
@@ -285,21 +291,27 @@
 
 {#snippet progressSlot()}
     {#if session.run === "learning"}
-        <!-- 本轮学习进度：左边已掌握数，中间「3/5」，右边目标数 -->
+        {@const progress = session.learningRoundProgress}
+        <!-- 本轮学习进度：左边已掌握数，中间「3/5」，右边目标数；已见过未掌握显示中间色带 -->
         <div in:swapIn={{ duration: swapMs }}>
             <MemoryProgressBar
-                done={session.roundCompletedCount}
-                total={session.targetPerRound}
-                label="{session.roundCompletedCount}/{session.targetPerRound}"
+                done={progress.done}
+                learning={progress.seen}
+                learningSegments={progress.segments}
+                total={progress.total}
+                label="{progress.done}/{progress.total}"
                 ariaLabel="本轮学习进度"
             />
         </div>
     {:else if session.run === "reviewing"}
-        <!-- 复习进度：每复习完一题变绿 -->
+        {@const progress = session.reviewRoundProgress}
+        <!-- 复习进度：首次即过直接变绿，模糊/忘记进入中间色带 -->
         <div in:swapIn={{ duration: swapMs }}>
             <MemoryProgressBar
-                done={session.reviewDoneCount}
-                total={Math.max(session.reviewTotal, session.reviewDoneCount)}
+                done={progress.done}
+                learning={progress.seen}
+                learningSegments={progress.segments}
+                total={progress.total}
                 ariaLabel="本轮复习进度"
             />
         </div>

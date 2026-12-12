@@ -1,5 +1,6 @@
 <script lang="ts">
     import { useMemorySession } from "@/features/memory/context";
+    import type { MemoryRoundProgress } from "@/features/memory/sessionQueries";
     import { Button } from "$lib/components/ui/button";
     import IconSchool from "@tabler/icons-svelte/icons/school";
     import IconRepeat from "@tabler/icons-svelte/icons/repeat";
@@ -90,15 +91,15 @@
         if (learnState === "done") {
             return {
                 icon: IconCircleDashedCheck,
-                title: "今日已学习",
+                title: "今日学习已完成",
                 hint: "今日目标已学完",
                 watermark: IconConfetti,
             };
         }
         return {
             icon: IconRosetteDiscountCheck,
-            title: "没有需要学习的卡片",
-            hint: "所有卡片都已学完",
+            title: "学习已完成",
+            hint: "没有需要学习的卡片",
             watermark: IconRosetteDiscountCheck,
         };
     });
@@ -108,26 +109,97 @@
             return {
                 icon: IconRepeat,
                 title: "复习",
-                hint: `今天有 ${session.reviewableCount} 道待复习`,
+                hint: `今日还有 ${session.reviewableCount} 道待复习`,
                 watermark: IconRepeat,
             };
         }
         if (reviewState === "done") {
             return {
                 icon: IconCircleDashedCheck,
-                title: "今日已复习完",
+                title: "今日复习已完成",
                 hint: "所有卡片都已复习",
                 watermark: IconConfetti,
             };
         }
         return {
             icon: IconCircleDashedX,
-            title: "没有到期的卡片",
+            title: "无需复习",
             hint: "今天没有需要复习的卡片",
             watermark: IconCards,
         };
     });
+
+    const COMPLETE_PROGRESS: MemoryRoundProgress = {
+        done: 1,
+        seen: 0,
+        total: 1,
+        segments: [],
+    };
+    const EMPTY_PROGRESS: MemoryRoundProgress = {
+        done: 0,
+        seen: 0,
+        total: 0,
+        segments: [],
+    };
+
+    const learnProgress = $derived<MemoryRoundProgress>(
+        session.bankLearningProgress,
+    );
+
+    const reviewProgress = $derived.by<MemoryRoundProgress>(() => {
+        if (reviewState === "done") return COMPLETE_PROGRESS;
+        if (reviewState === "empty") return EMPTY_PROGRESS;
+        return session.reviewRoundProgress;
+    });
+    const learnVariant = $derived<"default" | "outline">(
+        learnState === "due" ? "default" : "outline",
+    );
+    const reviewVariant = $derived<"default" | "outline">(
+        reviewState === "due" ? "default" : "outline",
+    );
 </script>
+
+{#snippet cardProgressBar(progress: MemoryRoundProgress)}
+    {@const total = Math.max(0, progress.total)}
+    {@const done = Math.min(Math.max(0, progress.done), total)}
+    {@const seen = Math.min(
+        Math.max(0, progress.seen),
+        Math.max(0, total - done),
+    )}
+    <!--
+        紧贴按钮最底部一整条（5px 高，由按钮自身的 overflow-hidden + rounded-lg 裁切底部圆角）；
+        底色采用与刷题模式进度条待学习段（bg-foreground/15）视觉一致的不透明灰，盖住底部大水印图标。
+    -->
+    <span
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[5px]"
+        style="background-color: color-mix(in oklab, var(--foreground) 15%, var(--background))"
+    >
+        {#if total > 0}
+            {#if done > 0}
+                <span
+                    class="bg-success h-full transition-[width] duration-500"
+                    style="width: {(done / total) * 100}%"
+                ></span>
+            {/if}
+            {#if seen > 0}
+                <span
+                    class="flex h-full overflow-hidden transition-[width] duration-500"
+                    style="width: {(seen / total) * 100}%"
+                >
+                    {#each progress.segments as seg (seg.level)}
+                        {#if seg.widthPercent > 0}
+                            <span
+                                class="h-full"
+                                style="width: {seg.widthPercent}%; background-color: {seg.color}"
+                            ></span>
+                        {/if}
+                    {/each}
+                </span>
+            {/if}
+        {/if}
+    </span>
+{/snippet}
 
 <div class="flex w-full flex-col gap-5">
     <!-- 题库标题：首页上方正好空着，用大字展示 -->
@@ -140,16 +212,12 @@
 
     <!-- 两个入口 -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <!-- 颜色全部来自主题变量：今天还没学 → 加重色（黑底白字）；
-             今天学过一轮但还有得学 → 白底 outline，仍然可点；
-             没得学（学完了）→ ghost + disabled，和复习入口一致 -->
+        <!-- 颜色全部来自主题变量：今天还没学 → 加重色；
+             其余状态（加学 / 已学完 / 无新卡）统一保留 outline 实体背景，
+             不可点击时仅禁用交互而不退回透明 ghost。 -->
         <Button
-            variant={learnState === "due"
-                ? "default"
-                : learnState === "extra"
-                  ? "outline"
-                  : "ghost"}
-            class="h-auto w-full justify-start gap-3 overflow-hidden px-4 py-3 text-left relative"
+            variant={learnVariant}
+            class="relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
             disabled={!learnClickable}
             onclick={() => session.startLearning()}
         >
@@ -161,11 +229,12 @@
                 <span class="text-sm font-semibold">{learnCard.title}</span>
                 <span class="text-xs opacity-60">{learnCard.hint}</span>
             </span>
+            {@render cardProgressBar(learnProgress)}
         </Button>
 
         <Button
-            variant={reviewState === "due" ? "default" : "ghost"}
-            class="h-auto w-full justify-start gap-3 overflow-hidden px-4 py-3 text-left relative"
+            variant={reviewVariant}
+            class="relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
             disabled={reviewState !== "due"}
             onclick={() => session.startReview()}
         >
@@ -177,6 +246,7 @@
                 <span class="text-sm font-semibold">{reviewCard.title}</span>
                 <span class="text-xs opacity-60">{reviewCard.hint}</span>
             </span>
+            {@render cardProgressBar(reviewProgress)}
         </Button>
     </div>
 
