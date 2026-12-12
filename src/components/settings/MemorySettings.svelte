@@ -1,9 +1,11 @@
 <script lang="ts">
     import { useMemorySession } from "@/features/memory/context";
     import {
-        cumulativeIntervalDays,
-        MEMORY_GRADUATE_LEVEL_BOUNDS as BOUNDS,
+        MEMORY_GRADUATE_REVIEWS_BOUNDS as REVIEWS_BOUNDS,
+        MEMORY_RETENTION_BOUNDS as RETENTION_BOUNDS,
+        previewMemoryPlan,
     } from "@/features/memory/algorithm";
+    import { EASE_OUT } from "@/config/motion";
     import { BANK_SETTINGS_BOUNDS } from "@/bankSettings";
     import { MEMORY_SETTINGS_BOUNDS } from "@/features/memory/settings";
     import QuestionOrder from "../settings/QuestionOrder.svelte";
@@ -25,6 +27,7 @@
     import SettingsSection from "./SettingsSection.svelte";
     import SettingNumberRow from "./SettingNumberRow.svelte";
     import AnimatedNumber from "$lib/components/AnimatedNumber.svelte";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
 
     // 面板内容按模式各写各的（记忆模式多了「掌握阈值」），同构的部分——Dialog 外壳、
     // section 标题、数字行、快捷键表——都走共用组件，不再像以前那样两边各抄一遍。
@@ -41,8 +44,80 @@
     const session = useMemorySession();
     let resetButton: ConfirmActionButton;
 
-    const threshold = $derived(session.memorySettings.graduateLevel);
-    const totalDays = $derived(cumulativeIntervalDays(threshold));
+    const graduateReviews = $derived(session.memorySettings.graduateReviews);
+    const targetRetention = $derived(session.memorySettings.targetRetention);
+    const retentionPercent = $derived(Math.round(targetRetention * 100));
+    const minRetentionPct = Math.round(RETENTION_BOUNDS.min * 100);
+    const maxRetentionPct = Math.round(RETENTION_BOUNDS.max * 100);
+
+    const plan = $derived(previewMemoryPlan(graduateReviews, targetRetention));
+    let planViewport = $state<HTMLElement | null>(null);
+
+    /** 横向预览轨道支持普通鼠标竖滚转横滚（与 OverviewRail 同一手感）。 */
+    function horizontalWheel(node: HTMLElement) {
+        function onWheel(event: WheelEvent) {
+            if (event.ctrlKey || node.scrollWidth <= node.clientWidth) return;
+            if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+            node.scrollLeft += event.deltaY;
+            event.preventDefault();
+        }
+        node.addEventListener("wheel", onWheel, { passive: false });
+        return {
+            destroy() {
+                node.removeEventListener("wheel", onWheel);
+            },
+        };
+    }
+
+    /** 拖动滑块导致节奏条变化时，始终贴右固定（保留「掌握」在视口右侧，早期天数向左滚出）。 */
+    $effect(() => {
+        // 订阅步数与总天数，两个滑块变化都会重新对齐右端
+        void plan.intervals.length;
+        void plan.totalDays;
+        const vp = planViewport;
+        if (!vp) return;
+        const pinRight = () => {
+            vp.scrollLeft = Math.max(0, vp.scrollWidth - vp.clientWidth);
+        };
+        pinRight();
+        const duration = pillTransitionDuration();
+        if (duration === 0) return;
+
+        // 宽度过渡期间 scrollWidth 会逐帧变化，持续贴右直到过渡收尾，避免「掌握」抖动
+        const start = performance.now();
+        let frame = 0;
+        const tick = (now: number) => {
+            pinRight();
+            if (now - start < duration + 40) {
+                frame = requestAnimationFrame(tick);
+            }
+        };
+        frame = requestAnimationFrame(tick);
+        return () => cancelAnimationFrame(frame);
+    });
+
+    function pillTransitionDuration(): number {
+        if (
+            typeof window !== "undefined" &&
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+            return 0;
+        }
+        return 200;
+    }
+
+    /** 横向宽度 + 透明度 + 轻缩放过渡：进退场时平滑撑开/收拢宽度，让左右元素自然让位。 */
+    function pillSlide(node: Element) {
+        const duration = pillTransitionDuration();
+        const width = node.getBoundingClientRect().width;
+        return {
+            duration,
+            easing: EASE_OUT,
+            css: (t: number) =>
+                `max-width:${(t * width).toFixed(2)}px;opacity:${t};scale:${(0.88 + 0.12 * t).toFixed(3)};`,
+        };
+    }
 
     $effect(() => {
         if (!open) resetButton?.reset();
@@ -131,63 +206,165 @@
 
     <Separator />
 
-    <!-- 掌握阈值：唯一的 shadcn Slider。刻度与刻度标签走 ui/slider 的
-         `Tick` / `TickLabel`——`step` 用整数 1（值域就是 3..10 这两端的层级），
-         刻度按**层级**等距排开；标签反过来显示该层级的累计天数（2^(n-1) 曲线，
-         按天排会挤成一坨，见 `cumulativeIntervalDays`）。 -->
-    <SettingsSection title="掌握阈值" class="gap-3">
-        <!-- 刻度标签挂在轨道下方（`position="bottom"`），底下这点 pb 就是它们的高度 -->
-        <div class="pb-5 pt-8">
-            <Slider.Root
-                id="memory-threshold"
-                type="single"
-                min={BOUNDS.min}
-                max={BOUNDS.max}
-                step={1}
-                value={threshold}
-                onValueChange={(value) => {
-                    // 只在**真的换了一档**时响：滑块在拖动中会连续发同一个
-                    // 整数（7.0、7.0…），不比较的话就成了「动一点响一声」。
-                    const next = Math.round(value);
-                    if (next === session.memorySettings.graduateLevel) return;
-                    session.updateMemorySettings({ graduateLevel: next });
-                    // 档位越高音调越高：3→10 从原音高升到高五度。
-                    playSettingStep(next - BOUNDS.min);
-                }}
-                trackPadding={3}
-            >
-                {#snippet children({ tickItems })}
-                    <span
-                        class="bg-muted relative h-1.5 w-full grow cursor-pointer overflow-hidden rounded-full"
-                    >
-                        <Slider.Range />
-                    </span>
-                    <Slider.Thumb index={0} aria-label="复习次数" />
-                    <Slider.ThumbLabel
-                        index={0}
-                        class="bg-muted text-foreground mb-2.5 text-nowrap rounded-md px-2 py-1 text-sm"
-                    >
-                        {threshold}
-                    </Slider.ThumbLabel>
-                    {#each tickItems as { index, value } (index)}
-                        <Slider.Tick {index} />
-                        <Slider.TickLabel
-                            {index}
-                            position="bottom"
-                            class="mt-2 text-[10px] leading-none w-max"
+    <!-- 复习计划（FSRS）：目标留存率决定间隔疏密，掌握阈值次数决定复习步数；下方双行预览卡实时联动 -->
+    <SettingsSection title="复习计划" class="gap-4">
+        <div class="flex flex-col gap-1.5">
+            <div class="flex items-baseline justify-between gap-2">
+                <Label for="memory-retention" class="text-sm font-normal">
+                    目标记忆留存率
+                </Label>
+                <span class="font-mono text-xs tabular-nums text-foreground/70">
+                    <AnimatedNumber value={retentionPercent} />%
+                </span>
+            </div>
+            <p class="text-xs text-muted-foreground">越高复习越频繁</p>
+            <div class="pb-5 pt-2">
+                <Slider.Root
+                    id="memory-retention"
+                    type="single"
+                    min={minRetentionPct}
+                    max={maxRetentionPct}
+                    step={1}
+                    value={retentionPercent}
+                    onValueChange={(value) => {
+                        const nextPct = Math.round(value);
+                        if (nextPct === retentionPercent) return;
+                        session.updateMemorySettings({
+                            targetRetention: nextPct / 100,
+                        });
+                        playSettingStep(nextPct - minRetentionPct);
+                    }}
+                    trackPadding={3}
+                >
+                    {#snippet children({ tickItems })}
+                        <span
+                            class="bg-muted relative h-1.5 w-full grow cursor-pointer overflow-hidden rounded-full"
                         >
-                            {cumulativeIntervalDays(value)}天
-                        </Slider.TickLabel>
-                    {/each}
-                {/snippet}
-            </Slider.Root>
+                            <Slider.Range />
+                        </span>
+                        <Slider.Thumb index={0} aria-label="目标记忆留存率" />
+                        {#each tickItems as { index, value } (index)}
+                            {#if value % 5 === 0}
+                                <Slider.Tick {index} />
+                                <Slider.TickLabel
+                                    {index}
+                                    position="bottom"
+                                    class="mt-2 text-[10px] leading-none w-max"
+                                >
+                                    {value}%
+                                </Slider.TickLabel>
+                            {/if}
+                        {/each}
+                    {/snippet}
+                </Slider.Root>
+            </div>
         </div>
-        <div class="flex items-baseline justify-start gap-3">
-            <Label for="memory-threshold" class="text-xs font-normal opacity-60">
-                复习连续正确<AnimatedNumber
-                    value={threshold}
-                />次后为掌握，共需约<AnimatedNumber value={totalDays} />天。
-            </Label>
+
+        <div class="flex flex-col gap-1.5">
+            <div class="flex items-baseline justify-between gap-2">
+                <Label for="memory-threshold" class="text-sm font-normal">
+                    掌握阈值次数
+                </Label>
+                <span class="font-mono text-xs tabular-nums text-foreground/70">
+                    <AnimatedNumber value={graduateReviews} /> 次
+                </span>
+            </div>
+            <p class="text-xs text-muted-foreground">
+                复习达到该次数对应的记忆稳定期后视为掌握
+            </p>
+            <div class="pb-5 pt-2">
+                <Slider.Root
+                    id="memory-threshold"
+                    type="single"
+                    min={REVIEWS_BOUNDS.min}
+                    max={REVIEWS_BOUNDS.max}
+                    step={1}
+                    value={graduateReviews}
+                    onValueChange={(value) => {
+                        const next = Math.round(value);
+                        if (next === session.memorySettings.graduateReviews) {
+                            return;
+                        }
+                        session.updateMemorySettings({
+                            graduateReviews: next,
+                        });
+                        playSettingStep(next - REVIEWS_BOUNDS.min);
+                    }}
+                    trackPadding={3}
+                >
+                    {#snippet children({ tickItems })}
+                        <span
+                            class="bg-muted relative h-1.5 w-full grow cursor-pointer overflow-hidden rounded-full"
+                        >
+                            <Slider.Range />
+                        </span>
+                        <Slider.Thumb index={0} aria-label="掌握阈值次数" />
+                        {#each tickItems as { index, value } (index)}
+                            <Slider.Tick {index} />
+                            <Slider.TickLabel
+                                {index}
+                                position="bottom"
+                                class="mt-2 text-[10px] leading-none w-max"
+                            >
+                                {value}次
+                            </Slider.TickLabel>
+                        {/each}
+                    {/snippet}
+                </Slider.Root>
+            </div>
+        </div>
+
+        <!-- 复习节奏实时预览元组：两行布局（总天数摘要 + 单行居中/可横滚天数节点，最后一次复习以绿色标出） -->
+        <div
+            data-slot="memory-plan-preview"
+            class="bg-muted/50 border-border/50 flex flex-col gap-2 rounded-lg border px-3 py-2.5"
+        >
+            <div
+                class="text-muted-foreground flex items-center justify-between gap-2 text-xs"
+            >
+                <span>预计复习节奏</span>
+                <span class="tabular-nums">
+                    共 <AnimatedNumber value={plan.totalDays} /> 天
+                </span>
+            </div>
+            <ScrollFade
+                axis="x"
+                fadeSize={20}
+                hideScrollbar
+                bind:viewport={planViewport}
+                class="-mx-3"
+                viewportClass="touch-pan-x"
+                viewportAction={horizontalWheel}
+                contentClass="flex w-max min-w-full items-center justify-center px-3 py-0.5"
+            >
+                {#each plan.intervals as days, index (index)}
+                    {@const isFinal = index === plan.intervals.length - 1}
+                    {#if index > 0}
+                        <span
+                            aria-hidden="true"
+                            transition:pillSlide
+                            class="text-muted-foreground/50 shrink-0 overflow-hidden pr-1.5 select-none text-xs whitespace-nowrap"
+                        >
+                            →
+                        </span>
+                    {/if}
+                    <div
+                        data-slot="memory-plan-step"
+                        transition:pillSlide
+                        class="shrink-0 overflow-hidden whitespace-nowrap {isFinal
+                            ? ''
+                            : 'pr-1.5'}"
+                    >
+                        <span
+                            class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium tabular-nums transition-colors duration-200 {isFinal
+                                ? 'bg-success/15 text-success'
+                                : 'bg-background text-foreground border-border/60 border shadow-2xs'}"
+                        >
+                            <AnimatedNumber value={days} />天
+                        </span>
+                    </div>
+                {/each}
+            </ScrollFade>
         </div>
     </SettingsSection>
 
@@ -206,6 +383,19 @@
                     >
                         {session.debugDayOffset}
                     </span>
+                    {#if session.debugDayOffset > 0}
+                        <Button
+                            variant="outline"
+                            size="icon-sm"
+                            aria-label="重置天数偏移"
+                            onclick={() => {
+                                session.debugResetDays();
+                                session.exitSession();
+                            }}
+                        >
+                            <IconRefresh size={14} stroke={1.75} />
+                        </Button>
+                    {/if}
                     <Button
                         id="memory-debug-day"
                         variant="outline"
