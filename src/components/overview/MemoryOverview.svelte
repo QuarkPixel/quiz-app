@@ -173,7 +173,7 @@
 
     const filterGroups = $derived<FilterGroupDef[]>([
         {
-            label: "卡片状态",
+            label: "筛选方式",
             values: [...filter.learning],
             onChange: (values) =>
                 (filter = {

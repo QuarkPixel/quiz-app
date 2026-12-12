@@ -157,7 +157,7 @@
                             : undefined}
                         size="icon-sm"
                         aria-pressed={expanded}
-                        aria-label="筛选"
+                        aria-label={sort ? "筛选与排序" : "筛选"}
                         onclick={() => {
                             expanded = !expanded;
                             // 展开 / 收起是一组二值状态：与设置里的 switch 同一档
@@ -173,7 +173,7 @@
                 {/snippet}
             </Tooltip.Trigger>
             <Tooltip.Content side="top">
-                <span>筛选</span>
+                <span>{sort ? "筛选与排序" : "筛选"}</span>
             </Tooltip.Content>
         </Tooltip.Root>
     </div>
@@ -239,13 +239,15 @@
                             <div class="flex items-center gap-1.5">
                                 <ToggleGroup.Root
                                     type="single"
-                                    value={sort.value}
+                                    bind:value={
+                                        () => sort.value,
+                                        (v) => {
+                                            if (!v || v === sort.value) return;
+                                            playSettingChoice();
+                                            sort.onChange(v);
+                                        }
+                                    }
                                     spacing={1}
-                                    onValueChange={(v) => {
-                                        if (!v || v === sort.value) return;
-                                        playSettingChoice();
-                                        sort.onChange(v);
-                                    }}
                                     variant="outline"
                                     size="sm"
                                     class="*:data-[state=on]:bg-primary/80 *:data-[state=on]:text-primary-foreground *:data-[state=on]:border-transparent"

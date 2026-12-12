@@ -226,7 +226,7 @@ function setSearch(value: string): void {
 
 function openFilterPanel(): void {
   const button = document.querySelector<HTMLButtonElement>(
-    'button[aria-label="筛选"]',
+    'button[aria-label="筛选与排序"]',
   );
   if (!button) throw new Error("总览里找不到筛选按钮");
   button.click();
@@ -389,6 +389,11 @@ describe("记忆模式：总览关闭后不留下上一次的搜索与筛选", (
     openFilterPanel();
     expect(toggleButton("复习中").getAttribute("data-state")).toBe("off");
     expect(toggleButton("已掌握").getAttribute("data-state")).toBe("off");
+    expect(toggleButton("题号").getAttribute("data-state")).toBe("on");
+
+    // 排序为必选单选：重复点击当前已选项「题号」不会取消选中
+    toggleButton("题号").click();
+    flushSync();
     expect(toggleButton("题号").getAttribute("data-state")).toBe("on");
   });
 });

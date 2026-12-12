@@ -375,7 +375,7 @@ describe("两个模式的其它工具栏入口", () => {
         });
 
         const filterButton = document.querySelector<HTMLElement>(
-            'button[aria-label="筛选"]',
+            'button[aria-label="筛选与排序"]',
         );
         expect(filterButton, "总览里应当有筛选按钮").not.toBeNull();
         filterButton!.click();
