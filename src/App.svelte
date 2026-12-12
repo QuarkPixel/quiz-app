@@ -14,6 +14,7 @@
     import { provideQuizSource } from "./source/context";
     import type { Bank, MemoryBank, QuizBank } from "./source/types";
     import { provideRouter, router } from "./features/routing/context";
+    import { applyFontFamily } from "./globalSettings";
     import { globalSettingsStore } from "./features/globalSettings.svelte";
     import { globalSettingsDialog } from "./features/globalSettingsDialog.svelte";
     import { bankImportBridge } from "./features/bankImportBridge";
@@ -58,6 +59,13 @@
             soundEnabled: globalSettingsStore.value.soundEnabled,
             soundVolume: globalSettingsStore.value.soundVolume,
         });
+    });
+
+    // 全局字体风格 → 文档根节点：首屏同步套用一次避免闪烁，后续由 $effect 跟踪
+    // （涵盖面板切换、本地备份恢复与云同步写回）。
+    applyFontFamily(globalSettingsStore.value.fontFamily);
+    $effect(() => {
+        applyFontFamily(globalSettingsStore.value.fontFamily);
     });
 
     let activeBank = $state<Bank | null>(source.getActiveBank());

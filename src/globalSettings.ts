@@ -11,7 +11,7 @@ import {
   SOUND_VOLUME_MAX,
   SOUND_VOLUME_MIN,
 } from "./config";
-import type { GlobalSettings } from "./types";
+import type { FontFamily, GlobalSettings } from "./types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -24,11 +24,35 @@ export function createDefaultGlobalSettings(): GlobalSettings {
     soundVolume: SOUND_VOLUME_DEFAULT,
     autoSubmitOnSelection: true,
     autoNextOnCorrect: false,
+    fontFamily: "sans",
   };
 }
 
 function toFlag(value: unknown, fallback: boolean): boolean {
   return typeof value === "boolean" ? value : fallback;
+}
+
+/** 只接受 `"sans"` / `"serif"`，其余回落默认值。 */
+export function sanitizeFontFamily(
+  value: unknown,
+  fallback: FontFamily = "sans",
+): FontFamily {
+  return value === "sans" || value === "serif" ? value : fallback;
+}
+
+/** 将全局字体风格同步到文档根节点（由 `app.css` 切换 `--app-font`）。 */
+export function applyFontFamily(
+  fontFamily: FontFamily,
+  root: HTMLElement | null = typeof document !== "undefined"
+    ? document.documentElement
+    : null,
+): void {
+  if (!root) return;
+  if (fontFamily === "serif") {
+    root.dataset.font = "serif";
+  } else {
+    delete root.dataset.font;
+  }
 }
 
 /**
@@ -57,5 +81,6 @@ export function sanitizeGlobalSettings(value: unknown): GlobalSettings {
       defaults.autoSubmitOnSelection,
     ),
     autoNextOnCorrect: toFlag(raw.autoNextOnCorrect, defaults.autoNextOnCorrect),
+    fontFamily: sanitizeFontFamily(raw.fontFamily, defaults.fontFamily),
   };
 }

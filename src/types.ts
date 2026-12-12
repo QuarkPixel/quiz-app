@@ -92,6 +92,9 @@ export interface ActivePoolItem {
   rev?: number;
 }
 
+/** 全局字体风格：非衬线体（默认）或衬线体，均使用系统默认字体 */
+export type FontFamily = "sans" | "serif";
+
 /**
  * 全局偏好：跨题库共享，与具体题库无关。
  * 存于 general 配置（`quiz_app_general`）的 `globalSettings`。
@@ -105,6 +108,8 @@ export interface GlobalSettings {
   autoSubmitOnSelection: boolean;
   /** 答题正确时自动下一题 */
   autoNextOnCorrect: boolean;
+  /** 全局字体风格（非衬线体 / 衬线体，使用系统默认字体） */
+  fontFamily: FontFamily;
 }
 
 /**

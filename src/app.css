@@ -84,6 +84,12 @@
     --z-toast: 85;
     --z-blocker: 90; /* 侧边栏拖拽 / 导入时的全屏遮罩 */
     --z-flash: 1024; /* 答题对错的整屏闪烁：永远最上面 */
+
+    --app-font: var(--font-sans);
+}
+
+:root[data-font="serif"] {
+    --app-font: var(--font-serif);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -161,8 +167,8 @@
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
-    --font-sans:
-        -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-sans: sans-serif;
+    --font-serif: serif;
     /* ── 统一缓动模板（与 `@/config/motion` 的 JS 缓动一一对应） ────────── */
     /* 布局 / 容器 / 空间位移接力（先快后慢，进出同曲线不急刹） */
     --ease-emphasized: cubic-bezier(0.42, 0, 0, 1);
@@ -320,7 +326,7 @@
             env(safe-area-inset-bottom) env(safe-area-inset-left);
         background-color: var(--background);
         color: var(--foreground);
-        font-family: var(--font-sans);
+        font-family: var(--app-font);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
     }

@@ -69,6 +69,7 @@ describe("音效开关", () => {
       soundVolume: SOUND_VOLUME_DEFAULT,
       autoSubmitOnSelection: true,
       autoNextOnCorrect: false,
+      fontFamily: "sans",
     });
     expect(sound.play).toHaveBeenCalledWith("sound-enabled");
     expect(

@@ -117,4 +117,35 @@ describe("音效与音量子项", () => {
         flushSync();
         expect(play).toHaveBeenLastCalledWith("setting-toggle-on");
     });
+
+    it("字体切换：默认非衬线，切到衬线时落盘并响选择音效，重复点已选项不取消", () => {
+        const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+        mountPanel();
+        play.mockClear();
+
+        const sansBtn = document.querySelector<HTMLButtonElement>(
+            '#global-font-family [data-value="sans"]',
+        );
+        const serifBtn = document.querySelector<HTMLButtonElement>(
+            '#global-font-family [data-value="serif"]',
+        );
+        if (!sansBtn || !serifBtn) throw new Error("找不到字体切换按钮");
+
+        expect(sansBtn.getAttribute("data-state")).toBe("on");
+        expect(serifBtn.getAttribute("data-state")).toBe("off");
+
+        // 重复点击已选项：不取消选择，也不发声
+        sansBtn.click();
+        flushSync();
+        expect(globalSettingsStore.value.fontFamily).toBe("sans");
+        expect(sansBtn.getAttribute("data-state")).toBe("on");
+        expect(play).not.toHaveBeenCalled();
+
+        // 切到衬线体
+        serifBtn.click();
+        flushSync();
+        expect(globalSettingsStore.value.fontFamily).toBe("serif");
+        expect(serifBtn.getAttribute("data-state")).toBe("on");
+        expect(play).toHaveBeenLastCalledWith("setting-choice");
+    });
 });

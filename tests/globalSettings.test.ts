@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
+  applyFontFamily,
   createDefaultGlobalSettings,
   sanitizeGlobalSettings,
 } from "../src/globalSettings";
@@ -40,6 +41,7 @@ describe("sanitizeGlobalSettings", () => {
       soundVolume: SOUND_VOLUME_DEFAULT,
       autoSubmitOnSelection: false,
       autoNextOnCorrect: true,
+      fontFamily: "sans",
     });
 
     const defaults = createDefaultGlobalSettings();
@@ -67,6 +69,33 @@ describe("sanitizeGlobalSettings", () => {
     expect(sanitizeGlobalSettings({ soundVolume: NaN }).soundVolume).toBe(
       SOUND_VOLUME_DEFAULT,
     );
+  });
+
+  it("字体：只接受 sans / serif，其余回落默认 sans", () => {
+    expect(sanitizeGlobalSettings({ fontFamily: "serif" }).fontFamily).toBe(
+      "serif",
+    );
+    expect(sanitizeGlobalSettings({ fontFamily: "sans" }).fontFamily).toBe(
+      "sans",
+    );
+    expect(sanitizeGlobalSettings({ fontFamily: "mono" }).fontFamily).toBe(
+      "sans",
+    );
+    expect(sanitizeGlobalSettings({ fontFamily: 123 }).fontFamily).toBe("sans");
+  });
+});
+
+describe("applyFontFamily", () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.font;
+  });
+
+  it("serif 时在根节点写入 data-font=\"serif\"，切回 sans 时移除", () => {
+    applyFontFamily("serif");
+    expect(document.documentElement.dataset.font).toBe("serif");
+
+    applyFontFamily("sans");
+    expect(document.documentElement.dataset.font).toBeUndefined();
   });
 });
 
@@ -100,6 +129,7 @@ describe("globalSettingsStore", () => {
       soundVolume: SOUND_VOLUME_DEFAULT,
       autoSubmitOnSelection: false,
       autoNextOnCorrect: true,
+      fontFamily: "sans",
     });
   });
 

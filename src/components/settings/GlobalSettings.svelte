@@ -6,12 +6,13 @@
         SOUND_VOLUME_STEP,
     } from "@/config";
     import { modKeyLabel } from "$lib/platform";
-    import { tick } from "svelte";
+    import { tick, untrack } from "svelte";
     import * as Dialog from "$lib/components/ui/dialog";
     import { Button } from "$lib/components/ui/button";
     import { Switch } from "$lib/components/ui/switch";
     import { Label } from "$lib/components/ui/label";
     import * as Slider from "$lib/components/ui/slider";
+    import * as ToggleGroup from "$lib/components/ui/toggle-group";
     import logoRaw from "/assets/icons/logo.svg?raw";
 
     import { Separator } from "$lib/components/ui/separator";
@@ -41,7 +42,13 @@
         setSoundVolumePreference,
         toggleAutoNextPreference,
     } from "@/features/globalSettingsActions";
-    import { appSound, attachOverlaySound, playSettingToggle } from "@/sound";
+    import {
+        appSound,
+        attachOverlaySound,
+        playSettingChoice,
+        playSettingToggle,
+    } from "@/sound";
+    import type { FontFamily } from "@/types";
 
     interface Props {
         open?: boolean;
@@ -78,6 +85,24 @@
     function setAutoSubmitOnSelection(next: boolean): void {
         settings.update({ autoSubmitOnSelection: next });
         playSettingToggle(next);
+    }
+
+    // 字体必须恒有一个选中项：bits-ui 单选点击已选项会收到空串，强制回退拒绝取消。
+    let selectedFont = $state<FontFamily>(
+        untrack(() => settings.value.fontFamily),
+    );
+    $effect(() => {
+        selectedFont = settings.value.fontFamily;
+    });
+
+    function setFontFamily(value: string): void {
+        if (value !== "sans" && value !== "serif") {
+            selectedFont = settings.value.fontFamily;
+            return;
+        }
+        if (value === settings.value.fontFamily) return;
+        settings.update({ fontFamily: value });
+        playSettingChoice();
     }
 
     // ── 空状态「配置云同步」跳转定位 ──────────────────────────────────────
@@ -318,6 +343,39 @@
                         onCheckedChange={() => toggleAutoNext()}
                         size="sm"
                     />
+                </div>
+
+                <div class="flex items-center justify-between gap-3">
+                    <span
+                        id="global-font-family-label"
+                        class="text-sm font-normal"
+                    >
+                        字体
+                    </span>
+                    <ToggleGroup.Root
+                        id="global-font-family"
+                        type="single"
+                        aria-labelledby="global-font-family-label"
+                        bind:value={selectedFont}
+                        onValueChange={setFontFamily}
+                        variant="outline"
+                        size="sm"
+                    >
+                        <ToggleGroup.Item
+                            value="sans"
+                            aria-label="非衬线体"
+                            class="h-7 px-2.5 font-sans text-xs"
+                        >
+                            非衬线
+                        </ToggleGroup.Item>
+                        <ToggleGroup.Item
+                            value="serif"
+                            aria-label="衬线体"
+                            class="h-7 px-2.5 font-serif text-xs"
+                        >
+                            衬线
+                        </ToggleGroup.Item>
+                    </ToggleGroup.Root>
                 </div>
             </section>
 
