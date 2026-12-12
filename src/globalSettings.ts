@@ -11,11 +11,10 @@ import {
   SOUND_VOLUME_MAX,
   SOUND_VOLUME_MIN,
 } from "./config";
+import { isRecord } from "./lib/utils";
 import type { FontFamily, GlobalSettings } from "./types";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+
 
 /** 代码内置的全局设置默认值。 */
 export function createDefaultGlobalSettings(): GlobalSettings {

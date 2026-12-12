@@ -27,6 +27,7 @@ import type {
   MemorySessionsState,
   MemoryRoundState,
 } from "@/types";
+import { isRecord } from "@/lib/utils";
 import { normalizeDayKey } from "./day";
 import {
   memoryRoundRemaining,
@@ -37,9 +38,7 @@ import {
 import { canonicalJson } from "@/features/sync/hash";
 import { same } from "@/features/sync/model/same";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+
 
 function toNonNegativeInt(value: unknown, fallback = 0): number {
   const numberValue = typeof value === "number" ? value : Number(value);

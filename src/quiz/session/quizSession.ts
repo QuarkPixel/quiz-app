@@ -14,11 +14,10 @@
  * 落盘只为刷新后续上，不跨设备（见 `sync/model/policy.ts`）。
  */
 
+import { isRecord } from "@/lib/utils";
 import type { QuizSessionState } from "@/types";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+
 
 function toNonNegativeInt(value: unknown, fallback = 0): number {
   const numberValue = typeof value === "number" ? value : Number(value);

@@ -21,6 +21,7 @@ import {
   STORAGE_PREFIX_QUESTIONS,
   STORAGE_PREFIX_STATE,
 } from "@/config";
+import { isRecord } from "@/lib/utils";
 import { notifyStorageWrite } from "@/lib/storageBus";
 import { nextRev } from "@/lib/rev";
 import { memoryModeDef } from "@/quiz/modes/memory";
@@ -98,9 +99,7 @@ export function createLocalBackup(now = new Date()): {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+
 
 /** 校验并解析本地备份 JSON。 */
 export function parseLocalBackup(raw: string): ParseLocalBackupResult {

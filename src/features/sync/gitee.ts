@@ -1,3 +1,5 @@
+import { formatErrorMessage } from "@/lib/utils";
+
 /**
  * Gitee Gists API 客户端。
  *
@@ -136,7 +138,7 @@ export class GiteeClient {
       throw new GiteeError(
         "连接 Gitee 失败",
         0,
-        error instanceof Error ? error.message : String(error),
+        formatErrorMessage(error),
       );
     }
   }
@@ -350,7 +352,7 @@ export class GiteeClient {
       return {
         ok: false,
         fileCount: 0,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatErrorMessage(error),
       };
     }
   }

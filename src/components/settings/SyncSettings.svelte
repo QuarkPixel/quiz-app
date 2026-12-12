@@ -12,7 +12,7 @@
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import Identicon from "../Identicon.svelte";
     import { preloadIdenticon } from "$lib/identicon";
-    import { cn, prefersReducedMotion } from "$lib/utils";
+    import { cn, formatErrorMessage, prefersReducedMotion } from "$lib/utils";
     import { formatAbsoluteTime, formatRelativeTime } from "$lib/time";
     import IconCloud from "@tabler/icons-svelte/icons/cloud";
     import IconCloudOff from "@tabler/icons-svelte/icons/cloud-off";
@@ -434,7 +434,7 @@
             panel = settleTest(panel, list, savedGistId);
         } catch (error) {
             if (stale()) return;
-            const reason = error instanceof Error ? error.message : String(error);
+            const reason = formatErrorMessage(error);
             panel = failTest(panel, reason);
             toastStore.show("测试连接失败", reason, "destructive");
         } finally {
@@ -459,7 +459,7 @@
             } catch (error) {
                 toastStore.show(
                     "删除失败",
-                    error instanceof Error ? error.message : String(error),
+                    formatErrorMessage(error),
                     "destructive",
                 );
                 return;

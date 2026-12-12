@@ -12,6 +12,7 @@ import type {
   MemoryProgressMap,
   MemoryStoredState,
 } from "@/types";
+import { isRecord } from "@/lib/utils";
 import { sanitizeMemorySettings } from "./settings";
 import { normalizeDayKey } from "./day";
 import {
@@ -25,9 +26,7 @@ import {
   uniqueIds,
 } from "./session";
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+
 
 function toInt(value: unknown, fallback: number, min: number): number {
   const numberValue = typeof value === "number" ? value : Number(value);

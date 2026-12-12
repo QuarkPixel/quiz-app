@@ -7,6 +7,7 @@
         Correctness,
         LearningStatus,
     } from "@/features/quiz/questionClassification";
+    import { toBoundedInt } from "$lib/utils";
     import { getMaxLearningLevel } from "@/features/quiz/learningProgress";
     import {
         applyReviewScope,
@@ -23,11 +24,10 @@
     } from "@/quiz/types/registry";
     import { exportFilteredAsNewBank } from "@/features/overview/exportBank";
     import {
-        applyQuestionDelete,
-        applyQuestionSave,
-    } from "@/features/overview/questionEditor";
-    import { toastStore } from "@/features/toast.svelte";
-    import { appSound } from "@/sound";
+        deleteOverviewQuestion,
+        saveOverviewQuestion,
+    } from "@/features/overview/questionMutations";
+    import { OverviewSelection } from "@/features/overview/useOverviewSelection.svelte";
     import type { FilterGroupDef } from "@/components/shared/FilterBar.svelte";
     import type {
         QuestionGroup,
@@ -64,7 +64,7 @@
 
     let filter = $state<ReviewFilterState>(createReviewFilterState());
     let filterOpen = $state(false);
-    let selectedIds = $state<Set<string>>(new Set());
+    const selection = new OverviewSelection();
     let searchTerm = $state("");
     let selectedQuestionId = $state<string | null>(null);
     let jumpTargetId = $state<string | null>(null);
@@ -77,7 +77,7 @@
             searchTerm = "";
             filter = createReviewFilterState();
             filterOpen = false;
-            selectedIds = new Set();
+            selection.clear();
             selectedQuestionId = null;
             editorModal = { kind: "closed" };
         }
@@ -85,8 +85,8 @@
 
     // 收起筛选面板时同步清空勾选，避免隐藏态下残留已选项
     $effect(() => {
-        if (!filterOpen && selectedIds.size > 0) {
-            selectedIds = new Set();
+        if (!filterOpen) {
+            selection.clear();
         }
     });
 
@@ -173,12 +173,6 @@
 
     const copy = new QuestionCopyStatusStore(session);
 
-    function toPositiveInteger(value: unknown, fallback: number): number {
-        const numberValue = typeof value === "number" ? value : Number(value);
-        if (!Number.isFinite(numberValue)) return fallback;
-        return Math.max(1, Math.round(numberValue));
-    }
-
     function getQuestionIndicator(question: Question): ReviewIndicator | null {
         const activeItem = activePoolById.get(question.id);
         if (activeItem) {
@@ -193,11 +187,13 @@
 
         const hasEverMistaken =
             session.appState.masteredMistakes[question.id] === true;
-        const requiredStreak = toPositiveInteger(
+        const requiredStreak = toBoundedInt(
             hasEverMistaken
                 ? session.appState.settings.correctStreakAfterMistake
                 : session.appState.settings.correctStreakToMaster,
             1,
+            1,
+            Number.MAX_SAFE_INTEGER,
         );
 
         return {
@@ -234,27 +230,17 @@
      * 不继承原题库的进度（进度按题目 hash 存，本来也对不上）。
      */
     const selectedVisibleQuestions = $derived(
-        filteredQuestions.filter((q) => selectedIds.has(q.id)),
+        selection.selectedFrom(filteredQuestions),
     );
     const selectedCount = $derived(selectedVisibleQuestions.length);
-    const allSelected = $derived(
-        filteredQuestions.length > 0 &&
-            selectedCount === filteredQuestions.length,
-    );
+    const allSelected = $derived(selection.allSelected(filteredQuestions));
 
     function toggleSelectQuestion(id: string): void {
-        const next = new Set(selectedIds);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        selectedIds = next;
+        selection.toggle(id);
     }
 
     function toggleSelectAll(): void {
-        if (allSelected) {
-            selectedIds = new Set();
-        } else {
-            selectedIds = new Set(filteredQuestions.map((q) => q.id));
-        }
+        selection.toggleAll(filteredQuestions);
     }
 
     async function exportAsNewBank(): Promise<void> {
@@ -269,46 +255,28 @@
     }
 
     function saveQuestion(originalId: string | null, next: Question): string | null {
-        const mutated = applyQuestionSave(session.questions, originalId, next);
-        if (!mutated.ok) return mutated.error;
-
-        const persisted = source.updateBankQuestions(
-            session.bank.hash,
-            mutated.questions,
-        );
-        if (!persisted.ok) {
-            appSound.play("action-failed");
-            if (persisted.kind === "quota") return "浏览器存储空间不足，无法保存。";
-            if (persisted.kind === "invalid") return persisted.errors.join("；");
-            return "未找到当前题库。";
-        }
-        appSound.play("bank-renamed");
-        toastStore.show(
-            originalId === null ? "已添加题目" : "已保存修改",
-            `题目 ${next.id} 已更新。`,
-            "success",
-        );
-        return null;
+        return saveOverviewQuestion({
+            source,
+            bankHash: session.bank.hash,
+            questions: session.questions,
+            originalId,
+            next,
+            noun: "题目",
+        });
     }
 
     function deleteQuestion(id: string): string | null {
-        const mutated = applyQuestionDelete(session.questions, id);
-        if (!mutated.ok) return mutated.error;
-
-        const persisted = source.updateBankQuestions(
-            session.bank.hash,
-            mutated.questions,
-        );
-        if (!persisted.ok) {
-            appSound.play("action-failed");
-            if (persisted.kind === "quota") return "浏览器存储空间不足，无法删除。";
-            if (persisted.kind === "invalid") return persisted.errors.join("；");
-            return "未找到当前题库。";
+        const error = deleteOverviewQuestion({
+            source,
+            bankHash: session.bank.hash,
+            questions: session.questions,
+            id,
+            noun: "题目",
+        });
+        if (error === null && selectedQuestionId === id) {
+            selectedQuestionId = null;
         }
-        if (selectedQuestionId === id) selectedQuestionId = null;
-        appSound.play("bank-deleted");
-        toastStore.show("已删除题目", `题目 ${id} 已从题库移除。`, "success");
-        return null;
+        return error;
     }
 </script>
 
@@ -357,7 +325,7 @@
             onCopy={(e, q) => copy.copy(e, q)}
             onEdit={(q) => (editorModal = { kind: "edit", question: q })}
             selectable={filterOpen}
-            checked={selectedIds.has(question.id)}
+            checked={selection.has(question.id)}
             onToggleSelect={() => toggleSelectQuestion(question.id)}
             class={highlight ? "ring-2 ring-foreground/20" : undefined}
         />

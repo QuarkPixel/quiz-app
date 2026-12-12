@@ -19,6 +19,7 @@ import {
   LEGACY_STORAGE_KEY_LIBRARY,
   STORAGE_KEY_GENERAL,
 } from "./config";
+import { isRecord } from "./lib/utils";
 import { createDefaultBankSettings, sanitizeBankSettings } from "./bankSettings";
 import {
   createDefaultGlobalSettings,
@@ -43,9 +44,7 @@ export function createDefaultGeneralConfig(): GeneralConfig {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);

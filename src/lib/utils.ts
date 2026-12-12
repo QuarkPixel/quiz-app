@@ -17,6 +17,32 @@ export type WithoutChildren<T> = T extends { children?: unknown }
 
 export type WithoutChildrenOrChild<T> = WithoutChildren<WithoutChild<T>>;
 
+/** 判断值是否为非数组的对象记录。 */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** 将未知输入安全解析并钳位到 `[min, max]` 范围内的整数，非法时返回 `fallback`。 */
+export function toBoundedInt(
+  value: unknown,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const numberValue = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(numberValue)) return fallback;
+
+  const rounded = Math.round(numberValue);
+  if (rounded < min) return min;
+  if (rounded > max) return max;
+  return rounded;
+}
+
+/** 将未知异常统一格式化为可读字符串。 */
+export function formatErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
 
 /**

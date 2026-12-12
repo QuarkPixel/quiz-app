@@ -18,11 +18,10 @@
     import { useQuizSource } from "@/source/context";
     import { exportFilteredAsNewBank } from "@/features/overview/exportBank";
     import {
-        applyQuestionDelete,
-        applyQuestionSave,
-    } from "@/features/overview/questionEditor";
-    import { toastStore } from "@/features/toast.svelte";
-    import { appSound } from "@/sound";
+        deleteOverviewQuestion,
+        saveOverviewQuestion,
+    } from "@/features/overview/questionMutations";
+    import { OverviewSelection } from "@/features/overview/useOverviewSelection.svelte";
     import { cn } from "$lib/utils";
     import { Button } from "$lib/components/ui/button";
     import * as Tooltip from "$lib/components/ui/tooltip";
@@ -90,7 +89,7 @@
     let filter = $state<MemoryFilterState>(createMemoryFilterState());
     let sort = $state<MemorySortState>(createMemorySortState());
     let filterOpen = $state(false);
-    let selectedIds = $state<Set<string>>(new Set());
+    const selection = new OverviewSelection<MemoryQuestion>();
     let searchTerm = $state("");
     /** 交给虚拟列表去收敛的跳转目标（`null` = 当前没有待处理的跳转） */
     let jumpTargetId = $state<string | null>(null);
@@ -103,14 +102,14 @@
             filter = createMemoryFilterState();
             sort = createMemorySortState();
             filterOpen = false;
-            selectedIds = new Set();
+            selection.clear();
             editorModal = { kind: "closed" };
         }
     });
 
     $effect(() => {
-        if (!filterOpen && selectedIds.size > 0) {
-            selectedIds = new Set();
+        if (!filterOpen) {
+            selection.clear();
         }
     });
 
@@ -248,29 +247,19 @@
      * 只写 `mode` 与 `questions`，不带 `state`——另存出来的是一份纯题目集合，
      * 不继承原题库的进度。题库名带上筛选描述，方便在侧边栏一眼看出是哪一批卡。
      */
+    const visibleQuestions = $derived(filteredRows.map((row) => row.question));
     const selectedVisibleQuestions = $derived(
-        filteredRows
-            .filter((row) => selectedIds.has(row.question.id))
-            .map((row) => row.question),
+        selection.selectedFrom(visibleQuestions),
     );
     const selectedCount = $derived(selectedVisibleQuestions.length);
-    const allSelected = $derived(
-        filteredRows.length > 0 && selectedCount === filteredRows.length,
-    );
+    const allSelected = $derived(selection.allSelected(visibleQuestions));
 
     function toggleSelectCard(id: string): void {
-        const next = new Set(selectedIds);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        selectedIds = next;
+        selection.toggle(id);
     }
 
     function toggleSelectAll(): void {
-        if (allSelected) {
-            selectedIds = new Set();
-        } else {
-            selectedIds = new Set(filteredRows.map((row) => row.question.id));
-        }
+        selection.toggleAll(visibleQuestions);
     }
 
     async function exportAsNewBank(): Promise<void> {
@@ -285,51 +274,28 @@
     }
 
     function saveCard(originalId: string | null, next: Question): string | null {
-        const memoryCard = next as MemoryQuestion;
-        const mutated = applyQuestionSave(
-            session.questions,
+        return saveOverviewQuestion({
+            source,
+            bankHash: session.bank.hash,
+            questions: session.questions,
             originalId,
-            memoryCard,
-        );
-        if (!mutated.ok) return mutated.error;
-
-        const persisted = source.updateBankQuestions(
-            session.bank.hash,
-            mutated.questions,
-        );
-        if (!persisted.ok) {
-            appSound.play("action-failed");
-            if (persisted.kind === "quota") return "浏览器存储空间不足，无法保存。";
-            if (persisted.kind === "invalid") return persisted.errors.join("；");
-            return "未找到当前题库。";
-        }
-        appSound.play("bank-renamed");
-        toastStore.show(
-            originalId === null ? "已添加卡片" : "已保存修改",
-            `卡片 ${memoryCard.id} 已更新。`,
-            "success",
-        );
-        return null;
+            next: next as MemoryQuestion,
+            noun: "卡片",
+        });
     }
 
     function deleteCard(id: string): string | null {
-        const mutated = applyQuestionDelete(session.questions, id);
-        if (!mutated.ok) return mutated.error;
-
-        const persisted = source.updateBankQuestions(
-            session.bank.hash,
-            mutated.questions,
-        );
-        if (!persisted.ok) {
-            appSound.play("action-failed");
-            if (persisted.kind === "quota") return "浏览器存储空间不足，无法删除。";
-            if (persisted.kind === "invalid") return persisted.errors.join("；");
-            return "未找到当前题库。";
+        const error = deleteOverviewQuestion({
+            source,
+            bankHash: session.bank.hash,
+            questions: session.questions,
+            id,
+            noun: "卡片",
+        });
+        if (error === null && highlightedId === id) {
+            highlightedId = null;
         }
-        if (highlightedId === id) highlightedId = null;
-        appSound.play("bank-deleted");
-        toastStore.show("已删除卡片", `卡片 ${id} 已从题库移除。`, "success");
-        return null;
+        return error;
     }
 </script>
 
@@ -379,7 +345,7 @@
         <QuestionPreview
             question={memoryQuestion}
             selectable={filterOpen}
-            checked={selectedIds.has(question.id)}
+            checked={selection.has(question.id)}
             onToggleSelect={() => toggleSelectCard(question.id)}
             data-review-question-id={question.id}
             class={cn(

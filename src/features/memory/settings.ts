@@ -14,6 +14,7 @@ import {
   MEMORY_ROUND_TARGET_BOUNDS,
   legacyGraduateLevelToReviews,
 } from "./algorithm";
+import { isRecord, toBoundedInt } from "@/lib/utils";
 import { roundFsrsNumber } from "./fsrs";
 import type { MemoryBankSettings } from "@/types";
 
@@ -23,23 +24,7 @@ export const MEMORY_SETTINGS_BOUNDS = {
   roundTarget: MEMORY_ROUND_TARGET_BOUNDS,
 } as const;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
-function toBoundedInt(
-  value: unknown,
-  fallback: number,
-  min: number,
-  max: number,
-): number {
-  const numberValue = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(numberValue)) return fallback;
-  const rounded = Math.round(numberValue);
-  if (rounded < min) return min;
-  if (rounded > max) return max;
-  return rounded;
-}
 
 function toBoundedRetention(value: unknown, fallback: number): number {
   const numberValue = typeof value === "number" ? value : Number(value);

@@ -14,6 +14,7 @@
  * 新增模式只需在该注册表里登记，本文件不用加分支。
  */
 
+import { isRecord } from "./utils";
 import { memoryModeDef } from "@/quiz/modes/memory";
 import { quizModeDef } from "@/quiz/modes/quiz";
 import type { BankMode, Question, MemoryQuestion } from "@/types";
@@ -35,9 +36,7 @@ export type ParseBankFileResult =
     }
   | { ok: false; errors: string[] };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+
 
 /** 解析 JSON 文本形式的题库文件。 */
 export function parseBankFileJson(rawJson: string): ParseBankFileResult {

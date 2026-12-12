@@ -41,6 +41,7 @@ import {
   sanitizeMemorySettings,
 } from "./features/memory/settings";
 import { normalizeQuizSession } from "./quiz/session/quizSession";
+import { isRecord } from "./lib/utils";
 import { nextRev } from "./lib/rev";
 import { subscribeStorageWrite } from "./lib/storageBus";
 import { loadGeneralConfig, updateGeneralConfig } from "./generalConfig";
@@ -70,9 +71,7 @@ export function saveDefaultSettings(settings: BankSettings): void {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object";
-}
+
 
 function normalizeMasteredMistakes(value: unknown): Record<string, boolean> {
   if (!isRecord(value)) return {};

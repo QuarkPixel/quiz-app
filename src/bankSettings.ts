@@ -10,6 +10,7 @@ import {
   CORRECT_STREAK_AFTER_MISTAKE,
   CORRECT_STREAK_TO_MASTER,
 } from "./config";
+import { isRecord, toBoundedInt } from "./lib/utils";
 import type { BankSettings } from "./types";
 
 export const BANK_SETTINGS_BOUNDS = {
@@ -18,24 +19,7 @@ export const BANK_SETTINGS_BOUNDS = {
   correctStreakAfterMistake: { min: 1, max: 20 },
 } as const;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
-function toBoundedInt(
-  value: unknown,
-  fallback: number,
-  min: number,
-  max: number,
-): number {
-  const numberValue = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(numberValue)) return fallback;
-
-  const rounded = Math.round(numberValue);
-  if (rounded < min) return min;
-  if (rounded > max) return max;
-  return rounded;
-}
 
 /** 代码内置的按库设置默认值。 */
 export function createDefaultBankSettings(): BankSettings {
