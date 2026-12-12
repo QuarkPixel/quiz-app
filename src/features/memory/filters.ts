@@ -1,52 +1,49 @@
 /**
- * 记忆模式总览的筛选状态。
+ * 记忆模式总览的筛选与排序逻辑（纯函数）。
  *
- * 与刷题模式的 `src/features/quiz/reviewFilters.ts` 对应，口径换成记忆模式：
- *   - `learning`：学习进度（未学习 / 学习中 / 已掌握），复习中的卡片不受它影响
- *   - `due`：复习中卡片的下次复习时间范围（今天 / 近期 / 以后）
- * 搜索是对编号、题干、答案的模糊匹配，和刷题模式一样由 `searchTerm` 单独承载。
- *
- * 另外两个导出用的纯函数（`hasMemoryScope` / `describeMemoryScope`）也放在这里，
- * 与刷题模式把「导出作用域是否有内容」「导出名后缀」放在 `reviewFilters.ts`
- * 的分工一致——导出按钮的显隐与题库名的生成必须用同一份判定。
+ * - 筛选：`learning` 覆盖完整四态（未学习 / 学习中 / 复习中 / 已掌握），多选，空集 = 全部；
+ *   搜索由 `searchTerm` 单独承载（匹配编号、题干、答案）。
+ * - 排序：`id`（按题号自然序，默认）、`nextDue`（按下次复习时间）、`mastery`（按掌握程度），
+ *   均支持升序 / 降序。
  */
 
 import type { MemoryProgress } from "@/types";
 
-export type MemoryLearningStatus = "unlearned" | "learning" | "mastered";
-export type MemoryDueStatus = "today" | "tomorrow" | "soon" | "later";
+export type MemoryLearningStatus =
+  | "unlearned"
+  | "learning"
+  | "reviewing"
+  | "mastered";
+
+export type MemorySortKey = "id" | "nextDue" | "mastery";
+export type SortDirection = "asc" | "desc";
 
 export interface MemoryFilterState {
   learning: Set<MemoryLearningStatus>;
-  due: Set<MemoryDueStatus>;
 }
 
-/** 「近期复习」的窗口（天） */
-export const NEAR_DUE_DAYS = 7;
+export interface MemorySortState {
+  key: MemorySortKey;
+  direction: SortDirection;
+}
 
 export function createMemoryFilterState(): MemoryFilterState {
-  return { learning: new Set(), due: new Set() };
+  return { learning: new Set() };
 }
 
-/** 一道卡片的「学习进度」归类；复习中的卡片返回 null（它由复习进度管）。 */
+export function createMemorySortState(): MemorySortState {
+  return { key: "id", direction: "asc" };
+}
+
+/** 一道卡片的状态归类（完整四态）。 */
 export function learningStatusOf(
   item: MemoryProgress | undefined,
-): MemoryLearningStatus | null {
+): MemoryLearningStatus {
   if (!item) return "unlearned";
-  if (item.state === "mastered") return "mastered";
-  if (item.state === "learning") return "learning";
-  return null;
+  return item.state;
 }
 
-/** 复习中的卡片按「还有几天到期」归类；`days` 为负表示已逾期。 */
-export function dueBucket(days: number): MemoryDueStatus {
-  if (days <= 0) return "today";
-  if (days <= 1) return "tomorrow";
-  if (days <= NEAR_DUE_DAYS) return "soon";
-  return "later";
-}
-
-/** 判断一道卡片是否落在筛选范围内。`daysUntilDue` 只对复习中的卡片有意义。 */
+/** 判断一道卡片是否落在筛选范围内。 */
 export function matchesMemoryFilter(options: {
   filter: MemoryFilterState;
   searchTerm: string;
@@ -54,21 +51,12 @@ export function matchesMemoryFilter(options: {
   id: string;
   question: string;
   answer: string;
-  daysUntilDue: number | null;
 }): boolean {
   const { filter, searchTerm, item, id, question, answer } = options;
 
   if (filter.learning.size > 0) {
     const status = learningStatusOf(item);
-    // 复习中的卡片不参与「学习进度」筛选
-    if (status !== null && !filter.learning.has(status)) return false;
-  }
-
-  if (filter.due.size > 0) {
-    if (item?.state !== "reviewing" || options.daysUntilDue === null) {
-      return false;
-    }
-    if (!filter.due.has(dueBucket(options.daysUntilDue))) return false;
+    if (!filter.learning.has(status)) return false;
   }
 
   const term = searchTerm.trim().toLowerCase();
@@ -80,40 +68,101 @@ export function matchesMemoryFilter(options: {
   );
 }
 
+/** 题号自然序比较（如 m2 排在 m10 前面）。 */
+export function compareQuestionId(a: string, b: string): number {
+  const cmp = a.localeCompare(b, undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+  if (cmp !== 0) return cmp;
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+const MASTERY_STAGE_RANK: Record<MemoryLearningStatus, number> = {
+  unlearned: 0,
+  learning: 1,
+  reviewing: 2,
+  mastered: 3,
+};
+
+function compareMastery(
+  a: MemoryProgress | undefined,
+  b: MemoryProgress | undefined,
+): number {
+  const stageA = MASTERY_STAGE_RANK[learningStatusOf(a)];
+  const stageB = MASTERY_STAGE_RANK[learningStatusOf(b)];
+  if (stageA !== stageB) return stageA - stageB;
+
+  if (a?.state === "learning" && b?.state === "learning") {
+    return a.streak - b.streak;
+  }
+  if (a?.state === "reviewing" && b?.state === "reviewing") {
+    if (a.level !== b.level) return a.level - b.level;
+    return a.nextDue - b.nextDue;
+  }
+  return 0;
+}
+
+export interface SortableMemoryRow {
+  question: { id: string };
+  item: MemoryProgress | undefined;
+}
+
+/** 按指定排序规则对卡片行排序（不修改原数组）。 */
+export function sortMemoryRows<T extends SortableMemoryRow>(
+  rows: readonly T[],
+  sort: MemorySortState,
+): T[] {
+  const dir = sort.direction === "asc" ? 1 : -1;
+
+  return [...rows].sort((a, b) => {
+    switch (sort.key) {
+      case "id":
+        return dir * compareQuestionId(a.question.id, b.question.id);
+
+      case "nextDue": {
+        const aReviewing = a.item?.state === "reviewing";
+        const bReviewing = b.item?.state === "reviewing";
+        // 非复习中卡片始终排在末尾，不随升降序跑到最前面
+        if (aReviewing !== bReviewing) return aReviewing ? -1 : 1;
+        if (aReviewing && bReviewing) {
+          const diff = (a.item!.nextDue - b.item!.nextDue) * dir;
+          if (diff !== 0) return diff;
+        }
+        return compareQuestionId(a.question.id, b.question.id);
+      }
+
+      case "mastery": {
+        const diff = compareMastery(a.item, b.item) * dir;
+        if (diff !== 0) return diff;
+        return compareQuestionId(a.question.id, b.question.id);
+      }
+    }
+  });
+}
+
 /**
  * 总览当前是否收窄了卡片范围（搜索和结构化筛选算同一级别）。
- * 与刷题模式的 `hasReviewScope` 同一口径：只敲了空格的搜索词不算收窄——
- * 它匹配的是全部卡片，标成「筛选生效」只会误导人。
+ * 与刷题模式的 `hasReviewScope` 同一口径：只敲了空格的搜索词不算收窄。
  */
 export function hasMemoryScope(
   state: MemoryFilterState,
   searchTerm: string,
 ): boolean {
-  return (
-    state.learning.size > 0 || state.due.size > 0 || searchTerm.trim() !== ""
-  );
+  return state.learning.size > 0 || searchTerm.trim() !== "";
 }
 
 /** 导出题库名里的标签与顺序都跟着筛选栏的选项排，读起来与界面一致 */
 const LEARNING_LABELS: [MemoryLearningStatus, string][] = [
   ["mastered", "已掌握"],
+  ["reviewing", "复习中"],
   ["learning", "学习中"],
   ["unlearned", "未学习"],
 ];
 
-const DUE_LABELS: [MemoryDueStatus, string][] = [
-  ["today", "今天复习"],
-  ["tomorrow", "明天复习"],
-  ["soon", "近期复习"],
-  ["later", "以后复习"],
-];
-
 /**
- * 生成导出题库名里的筛选描述后缀，如「已掌握+今天复习」。
- *
- * 分隔符与「搜索：」前缀沿用刷题模式的 `describeReviewScope`：两种模式的导出
- * 结果并排躺在侧边栏的题库列表里，名字形状应当是同一种。无筛选时返回空串，
- * 调用方据此不加后缀（名字就是原题库名）。
+ * 生成导出题库名里的筛选描述后缀，如「已掌握+复习中」。
+ * 无筛选时返回空串，调用方据此不加后缀（名字就是原题库名）。
  */
 export function describeMemoryScope(
   state: MemoryFilterState,
@@ -123,11 +172,7 @@ export function describeMemoryScope(
   for (const [key, label] of LEARNING_LABELS) {
     if (state.learning.has(key)) parts.push(label);
   }
-  for (const [key, label] of DUE_LABELS) {
-    if (state.due.has(key)) parts.push(label);
-  }
 
-  // 搜索词按刷题模式的做法折成一行：换行 / 连续空格会让题库名看起来断掉
   const query = searchTerm.trim().replace(/\s+/g, " ");
   if (query) parts.push(`搜索：${query}`);
 

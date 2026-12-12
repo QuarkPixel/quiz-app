@@ -164,33 +164,40 @@ async function mountOverview(
 
 // ── DOM 查询：总览走 portal 挂在 body 上，一律在整页里找 ────────────────────
 
-function exportButton(): HTMLButtonElement {
-  const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+function findExportButton(): HTMLButtonElement | undefined {
+  return [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (candidate) => candidate.textContent?.includes("另存为新题库"),
   );
+}
+
+function exportButton(): HTMLButtonElement {
+  const button = findExportButton();
   if (!button) throw new Error("总览里找不到「另存为新题库」按钮");
   return button;
 }
 
-/**
- * 导出按钮是不是被藏起来了。
- *
- * 按 `classList` 逐个 token 判，不能用 `className.includes`：Button 的基础类里
- * 本来就有 `disabled:pointer-events-none` 与 `[&_svg]:pointer-events-none`
- * 两条**别的**类，字符串包含判定永远为真。
- */
+/** 只有勾选至少一道卡片时，「另存为新题库」按钮才会出现。 */
 function exportHidden(): boolean {
-  const classes = exportButton().classList;
-  return classes.contains("opacity-0") && classes.contains("pointer-events-none");
+  return findExportButton() === undefined;
 }
 
-/** 「筛选结果 N 道」里那个 N；它直接来自 filteredRows，是列表收窄与否的判据 */
+function selectAllButton(): HTMLButtonElement {
+  const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (candidate) =>
+      candidate.textContent?.trim() === "全选" ||
+      candidate.textContent?.trim() === "取消全选",
+  );
+  if (!button) throw new Error("总览里找不到「全选」按钮");
+  return button;
+}
+
+/** 「N 道」或「N 道 · 已选 M 道」里的总数部分 */
 function resultCountText(): string {
   const span = [...document.querySelectorAll<HTMLElement>("span")].find(
-    (candidate) => /^\d+ 道$/.test(candidate.textContent?.trim() ?? ""),
+    (candidate) => /^\d+ 道(\s*·\s*已选 \d+ 道)?$/.test(candidate.textContent?.trim() ?? ""),
   );
   if (!span) throw new Error("找不到结果数");
-  return span.textContent!.trim();
+  return span.textContent!.trim().match(/^\d+ 道/)![0];
 }
 
 /** 虚拟列表真正渲染出来的行（`data-review-question-id` 由自定义行自己打上） */
@@ -297,20 +304,23 @@ describe("记忆模式：总览导出为新题库", () => {
     document.body.innerHTML = "";
   });
 
-  it("收窄筛选后导出：多出一份题库，名字带筛选描述、题目数就是筛选结果数", async () => {
+  it("收窄筛选并勾选后导出：多出一份题库，名字带筛选描述、题目数就是勾选结果数", async () => {
     const mounted = await mountOverview(PROGRESS);
     view = mounted;
 
-    // 未收窄时导出按钮只是被藏起来（`opacity-0 pointer-events-none`），
-    // 元素仍在 DOM 里。显隐规则被删掉的话它会一直亮着，用户随手就能把
-    // 整库另存一份——这条守的就是那个刻意的显隐规则
+    // 未勾选任何卡片时，「另存为新题库」按钮不显示
     expect(exportHidden()).toBe(true);
 
     openFilterPanel();
-    toggleButton("今天复习").click();
+    toggleButton("复习中").click();
     flushSync();
 
     expect(resultCountText()).toBe("2 道");
+    expect(exportHidden()).toBe(true);
+
+    // 点「全选」后出现「另存为新题库」按钮
+    selectAllButton().click();
+    flushSync();
     expect(exportHidden()).toBe(false);
 
     exportButton().click();
@@ -323,10 +333,10 @@ describe("记忆模式：总览导出为新题库", () => {
       .find((summary) => summary.hash !== mounted.bank.hash);
     expect(exported).toBeDefined();
     // 题库名 = 原题库名 + 筛选描述（描述口径见 memoryFilters.test.ts）
-    expect(exported!.name).toBe("记忆题库 今天复习");
+    expect(exported!.name).toBe("记忆题库 复习中");
     expect(exported!.mode).toBe("memory");
     expect(exported!.count).toBe(2);
-    // 内容确实只是筛出来的那两张，不是整库 6 张
+    // 内容确实只是筛出来的那两张复习中卡片，不是整库 6 张
     expect(storedQuestionIds(exported!.hash)).toEqual(["m4", "m5"]);
   });
 });
@@ -349,9 +359,10 @@ describe("记忆模式：总览关闭后不留下上一次的搜索与筛选", (
     // 列表真的把卡片渲染出来了（虚拟列表要等布局收敛，不要拍脑袋 setTimeout）
     await vi.waitFor(() => expect(renderedRowIds()).toContain("m1"));
 
-    // 收窄：勾「今天复习」（只剩 m4 / m5 两张）+ 输入搜索词 m4
+    // 收窄：勾「复习中」（m4 / m5）+ 切换排序为「下次复习」+ 输入搜索词 m4
     openFilterPanel();
-    toggleButton("今天复习").click();
+    toggleButton("复习中").click();
+    toggleButton("下次复习").click();
     flushSync();
     expect(resultCountText()).toBe("2 道");
 
@@ -374,10 +385,11 @@ describe("记忆模式：总览关闭后不留下上一次的搜索与筛选", (
     expect(searchInput().value).toBe("");
     expect(resultCountText()).toBe("6 道");
 
-    // 结构化筛选也回到默认：展开面板，没有一项是选中态
+    // 结构化筛选与排序也回到默认：展开面板，筛选全关、排序回到「题号」
     openFilterPanel();
-    expect(toggleButton("今天复习").getAttribute("data-state")).toBe("off");
+    expect(toggleButton("复习中").getAttribute("data-state")).toBe("off");
     expect(toggleButton("已掌握").getAttribute("data-state")).toBe("off");
+    expect(toggleButton("题号").getAttribute("data-state")).toBe("on");
   });
 });
 

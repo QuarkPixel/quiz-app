@@ -3,7 +3,10 @@
     import * as Dialog from "$lib/components/ui/dialog";
     import { attachOverlaySound } from "@/sound";
     import { isCoarsePointer } from "$lib/utils";
-    import type { FilterGroupDef } from "@/components/shared/FilterBar.svelte";
+    import type {
+        FilterGroupDef,
+        SortGroupDef,
+    } from "@/components/shared/FilterBar.svelte";
     import OverviewRail from "./OverviewRail.svelte";
     import OverviewFilterBar from "./OverviewFilterBar.svelte";
     import OverviewList from "./OverviewList.svelte";
@@ -30,7 +33,15 @@
         searchPlaceholder: string;
         searchLabel: string;
         groups: FilterGroupDef[];
+        sort?: SortGroupDef;
         scopeApplied: boolean;
+        expanded?: boolean;
+        onExpandedChange?: (expanded: boolean) => void;
+        selectedCount?: number;
+        allSelected?: boolean;
+        onToggleSelectAll?: () => void;
+        onCreate?: () => void;
+        createLabel?: string;
         onExport: () => void;
         resultCount: number;
     }
@@ -119,7 +130,17 @@
                 searchPlaceholder={filter.searchPlaceholder}
                 searchLabel={filter.searchLabel}
                 groups={filter.groups}
+                sort={filter.sort}
                 scopeApplied={filter.scopeApplied}
+                bind:expanded={
+                    () => filter.expanded ?? false,
+                    (next) => filter.onExpandedChange?.(next)
+                }
+                selectedCount={filter.selectedCount}
+                allSelected={filter.allSelected}
+                onToggleSelectAll={filter.onToggleSelectAll}
+                onCreate={filter.onCreate}
+                createLabel={filter.createLabel}
                 onExport={filter.onExport}
                 resultCount={filter.resultCount}
                 bind:inputRef={searchInputRef}

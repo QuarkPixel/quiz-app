@@ -15,6 +15,20 @@
         }[];
         onChange: (values: string[]) => void;
     }
+
+    /** 筛选面板里的单选排序分组（可选，目前仅记忆模式使用）。 */
+    export interface SortGroupDef {
+        label: string;
+        value: string;
+        direction: "asc" | "desc";
+        items: {
+            value: string;
+            label: string;
+            name?: string;
+        }[];
+        onChange: (value: string) => void;
+        onToggleDirection: () => void;
+    }
 </script>
 
 <script lang="ts">
@@ -27,6 +41,8 @@
     import IconSearch from "@tabler/icons-svelte/icons/search";
     import IconFilter from "@tabler/icons-svelte/icons/filter-2";
     import IconFilterSpark from "@tabler/icons-svelte/icons/filter-2-spark";
+    import IconSortAscending from "@tabler/icons-svelte/icons/sort-ascending";
+    import IconSortDescending from "@tabler/icons-svelte/icons/sort-descending";
     import {
         playSettingChoice,
         playSettingDeselect,
@@ -49,9 +65,13 @@
         searchPlaceholder: string;
         searchLabel: string;
         groups: FilterGroupDef[];
+        /** 排序分组（收在筛选面板内，单选 + 升降序切换） */
+        sort?: SortGroupDef;
         /** 是否已经收窄了范围（按钮变绿、图标换成 spark） */
         scopeApplied: boolean;
-        /** 展开面板右侧的附加内容（导出按钮 / 结果数），没有就不占位 */
+        /** 筛选面板是否展开（支持双向绑定，总览据此同步开启题目勾选态） */
+        expanded?: boolean;
+        /** 展开面板底部的工具栏（全选 / 另存为新题库 / 添加题目 / 结果数） */
         actions?: Snippet;
         /** 打开总览时把焦点放到搜索框（两个模式同一套做法） */
         inputRef?: HTMLInputElement | null;
@@ -64,12 +84,12 @@
         searchPlaceholder,
         searchLabel,
         groups,
+        sort,
         scopeApplied,
+        expanded = $bindable(false),
         actions,
         inputRef = $bindable<HTMLInputElement | null>(null),
     }: Props = $props();
-
-    let showFilters = $state(false);
 
     /**
      * 这次点击是「取消」还是「选中」。
@@ -131,17 +151,17 @@
                     <Button
                         {...props}
                         type="button"
-                        variant={showFilters ? "secondary" : "ghost"}
-                        class={scopeApplied || showFilters
+                        variant={expanded ? "secondary" : "ghost"}
+                        class={scopeApplied || expanded
                             ? "text-success"
                             : undefined}
                         size="icon-sm"
-                        aria-pressed={showFilters}
+                        aria-pressed={expanded}
                         aria-label="筛选"
                         onclick={() => {
-                            showFilters = !showFilters;
+                            expanded = !expanded;
                             // 展开 / 收起是一组二值状态：与设置里的 switch 同一档
-                            playSettingToggle(showFilters);
+                            playSettingToggle(expanded);
                         }}
                     >
                         {#if scopeApplied}
@@ -158,12 +178,12 @@
         </Tooltip.Root>
     </div>
 
-    <div class="filter-collapsible" class:expanded={showFilters}>
+    <div class="filter-collapsible" class:expanded={expanded}>
         <div class="filter-collapsible-inner">
             <div
-                class="flex justify-between gap-1 bg-foreground/3 p-2 rounded-md"
+                class="border-border/60 bg-muted/35 mt-1.5 flex flex-col gap-3 rounded-lg border p-3.5"
             >
-                <div class="flex flex-wrap items-center gap-6">
+                <div class="flex flex-wrap items-start gap-x-6 gap-y-3">
                     <!-- key 用下标：分组是静态的、不重排，用 label 做 key 会在
                          「同面板出现两个同名分组」时直接抛 each_key_duplicate -->
                     {#each groups as group, groupIndex (groupIndex)}
@@ -171,11 +191,13 @@
                              等 ToggleGroup 触发 onValueChange 时再用 -->
                         <!-- svelte-ignore a11y_no_static_element_interactions -->
                         <div
-                            class="flex flex-col items-start gap-1"
+                            class="flex flex-col items-start gap-1.5"
                             onclickcapture={captureChoice}
                             onkeydowncapture={captureChoice}
                         >
-                            <span class="text-xs opacity-50">{group.label}</span>
+                            <span class="text-muted-foreground text-xs font-medium">
+                                {group.label}
+                            </span>
                             <ToggleGroup.Root
                                 type="multiple"
                                 value={group.values}
@@ -208,9 +230,84 @@
                             </ToggleGroup.Root>
                         </div>
                     {/each}
+
+                    {#if sort}
+                        <div class="flex flex-col items-start gap-1.5">
+                            <span class="text-muted-foreground text-xs font-medium">
+                                {sort.label}
+                            </span>
+                            <div class="flex items-center gap-1.5">
+                                <ToggleGroup.Root
+                                    type="single"
+                                    value={sort.value}
+                                    spacing={1}
+                                    onValueChange={(v) => {
+                                        if (!v || v === sort.value) return;
+                                        playSettingChoice();
+                                        sort.onChange(v);
+                                    }}
+                                    variant="outline"
+                                    size="sm"
+                                    class="*:data-[state=on]:bg-primary/80 *:data-[state=on]:text-primary-foreground *:data-[state=on]:border-transparent"
+                                >
+                                    {#each sort.items as item (item.value)}
+                                        <ToggleGroup.Item
+                                            value={item.value}
+                                            aria-label={item.name ?? item.label}
+                                        >
+                                            <span class="text-xs">{item.label}</span>
+                                        </ToggleGroup.Item>
+                                    {/each}
+                                </ToggleGroup.Root>
+
+                                <Tooltip.Root>
+                                    <Tooltip.Trigger>
+                                        {#snippet child({ props })}
+                                            <Button
+                                                {...props}
+                                                type="button"
+                                                variant="outline"
+                                                size="icon-sm"
+                                                aria-label={sort.direction === "asc"
+                                                    ? "当前升序，点击切换降序"
+                                                    : "当前降序，点击切换升序"}
+                                                onclick={() => {
+                                                    playSettingChoice();
+                                                    sort.onToggleDirection();
+                                                }}
+                                            >
+                                                {#if sort.direction === "asc"}
+                                                    <IconSortAscending
+                                                        size={15}
+                                                        stroke={1.75}
+                                                    />
+                                                {:else}
+                                                    <IconSortDescending
+                                                        size={15}
+                                                        stroke={1.75}
+                                                    />
+                                                {/if}
+                                            </Button>
+                                        {/snippet}
+                                    </Tooltip.Trigger>
+                                    <Tooltip.Content side="top">
+                                        <span>
+                                            {sort.direction === "asc"
+                                                ? "升序（点击切换降序）"
+                                                : "降序（点击切换升序）"}
+                                        </span>
+                                    </Tooltip.Content>
+                                </Tooltip.Root>
+                            </div>
+                        </div>
+                    {/if}
                 </div>
 
-                {@render actions?.()}
+                {#if actions}
+                    <div class="border-border/50 border-t pt-3">
+                        {@render actions()}
+                    </div>
+                {/if}
             </div>
         </div>
     </div>

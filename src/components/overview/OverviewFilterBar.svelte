@@ -1,11 +1,13 @@
 <script lang="ts">
     import FilterBar, {
         type FilterGroupDef,
+        type SortGroupDef,
     } from "@/components/shared/FilterBar.svelte";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { Button } from "$lib/components/ui/button";
-    import { cn } from "$lib/utils";
+    import IconChecks from "@tabler/icons-svelte/icons/checks";
     import IconDatabaseExport from "@tabler/icons-svelte/icons/database-export";
+    import IconPlus from "@tabler/icons-svelte/icons/plus";
 
     /**
      * 总览下半部分的那条「标题」——`展示题目` / `展示卡片`。
@@ -22,8 +24,19 @@
         searchPlaceholder: string;
         searchLabel: string;
         groups: FilterGroupDef[];
+        sort?: SortGroupDef;
         /** 是否已经收窄了范围（按钮变绿、图标换成 spark） */
         scopeApplied: boolean;
+        /** 筛选面板展开状态（双向绑定，同步控制列表勾选态） */
+        expanded?: boolean;
+        /** 已勾选数量（> 0 时展示「另存为新题库」按钮） */
+        selectedCount?: number;
+        /** 当前展示项是否已全选 */
+        allSelected?: boolean;
+        /** 切换全选 / 取消全选 */
+        onToggleSelectAll?: () => void;
+        onCreate?: () => void;
+        createLabel?: string;
         onExport: () => void;
         /** 当前筛选结果数（不是分组数） */
         resultCount: number;
@@ -38,14 +51,18 @@
         searchPlaceholder,
         searchLabel,
         groups,
+        sort,
         scopeApplied,
+        expanded = $bindable(false),
+        selectedCount = 0,
+        allSelected = false,
+        onToggleSelectAll,
+        onCreate,
+        createLabel = "添加题目",
         onExport,
         resultCount,
         inputRef = $bindable<HTMLInputElement | null>(null),
     }: Props = $props();
-
-    // 有筛选 / 有搜索词、且结果非空时才放出导出
-    const showExport = $derived(scopeApplied && resultCount !== 0);
 </script>
 
 <FilterBar
@@ -55,37 +72,72 @@
     {searchPlaceholder}
     {searchLabel}
     {groups}
+    {sort}
     {scopeApplied}
+    bind:expanded
     bind:inputRef
 >
     {#snippet actions()}
-        <div class="flex flex-col items-end justify-between gap-1">
-            <Tooltip.Root>
-                <Tooltip.Trigger>
-                    {#snippet child({ props })}
-                        <Button
-                            {...props}
-                            variant="outline"
-                            size="xs"
-                            onclick={onExport}
-                            class={cn(
-                                "tracking-normal rounded-full",
-                                !showExport &&
-                                    "opacity-0 pointer-events-none",
-                            )}
-                        >
-                            <IconDatabaseExport size={16} stroke={1.75} />
-                            另存为新题库
-                        </Button>
-                    {/snippet}
-                </Tooltip.Trigger>
-                <Tooltip.Content side="top">
-                    <span>筛选结果另存为新题库</span>
-                </Tooltip.Content>
-            </Tooltip.Root>
-            <span class="text-muted-foreground text-xs tabular-nums">
-                {resultCount} 道
-            </span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                {#if onToggleSelectAll}
+                    <Button
+                        type="button"
+                        variant={allSelected ? "secondary" : "outline"}
+                        size="xs"
+                        disabled={resultCount === 0}
+                        onclick={onToggleSelectAll}
+                        class="rounded-full tracking-normal"
+                    >
+                        <IconChecks size={14} stroke={1.75} />
+                        {allSelected ? "取消全选" : "全选"}
+                    </Button>
+                {/if}
+                <span class="text-muted-foreground text-xs tabular-nums">
+                    {resultCount} 道{#if selectedCount > 0} · 已选 {selectedCount} 道{/if}
+                </span>
+            </div>
+
+            <!-- 另存为新题库放在添加按钮左侧：动态显隐时不会让最右侧的添加按钮发生位移 -->
+            <div class="flex items-center gap-2">
+                {#if selectedCount > 0}
+                    <Tooltip.Root>
+                        <Tooltip.Trigger>
+                            {#snippet child({ props })}
+                                <Button
+                                    {...props}
+                                    type="button"
+                                    variant="outline"
+                                    size="xs"
+                                    onclick={onExport}
+                                    class="rounded-full tracking-normal"
+                                >
+                                    <IconDatabaseExport
+                                        size={14}
+                                        stroke={1.75}
+                                    />
+                                    另存为新题库
+                                </Button>
+                            {/snippet}
+                        </Tooltip.Trigger>
+                        <Tooltip.Content side="top">
+                            <span>将已选的 {selectedCount} 道另存为新题库</span>
+                        </Tooltip.Content>
+                    </Tooltip.Root>
+                {/if}
+                {#if onCreate}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onclick={onCreate}
+                        class="rounded-full tracking-normal"
+                    >
+                        <IconPlus size={14} stroke={1.75} />
+                        {createLabel}
+                    </Button>
+                {/if}
+            </div>
         </div>
     {/snippet}
 </FilterBar>

@@ -2,28 +2,44 @@
     import { onDestroy, tick } from "svelte";
     import { CARD_HIGHLIGHT_MS } from "@/config";
     import { useMemorySession } from "@/features/memory/context";
-    import { diffDays, studyDay } from "@/features/memory/algorithm";
+    import { studyDay } from "@/features/memory/algorithm";
     import {
         createMemoryFilterState,
+        createMemorySortState,
         describeMemoryScope,
         hasMemoryScope,
         matchesMemoryFilter,
-        type MemoryDueStatus,
+        sortMemoryRows,
         type MemoryFilterState,
         type MemoryLearningStatus,
+        type MemorySortKey,
+        type MemorySortState,
     } from "@/features/memory/filters";
     import { useQuizSource } from "@/source/context";
     import { exportFilteredAsNewBank } from "@/features/overview/exportBank";
+    import {
+        applyQuestionDelete,
+        applyQuestionSave,
+    } from "@/features/overview/questionEditor";
+    import { toastStore } from "@/features/toast.svelte";
+    import { appSound } from "@/sound";
     import { cn } from "$lib/utils";
-    import type { FilterGroupDef } from "@/components/shared/FilterBar.svelte";
+    import { Button } from "$lib/components/ui/button";
+    import * as Tooltip from "$lib/components/ui/tooltip";
+    import IconPencil from "@tabler/icons-svelte/icons/pencil";
+    import type {
+        FilterGroupDef,
+        SortGroupDef,
+    } from "@/components/shared/FilterBar.svelte";
     import type { QuestionGroup } from "./list/types";
-    import type { MemoryQuestion } from "@/types";
+    import type { MemoryQuestion, Question } from "@/types";
     import QuestionPreview from "@/components/quiz/QuestionPreview.svelte";
     import CopyQuestionButton from "@/components/quiz/CopyQuestionButton.svelte";
     import { QuestionCopyStatusStore } from "@/components/quiz/useQuestionCopyStatus.svelte";
     import MemoryMasteryButton from "@/components/memory/MemoryMasteryButton.svelte";
     import MemoryOverviewCards from "@/components/overview/MemoryOverviewCards.svelte";
     import OverviewDialog from "./OverviewDialog.svelte";
+    import QuestionEditorDialog from "./QuestionEditorDialog.svelte";
 
     /**
      * 记忆模式的总览：只准备数据 + 画每一行。
@@ -66,16 +82,35 @@
     const session = useMemorySession();
     const source = useQuizSource();
 
+    type EditorModalState =
+        | { kind: "closed" }
+        | { kind: "create" }
+        | { kind: "edit"; question: MemoryQuestion };
+
     let filter = $state<MemoryFilterState>(createMemoryFilterState());
+    let sort = $state<MemorySortState>(createMemorySortState());
+    let filterOpen = $state(false);
+    let selectedIds = $state<Set<string>>(new Set());
     let searchTerm = $state("");
     /** 交给虚拟列表去收敛的跳转目标（`null` = 当前没有待处理的跳转） */
     let jumpTargetId = $state<string | null>(null);
+    let editorModal = $state<EditorModalState>({ kind: "closed" });
 
-    // 关掉总览就丢掉筛选与搜索词（与刷题模式同一行为）
+    // 关掉总览就丢掉筛选、排序、勾选与搜索词（与刷题模式同一行为）
     $effect(() => {
         if (!open) {
             searchTerm = "";
             filter = createMemoryFilterState();
+            sort = createMemorySortState();
+            filterOpen = false;
+            selectedIds = new Set();
+            editorModal = { kind: "closed" };
+        }
+    });
+
+    $effect(() => {
+        if (!filterOpen && selectedIds.size > 0) {
+            selectedIds = new Set();
         }
     });
 
@@ -94,27 +129,25 @@
     const today = $derived(studyDay(session.now));
 
     const rows = $derived.by(() =>
-        session.questions.map((question) => {
-            const item = session.progress[question.id];
-            const daysUntilDue =
-                item?.state === "reviewing"
-                    ? diffDays(today, item.nextDue)
-                    : null;
-            return { question, item, daysUntilDue };
-        }),
+        session.questions.map((question) => ({
+            question,
+            item: session.progress[question.id],
+        })),
     );
 
     const filteredRows = $derived(
-        rows.filter((row) =>
-            matchesMemoryFilter({
-                filter,
-                searchTerm,
-                item: row.item,
-                id: row.question.id,
-                question: row.question.question,
-                answer: row.question.answer as string,
-                daysUntilDue: row.daysUntilDue,
-            }),
+        sortMemoryRows(
+            rows.filter((row) =>
+                matchesMemoryFilter({
+                    filter,
+                    searchTerm,
+                    item: row.item,
+                    id: row.question.id,
+                    question: row.question.question,
+                    answer: row.question.answer as string,
+                }),
+            ),
+            sort,
         ),
     );
 
@@ -140,7 +173,7 @@
 
     const filterGroups = $derived<FilterGroupDef[]>([
         {
-            label: "学习进度",
+            label: "卡片状态",
             values: [...filter.learning],
             onChange: (values) =>
                 (filter = {
@@ -149,26 +182,32 @@
                 }),
             items: [
                 { value: "mastered", label: "已掌握" },
+                { value: "reviewing", label: "复习中" },
                 { value: "learning", label: "学习中" },
                 { value: "unlearned", label: "未学习" },
             ],
         },
-        {
-            label: "复习进度",
-            values: [...filter.due],
-            onChange: (values) =>
-                (filter = {
-                    ...filter,
-                    due: new Set(values as MemoryDueStatus[]),
-                }),
-            items: [
-                { value: "today", label: "今天复习" },
-                { value: "tomorrow", label: "明天复习" },
-                { value: "soon", label: "近期复习" },
-                { value: "later", label: "以后复习" },
-            ],
-        },
     ]);
+
+    const sortGroup = $derived<SortGroupDef>({
+        label: "排序方式",
+        value: sort.key,
+        direction: sort.direction,
+        onChange: (value) => {
+            sort = { ...sort, key: value as MemorySortKey };
+        },
+        onToggleDirection: () => {
+            sort = {
+                ...sort,
+                direction: sort.direction === "asc" ? "desc" : "asc",
+            };
+        },
+        items: [
+            { value: "id", label: "题号" },
+            { value: "nextDue", label: "下次复习" },
+            { value: "mastery", label: "掌握程度" },
+        ],
+    });
 
     /**
      * 跳转前先清掉筛选与搜索词：虚拟列表只认识「当前结果里的题」，
@@ -209,14 +248,88 @@
      * 只写 `mode` 与 `questions`，不带 `state`——另存出来的是一份纯题目集合，
      * 不继承原题库的进度。题库名带上筛选描述，方便在侧边栏一眼看出是哪一批卡。
      */
+    const selectedVisibleQuestions = $derived(
+        filteredRows
+            .filter((row) => selectedIds.has(row.question.id))
+            .map((row) => row.question),
+    );
+    const selectedCount = $derived(selectedVisibleQuestions.length);
+    const allSelected = $derived(
+        filteredRows.length > 0 && selectedCount === filteredRows.length,
+    );
+
+    function toggleSelectCard(id: string): void {
+        const next = new Set(selectedIds);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        selectedIds = next;
+    }
+
+    function toggleSelectAll(): void {
+        if (allSelected) {
+            selectedIds = new Set();
+        } else {
+            selectedIds = new Set(filteredRows.map((row) => row.question.id));
+        }
+    }
+
     async function exportAsNewBank(): Promise<void> {
+        if (selectedVisibleQuestions.length === 0) return;
         await exportFilteredAsNewBank({
             source,
             bankName: session.bank.name,
             mode: session.bank.mode,
             description: describeMemoryScope(filter, searchTerm),
-            questions: filteredRows.map((row) => row.question),
+            questions: selectedVisibleQuestions,
         });
+    }
+
+    function saveCard(originalId: string | null, next: Question): string | null {
+        const memoryCard = next as MemoryQuestion;
+        const mutated = applyQuestionSave(
+            session.questions,
+            originalId,
+            memoryCard,
+        );
+        if (!mutated.ok) return mutated.error;
+
+        const persisted = source.updateBankQuestions(
+            session.bank.hash,
+            mutated.questions,
+        );
+        if (!persisted.ok) {
+            appSound.play("action-failed");
+            if (persisted.kind === "quota") return "浏览器存储空间不足，无法保存。";
+            if (persisted.kind === "invalid") return persisted.errors.join("；");
+            return "未找到当前题库。";
+        }
+        appSound.play("bank-renamed");
+        toastStore.show(
+            originalId === null ? "已添加卡片" : "已保存修改",
+            `卡片 ${memoryCard.id} 已更新。`,
+            "success",
+        );
+        return null;
+    }
+
+    function deleteCard(id: string): string | null {
+        const mutated = applyQuestionDelete(session.questions, id);
+        if (!mutated.ok) return mutated.error;
+
+        const persisted = source.updateBankQuestions(
+            session.bank.hash,
+            mutated.questions,
+        );
+        if (!persisted.ok) {
+            appSound.play("action-failed");
+            if (persisted.kind === "quota") return "浏览器存储空间不足，无法删除。";
+            if (persisted.kind === "invalid") return persisted.errors.join("；");
+            return "未找到当前题库。";
+        }
+        if (highlightedId === id) highlightedId = null;
+        appSound.play("bank-deleted");
+        toastStore.show("已删除卡片", `卡片 ${id} 已从题库移除。`, "success");
+        return null;
     }
 </script>
 
@@ -232,7 +345,15 @@
         searchPlaceholder: "搜索 编号、题干、答案",
         searchLabel: "搜索卡片",
         groups: filterGroups,
+        sort: sortGroup,
         scopeApplied,
+        expanded: filterOpen,
+        onExpandedChange: (next) => (filterOpen = next),
+        selectedCount,
+        allSelected,
+        onToggleSelectAll: toggleSelectAll,
+        onCreate: () => (editorModal = { kind: "create" }),
+        createLabel: "添加卡片",
         onExport: exportAsNewBank,
         resultCount: filteredRows.length,
     }}
@@ -252,10 +373,14 @@
 
     {#snippet row({ question, highlight })}
         {@const item = session.progress[question.id]}
+        {@const memoryQuestion = question as MemoryQuestion}
         <!-- data-review-question-id 是虚拟滚动跳转时认行的标记，
              自定义行必须自己打上 -->
         <QuestionPreview
-            question={question as MemoryQuestion}
+            question={memoryQuestion}
+            selectable={filterOpen}
+            checked={selectedIds.has(question.id)}
+            onToggleSelect={() => toggleSelectCard(question.id)}
             data-review-question-id={question.id}
             class={cn(
                 "transition-shadow duration-300",
@@ -278,7 +403,43 @@
                 <span class="text-muted-foreground font-mono text-xs">
                     {question.id}
                 </span>
+                <Tooltip.Root>
+                    <Tooltip.Trigger>
+                        {#snippet child({ props })}
+                            <Button
+                                {...props}
+                                variant="ghost"
+                                size="icon-xs"
+                                onclick={() =>
+                                    (editorModal = {
+                                        kind: "edit",
+                                        question: memoryQuestion,
+                                    })}
+                                aria-label="编辑卡片"
+                                class="text-muted-foreground hover:text-foreground shrink-0"
+                            >
+                                <IconPencil size={14} stroke={1.75} />
+                            </Button>
+                        {/snippet}
+                    </Tooltip.Trigger>
+                    <Tooltip.Content side="top">
+                        <span>编辑卡片</span>
+                    </Tooltip.Content>
+                </Tooltip.Root>
             {/snippet}
         </QuestionPreview>
     {/snippet}
 </OverviewDialog>
+
+<QuestionEditorDialog
+    open={editorModal.kind !== "closed"}
+    onOpenChange={(nextOpen) => {
+        if (!nextOpen) editorModal = { kind: "closed" };
+    }}
+    mode="memory"
+    question={editorModal.kind === "edit" ? editorModal.question : null}
+    existingQuestions={session.questions}
+    canDelete={session.questions.length > 1}
+    onSave={saveCard}
+    onDelete={deleteCard}
+/>

@@ -380,7 +380,7 @@ describe("两个模式的其它工具栏入口", () => {
         expect(filterButton, "总览里应当有筛选按钮").not.toBeNull();
         filterButton!.click();
         flushSync();
-        expect(document.body.textContent).toContain("复习进度");
+        expect(document.body.textContent).toContain("排序方式");
     });
 
     it("刷题模式：活动池开关能展开", async () => {
