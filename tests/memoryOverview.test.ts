@@ -492,3 +492,34 @@ describe("记忆总览：首页热力图跳转", () => {
     expect(play).not.toHaveBeenCalledWith("dialog-open");
   });
 });
+
+describe("记忆总览：近 7 日预计待复习日历条", () => {
+  let view: Mounted | null = null;
+
+  afterEach(() => {
+    view?.destroy();
+    view = null;
+  });
+
+  it("按今天星期顺延渲染 7 天列头与对应数量", async () => {
+    // BASE_TIME = 2025-01-01 10:30（周三 WED）
+    const mounted = await mountOverview(PROGRESS);
+    view = mounted;
+
+    const list = document.querySelector('[aria-label="近 7 日预计待复习量"]');
+    expect(list).toBeTruthy();
+    const items = [...(list?.querySelectorAll('[role="listitem"]') ?? [])];
+    expect(items).toHaveLength(7);
+
+    // 2025-01-01 是周三：WED THU FRI SAT SUN MON TUE
+    expect(items.map((el) => el.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      "WED 2",
+      "THU 0",
+      "FRI 0",
+      "SAT 0",
+      "SUN 0",
+      "MON 0",
+      "TUE 0",
+    ]);
+  });
+});

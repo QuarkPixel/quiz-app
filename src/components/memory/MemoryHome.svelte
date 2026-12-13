@@ -278,10 +278,8 @@
          横向滚动（渐变遮罩来自 rail），够宽时靠 `justify-between` 铺开。
          首页的热力图点了会打开总览并跳到那张卡（`onJump` 由 `MemoryView` 注入）；
          首页本身没有列表，跳转发生在总览里。
-         `-mx-4` 抵消页面自己的内边距，让 rail 的 px-5 与上面的标题大致对齐。 -->
-    <div class="-mx-4">
-        <OverviewRail label="统计卡片">
-            <MemoryOverviewCards {onJump} />
-        </OverviewRail>
-    </div>
+         `bleed` 让渐变区借用页面留白，同时首末卡片与上方按钮严丝合缝对齐。 -->
+    <OverviewRail label="统计卡片" bleed>
+        <MemoryOverviewCards {onJump} />
+    </OverviewRail>
 </div>

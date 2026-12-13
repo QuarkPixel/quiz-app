@@ -1,8 +1,9 @@
 <script lang="ts">
     import { useMemorySession } from "@/features/memory/context";
     import { memoryHeatmapCells } from "@/features/memory/overview";
+    import type { ReviewForecastDay } from "@/features/memory/sessionQueries";
+    import IconCalendarWeek from "@tabler/icons-svelte/icons/calendar-week";
     import IconProgressCheck from "@tabler/icons-svelte/icons/progress-check";
-    import IconTargetArrow from "@tabler/icons-svelte/icons/target-arrow";
     import OverviewCard from "./OverviewCard.svelte";
     import HeatmapCard from "./HeatmapCard.svelte";
 
@@ -10,7 +11,7 @@
      * 记忆模式那一排卡片，按出现顺序写在一个文件里：
      *
      *   1. 未学习 / 学习中 / 已掌握
-     *   2. 今日待复习
+     *   2. 近 7 日预计待复习（日历横条）
      *   3. 卡片热力图
      *
      * 总览弹窗与首页**用的是同一个组件、同一份数据**，没有任何「传不传热力图」的
@@ -25,10 +26,46 @@
         onJump?: (id: string) => void;
     }
 
+    const WEEKDAY_SHORT = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
+    const WEEKDAY_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"] as const;
+
     let { onJump }: Props = $props();
 
     const session = useMemorySession();
     const total = $derived(session.questions.length);
+    const forecast = $derived(session.reviewForecast);
+    const forecastMax = $derived(
+        Math.max(1, ...forecast.map((day) => day.count)),
+    );
+
+    /** 柱高百分比（有题时保底 16%，避免 1 题在 40 题旁边细得看不见）。 */
+    function barHeightPercent(count: number, max: number): number {
+        if (count <= 0) return 0;
+        return Math.max(16, Math.round((count / max) * 100));
+    }
+
+    function dayTooltip(day: ReviewForecastDay): string {
+        const weekday = WEEKDAY_ZH[day.weekday] ?? "";
+        if (day.offset === 0) {
+            if (day.count === 0) return `今天（${weekday}）· 无待复习卡片`;
+            if (day.done >= day.count) {
+                return `今天（${weekday}）· 共 ${day.count} 道，已全部完成`;
+            }
+            if (day.done > 0) {
+                return `今天（${weekday}）· 共 ${day.count} 道，已完成 ${day.done} 道`;
+            }
+            return `今天（${weekday}）· 共 ${day.count} 道待复习`;
+        }
+        const dayLabel =
+            day.offset === 1
+                ? `明天（${weekday}）`
+                : day.offset === 2
+                  ? `后天（${weekday}）`
+                  : `${weekday}（${day.offset} 天后）`;
+        return day.count > 0
+            ? `${dayLabel} · 预计复习 ${day.count} 道`
+            : `${dayLabel} · 预计无待复习`;
+    }
 </script>
 
 <!-- 宽度按内容：标题「未学习 / 学习中 / 已掌握」最长 -->
@@ -38,10 +75,7 @@
     contentClass="justify-between gap-1"
 >
     {#snippet decor()}
-        <IconProgressCheck
-            size={96}
-            class="absolute -bottom-3 -right-4 text-muted-foreground opacity-20"
-        />
+        <IconProgressCheck size={96} class="absolute -bottom-3 -right-4" />
     {/snippet}
 
     <!-- 数字与分隔斜杠都放进同一套 span 规则里（`*:font-mono`），
@@ -61,32 +95,117 @@
     </span>
 </OverviewCard>
 
-<!-- 宽度按内容：「今日共需复习 N 道卡片」这条说明最长 -->
+<!-- 7 日日历横条：今天起顺延 6 天；今天高亮并保留原本总量，柱条按 7 日峰值比例缩放 -->
 <OverviewCard
-    title="今日待复习"
-    class="w-46"
-    contentClass="justify-between gap-1"
+    title="预计待复习"
+    class="w-76"
+    contentClass="gap-2"
 >
     {#snippet decor()}
-        <IconTargetArrow
-            size={96}
-            class="absolute -top-3 right-0 text-muted-foreground opacity-20"
-        />
+        <IconCalendarWeek size={96} class="absolute -top-3 -right-3 rotate-12" />
     {/snippet}
 
-    <span
-        class="font-mono text-2xl font-semibold tabular-nums text-foreground/60"
-        style:color={session.reviewableCount > 0 ? "var(--warning)" : undefined}
+    <div
+        role="list"
+        aria-label="近 7 日预计待复习量"
+        class="grid flex-1 grid-cols-7 gap-1"
     >
-        {session.reviewableCount}
-    </span>
-    <span class="text-muted-foreground text-xs tabular-nums">
-        {#if session.reviewableCount != 0}
-            今日共需复习 {session.reviewableCount} 道卡片
-        {:else}
-            今日没有待复习卡片
-        {/if}
-    </span>
+        {#each forecast as day (day.dayKey)}
+            {@const isToday = day.offset === 0}
+            {@const isNear = day.offset === 1 || day.offset === 2}
+            {@const todayDone = isToday && day.count > 0 && day.done >= day.count}
+            {@const doneRatio =
+                isToday && day.count > 0
+                    ? Math.min(100, Math.round((day.done / day.count) * 100))
+                    : 0}
+            {@const heightPct = barHeightPercent(day.count, forecastMax)}
+            {@const label = dayTooltip(day)}
+            <div
+                role="listitem"
+                title={label}
+                aria-label={label}
+                class={[
+                    "flex flex-col items-center justify-between rounded-sm px-0.5 py-1.5",
+                    isToday &&
+                        (todayDone
+                            ? "bg-success/10"
+                            : day.count > 0
+                              ? "bg-warning/10"
+                              : "bg-foreground/5"),
+                ]}
+            >
+                <span
+                    class={[
+                        "text-[10px] leading-none font-medium tracking-wider",
+                        isToday
+                            ? todayDone
+                                ? "text-success"
+                                : day.count > 0
+                                  ? "text-warning"
+                                  : "text-foreground/70"
+                            : isNear
+                              ? "text-muted-foreground"
+                              : "text-muted-foreground/65",
+                    ]}
+                >
+                    {WEEKDAY_SHORT[day.weekday]}
+                </span>
+
+                <span
+                    class={[
+                        "font-mono text-sm leading-none font-semibold tabular-nums",
+                        isToday
+                            ? todayDone
+                                ? "text-success"
+                                : day.count > 0
+                                  ? "text-warning"
+                                  : "text-foreground/45"
+                            : isNear
+                              ? day.count > 0
+                                ? "text-foreground/85"
+                                : "text-foreground/25"
+                              : day.count > 0
+                                ? "text-foreground/55"
+                                : "text-foreground/20",
+                    ]}
+                >
+                    {day.count}
+                </span>
+
+                <div class="flex h-6 w-3.5 items-end justify-center">
+                    {#if day.count > 0}
+                        <div
+                            class="flex w-full flex-col-reverse overflow-hidden rounded-[3px]"
+                            style:height="{heightPct}%"
+                        >
+                            {#if isToday}
+                                {#if doneRatio > 0}
+                                    <span
+                                        class="bg-success w-full shrink-0"
+                                        style:height="{doneRatio}%"
+                                    ></span>
+                                {/if}
+                                {#if doneRatio < 100}
+                                    <span class="bg-warning w-full flex-1"></span>
+                                {/if}
+                            {:else}
+                                <span
+                                    class={[
+                                        "size-full",
+                                        isNear
+                                            ? "bg-warning/55"
+                                            : "bg-foreground/22",
+                                    ]}
+                                ></span>
+                            {/if}
+                        </div>
+                    {:else}
+                        <span class="bg-foreground/12 h-0.5 w-2.5 rounded-full"></span>
+                    {/if}
+                </div>
+            </div>
+        {/each}
+    </div>
 </OverviewCard>
 
 <HeatmapCard

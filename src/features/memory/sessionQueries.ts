@@ -11,14 +11,21 @@
  */
 
 import type {
+  DayKey,
   MemoryQuestion,
   MemoryReviewSession,
   MemoryRoundState,
   MemorySessionsState,
   RuntimeState,
 } from "@/types";
-import { graduateDaysForSettings, isDue, reviewProgress } from "./algorithm";
-import { dayKeyOf } from "./day";
+import {
+  diffDays,
+  graduateDaysForSettings,
+  isDue,
+  reviewProgress,
+  studyDay,
+} from "./algorithm";
+import { addDayKeys, dayAnchor, dayKeyOf } from "./day";
 import { memoryRoundDone, memoryRoundRemaining } from "./round";
 import { queueOf, reviewOf, type MemoryFlow } from "./flow";
 import { createDefaultMemorySettings } from "./settings";
@@ -168,6 +175,80 @@ export function pendingRetryCountOf(input: MemoryQueryInput): number {
 export function reviewableCountOf(input: MemoryQueryInput): number {
   const done = new Set(storedReviewTodayOf(input)?.doneIds ?? []);
   return reviewQueueTodayOf(input).filter((q) => !done.has(q.id)).length;
+}
+
+/** 未来单日的待复习量预报。 */
+export interface ReviewForecastDay {
+  /** 相对今天的天数偏移：0 = 今天，1 = 明天，…，6 = 6 天后 */
+  offset: number;
+  /** 学习日（YYYYMMDD，按凌晨 5 点换日） */
+  dayKey: DayKey;
+  /** 星期几（0 = 周日，1 = 周一，…，6 = 周六） */
+  weekday: number;
+  /** 当天预计需要复习的总题数（今天含已完成，不扣减已复习数量） */
+  count: number;
+  /** 当天已完成复习的题数（仅 offset === 0 有值，其余为 0） */
+  done: number;
+}
+
+/**
+ * 今日原本需要复习的总题数与已完成数。
+ *
+ * 与 `reviewedTodayOf` 共用同一份真相（实时会话流 `flow.run.review` 或盘上
+ * 今日复习记录 `sessions.review.doneIds`），并在今天尚未进入复习时回退到
+ * `reviewableCountOf`：即便今天已经复习了一部分或全部完成，总数仍保持原本题量。
+ */
+export function todayReviewSummaryOf(input: MemoryQueryInput): {
+  total: number;
+  done: number;
+} {
+  const { reviewed, total } = reviewedTodayOf(input);
+  if (total > 0 || reviewed.length > 0) {
+    return { total: Math.max(total, reviewed.length), done: reviewed.length };
+  }
+  return { total: reviewableCountOf(input), done: 0 };
+}
+
+/**
+ * 近 `days` 日（默认 7 日，含今天）的每日预计待复习量。
+ *
+ * - 第 0 天（今天）：取 `todayReviewSummaryOf`，保留今日原本总数，不扣除今天已复习的题；
+ * - 第 1..days-1 天：统计处于 `reviewing` 状态且 `nextDue` 落在该学习日的卡片数；
+ * - 每天的星期由 `dayAnchor(addDayKeys(dayKeyOf(now), offset))` 计算，严格遵守凌晨 5 点换日。
+ */
+export function reviewForecastOf(
+  input: MemoryQueryInput,
+  days = 7,
+): ReviewForecastDay[] {
+  const count = Math.max(1, Math.floor(days));
+  const todayKey = dayKeyOf(input.now);
+  const todayAnchor = studyDay(input.now);
+  const progress = progressOf(input);
+
+  const buckets = new Array<number>(count).fill(0);
+  const todaySummary = todayReviewSummaryOf(input);
+  buckets[0] = todaySummary.total;
+
+  for (const question of input.questions) {
+    const item = progress[question.id];
+    if (!item || item.state !== "reviewing" || item.nextDue <= 0) continue;
+    const offset = diffDays(todayAnchor, item.nextDue);
+    if (offset >= 1 && offset < count) {
+      buckets[offset] += 1;
+    }
+  }
+
+  return Array.from({ length: count }, (_, offset) => {
+    const dayKey = addDayKeys(todayKey, offset);
+    const weekday = new Date(dayAnchor(dayKey)).getDay();
+    return {
+      offset,
+      dayKey,
+      weekday,
+      count: buckets[offset],
+      done: offset === 0 ? todaySummary.done : 0,
+    };
+  });
 }
 
 /** 没学过的卡有几道。 */

@@ -130,6 +130,7 @@ import {
   pendingRetryCountOf,
   reviewQueueTodayOf,
   reviewRoundProgressOf,
+  reviewForecastOf,
   reviewableCountOf,
   reviewedTodayOf,
   reviewingCountOf,
@@ -138,6 +139,7 @@ import {
   touchedTodayOf,
   type MemoryQueryInput,
   type MemoryRoundProgress,
+  type ReviewForecastDay,
 } from "@/features/memory/sessionQueries";
 import { nextRev } from "@/lib/rev";
 import { debugLog, sessionSummary } from "@/lib/debug";
@@ -703,6 +705,11 @@ export class MemorySession extends ProgressSessionBase {
    */
   get reviewableCount(): number {
     return reviewableCountOf(this.query);
+  }
+
+  /** 近 7 日预计待复习量（含今天原本总量，不扣减今日已完成） */
+  get reviewForecast(): ReviewForecastDay[] {
+    return reviewForecastOf(this.query, 7);
   }
 
   /**
