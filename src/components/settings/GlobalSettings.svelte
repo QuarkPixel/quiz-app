@@ -14,6 +14,7 @@
     import * as Slider from "$lib/components/ui/slider";
     import * as ToggleGroup from "$lib/components/ui/toggle-group";
     import logoRaw from "/assets/icons/logo.svg?raw";
+    import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
 
     import { Separator } from "$lib/components/ui/separator";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
@@ -26,12 +27,19 @@
     import IconInfoCircle from "@tabler/icons-svelte/icons/info-circle";
     import IconDownload from "@tabler/icons-svelte/icons/download";
     import IconUpload from "@tabler/icons-svelte/icons/upload";
+    import IconTrashX from "@tabler/icons-svelte/icons/trash-x";
+    import IconBrandGithub from "@tabler/icons-svelte/icons/brand-github";
+    import IconExternalLink from "@tabler/icons-svelte/icons/external-link";
+    import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
+    import { syncEngine } from "@/features/sync/engine.svelte";
+    import { syncConfigStore } from "@/features/sync/config.svelte";
     import { toastStore } from "@/features/toast.svelte";
     import { globalSettingsStore } from "@/features/globalSettings.svelte";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
     import { downloadTextFile } from "@/features/bankFiles";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import {
+        clearAllLocalStorage,
         createLocalBackup,
         parseLocalBackup,
         restoreLocalBackup,
@@ -196,6 +204,21 @@
                 "destructive",
             );
         }
+    }
+
+    // ── 清空本地缓存 ──────────────────────────────────────────────────────
+    let clearCacheButton: ConfirmActionButton;
+    $effect(() => {
+        if (!open) clearCacheButton?.reset();
+    });
+
+    function handleClearLocalCache(): void {
+        syncEngine.clearSyncState("本地缓存已清空");
+        syncConfigStore.clear();
+        clearAllLocalStorage();
+        settings.reload();
+        open = false;
+        window.location.assign("/");
     }
 </script>
 
@@ -389,7 +412,7 @@
 
             <section class="flex flex-col gap-2.5">
                 <p class="text-muted-foreground text-xs font-medium">
-                    本地备份
+                    本地数据
                 </p>
                 <div class="flex gap-2">
                     <Button
@@ -411,21 +434,54 @@
                         从备份恢复
                     </Button>
                 </div>
+                <ConfirmActionButton
+                    bind:this={clearCacheButton}
+                    variant="outline"
+                    size="sm"
+                    class="text-destructive hover:bg-destructive/10 hover:text-destructive w-full gap-1.5"
+                    confirmClass="border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground"
+                    onConfirm={handleClearLocalCache}
+                >
+                    {#snippet children({ confirming })}
+                        <IconTrashX size={14} stroke={1.75} />
+                        {confirming
+                            ? "再次点击以清空全部本地数据"
+                            : "清空本地缓存"}
+                    {/snippet}
+                </ConfirmActionButton>
             </section>
 
             <Separator />
 
-            <!-- 水印式落款：压到面板最底部，只做装饰，不参与阅读顺序 -->
+            <!-- 底部品牌落款与 GitHub 链接 -->
             <div
-                class="text-muted-foreground/50 flex flex-col items-center gap-2 pt-1 pb-2 select-none"
-                aria-hidden="true"
+                class="flex flex-col items-center gap-2 pt-1.5 pb-2 select-none"
             >
-                <div
-                    class="[&_svg]:h-3.5 [&_svg]:w-auto"
-                    aria-label="Quiz! aPP."
-                >
-                    {@html logoRaw}
+                <div class="text-foreground/45 flex items-center gap-2.5">
+                    <div
+                        class="flex size-7 shrink-0 items-center justify-center [&_svg]:size-6.5"
+                        aria-hidden="true"
+                    >
+                        {@html iconMonoRaw}
+                    </div>
+                    <div
+                        class="[&_svg]:h-4.5 [&_svg]:w-auto"
+                        role="img"
+                        aria-label="Quiz! aPP."
+                    >
+                        {@html logoRaw}
+                    </div>
                 </div>
+                <a
+                    href="https://github.com/QuarkPixel/quiz-app"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-muted-foreground/80 hover:text-foreground inline-flex items-center gap-1.5 text-xs transition-colors"
+                >
+                    <IconBrandGithub size={13} stroke={1.75} aria-hidden="true" />
+                    <span>QuarkPixel/quiz-app</span>
+                    <IconExternalLink size={12} stroke={1.75} aria-hidden="true" />
+                </a>
             </div>
         </ScrollFade>
     </Dialog.Content>

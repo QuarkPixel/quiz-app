@@ -380,3 +380,17 @@ export function restoreLocalBackup(
     removedBanks,
   };
 }
+
+/** 清除本应用在 localStorage 中写入的所有键值（`quiz_app_*`），使本地回到首次访问状态。 */
+export function clearAllLocalStorage(): void {
+  const keysToRemove: string[] = [];
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (key?.startsWith("quiz_app_")) {
+      keysToRemove.push(key);
+    }
+  }
+  for (const key of keysToRemove) {
+    localStorage.removeItem(key);
+  }
+}
