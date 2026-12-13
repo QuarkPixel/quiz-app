@@ -130,6 +130,41 @@
     }
 }
 
+/*
+ * 反色表面（如 primary 按钮：浅色页面下是黑底，深色页面下是白底）：
+ * 让内部的进度条与状态色按「所处底色的明暗」而非「页面主题的明暗」取色——
+ * 黑底套用深色色板，浅底套用浅色色板。
+ * 需要重申 `--learning-color-low/high`，因为 CSS 自定义属性的 `var()` 引用
+ * 在声明所在节点即求值，不会随子节点覆写 `--success/--warning` 自动重算。
+ */
+.surface-inverted {
+    color-scheme: dark;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --success: #9bab3d;
+    --success-foreground: oklch(0.145 0 0);
+    --warning: #f8c463;
+    --warning-foreground: oklch(0.145 0 0);
+    --destructive: #e03f4f;
+    --destructive-foreground: oklch(0.985 0 0);
+    --learning-color-low: var(--success);
+    --learning-color-high: var(--warning);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not(.light) .surface-inverted {
+        color-scheme: light;
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --success: #81912f;
+        --success-foreground: oklch(0.985 0 0);
+        --warning: #e59f41;
+        --warning-foreground: oklch(1 0 0);
+        --destructive: #e03f4f;
+        --destructive-foreground: oklch(0.985 0 0);
+    }
+}
+
 @theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);

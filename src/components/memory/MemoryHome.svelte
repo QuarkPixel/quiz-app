@@ -67,7 +67,14 @@
               : "empty",
     );
 
-    const learnCard = $derived.by(() => {
+    interface EntryCard {
+        icon: typeof IconSchool;
+        title: string;
+        hint: string;
+        watermark: typeof IconSchool;
+    }
+
+    const learnCard = $derived.by<EntryCard>(() => {
         if (learnState === "due") {
             // 上一轮学到一半 → 说清楚是接着继续，别让人以为要从头再来
             const resuming = session.hasOngoingRound && session.roundGoal > 0;
@@ -104,7 +111,7 @@
         };
     });
 
-    const reviewCard = $derived.by(() => {
+    const reviewCard = $derived.by<EntryCard>(() => {
         if (reviewState === "due") {
             return {
                 icon: IconRepeat,
@@ -159,23 +166,27 @@
     );
 </script>
 
-{#snippet cardProgressBar(progress: MemoryRoundProgress)}
+{#snippet cardProgressBar(progress: MemoryRoundProgress, inverted: boolean)}
     {@const total = Math.max(0, progress.total)}
     {@const done = Math.min(Math.max(0, progress.done), total)}
     {@const seen = Math.min(
         Math.max(0, progress.seen),
         Math.max(0, total - done),
     )}
-    <!--
-        紧贴按钮最底部一整条（5px 高，由按钮自身的 overflow-hidden + rounded-lg 裁切底部圆角）；
-        底色采用与刷题模式进度条待学习段（bg-foreground/15）视觉一致的不透明灰，盖住底部大水印图标。
-    -->
-    <span
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-1.25 backdrop-blur"
-        style="background-color: color-mix(in oklab, var(--foreground) 40%, transparent)"
-    >
-        {#if total > 0}
+    {#if done > 0 || seen > 0}
+        <!--
+            紧贴按钮最底部一整条（5px 高，由按钮自身的 overflow-hidden + rounded-lg 裁切底部圆角）；
+            空进度（done === 0 && seen === 0）时不渲染整条。
+            `default` 按钮底色与页面明暗相反（浅色模式下黑底、深色模式下白底），
+            加 `surface-inverted` 让进度条轨道与色带按按钮自身底色的明暗取色。
+        -->
+        <span
+            aria-hidden="true"
+            class={[
+                "bg-foreground/15 pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-1.25 backdrop-blur",
+                inverted && "surface-inverted",
+            ]}
+        >
             {#if done > 0}
                 <span
                     class="bg-success h-full transition-[width] duration-500"
@@ -197,8 +208,43 @@
                     {/each}
                 </span>
             {/if}
+        </span>
+    {/if}
+{/snippet}
+
+{#snippet entryButton(
+    card: EntryCard,
+    variant: "default" | "outline",
+    disabled: boolean,
+    progress: MemoryRoundProgress,
+    onclick: () => void,
+)}
+    <!--
+        颜色全部来自主题变量：今天还没学 / 有待复习 → 加重色（default）；
+        其余状态统一保留 outline 实体背景，不可点击时仅禁用交互而不退回透明 ghost。
+        可点击按钮用独立内描边层叠在进度条之上（避免被 z-10 进度条或 Button 自带的 outline-none 吞掉）。
+    -->
+    <Button
+        {variant}
+        {disabled}
+        {onclick}
+        class="relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
+    >
+        <card.watermark class="absolute -bottom-3 right-0 size-25 opacity-20" />
+        <card.icon stroke={1.5} class="size-8 shrink-0" />
+        <span class="flex min-w-0 flex-col items-start">
+            <span class="text-sm font-semibold">{card.title}</span>
+            <span class="text-xs opacity-60">{card.hint}</span>
+        </span>
+        {@render cardProgressBar(progress, variant === "default")}
+        {#if !disabled}
+            <!-- Button 自带 1px border，padding-box 裁切圆角为 radius-lg - 1px，需与之一致才不漏绿边 -->
+            <span
+                aria-hidden="true"
+                class="inset-ring-primary/20 pointer-events-none absolute inset-0 z-10 rounded-[calc(var(--radius-lg)-1px)] inset-ring"
+            ></span>
         {/if}
-    </span>
+    </Button>
 {/snippet}
 
 <div class="flex w-full flex-col gap-5">
@@ -212,46 +258,20 @@
 
     <!-- 两个入口 -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <!-- 颜色全部来自主题变量：今天还没学 → 加重色；
-             其余状态（加学 / 已学完 / 无新卡）统一保留 outline 实体背景，
-             不可点击时仅禁用交互而不退回透明 ghost。 -->
-        <Button
-            variant={learnVariant}
-            class={learnClickable
-                ? "relative h-auto w-full justify-start gap-3 overflow-hidden border-primary/80 px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
-                : "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"}
-            disabled={!learnClickable}
-            onclick={() => session.startLearning()}
-        >
-            <learnCard.watermark
-                class="absolute -bottom-3 right-0 opacity-20 size-25"
-            />
-            <learnCard.icon stroke={1.5} class="shrink-0 size-8" />
-            <span class="flex min-w-0 flex-col items-start">
-                <span class="text-sm font-semibold">{learnCard.title}</span>
-                <span class="text-xs opacity-60">{learnCard.hint}</span>
-            </span>
-            {@render cardProgressBar(learnProgress)}
-        </Button>
-
-        <Button
-            variant={reviewVariant}
-            class={reviewState === "due"
-                ? "relative h-auto w-full justify-start gap-3 overflow-hidden border-primary/80 px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
-                : "relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"}
-            disabled={reviewState !== "due"}
-            onclick={() => session.startReview()}
-        >
-            <reviewCard.watermark
-                class="absolute -bottom-3 right-0 opacity-20 size-25"
-            />
-            <reviewCard.icon stroke={1.5} class="shrink-0 size-8" />
-            <span class="flex min-w-0 flex-col items-start">
-                <span class="text-sm font-semibold">{reviewCard.title}</span>
-                <span class="text-xs opacity-60">{reviewCard.hint}</span>
-            </span>
-            {@render cardProgressBar(reviewProgress)}
-        </Button>
+        {@render entryButton(
+            learnCard,
+            learnVariant,
+            !learnClickable,
+            learnProgress,
+            () => session.startLearning(),
+        )}
+        {@render entryButton(
+            reviewCard,
+            reviewVariant,
+            reviewState !== "due",
+            reviewProgress,
+            () => session.startReview(),
+        )}
     </div>
 
     <!-- 与总览**同一排卡片**（`MemoryOverviewCards`，连热力图一起）：宽度不够时

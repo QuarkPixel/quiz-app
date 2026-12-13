@@ -20,20 +20,30 @@ function cssVarValues(name: string): string[] {
 
 describe("学习色带", () => {
   test("app.css 里的端点没人偷偷改掉", () => {
-    // 颜色链条：--learning-color-low/high → --success / --warning
-    expect(cssVarValues("learning-color-low")).toEqual(["var(--success)"]);
-    expect(cssVarValues("learning-color-high")).toEqual(["var(--warning)"]);
+    // 颜色链条：--learning-color-low/high → --success / --warning（:root 与 .surface-inverted 各声明一次）
+    expect(cssVarValues("learning-color-low")).toEqual([
+      "var(--success)",
+      "var(--success)",
+    ]);
+    expect(cssVarValues("learning-color-high")).toEqual([
+      "var(--warning)",
+      "var(--warning)",
+    ]);
 
     const success = cssVarValues("success");
     const warning = cssVarValues("warning");
-    expect(success.length).toBeGreaterThanOrEqual(2);
-    expect(warning.length).toBeGreaterThanOrEqual(2);
-
-    expect(LEARNING_COLOR_HEX.light.low).toBe(success[0]);
-    expect(LEARNING_COLOR_HEX.light.high).toBe(warning[0]);
-    // 第二条是暗色媒体查询里的值
-    expect(LEARNING_COLOR_HEX.dark.low).toBe(success[1]);
-    expect(LEARNING_COLOR_HEX.dark.high).toBe(warning[1]);
+    expect(success).toEqual([
+      LEARNING_COLOR_HEX.light.low,
+      LEARNING_COLOR_HEX.dark.low,
+      LEARNING_COLOR_HEX.dark.low,
+      LEARNING_COLOR_HEX.light.low,
+    ]);
+    expect(warning).toEqual([
+      LEARNING_COLOR_HEX.light.high,
+      LEARNING_COLOR_HEX.dark.high,
+      LEARNING_COLOR_HEX.dark.high,
+      LEARNING_COLOR_HEX.light.high,
+    ]);
   });
 
   test("两端点就是 low / high（t 的方向和 mixLearningColor 一致）", () => {
