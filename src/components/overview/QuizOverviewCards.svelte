@@ -60,10 +60,7 @@
     contentClass="justify-between gap-1"
 >
     {#snippet decor()}
-        <IconProgressCheck
-            size={96}
-            class="absolute -bottom-5 -right-4 text-muted-foreground opacity-20"
-        />
+        <IconProgressCheck size={96} class="absolute -bottom-5 -right-4" />
     {/snippet}
 
     <span
@@ -80,10 +77,7 @@
 
 <OverviewCard title="正确率" class="w-40" contentClass="justify-between gap-1">
     {#snippet decor()}
-        <IconTargetArrow
-            size={96}
-            class="absolute -top-3 -right-1 text-muted-foreground opacity-20"
-        />
+        <IconTargetArrow size={96} class="absolute -top-3 -right-1" />
     {/snippet}
 
     <span
@@ -105,10 +99,7 @@
     contentClass="justify-between gap-1"
 >
     {#snippet decor()}
-        <IconInnerShadowTopLeft
-            size={96}
-            class="absolute top-1 -right-8 text-muted-foreground opacity-20"
-        />
+        <IconInnerShadowTopLeft size={96} class="absolute top-1 -right-8" />
     {/snippet}
 
     <span

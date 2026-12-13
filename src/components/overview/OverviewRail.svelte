@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
+    import { cn } from "$lib/utils";
     import { OVERVIEW_RAIL_HEIGHT } from "@/config/overview";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import { RailScroll } from "./rail.svelte";
@@ -20,10 +21,24 @@
     interface Props {
         /** 无障碍名，如「题库统计与热力图」 */
         label: string;
+        /**
+         * 嵌在页面正文列（`ViewShell` 内）时设为 `true`：负外边距与内部左右留白用同一份
+         * `--rail-px`（窄屏 16px / 宽屏 20px），既让渐变区借用页面留白，又保证首末卡片
+         * 与上下内容 0px 严丝合缝且不在窄屏撑出横向滚动条。
+         *
+         * 弹窗（`OverviewDialog`）里 rail 本身通栏，保持默认 `false`（内部 `px-5` 与弹窗对齐）。
+         */
+        bleed?: boolean;
+        class?: string;
         children: Snippet;
     }
 
-    let { label, children }: Props = $props();
+    let {
+        label,
+        bleed = false,
+        class: className,
+        children,
+    }: Props = $props();
 
     const rail = new RailScroll();
     provideOverviewRail(rail);
@@ -34,10 +49,16 @@
     fadeSize={28}
     edges={rail}
     hideScrollbar
-    class="shrink-0"
+    class={cn(
+        "shrink-0 text-left",
+        bleed
+            ? "-mx-4 self-stretch [--rail-px:1rem] sm:-mx-5 sm:[--rail-px:1.25rem]"
+            : "[--rail-px:1.25rem]",
+        className,
+    )}
     style="height: {OVERVIEW_RAIL_HEIGHT}px"
     viewportClass="touch-pan-x"
-    contentClass="flex h-full w-max min-w-full items-stretch justify-between gap-3 px-5"
+    contentClass="flex h-full w-max min-w-full items-stretch justify-between gap-3 px-(--rail-px)"
     viewportAction={rail.wheel}
     viewportProps={{
         role: "group",

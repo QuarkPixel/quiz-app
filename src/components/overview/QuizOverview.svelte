@@ -50,9 +50,26 @@
     interface Props {
         open: boolean;
         onOpenChange: (open: boolean) => void;
+        /**
+         * 打开后直接跳到这道题（完成页热力图点击走这里）。
+         * `null` = 没有待处理的跳转。
+         */
+        focusId?: string | null;
+        /** 跳转已经交给列表，调用方可以把 `focusId` 清掉。 */
+        onFocusHandled?: () => void;
+        /**
+         * 这次打开来自热力图跳转（swipe 已经响过）：静音窗口打开音，避免叠音。
+         */
+        openedByJump?: boolean;
     }
 
-    let { open, onOpenChange }: Props = $props();
+    let {
+        open,
+        onOpenChange,
+        focusId = null,
+        onFocusHandled,
+        openedByJump = false,
+    }: Props = $props();
 
     const session = useQuizSession();
     const source = useQuizSource();
@@ -223,6 +240,13 @@
         jumpTargetId = null;
     }
 
+    $effect(() => {
+        const id = focusId;
+        if (!open || id === null) return;
+        void jumpToQuestion(id);
+        onFocusHandled?.();
+    });
+
     /**
      * 把当前筛选结果另存为一份新的题库。
      *
@@ -284,6 +308,7 @@
     {open}
     {onOpenChange}
     hash={session.bank.hash}
+    skipOpenSound={() => openedByJump}
     filter={{
         subject: "展示题目",
         searchTerm,

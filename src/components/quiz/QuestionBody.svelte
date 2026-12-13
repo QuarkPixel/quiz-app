@@ -14,6 +14,8 @@
     import IconCircleArrowUpRightFilled from "@tabler/icons-svelte/icons/circle-arrow-up-right-filled";
     import IconFilterMinus from "@tabler/icons-svelte/icons/filter-minus";
     import IconRefresh from "@tabler/icons-svelte/icons/refresh";
+    import OverviewRail from "@/components/overview/OverviewRail.svelte";
+    import QuizOverviewCards from "@/components/overview/QuizOverviewCards.svelte";
 
     /**
      * 滚动区里的全部内容：题干 + 作答控件（没有题时是空状态）。
@@ -123,9 +125,13 @@
         {:else if session.stats.mastered === session.stats.total}
             {#if session.allMastered}
                 <IconConfetti size={64} class="text-foreground opacity-30" />
-                <span class="text-foreground text-lg font-bold mb-3">
+                <span class="text-foreground text-lg font-bold">
                     所有题目已掌握
                 </span>
+                <!-- 与总览同一排统计卡 + 热力图：宽度不够时横向滚动，点击热力图打开总览并定位到该题 -->
+                <OverviewRail label="统计卡片" bleed class="my-2">
+                    <QuizOverviewCards onJump={uiActions.openReviewAt} />
+                </OverviewRail>
                 <Button onclick={uiActions.openReview}>
                     <IconCircleArrowUpRightFilled size={14} stroke={1.75} />
                     查看总览</Button

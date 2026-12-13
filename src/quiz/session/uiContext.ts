@@ -9,6 +9,8 @@ import type { KeyboardUiActions } from "./types";
  */
 export interface QuizUiActions extends KeyboardUiActions {
   openReview: () => void;
+  /** 打开总览并跳转到指定题目（如完成页热力图点击） */
+  openReviewAt: (id: string) => void;
 }
 
 const KEY = Symbol("QuizUiActions");

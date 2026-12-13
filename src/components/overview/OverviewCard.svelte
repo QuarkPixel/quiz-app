@@ -61,9 +61,11 @@
     {#if decor}
         <!-- 装饰层铺满整张卡（`inset-0` 相对 Card.Root 的 border box），自己
              `overflow-hidden` + 同款圆角——水印图标照旧被卡片边缘裁掉，
-             而卡片本体保持 `overflow-visible`，标题的 sticky 才有效。 -->
+             而卡片本体保持 `overflow-visible`，标题的 sticky 才有效。
+             水印统一走纯前景色 + 整层 `opacity-10`，避免给 SVG 描边本身写半透明色
+             导致多条重叠 `<path>` 交叉处颜色加深。 -->
         <div
-            class="pointer-events-none absolute inset-0 -z-1 overflow-hidden rounded-md"
+            class="text-foreground pointer-events-none absolute inset-0 -z-1 overflow-hidden rounded-md opacity-10"
         >
             {@render decor()}
         </div>
@@ -75,13 +77,15 @@
         <!-- 外层这一格是「整行宽」，sticky 交给里面的标题：
              - 标题盒子 `w-max`，只有文字那么宽——宽度若被拉满整张卡，
                sticky 挪的是一个大空盒子，文字并不会真的贴到视口左边
-             - `left-8`（32px）= rail 的 `px-5`（20）+ 卡片自己的 `px-3`（12）。
+             - `left = var(--rail-px) + 0.75rem`（rail 内边距 + 卡片自己的 `px-3`）。
                这正是卡片没滚动时标题所在的位置，所以「开始贴边」那一刻不会跳一下，
                所有卡片的标题也都停在同一条竖线上
              多这一层是为了让 sticky 元素是普通块级子元素，而不是 flex item 的
              交叉轴——后者各家实现细节多，这层包装是最稳的写法。 -->
         <div class="flex">
-            <div class="sticky left-8 z-1 flex w-max items-center gap-2">
+            <div
+                class="sticky left-[calc(var(--rail-px,1.25rem)+0.75rem)] z-1 flex w-max items-center gap-2"
+            >
                 <span class="text-muted-foreground text-xs whitespace-nowrap">
                     {title}
                 </span>

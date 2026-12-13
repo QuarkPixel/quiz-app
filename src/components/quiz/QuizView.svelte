@@ -22,6 +22,9 @@
     const quizOverviewLoader = new LazyComponent<{
         open: boolean;
         onOpenChange: (open: boolean) => void;
+        focusId?: string | null;
+        onFocusHandled?: () => void;
+        openedByJump?: boolean;
     }>(() => import("@/components/overview/QuizOverview.svelte"), {
         onError: notifyPanelError,
     });
@@ -100,17 +103,42 @@
         activeWork.setBusy(bank.hash, session.hasWorkInProgress);
     });
 
-    // dialog 开关：纯 UI flag，留在容器局部
-    let showReview = $state(false);
+    type OverviewModalState =
+        | { kind: "closed" }
+        | { kind: "open" }
+        | { kind: "jump"; focusId: string | null };
+
+    // dialog 开关：纯 UI 状态，留在容器局部
+    let overviewModal = $state<OverviewModalState>({ kind: "closed" });
     let showSettings = $state(false);
+    const showReview = $derived(overviewModal.kind !== "closed");
+    const reviewFocusId = $derived(
+        overviewModal.kind === "jump" ? overviewModal.focusId : null,
+    );
+    const reviewOpenedByJump = $derived(overviewModal.kind === "jump");
+
+    function setReviewOpen(next: boolean): void {
+        if (!next) {
+            overviewModal = { kind: "closed" };
+        } else if (overviewModal.kind === "closed") {
+            overviewModal = { kind: "open" };
+        }
+    }
+
+    function openReviewAt(id: string): void {
+        overviewModal = { kind: "jump", focusId: id };
+    }
+
+    function clearReviewFocus(): void {
+        if (overviewModal.kind === "jump") {
+            overviewModal = { kind: "jump", focusId: null };
+        }
+    }
 
     const uiActions = {
-        openReview: () => {
-            showReview = true;
-        },
-        toggleReview: () => {
-            showReview = !showReview;
-        },
+        openReview: () => setReviewOpen(true),
+        openReviewAt,
+        toggleReview: () => setReviewOpen(!showReview),
         toggleSettings: () => {
             showSettings = !showSettings;
         },
@@ -259,6 +287,9 @@
     {@const QuizOverview = quizOverviewLoader.current}
     <QuizOverview
         open={showReview}
-        onOpenChange={(o) => (showReview = o)}
+        onOpenChange={setReviewOpen}
+        focusId={reviewFocusId}
+        onFocusHandled={clearReviewFocus}
+        openedByJump={reviewOpenedByJump}
     />
 {/if}
