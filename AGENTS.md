@@ -209,7 +209,7 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 ### 云同步（Gitee Gist）
 
-详细配置与设计文档见 [`docs/cloud-sync-setup.md`](./docs/cloud-sync-setup.md) 与 [`docs/sync-redesign.md`](./docs/sync-redesign.md)。
+详细设计与合并语义见 [`docs/sync-redesign.md`](./docs/sync-redesign.md)。
 
 - **传输层（`gitee.ts`）**：浏览器直连 `gitee.com/api/v5/gists`（Gitee 放行任意源 CORS）；请求同时携带 `Authorization: Bearer <token>` 与 `?access_token=<token>`（兼容官方 OpenAPI spec）。
 - **固定最多 10 文件分片**：`_general.json` + `banks-0.json` … `banks-8.json`（Gitee 单 Gist 上限 10 文件），题库按 `shardIndexOf(hash)` 分配；每文件经 `deflateRaw` + base64url 打包为 `{ v, d }`；识别同步 Gist 的判据是 `description === "quiz-app sync"` 且包含 `_general.json`（`looksLikeSyncGist`）。

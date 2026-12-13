@@ -73,12 +73,14 @@ mergeCard(a, b) = { ...max_by_order(a, b), lapses: max(a.lapses, b.lapses) }
 - 云端相对基准未变时直接判 `upload` / `in-sync`，不依赖进度合并反推。
 - 双方均改进度时经 `planProgressMerge` 做三方比较（与「单侧自合基线」对比，依赖单/双侧同构不变量）区分 `upload` / `download` / `reconcile`。
 
-## 4. 传输层约束
+## 4. 传输层与存储布局
 
-远端为哑 blob 存储（单条 Gitee Gist，最多 10 个文件：`_general.json` + `banks-0..8.json`），无服务端合并与文件级版本号：
+远端为无中转的哑 blob 存储（浏览器直连 Gitee Gists API，单条私有 Gist，描述为 `quiz-app sync`，硬限制最多 10 个文件），无服务端合并与文件级版本号：
 
-- 并发写同一分片的读-改-写竞态靠本地基准账本 `quiz_app_sync_meta` 检测：当 `local.fullHash === row.remoteHash && remote.fullHash !== row.remoteHash` 时不误判覆盖，而是合并补回。
-- Gitee CORS 仅暴露 `Etag, total_count, total_page`，限流由 403/429 状态码反推。
+- **分片与压缩**：`_general.json`（题库列表、顺序、默认与全局设置）+ `banks-0.json`..`banks-8.json`（按 `shardIndexOf(hash)` 归类的 9 个分片，空分片自动回收）。每个文件经 `deflateRaw` + base64url 压缩为 `{ "v": 1, "d": "..." }`。
+- **不上传的本地键**：`quiz_app_sync_config`（令牌与 Gist ID）、`quiz_app_sync_meta`（本地同步基准账本）、`quiz_app_sync_mtime:*`（本地修改时间戳）。
+- **并发写竞态恢复**：并发写同一分片的读-改-写竞态靠本地基准账本 `quiz_app_sync_meta` 检测；当 `local.fullHash === row.remoteHash && remote.fullHash !== row.remoteHash` 时不误判覆盖，而是合并补回。
+- **CORS 与限流**：Gitee CORS 放行任意源并仅暴露 `Etag, total_count, total_page`；限流由 403/429 状态码反推。
 
 ## 5. 模块划分
 
