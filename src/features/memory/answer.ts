@@ -17,11 +17,18 @@ import {
   addFailed,
   addTouched,
   reviewOf,
+  setReviewPenalty,
   setReviewStreak,
   setReviewTarget,
   type MemoryFlow,
 } from "./flow";
 import { withProgress } from "./sessionStore";
+
+/** 同一复习轮内降级严重度：`fuzzy` < `forget`。 */
+const PENALTY_SEVERITY: Record<"fuzzy" | "forget", number> = {
+  fuzzy: 1,
+  forget: 2,
+};
 
 export interface ApplyMemoryAnswerParams {
   run: "learning" | "reviewing";
@@ -85,6 +92,11 @@ export function applyMemoryAnswerTransition(
     const item = current ?? createReviewProgress(now);
 
     if (kind === "fuzzy" || kind === "forget") {
+      const reviewBefore = reviewOf(flow);
+      const existingPenalty = reviewBefore?.penalties?.[questionId];
+      const alreadyFailedBefore =
+        reviewBefore?.failed.includes(questionId) ?? false;
+
       flow = setReviewTarget(flow, questionId, streakToLearn);
       flow = addFailed(flow, questionId);
       flow = addTouched(flow, questionId);
@@ -92,10 +104,33 @@ export function applyMemoryAnswerTransition(
       if (kind === "forget") {
         flow = setReviewStreak(flow, questionId, 0);
       }
+
+      // 同一复习轮内，每张卡的长期进度只按「最严重的一次自评」从入轮基准结算一次：
+      // - 首次降级：记录入轮基准 `item` 并结算；
+      // - 严重度升级（如 模糊 → 忘记）：改按入轮基准 `existingPenalty.base` 重算，替换而非叠加；
+      // - 同级或更轻（如 忘记 → 忘记 / 模糊），或跨刷新恢复的已降级卡：不动长期进度，只做轮内重学。
+      const shouldSettle =
+        existingPenalty !== undefined
+          ? PENALTY_SEVERITY[kind] > PENALTY_SEVERITY[existingPenalty.kind]
+          : !alreadyFailedBefore;
+
+      if (!shouldSettle) {
+        return {
+          flow,
+          state: {
+            ...baseState,
+            activePool,
+            currentRound: baseState.currentRound + 1,
+          },
+        };
+      }
+
+      const penaltyBase = existingPenalty?.base ?? item;
+      flow = setReviewPenalty(flow, questionId, { kind, base: penaltyBase });
       const next =
         kind === "fuzzy"
-          ? fuzzyReview(item, now, desiredRetention)
-          : resetReview(item, now, 1, desiredRetention);
+          ? fuzzyReview(penaltyBase, now, desiredRetention)
+          : resetReview(penaltyBase, now, 1, desiredRetention);
       return {
         flow,
         state: {

@@ -2369,6 +2369,90 @@ describe("记忆模式：模糊", () => {
     ).toEqual({});
   });
 
+  it("复习流：同轮内「模糊 → 忘记 → 忘记」只按最严重的一次忘记结算，不叠加 D/S/lapses", () => {
+    const hash = "memory_penalty_no_stack_hash";
+    const initial = {
+      ...createReviewProgress(BASE_TIME),
+      level: 3,
+      stability: 14,
+      difficulty: 5.26,
+      lastReview: addDays(startOfDay(BASE_TIME), -14),
+      nextDue: startOfDay(BASE_TIME),
+      lapses: 0,
+    };
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: { a: initial },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+
+    const expectedSingleForget = resetReview(initial, BASE_TIME, 1, 0.9);
+
+    const session = makeSession(["a"], { hash, now: BASE_TIME });
+    session.startReview();
+
+    // 第 1 次：模糊
+    answerKind(session, "fuzzy");
+    expect(session.progress.a.lapses).toBe(0);
+    // 第 2 次：忘记（比模糊更严重 → 改按入轮基准结算 1 次忘记）
+    answerKind(session, "forget");
+    expect(session.progress.a.lapses).toBe(1);
+    expect(session.progress.a.difficulty).toBe(expectedSingleForget.difficulty);
+    expect(session.progress.a.stability).toBe(expectedSingleForget.stability);
+    expect(session.progress.a.nextDue).toBe(expectedSingleForget.nextDue);
+    // 第 3 次：再点忘记（同级不叠加，只清零轮内连对）
+    answerKind(session, "know");
+    expect(session.reviewStreak).toBe(1);
+    answerKind(session, "forget");
+    expect(session.reviewStreak).toBe(0);
+    expect(session.progress.a.lapses).toBe(1);
+    expect(session.progress.a.difficulty).toBe(expectedSingleForget.difficulty);
+    expect(session.progress.a.stability).toBe(expectedSingleForget.stability);
+    expect(session.progress.a.nextDue).toBe(expectedSingleForget.nextDue);
+
+    // 连续 3 次知道完成本轮
+    answerKind(session, "know");
+    answerKind(session, "know");
+    answerKind(session, "know");
+    expect(session.run).toBe("idle");
+    expect(session.progress.a.lapses).toBe(1);
+    expect(session.progress.a.difficulty).toBe(expectedSingleForget.difficulty);
+  });
+
+  it("复习流：同轮内「忘记 → 模糊」保留更严重的忘记，不降级覆盖也不叠加", () => {
+    const hash = "memory_penalty_keep_worst_hash";
+    const initial = {
+      ...createReviewProgress(BASE_TIME),
+      level: 3,
+      stability: 14,
+      difficulty: 5.26,
+      lastReview: addDays(startOfDay(BASE_TIME), -14),
+      nextDue: startOfDay(BASE_TIME),
+      lapses: 0,
+    };
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: { a: initial },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+
+    const expectedSingleForget = resetReview(initial, BASE_TIME, 1, 0.9);
+
+    const session = makeSession(["a"], { hash, now: BASE_TIME });
+    session.startReview();
+
+    answerKind(session, "forget");
+    answerKind(session, "fuzzy");
+    expect(session.progress.a.lapses).toBe(1);
+    expect(session.progress.a.difficulty).toBe(expectedSingleForget.difficulty);
+    expect(session.progress.a.stability).toBe(expectedSingleForget.stability);
+    expect(session.progress.a.nextDue).toBe(expectedSingleForget.nextDue);
+  });
+
   it("复习流：模糊只算「答过」不算「过关」，待办落盘", () => {
     const hash = "memory_fuzzy_reviewed_hash";
     saveState(hash, {

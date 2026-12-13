@@ -33,8 +33,14 @@
  *      在类型上不成立。
  */
 
-import type { RuntimeState } from "@/types";
+import type { MemoryProgress, RuntimeState } from "@/types";
 import type { MemoryAnswerKind } from "@/quiz/types/memory/logic";
+
+/** 单张卡在本轮复习中已结算的降级记录（基准状态 + 本轮最严重档位）。 */
+export interface MemoryReviewPenalty {
+  kind: "fuzzy" | "forget";
+  base: MemoryProgress;
+}
 
 /** 复习轮的记账：本轮连对目标 + 过关 / 碰过 + 轮内连对 + 本轮降级过的卡。 */
 export interface MemoryReviewRun {
@@ -45,9 +51,9 @@ export interface MemoryReviewRun {
   /** 今天**答过**的卡（含忘记 / 模糊；只用于统计，不等过关）。 */
   touched: string[];
   /**
-   * 本轮被降级过的卡（「忘记」→ 阶梯归零；「模糊」→ 阶梯退一级）。
+   * 本轮被降级过的卡（「忘记」→ FSRS Again；「模糊」→ FSRS Hard）。
    *
-   * 它们本轮连对达标时**不允许**再推进阶梯：阶梯已经被调低，
+   * 它们本轮连对达标时**不允许**再推进稳定性：本轮已经结算过降级，
    * 再推进就等于「答错那道和一次答对那道拿到同样的间隔」。
    */
   failed: string[];
@@ -60,6 +66,12 @@ export interface MemoryReviewRun {
    * 跟着 `sessions.review.streaks` 一起落盘。
    */
   streaks: Record<string, number>;
+  /**
+   * 本轮每张卡的降级基准快照与最严重档位（`fuzzy` < `forget`）。
+   * 同一次复习中同一张卡多次出现时，只按本轮最严重的一次从 `base` 结算一次长期进度，
+   * 不把短时重学里的反复卡壳叠加成多次长期遗忘惩罚。
+   */
+  penalties?: Record<string, MemoryReviewPenalty>;
 }
 
 /** 正在跑哪一档。 */
@@ -359,21 +371,52 @@ export function addFailed(flow: MemoryFlow, id: string): MemoryFlow {
   return patchReview(flow, { failed: [...review.failed, id] });
 }
 
+/** 记录某道卡在本轮已结算的最严重降级与入轮基准。 */
+export function setReviewPenalty(
+  flow: MemoryFlow,
+  id: string,
+  penalty: MemoryReviewPenalty,
+): MemoryFlow {
+  const review = reviewOf(flow);
+  if (!review) return flow;
+  return patchReview(flow, {
+    penalties: {
+      ...(review.penalties ?? {}),
+      [id]: { kind: penalty.kind, base: { ...penalty.base } },
+    },
+  });
+}
+
 /** 某道卡不再是「本轮降级过」（在总览里被标熟）。 */
 export function removeFailed(flow: MemoryFlow, id: string): MemoryFlow {
   const review = reviewOf(flow);
-  if (!review || !review.failed.includes(id)) return flow;
+  if (!review) return flow;
+  const hasFailed = review.failed.includes(id);
+  const hasPenalty = review.penalties?.[id] !== undefined;
+  if (!hasFailed && !hasPenalty) return flow;
+  const nextPenalties = review.penalties ? { ...review.penalties } : undefined;
+  if (nextPenalties) delete nextPenalties[id];
   return patchReview(flow, {
     failed: review.failed.filter((other) => other !== id),
+    ...(nextPenalties ? { penalties: nextPenalties } : {}),
   });
 }
 
 function cloneReview(review: MemoryReviewRun): MemoryReviewRun {
+  const penalties = review.penalties
+    ? Object.fromEntries(
+        Object.entries(review.penalties).map(([id, p]) => [
+          id,
+          { kind: p.kind, base: { ...p.base } },
+        ]),
+      )
+    : undefined;
   return {
     target: { ...review.target },
     reviewed: [...review.reviewed],
     touched: [...review.touched],
     failed: [...review.failed],
     streaks: { ...review.streaks },
+    ...(penalties ? { penalties } : {}),
   };
 }
