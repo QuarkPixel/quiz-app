@@ -100,14 +100,6 @@
     const showSidebarLogo = $derived(sidebar.isMobile || sidebar.open);
 
     /**
-     * 收起成图标栏时 `Sidebar.Content` 是 `overflow-hidden`，列表根本不滚；
-     * 此时若还按读数亮遮罩，只会把一列图标上下擦淡。
-     */
-    const bankListScrolls = $derived(
-        sidebar.isMobile || sidebar.state === "expanded",
-    );
-
-    /**
      * 侧边栏开合的声音。
      *
      * 三个入口（rail、页头按钮、⌘B）做的都是同一件事：改 `sidebar.open`
@@ -785,14 +777,13 @@
     </Sidebar.Header>
 
     <!--
-        题库多到装不下时，上下两端各留一段渐变，提示「这边还有」。
-        由通用 `<ScrollFade>` 经 `mask-image` 擦淡，露出来的是侧边栏真实底色。
+        题库多到装不下时（展开态与收起后的图标栏均支持纵向滚动），上下两端各留一段渐变，
+        提示「这边还有」。由通用 `<ScrollFade>` 经 `mask-image` 擦淡，露出来的是侧边栏真实底色。
     -->
     <ScrollFade
         class="min-h-0 flex-1"
-        enabled={bankListScrolls}
         hideScrollbar
-        viewportClass="no-scrollbar gap-0 flex flex-col overflow-auto group-data-[collapsible=icon]:overflow-hidden select-none"
+        viewportClass="flex flex-col gap-0 overflow-x-hidden select-none"
         viewportProps={{
             "data-slot": "sidebar-content",
             "data-sidebar": "content",
