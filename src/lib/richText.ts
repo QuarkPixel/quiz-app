@@ -24,7 +24,7 @@ export type RichInlineNode =
 export type RichBlockNode =
   | { kind: "paragraph"; children: RichInlineNode[] }
   | { kind: "code"; text: string }
-  | { kind: "list"; ordered: boolean; start: number; items: RichInlineNode[][] };
+  | { kind: "list"; ordered: boolean; start: number; items: RichBlockNode[][] };
 
 const HTML_ENTITY_MAP: Record<string, string> = {
   "&amp;": "&",
@@ -157,25 +157,64 @@ function mapInlineTokens(tokens: readonly Token[] | undefined): RichInlineNode[]
   return nodes;
 }
 
-function mapListItem(item: Tokens.ListItem): RichInlineNode[] {
-  const result: RichInlineNode[] = [];
-  for (const child of item.tokens) {
-    if (child.type === "text") {
-      const textToken = child as Tokens.Text;
-      result.push(
-        ...(textToken.tokens
-          ? mapInlineTokens(textToken.tokens)
-          : [{ kind: "text" as const, text: decodeEntities(textToken.text) }]),
-      );
-    } else if (child.type === "paragraph") {
-      if (result.length > 0) result.push({ kind: "br" });
-      result.push(...mapInlineTokens((child as Tokens.Paragraph).tokens));
-    } else if (child.type !== "space") {
-      if (result.length > 0) result.push({ kind: "br" });
-      pushTextWithBreaks(result, child.raw.trimEnd());
+function mapTokensToBlocks(tokens: readonly Token[]): RichBlockNode[] {
+  const blocks: RichBlockNode[] = [];
+
+  for (const token of tokens) {
+    switch (token.type) {
+      case "space":
+        break;
+      case "paragraph":
+        blocks.push({
+          kind: "paragraph",
+          children: mapInlineTokens((token as Tokens.Paragraph).tokens),
+        });
+        break;
+      case "text": {
+        const textToken = token as Tokens.Text;
+        if (textToken.tokens && textToken.tokens.length > 0) {
+          blocks.push({
+            kind: "paragraph",
+            children: mapInlineTokens(textToken.tokens),
+          });
+        } else {
+          const children: RichInlineNode[] = [];
+          pushTextWithBreaks(children, decodeEntities(textToken.text));
+          blocks.push({ kind: "paragraph", children });
+        }
+        break;
+      }
+      case "code":
+        blocks.push({
+          kind: "code",
+          text: (token as Tokens.Code).text,
+        });
+        break;
+      case "list": {
+        const list = token as Tokens.List;
+        blocks.push({
+          kind: "list",
+          ordered: list.ordered,
+          start: typeof list.start === "number" ? list.start : 1,
+          items: list.items.map((item) => mapTokensToBlocks(item.tokens)),
+        });
+        break;
+      }
+      default: {
+        // 标题 / 引用 / 原始 HTML / 表格等不在白名单内，安全退回普通段落文本
+        const raw = token.raw.trimEnd();
+        if (raw.length > 0) {
+          blocks.push({
+            kind: "paragraph",
+            children: parseRichInline(raw),
+          });
+        }
+        break;
+      }
     }
   }
-  return result;
+
+  return blocks;
 }
 
 /** 将文本解析为行内富文本节点（适用于选项、填空答案、活动池等紧凑场景）。 */
@@ -199,58 +238,5 @@ export function parseRichInline(text: string): RichInlineNode[] {
 export function parseRichBlocks(text: string): RichBlockNode[] {
   if (!text) return [];
   const normalized = text.replace(/\r\n?/g, "\n");
-  const tokens = md.lexer(normalized);
-  const blocks: RichBlockNode[] = [];
-
-  for (const token of tokens) {
-    switch (token.type) {
-      case "space":
-        break;
-      case "paragraph":
-        blocks.push({
-          kind: "paragraph",
-          children: mapInlineTokens((token as Tokens.Paragraph).tokens),
-        });
-        break;
-      case "text": {
-        const textToken = token as Tokens.Text;
-        blocks.push({
-          kind: "paragraph",
-          children: textToken.tokens
-            ? mapInlineTokens(textToken.tokens)
-            : [{ kind: "text", text: decodeEntities(textToken.text) }],
-        });
-        break;
-      }
-      case "code":
-        blocks.push({
-          kind: "code",
-          text: (token as Tokens.Code).text,
-        });
-        break;
-      case "list": {
-        const list = token as Tokens.List;
-        blocks.push({
-          kind: "list",
-          ordered: list.ordered,
-          start: typeof list.start === "number" ? list.start : 1,
-          items: list.items.map(mapListItem),
-        });
-        break;
-      }
-      default: {
-        // 标题 / 引用 / 原始 HTML / 表格等不在白名单内，安全退回普通段落文本
-        const raw = token.raw.trimEnd();
-        if (raw.length > 0) {
-          blocks.push({
-            kind: "paragraph",
-            children: parseRichInline(raw),
-          });
-        }
-        break;
-      }
-    }
-  }
-
-  return blocks;
+  return mapTokensToBlocks(md.lexer(normalized));
 }

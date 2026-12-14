@@ -62,11 +62,70 @@ describe("richText limited Markdown parser", () => {
         ordered: false,
         start: 1,
         items: [
-          [{ kind: "strong", children: [{ kind: "text", text: "第一项" }] }],
-          [{ kind: "del", children: [{ kind: "text", text: "删除项" }] }],
+          [
+            {
+              kind: "paragraph",
+              children: [{ kind: "strong", children: [{ kind: "text", text: "第一项" }] }],
+            },
+          ],
+          [
+            {
+              kind: "paragraph",
+              children: [{ kind: "del", children: [{ kind: "text", text: "删除项" }] }],
+            },
+          ],
         ],
       },
       { kind: "code", text: "const x = 1;" },
+    ]);
+  });
+
+  it("parses nested lists inside ordered or unordered list items", () => {
+    const blocks = parseRichBlocks(
+      "1. **控制器**：指挥中心\n   - **指令计数器**：存放下一条指令地址\n   - **指令寄存器**：保存当前指令",
+    );
+    expect(blocks).toEqual([
+      {
+        kind: "list",
+        ordered: true,
+        start: 1,
+        items: [
+          [
+            {
+              kind: "paragraph",
+              children: [
+                { kind: "strong", children: [{ kind: "text", text: "控制器" }] },
+                { kind: "text", text: "：指挥中心" },
+              ],
+            },
+            {
+              kind: "list",
+              ordered: false,
+              start: 1,
+              items: [
+                [
+                  {
+                    kind: "paragraph",
+                    children: [
+                      { kind: "strong", children: [{ kind: "text", text: "指令计数器" }] },
+                      { kind: "text", text: "：存放下一条指令地址" },
+                    ],
+                  },
+                ],
+                [
+                  {
+                    kind: "paragraph",
+                    children: [
+                      { kind: "strong", children: [{ kind: "text", text: "指令寄存器" }] },
+                      { kind: "text", text: "：保存当前指令" },
+                    ],
+                  },
+                ],
+              ],
+            },
+          ],
+        ],
+      },
     ]);
   });
 });
