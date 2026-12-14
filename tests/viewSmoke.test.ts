@@ -3,6 +3,7 @@ import { flushSync, mount, tick, unmount } from "svelte";
 import ViewHarness from "./ViewHarness.svelte";
 import { BankStore } from "../src/source/bankStore";
 import {
+    createActivePoolItem,
     createDefaultSettings,
     createDefaultUiPreferences,
     loadStoredState,
@@ -74,6 +75,20 @@ function emptyState(): StoredState {
         ui: createDefaultUiPreferences(),
     };
 }
+
+/** 三个空的填空题：焦点必须落在第 1 空（曾经落在最后一空） */
+const MULTI_BLANK_BANK = JSON.stringify({
+    mode: "quiz",
+    title: "多空题库",
+    questions: [
+        {
+            id: "b1",
+            type: "blank",
+            question: "默写：______ / ______ / ______",
+            answer: ["一", "二", "三"],
+        },
+    ],
+});
 
 const MEMORY_BANK = JSON.stringify({
     mode: "memory",
@@ -442,6 +457,51 @@ describe("答题主路径", () => {
             document.querySelector('[role="progressbar"], button[aria-label*="进度"]'),
             "进度条没渲染出来",
         ).not.toBeNull();
+    });
+
+    it("多空填空题：出题后焦点落在第 1 空", async () => {
+        view = await mountView(MULTI_BLANK_BANK);
+
+        // 焦点是 `tick()` 之后补的，所以用 waitFor 等它落定
+        await vi.waitFor(() => {
+            const inputs = [
+                ...document.querySelectorAll<HTMLInputElement>(".blank-input"),
+            ];
+            expect(inputs.length, "三个空都该渲染出来").toBe(3);
+            expect(document.activeElement, "焦点应当落在第 1 空").toBe(
+                inputs[0],
+            );
+        });
+    });
+
+    it("多空填空题：恢复会话时焦点落在第一个还没填的空", async () => {
+        view = await mountView(MULTI_BLANK_BANK, (hash) => {
+            // 前两空填过、第三空还空着：刷新回来该接着填第三空
+            saveState(hash, {
+                ...emptyState(),
+                activePool: [createActivePoolItem("b1", 1)],
+                quizSession: {
+                    currentId: "b1",
+                    phase: "asking",
+                    selectedAnswers: [],
+                    blankAnswerInputs: ["一", "二", ""],
+                    optionOrder: [],
+                    rev: 1,
+                },
+            });
+        });
+
+        await vi.waitFor(() => {
+            const inputs = [
+                ...document.querySelectorAll<HTMLInputElement>(".blank-input"),
+            ];
+            expect(inputs.length, "三个空都该渲染出来").toBe(3);
+            expect(inputs[1]?.value, "填过的内容要恢复出来").toBe("二");
+            expect(
+                document.activeElement,
+                "焦点应当落在第一个还空着的空",
+            ).toBe(inputs[2]);
+        });
     });
 
     it("记忆模式：开始一轮 → 出现本轮进度条 → 自评「知道」出答案", async () => {

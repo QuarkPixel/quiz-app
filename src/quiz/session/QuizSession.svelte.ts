@@ -956,22 +956,33 @@ export class QuizSession extends ProgressSessionBase {
     if (added.length > 0) this.flow = enqueue(this.flow, added);
   }
 
+  /**
+   * 聚焦填空题里「该接着填的那一空」。
+   *
+   * 按 `blankAnswerInputs`（作答草稿的唯一真相）挑**第一个还没填**的空：
+   * 新出题时全空 → 第 1 空；刷新 / 换设备恢复时前几空已填过 → 接着填下一个。
+   * 全填完了（例如恢复回判分前的那一屏）就回落到第 1 空。
+   */
   private focusBlankInputIfNeeded(): void {
     if (this.currentQuestion?.type !== "blank") return;
+
+    const firstEmpty = this.blankAnswerInputs.findIndex(
+      (value) => value.trim().length === 0,
+    );
+    const target = firstEmpty === -1 ? 0 : firstEmpty;
+
     void tick().then(() => {
       /*
        * 换题过渡期间，旧题那一层还留在 DOM 里 100ms（见 `swapOut`），
-       * 它的输入框也还匹配 `.blank-input`。所以：
-       *   - 跳过被标了 `SWAP_LEAVING_ATTR` 的那一层；
-       *   - 取最后一个匹配项（新的一层排在旧的后面）。
-       * 否则焦点会落在 100ms 后就被删掉的输入框上，看起来像「没聚焦」。
+       * 它的输入框也还匹配 `.blank-input`。剔掉被标了 `SWAP_LEAVING_ATTR`
+       * 的那一层，剩下的按 DOM 顺序就是屏上这一层（与 `blankAnswerInputs` 同序）。
        */
       const inputs = [
         ...document.querySelectorAll<HTMLInputElement>(
           ".blank-input:not(:disabled)",
         ),
       ].filter((el) => el.closest(`[${SWAP_LEAVING_ATTR}]`) === null);
-      inputs.at(-1)?.focus();
+      (inputs[target] ?? inputs[0])?.focus();
     });
   }
 }
