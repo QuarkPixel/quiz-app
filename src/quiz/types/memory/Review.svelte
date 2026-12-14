@@ -9,6 +9,6 @@
     <span class="text-muted-foreground mt-0.5 shrink-0 text-xs">答案</span>
     <RichText
         text={(question.answer as string) ?? ""}
-        class="text-success flex-1 text-sm leading-relaxed font-semibold"
+        class="text-success flex-1 text-sm leading-relaxed"
     />
 </div>
