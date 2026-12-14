@@ -68,24 +68,32 @@
         applyFontFamily(globalSettingsStore.value.fontFamily);
     });
 
-    let activeBank = $state<Bank | null>(source.getActiveBank());
-
-    // 当前题库有两个来源，方向只有两条（见 `features/routing/router.svelte.ts`）：
-    //   - 路由（URL）：打开页面 / 前进后退 → 已经落在 `source` 上，这里只跟着读
-    //   - 侧边栏：用户点了一下 → `source` 先变，再把 URL 跟上（反向同步）
-    onMount(() =>
-        source.subscribe(() => {
-            activeBank = source.getActiveBank();
-            router.syncFromSource();
-        }),
-    );
-
-    // 打开页面先把 URL 与本地记录对一次账：没有参数的地址 → 跳到本地记着的题库
-    // （`#/<hash>`），记忆模式还会带上 `/learn`、`/review` 那一层。
+    // 打开页面先把 URL 与本地记录对一次账：必须在读取 `activeBank` 之前执行。
+    // 否则当 URL 指名题库 A、本地记着题库 B 时，`router.start()` 会把 `source`
+    // 切到 A，但 `App` 尚未订阅 `source`，会导致 `App` 停留在 B 而后挂载的
+    // `Sidebar` 高亮 A。
     router.start(source);
 
+    const initialBank = source.getActiveBank();
+    let activeBank = $state<Bank | null>(initialBank);
+
+    // 当前题库变化有两条路（见 `features/routing/router.svelte.ts`）：
+    //   - 路由（URL 启动 / 前进后退 / 侧边栏点击）→ 落到 `source` 上，这里跟着读
+    //   - 仓库自变（导入 / 删除 / 云同步）→ `source` 变化后通知路由补齐 URL
+    onMount(() => {
+        const unsubscribe = source.subscribe(() => {
+            activeBank = source.getActiveBank();
+            router.syncFromSource();
+        });
+        activeBank = source.getActiveBank();
+        return () => {
+            unsubscribe();
+            router.stop();
+        };
+    });
+
     // 同步触发当前模式的视图 chunk 加载，不等首次 $effect 微任务。
-    const initialMode = source.getActiveBank()?.mode;
+    const initialMode = initialBank?.mode;
     if (initialMode === "quiz") void quizViewLoader.load();
     else if (initialMode === "memory") void memoryViewLoader.load();
 

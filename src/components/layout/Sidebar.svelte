@@ -94,8 +94,10 @@
     } from "@/features/sidebarSelection";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import type { QuizSource } from "@/source/types";
+    import { useRouter } from "@/features/routing/context";
 
     let { source }: { source: QuizSource } = $props();
+    const router = useRouter();
     const sidebar = Sidebar.useSidebar();
     const showSidebarLogo = $derived(sidebar.isMobile || sidebar.open);
 
@@ -499,7 +501,7 @@
     function pickBank(hash: string): void {
         // 点的是当前题库：什么都不做，也不该响（否则每次点当前项都有一声）。
         if (source.getActiveBank()?.hash === hash) return;
-        source.setActiveBank(hash);
+        router.setActiveBank(hash);
         appSound.play("bank-switch");
     }
 
