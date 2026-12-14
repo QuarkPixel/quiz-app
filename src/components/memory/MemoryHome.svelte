@@ -222,7 +222,7 @@
     <!--
         颜色全部来自主题变量：今天还没学 / 有待复习 → 加重色（default）；
         其余状态统一保留 outline 实体背景，不可点击时仅禁用交互而不退回透明 ghost。
-        可点击按钮用独立内描边层叠在进度条之上（避免被 z-10 进度条或 Button 自带的 outline-none 吞掉）。
+        加重色（default）按钮用独立内描边层叠在进度条之上（避免被 z-10 进度条或 Button 自带的 outline-none 吞掉）。
     -->
     <Button
         {variant}
@@ -237,7 +237,7 @@
             <span class="text-xs opacity-60">{card.hint}</span>
         </span>
         {@render cardProgressBar(progress, variant === "default")}
-        {#if !disabled}
+        {#if variant === "default"}
             <!-- Button 自带 1px border，padding-box 裁切圆角为 radius-lg - 1px，需与之一致才不漏绿边 -->
             <span
                 aria-hidden="true"
