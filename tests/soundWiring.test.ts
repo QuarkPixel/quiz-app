@@ -135,6 +135,39 @@ describe("刷题模式", () => {
       before ? "pool-collapse" : "pool-expand",
     );
   });
+
+  it("首次全部掌握进入完成页响 round-complete，重复进入不叠音，重置后再次掌握仍响", () => {
+    const session = quizSession();
+    expect(session.allMastered).toBe(false);
+
+    play.mockClear();
+    session.markCurrentAsMastered();
+    expect(session.allMastered).toBe(true);
+    expect(play).toHaveBeenCalledWith("round-complete");
+
+    play.mockClear();
+    session.selectNext();
+    expect(play).not.toHaveBeenCalledWith("round-complete");
+
+    session.reset();
+    expect(session.allMastered).toBe(false);
+    play.mockClear();
+
+    session.markCurrentAsMastered();
+    expect(session.allMastered).toBe(true);
+    expect(play).toHaveBeenCalledWith("round-complete");
+  });
+
+  it("初始化已全部掌握的题库时不响 round-complete", () => {
+    const first = quizSession();
+    first.markCurrentAsMastered();
+    expect(first.allMastered).toBe(true);
+
+    play.mockClear();
+    const reopened = quizSession();
+    expect(reopened.allMastered).toBe(true);
+    expect(play).not.toHaveBeenCalledWith("round-complete");
+  });
 });
 
 describe("记忆模式", () => {

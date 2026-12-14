@@ -143,6 +143,12 @@ export class QuizSession extends ProgressSessionBase {
    * 写回去会把刚同步下来的合并结果盖掉。所以重读期间一律不写。
    */
   private isReloading = false;
+  /**
+   * 是否已为当前这次「所有题目已掌握」播放过完成音。
+   * 仅在作答/标熟/推进首次进入完成页时响一声；初始化已完成的题库、刷新、
+   * 外部同步或导入进度不响，重置进度后复位。
+   */
+  private completionSoundPlayed = false;
 
   // === 筛选变更确认 state ===
   pendingFilterType: QuestionType | "all" | null = $state(null);
@@ -297,6 +303,22 @@ export class QuizSession extends ProgressSessionBase {
     this.save();
   }
 
+  private get isOnAllMasteredPage(): boolean {
+    return this.flow.kind === "empty" && this.allMastered;
+  }
+
+  private syncCompletionSound(silent: boolean): void {
+    const completed = this.isOnAllMasteredPage;
+    if (!completed) {
+      this.completionSoundPlayed = false;
+      return;
+    }
+    if (!this.completionSoundPlayed && !silent) {
+      appSound.play("round-complete");
+    }
+    this.completionSoundPlayed = true;
+  }
+
   /**
    * 盘上那份被**外部**改写了（同步拉取 / 合并）→ 重新读回来。
    *
@@ -321,7 +343,11 @@ export class QuizSession extends ProgressSessionBase {
         return;
       }
       this.appState = next;
-      if (!this.restoreQuizSession()) this.selectNext();
+      if (!this.restoreQuizSession()) {
+        this.selectNext({ silentCompletion: true });
+      } else {
+        this.syncCompletionSound(true);
+      }
     } finally {
       this.isReloading = false;
     }
@@ -350,10 +376,11 @@ export class QuizSession extends ProgressSessionBase {
     this.flow = resetFlow();
     this.appState = fillActivePool(this.appState);
     if (this.restoreQuizSession()) {
+      this.syncCompletionSound(true);
       this.save();
       return;
     }
-    this.selectNext();
+    this.selectNext({ silentCompletion: true });
   }
 
   /**
@@ -362,7 +389,7 @@ export class QuizSession extends ProgressSessionBase {
    * **待提示队列在这里清空**：出下一题意味着「新题预告」这件事结束了；
    * 队列只在同一次判分与它之后的那次推进之间有效。
    */
-  selectNext(): void {
+  selectNext(options: { silentCompletion?: boolean } = {}): void {
     const next = selectNextFromPool(
       this.questions,
       this.appState,
@@ -386,6 +413,7 @@ export class QuizSession extends ProgressSessionBase {
     // `next === null`（空题库 / 全掌握）时清掉，别留一条指向不存在的记录。
     if (next) this.persistQuizSession({ phase: "asking" });
     else this.clearQuizSession();
+    this.syncCompletionSound(options.silentCompletion === true);
     this.save();
     this.focusBlankInputIfNeeded();
   }
@@ -525,6 +553,7 @@ export class QuizSession extends ProgressSessionBase {
   }
 
   reset(): void {
+    this.completionSoundPlayed = false;
     this.appState = createResetRuntimeState(this.questions, this.hash);
     this.initialize();
     appSound.play("progress-reset");
@@ -685,7 +714,7 @@ export class QuizSession extends ProgressSessionBase {
       newState.filterType,
     );
     this.save();
-    this.selectNext();
+    this.selectNext({ silentCompletion: true });
   }
 
   // 导入导出（exportProgress / startImport / commitImport）在基类里，
