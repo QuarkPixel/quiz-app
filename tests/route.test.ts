@@ -1,65 +1,96 @@
 /**
- * 路由的纯函数部分：路径怎么解析、怎么生成、打开页面时该落在哪。
+ * 路由的纯函数部分：查询参数怎么解析、怎么生成、旧路径怎么兼容、打开页面时该落在哪。
  *
- * 这一层没有 DOM，所以「题库不存在怎么办」「子路径认不出来怎么办」这些判断
- * 可以逐条钉死；`router.svelte.ts` 那一层只负责把它接到 `window` 和仓库上。
+ * 这一层没有 DOM，所以「题库不存在怎么办」「mode 认不出来怎么办」「无关查询参数
+ * 要不要保留」这些判断可以逐条钉死；`router.svelte.ts` 那一层只负责把它接到
+ * `window` 和仓库上。
  */
 
 import { describe, expect, it } from "vitest";
 
 import {
   HOME_ROUTE,
-  formatRoute,
-  parseRoute,
+  formatLocationUrl,
+  formatRouteSearch,
+  parseLocationRoute,
+  parseRouteSearch,
   resolveInitialRoute,
-  routePathFromLocation,
   sameRoute,
 } from "@/features/routing/route";
 
 const HASH_A = "aaaabbbbccccdddd";
 const HASH_B = "eeeeffff00001111";
 
-describe("解析路径", () => {
-  it("根路径 = 还没选题库", () => {
-    expect(parseRoute("/")).toEqual(HOME_ROUTE);
-    expect(parseRoute("")).toEqual(HOME_ROUTE);
-    expect(parseRoute("///")).toEqual(HOME_ROUTE);
+describe("解析查询参数", () => {
+  it("空查询串 = 还没选题库", () => {
+    expect(parseRouteSearch("")).toEqual(HOME_ROUTE);
+    expect(parseRouteSearch("?")).toEqual(HOME_ROUTE);
+    expect(parseRouteSearch("?foo=bar")).toEqual(HOME_ROUTE);
   });
 
-  it("一个 hash = 题库首页", () => {
-    expect(parseRoute(`/${HASH_A}`)).toEqual({ bank: HASH_A, mode: "home" });
-    // 结尾多写一个斜杠照样认
-    expect(parseRoute(`/${HASH_A}/`)).toEqual({ bank: HASH_A, mode: "home" });
+  it("bank = 题库首页", () => {
+    expect(parseRouteSearch(`?bank=${HASH_A}`)).toEqual({
+      bank: HASH_A,
+      mode: "home",
+    });
+    expect(parseRouteSearch(`bank=${HASH_A}`)).toEqual({
+      bank: HASH_A,
+      mode: "home",
+    });
   });
 
-  it("第二个词是记忆模式的子模式", () => {
-    expect(parseRoute(`/${HASH_A}/learn`)).toEqual({ bank: HASH_A, mode: "learn" });
-    expect(parseRoute(`/${HASH_A}/review`)).toEqual({ bank: HASH_A, mode: "review" });
-  });
-
-  it("认不出来的段按首页处理，不报错", () => {
-    // 老版本没有子路径，别人手上可能有各种写法：落到题库首页比落到「找不到」好
-    expect(parseRoute(`/${HASH_A}/typo`)).toEqual({ bank: HASH_A, mode: "home" });
-    expect(parseRoute(`/${HASH_A}/learn/extra`)).toEqual({
+  it("mode = 记忆模式的子模式", () => {
+    expect(parseRouteSearch(`?bank=${HASH_A}&mode=learn`)).toEqual({
       bank: HASH_A,
       mode: "learn",
     });
-    expect(parseRoute("/not-a-hash")).toEqual(HOME_ROUTE);
-    expect(parseRoute("/equiz")).toEqual(HOME_ROUTE);
+    expect(parseRouteSearch(`?bank=${HASH_A}&mode=review`)).toEqual({
+      bank: HASH_A,
+      mode: "review",
+    });
+  });
+
+  it("认不出来的参数值按首页或空路由处理，不报错", () => {
+    expect(parseRouteSearch(`?bank=${HASH_A}&mode=typo`)).toEqual({
+      bank: HASH_A,
+      mode: "home",
+    });
+    expect(parseRouteSearch("?bank=not-a-hash&mode=learn")).toEqual(HOME_ROUTE);
+    expect(parseRouteSearch("?mode=learn")).toEqual(HOME_ROUTE);
   });
 });
 
-describe("生成路径", () => {
-  it("首页不带第二段", () => {
-    expect(formatRoute({ bank: HASH_A, mode: "home" })).toBe(`/${HASH_A}`);
-    expect(formatRoute({ bank: HASH_A, mode: "learn" })).toBe(`/${HASH_A}/learn`);
-    expect(formatRoute({ bank: HASH_A, mode: "review" })).toBe(`/${HASH_A}/review`);
-    expect(formatRoute(HOME_ROUTE)).toBe("/");
+describe("生成查询参数", () => {
+  it("首页不带 mode，空路由不带 bank/mode", () => {
+    expect(formatRouteSearch({ bank: HASH_A, mode: "home" })).toBe(
+      `?bank=${HASH_A}`,
+    );
+    expect(formatRouteSearch({ bank: HASH_A, mode: "learn" })).toBe(
+      `?bank=${HASH_A}&mode=learn`,
+    );
+    expect(formatRouteSearch({ bank: HASH_A, mode: "review" })).toBe(
+      `?bank=${HASH_A}&mode=review`,
+    );
+    expect(formatRouteSearch(HOME_ROUTE)).toBe("");
+  });
+
+  it("保留与路由无关的其他查询参数", () => {
+    expect(
+      formatRouteSearch({ bank: HASH_A, mode: "learn" }, "?utm=test"),
+    ).toBe(`?utm=test&bank=${HASH_A}&mode=learn`);
+    expect(
+      formatRouteSearch({ bank: HASH_A, mode: "home" }, `?utm=test&bank=${HASH_B}&mode=review`),
+    ).toBe(`?utm=test&bank=${HASH_A}`);
+    expect(
+      formatRouteSearch(HOME_ROUTE, `?utm=test&bank=${HASH_A}&mode=learn`),
+    ).toBe("?utm=test");
   });
 
   it("生成再解析回到同一条路由", () => {
     for (const mode of ["home", "learn", "review"] as const) {
-      expect(parseRoute(formatRoute({ bank: HASH_A, mode }))).toEqual({
+      expect(
+        parseRouteSearch(formatRouteSearch({ bank: HASH_A, mode })),
+      ).toEqual({
         bank: HASH_A,
         mode,
       });
@@ -67,33 +98,73 @@ describe("生成路径", () => {
   });
 });
 
-describe("从浏览器地址里取出应用路径", () => {
-  it("路径式（我们自己写出去的那种）", () => {
+describe("从浏览器地址里解析与规整", () => {
+  it("查询参数优先（规范形状）", () => {
     expect(
-      routePathFromLocation({ pathname: `/${HASH_A}/learn`, hash: "" }),
-    ).toBe(`/${HASH_A}/learn`);
+      parseLocationRoute({
+        pathname: "/",
+        search: `?bank=${HASH_A}&mode=learn`,
+        hash: "",
+      }),
+    ).toEqual({ bank: HASH_A, mode: "learn" });
   });
 
-  it("hash 式也认（托管环境不给 SPA 回退时的退路）", () => {
-    // 路径是服务器的 404 页 / 根路径，真正的路由写在 # 后面
+  it("兼容旧版路径式与 hash 式书签", () => {
     expect(
-      routePathFromLocation({ pathname: "/", hash: `#/${HASH_A}/review` }),
-    ).toBe(`/${HASH_A}/review`);
-  });
-
-  it("普通的锚点不当路由", () => {
-    expect(routePathFromLocation({ pathname: "/", hash: "#top" })).toBe("/");
-  });
-
-  it("部署在子路径下时先摘掉挂载前缀", () => {
+      parseLocationRoute({
+        pathname: `/${HASH_A}/learn`,
+        search: "",
+        hash: "",
+      }),
+    ).toEqual({ bank: HASH_A, mode: "learn" });
     expect(
-      routePathFromLocation(
-        { pathname: `/quiz/${HASH_A}`, hash: "" },
+      parseLocationRoute({
+        pathname: "/",
+        search: "",
+        hash: `#/${HASH_A}/review`,
+      }),
+    ).toEqual({ bank: HASH_A, mode: "review" });
+    expect(
+      parseLocationRoute(
+        { pathname: `/quiz/${HASH_A}`, search: "", hash: "" },
         "/quiz/",
       ),
-    ).toBe(`/${HASH_A}`);
-    // 前缀本身不算一个题库
-    expect(routePathFromLocation({ pathname: "/quiz", hash: "" }, "/quiz/")).toBe("/");
+    ).toEqual({ bank: HASH_A, mode: "home" });
+  });
+
+  it("普通锚点与子路径前缀不当路由", () => {
+    expect(
+      parseLocationRoute({ pathname: "/", search: "", hash: "#top" }),
+    ).toEqual(HOME_ROUTE);
+    expect(
+      parseLocationRoute({ pathname: "/quiz", search: "", hash: "" }, "/quiz/"),
+    ).toEqual(HOME_ROUTE);
+  });
+
+  it("规整 URL 时正常 pathname 原样保留，旧版路径 / hash 才收回", () => {
+    expect(
+      formatLocationUrl(
+        { pathname: "/quiz/index.html", search: "", hash: "#top" },
+        { bank: HASH_A, mode: "learn" },
+        "/quiz/",
+      ),
+    ).toBe(`/quiz/index.html?bank=${HASH_A}&mode=learn#top`);
+
+    expect(
+      formatLocationUrl(
+        { pathname: `/${HASH_A}/learn`, search: "", hash: "" },
+        { bank: HASH_A, mode: "learn" },
+        "/",
+      ),
+    ).toBe(`/?bank=${HASH_A}&mode=learn`);
+
+    expect(
+      formatLocationUrl(
+        { pathname: "/", search: "", hash: `#/${HASH_A}/review` },
+        { bank: HASH_A, mode: "review" },
+        "/",
+      ),
+    ).toBe(`/?bank=${HASH_A}&mode=review`);
   });
 });
 

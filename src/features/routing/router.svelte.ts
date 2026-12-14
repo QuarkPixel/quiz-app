@@ -1,28 +1,28 @@
 /**
- * 路由器：把「当前题库 + 子模式」这件事从 URL 一路接到视图上。
+ * 路由器：把「当前题库 + 子模式」这件事从 URL 查询参数一路接到视图上。
  *
- * 三方各管一段，方向都是单向的（见 `route.ts` 头部那张路径表）：
+ * 三方各管一段，方向都是单向的（见 `route.ts` 头部那张参数表）：
  *
  *   URL ──(打开页面 / 前进后退)──► router.route ──► BankStore.setActiveBank
- *   侧边栏点题库 ──────────────► router.setActiveBank ──► URL
+ *   侧边栏点题库 ──────────────► router.setActiveBank ──► BankStore + URL
  *   会话进出学习 / 复习 ────────► router.setMode ──────► URL
  *
- * 刻意不引第三方路由库：这里只有「一段 hash + 一个词」两件事，`route.ts` 里
+ * 刻意不引第三方路由库：这里只有 `bank` 与 `mode` 两个查询参数，`route.ts` 里
  * 那几个纯函数就够了；引一个库进来反而要跟它解释「题库不是组件」。
  */
 
 import type { QuizSource } from "@/source/types";
 import {
-  formatRoute,
-  parseRoute,
+  formatLocationUrl,
+  parseLocationRoute,
   resolveInitialRoute,
-  routePathFromLocation,
   sameRoute,
   type Route,
+  type RouteLocationLike,
   type RouteMode,
 } from "./route";
 
-/** 子模式 → 路径段（`home` 不带段，见 `formatRoute`）。 */
+/** 子模式（`home` 不带 `mode` 参数，见 `formatRouteSearch`）。 */
 export type { Route, RouteMode };
 
 /**
@@ -48,16 +48,17 @@ export class Router {
 
   private source: QuizSource | null = null;
   private mountPath = "/";
-  /** 写 URL 时要加回去的挂载前缀（`/quiz/` → `/quiz`，根路径下是空串）。 */
-  private mountPrefix = "";
   private env: RouterEnv | null = null;
   private detach: (() => void) | null = null;
-  /** 启动过程中 `source.setActiveBank()` 会回emit，那一下不该走 `syncFromSource`。 */
+  /** 启动过程中 `source.setActiveBank()` 会回 emit，那一下不该走 `syncFromSource`。 */
   private ready = false;
 
   /** 当前路由（视图与 URL 都以它为准）。 */
   get route(): Route {
-    return { bank: this.activeBank, mode: this.activeBank === null ? "home" : this.mode };
+    return {
+      bank: this.activeBank,
+      mode: this.activeBank === null ? "home" : this.mode,
+    };
   }
 
   /**
@@ -65,33 +66,38 @@ export class Router {
    *
    * 幂等，可重复调用（`stop()` 之后也能再起）。
    */
-  start(source: QuizSource, options: { mountPath?: string; env?: RouterEnv } = {}): void {
+  start(
+    source: QuizSource,
+    options: { mountPath?: string; env?: RouterEnv } = {},
+  ): void {
     this.source = source;
     this.mountPath = options.mountPath ?? this.defaultMountPath();
-    this.mountPrefix = this.mountPath.replace(/\/+$/, "");
     this.env = options.env ?? browserEnv();
 
     const storedActive = source.getActiveBank()?.hash ?? null;
     const banks = source.listBanks().map((bank) => bank.hash);
     const wanted = resolveInitialRoute({
-      route: parseRoute(this.currentPath()),
+      route: this.currentRoute(),
       storedActive,
       banks,
     });
 
     this.activeBank = wanted.bank;
     this.mode = wanted.mode;
-    this.write(wanted, { kind: this.bootstrapPath(banks), force: true });
+    // 启动对账始终走 `replace`（且地址本来就规范时不写）：浏览器已经为这次打开
+    // 建过一条历史记录，再 `pushState` 只会塞进一条重复项让后退键原地打转。
+    this.write(wanted, { kind: "replace" });
     this.applyActiveBank(wanted.bank);
     this.ready = true;
 
     this.detach?.();
     const onPopState = (): void => this.applyLocation();
     this.env.window.addEventListener("popstate", onPopState);
-    this.detach = () => this.env?.window.removeEventListener("popstate", onPopState);
+    this.detach = () =>
+      this.env?.window.removeEventListener("popstate", onPopState);
   }
 
-  /** 摘掉前进 / 后退的监听并清理环境引用（测试用；应用里活到页面结束）。 */
+  /** 摘掉前进 / 后退的监听并清理环境引用（测试用 / 组件卸载清理）。 */
   stop(): void {
     this.detach?.();
     this.detach = null;
@@ -103,11 +109,18 @@ export class Router {
   /**
    * 外部把当前题库换掉了（侧边栏点了一下）。
    *
-   * 与 URL 里写的那一个相同时**什么都不做**：`setActiveBank` 会让 `App.svelte`
+   * 与当前相同时**什么都不做**：`setActiveBank` 会让 `App.svelte`
    * 用 `{#key}` 重建会话，白重建一次就够把「答到一半」丢掉。
    */
   setActiveBank(hash: string | null): void {
     if (hash === this.activeBank) return;
+    if (
+      hash !== null &&
+      this.source !== null &&
+      !this.source.listBanks().some((bank) => bank.hash === hash)
+    ) {
+      return;
+    }
     this.activeBank = hash;
     this.mode = "home";
     this.applyActiveBank(hash);
@@ -125,7 +138,7 @@ export class Router {
    * 题库仓库自己变了（导入 / 删除 / 云端同步写盘之后）。
    *
    * 只管一件事：**现在显示的那个题库还在不在**。还在就什么都不做——这里要是
-   * 顺手把 URL 重写一遍，`#/abc` 与 `#/abc/learn` 之间的差异就会被自己抹平。
+   * 顺手把 URL 重写一遍，`?bank=abc` 与 `?bank=abc&mode=learn` 之间的差异就会被自己抹平。
    */
   syncFromSource(): void {
     const source = this.source;
@@ -141,14 +154,14 @@ export class Router {
 
   /** 用户按了后退 / 前进：URL 说了算，重新落一次。 */
   private applyLocation(): void {
-    const wanted = this.resolve(parseRoute(this.currentPath()));
+    const wanted = this.resolve(this.currentRoute());
     const changed = !sameRoute(wanted, this.route);
     this.activeBank = wanted.bank;
     this.mode = wanted.mode;
     this.applyActiveBank(wanted.bank);
-    // 地址栏里那段（比如 `/abc/typo`）跟解析结果对不上时，顺手写回规范形状；
+    // 地址栏里的内容（比如已删题库或非法 mode）跟规范结果对不上时才写回；
     // 对得上就一个字都不写——`replaceState` 会打断浏览器自己的前进后退栈。
-    if (changed || this.currentPath() !== formatRoute(wanted)) {
+    if (changed || this.currentUrl() !== this.targetUrl(wanted)) {
       this.write(wanted, { kind: "replace" });
     }
   }
@@ -179,35 +192,29 @@ export class Router {
     source.setActiveBank(hash);
   }
 
-  private currentPath(): string {
-    const env = this.env ?? browserEnv();
-    return routePathFromLocation(env.location, this.mountPath);
+  private currentLocation(): RouteLocationLike {
+    return (this.env ?? browserEnv()).location;
   }
 
-  /**
-   * 启动时该不该留一条历史记录。
-   *
-   * 「输入没有任何参数的网址 → 自动跳到 /<hash>」这一次跳转**不算用户走了一步**，
-   * 所以只有当地址栏里本来就写着另一个题库（用户是冲着它来的）才 `pushState`；
-   * 其余（空地址、旧题库、`/abc/typo`）都是 `replaceState`，免得用户按后退
-   * 反而退进一个「立刻又被弹走」的地址。
-   */
-  private bootstrapPath(banks: readonly string[]): NavigateKind {
-    const written = parseRoute(this.currentPath());
-    return written.bank !== null && banks.includes(written.bank) ? "push" : "replace";
+  private currentRoute(): Route {
+    return parseLocationRoute(this.currentLocation(), this.mountPath);
   }
 
-  private write(
-    route: Route,
-    options: { kind?: NavigateKind; force?: boolean } = {},
-  ): void {
+  private currentUrl(): string {
+    const loc = this.currentLocation();
+    return `${loc.pathname}${loc.search}${loc.hash}`;
+  }
+
+  private targetUrl(route: Route): string {
+    return formatLocationUrl(this.currentLocation(), route, this.mountPath);
+  }
+
+  private write(route: Route, options: { kind?: NavigateKind } = {}): void {
     const env = this.env;
     if (env === null) return;
-    const target = `${this.mountPrefix}${formatRoute(route)}${env.location.search}`;
-    const current = `${env.location.pathname}${env.location.search}`;
-    // 已经在这个地址上就什么都不做：写一次会平白多一条历史记录
-    // （`force` 只有启动那一次用：地址栏本来就对时也要按规范形状写一遍）
-    if (!options.force && current === target) return;
+    const target = this.targetUrl(route);
+    // 已经在这个地址上就什么都不做：写一次会平白多一条历史记录或打断前进栈
+    if (this.currentUrl() === target) return;
     if (options.kind === "push") env.history.pushState(null, "", target);
     else env.history.replaceState(null, "", target);
   }
@@ -221,7 +228,7 @@ export class Router {
 /** 路由要用的那几个浏览器对象（测试里换成假的）。 */
 export interface RouterEnv {
   history: Pick<History, "pushState" | "replaceState">;
-  location: { pathname: string; hash: string; search: string };
+  location: RouteLocationLike;
   window: Pick<Window, "addEventListener" | "removeEventListener">;
 }
 

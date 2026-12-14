@@ -1,11 +1,11 @@
 /**
- * `MemoryView` 子路径的接线（`/learn`、`/review`）。
+ * `MemoryView` 子模式查询参数的接线（`?bank=<hash>&mode=learn` / `mode=review`）。
  *
  * 这一层是「刷新之后别把我踢回首页」的落点：
  *
- *   URL `/<hash>/learn`  ─► 会话真的开起来了（接着学到一半的那一轮）
- *   URL `/<hash>/review` ─► 会话真的开起来了（今天到期的那批）
- *   会话开始 / 结束        ─► URL 跟着写回去（不留一个指向不存在会话的地址）
+ *   URL `?bank=<hash>&mode=learn`  ─► 会话真的开起来了（接着学到一半的那一轮）
+ *   URL `?bank=<hash>&mode=review` ─► 会话真的开起来了（今天到期的那批）
+ *   会话开始 / 结束                ─► URL 跟着写回去（不留一个指向不存在会话的地址）
  *
  * 单独守它的理由：`route.test.ts` / `router.test.ts` 只证明「地址解析对了」，
  * 证不了「谁去把它变成一次会话」——中间那一跳（effect → session）没有任何类型
@@ -38,7 +38,7 @@ const QUESTIONS = ["m1", "m2", "m3"].map((id) => ({
 /**
  * 一份记忆模式的进度。
  *
- * `pool` 非空 = 「学到一半的一轮」：活动池里还有没学完的卡，`/learn` 应该接着学
+ * `pool` 非空 = 「学到一半的一轮」：活动池里还有没学完的卡，`mode=learn` 应该接着学
  * （判据见 `MemorySession.hasOngoingRound`）。
  */
 function memoryState(pool: string[] = []): StoredState {
@@ -78,12 +78,20 @@ interface TestEnv extends RouterEnv {
   writes: Array<{ kind: "push" | "replace"; url: string }>;
 }
 
-function createEnv(pathname: string): TestEnv {
-  const url = { pathname, hash: "", search: "" };
+function createEnv(relativeUrl: string): TestEnv {
+  const initial = new URL(relativeUrl, "https://quiz.test");
+  const url = {
+    pathname: initial.pathname,
+    search: initial.search,
+    hash: initial.hash,
+  };
   const writes: TestEnv["writes"] = [];
   const apply = (kind: "push" | "replace", next: string) => {
     writes.push({ kind, url: next });
-    url.pathname = new URL(next, "https://quiz.test").pathname;
+    const parsed = new URL(next, "https://quiz.test");
+    url.pathname = parsed.pathname;
+    url.search = parsed.search;
+    url.hash = parsed.hash;
   };
   return {
     url,
@@ -132,12 +140,12 @@ interface Mounted {
 }
 
 /** 从某个地址挂起来一份 `MemoryView`（相当于在那个地址上刷新一次页面）。 */
-function openAt(pathname: string, state = memoryState()): Mounted {
+function openAt(relativeUrl: string, state = memoryState()): Mounted {
   seed(state);
   const source = new BankStore();
   const bank = source.getActiveBank() as MemoryBank;
   const router = new Router();
-  const env = createEnv(pathname);
+  const env = createEnv(relativeUrl);
   router.start(source, { env, mountPath: "/" });
 
   const component = mount(MemoryViewHarness as Component, {
@@ -165,17 +173,6 @@ afterEach(() => {
   toastStore.dismiss();
 });
 
-/**
- * 会话是不是开着：屏上有没有题（首页没有）。
- *
- * **要跳过正在退场的那一层**（`[data-swap-leaving]`）：换屏过渡是「新旧两层同时在
- * DOM 里」，`flushSync()` 不等动画（`tests/_setup.ts` 里动画是立刻结束的桩，但
- * Svelte 拆 out 过渡还要走两个微任务），于是旧那一屏的题面会在这里多留一下。
- * 它属于过渡的残影，不是「现在屏上是哪一屏」。
- *
- * 用克隆去掉它而不是只看某个选择器：真出了「题面没被卸载」的 bug，克隆里仍然
- * 会有题，照样能抓到。
- */
 function questionOnScreen(): boolean {
   const live = document.body.cloneNode(true) as HTMLElement;
   for (const leaving of live.querySelectorAll("[data-swap-leaving]")) {
@@ -184,7 +181,6 @@ function questionOnScreen(): boolean {
   return (live.textContent ?? "").includes("题-m");
 }
 
-/** 按一下某个按钮（按可见文字找）。 */
 function clickButton(text: string): void {
   const button = [...document.body.querySelectorAll("button")].find((item) =>
     item.textContent?.includes(text),
@@ -195,55 +191,54 @@ function clickButton(text: string): void {
 }
 
 describe("地址 → 会话", () => {
-  it("/learn：学到一半的那一轮接着学（刷新回来直接落在答题区）", () => {
-    mounted = openAt(`/${HASH}/learn`, memoryState(["m1", "m2"]));
+  it("mode=learn：学到一半的那一轮接着学（刷新回来直接落在答题区）", () => {
+    mounted = openAt(`/?bank=${HASH}&mode=learn`, memoryState(["m1", "m2"]));
 
     expect(questionOnScreen()).toBe(true);
-    // 地址不变：这就是「刷新以后还在这儿」
-    expect(mounted.env.url.pathname).toBe(`/${HASH}/learn`);
+    expect(mounted.env.url.search).toBe(`?bank=${HASH}&mode=learn`);
   });
 
-  it("/learn 但没有半轮可续：退回首页，不硬开一轮新的", () => {
-    mounted = openAt(`/${HASH}/learn`);
+  it("mode=learn 但没有半轮可续：退回首页，不硬开一轮新的", () => {
+    mounted = openAt(`/?bank=${HASH}&mode=learn`);
 
     expect(questionOnScreen()).toBe(false);
     expect(mounted.router.route).toEqual({ bank: HASH, mode: "home" });
-    expect(mounted.env.url.pathname).toBe(`/${HASH}`);
+    expect(mounted.env.url.search).toBe(`?bank=${HASH}`);
   });
 
-  it("/review：今天没有到期的题 → 退回首页（不留下死地址）", () => {
-    mounted = openAt(`/${HASH}/review`);
+  it("mode=review：今天没有到期的题 → 退回首页（不留下死地址）", () => {
+    mounted = openAt(`/?bank=${HASH}&mode=review`);
 
     expect(questionOnScreen()).toBe(false);
     expect(mounted.router.route).toEqual({ bank: HASH, mode: "home" });
-    expect(mounted.env.url.pathname).toBe(`/${HASH}`);
+    expect(mounted.env.url.search).toBe(`?bank=${HASH}`);
   });
 
-  it("子路径上的题库不认识：落到本地记着的那个题库的首页", () => {
-    mounted = openAt("/0123456789abcdef/learn");
+  it("URL 里的题库不认识：落到本地记着的那个题库的首页", () => {
+    mounted = openAt("/?bank=0123456789abcdef&mode=learn");
 
     expect(mounted.router.route).toEqual({ bank: HASH, mode: "home" });
     expect(mounted.env.writes.at(-1)).toEqual({
       kind: "replace",
-      url: `/${HASH}`,
+      url: `/?bank=${HASH}`,
     });
   });
 });
 
 describe("会话 → 地址", () => {
-  it("首页点「学习新的题目」：地址跟着变成 /learn", () => {
-    mounted = openAt(`/${HASH}`);
+  it("首页点「学习新的题目」：地址跟着变成 mode=learn", () => {
+    mounted = openAt(`/?bank=${HASH}`);
     expect(mounted.router.route.mode).toBe("home");
 
     clickButton("学习新的题目");
 
     expect(questionOnScreen()).toBe(true);
     expect(mounted.router.route).toEqual({ bank: HASH, mode: "learn" });
-    expect(mounted.env.url.pathname).toBe(`/${HASH}/learn`);
+    expect(mounted.env.url.search).toBe(`?bank=${HASH}&mode=learn`);
   });
 
   it("退出本轮（Esc）：地址跟着回到题库首页", () => {
-    mounted = openAt(`/${HASH}/learn`, memoryState(["m1", "m2"]));
+    mounted = openAt(`/?bank=${HASH}&mode=learn`, memoryState(["m1", "m2"]));
     expect(questionOnScreen()).toBe(true);
 
     window.dispatchEvent(
@@ -253,6 +248,6 @@ describe("会话 → 地址", () => {
 
     expect(questionOnScreen()).toBe(false);
     expect(mounted.router.route).toEqual({ bank: HASH, mode: "home" });
-    expect(mounted.env.url.pathname).toBe(`/${HASH}`);
+    expect(mounted.env.url.search).toBe(`?bank=${HASH}`);
   });
 });
