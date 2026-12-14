@@ -108,6 +108,23 @@
     let segmentWidths = $derived(getSegmentWidths());
     let displayWidths = $derived(getDisplayWidths(segmentWidths, barFocused));
 
+    // 中间色带清空时，轨道宽度要 500ms 才收到 0；若色块同一帧就被移除，
+    // 收缩中的轨道会露出一段透明空洞。所以清空时沿用最后一份非空分段做退场。
+    let lastSegments: LearningSegment[] = [];
+    let shownSegments = $derived.by(() => {
+        if (learningSegments.length > 0) lastSegments = learningSegments;
+        return lastSegments;
+    });
+    // 段间距只加在「相邻两段都可见」处：用容器 gap 时，宽度为 0 的段两侧仍各占一份
+    // 间距，导致绿色与灰色之间叠出双倍空隙。
+    let learningGap = $derived(
+        displayWidths.mastered > 0 && displayWidths.learning > 0,
+    );
+    let pendingGap = $derived(
+        displayWidths.pending > 0 &&
+            (displayWidths.mastered > 0 || displayWidths.learning > 0),
+    );
+
     // 已掌握数增加时短暂高亮 + 微微伸长（仅聚焦视图下才伸长）
     // svelte-ignore state_referenced_locally
     let prevMastered = stats.mastered;
@@ -166,7 +183,7 @@
     </div>
     <div
         class={cn(
-            "progress-bar flex h-[3px] gap-1 transition-[height] duration-300",
+            "progress-bar flex h-[3px] transition-[height] duration-300",
             barFocused && "h-[7px]",
         )}
     >
@@ -181,10 +198,13 @@
                 : 0}"
         ></div>
         <div
-            class="learning-track flex overflow-hidden rounded-sm"
+            class={cn(
+                "learning-track flex overflow-hidden rounded-sm",
+                learningGap && "ml-1",
+            )}
             style="width: {displayWidths.learning}%"
         >
-            {#each learningSegments as seg (seg.level)}
+            {#each shownSegments as seg (seg.level)}
                 <div
                     class="learning-segment"
                     style="--w: {seg.widthPercent}%; background-color: {seg.color}"
@@ -194,6 +214,7 @@
         <div
             class={cn(
                 "pending-segment bg-foreground/15 rounded-sm",
+                pendingGap && "ml-1",
                 barFocused && "opacity-55",
             )}
             style="width: {displayWidths.pending}%"
@@ -249,6 +270,7 @@
     .pending-segment {
         transition:
             width 500ms var(--ease-spring),
+            margin-left 500ms var(--ease-spring),
             opacity 500ms var(--ease-spring);
     }
     .learning-segment {
