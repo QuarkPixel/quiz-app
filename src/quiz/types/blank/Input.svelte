@@ -46,6 +46,9 @@
         },
     );
 
+    // 多空题才标序号；单空题（含长度为 1 的数组）保持原样
+    const numbered = $derived(answers.length > 1);
+
     function setAt(i: number, value: string): void {
         const next = blankAnswerInputs.slice();
         next[i] = value;
@@ -58,6 +61,7 @@
         {#if diffs[i]}
             <BlankField
                 {tone}
+                index={numbered ? i + 1 : undefined}
                 ariaLabel="你的作答与答案的差异"
                 disabled
             >
@@ -83,14 +87,9 @@
                 {tone}
                 value={blankAnswerInputs[i] ?? ""}
                 onInput={(value) => setAt(i, value)}
-                placeholder={Array.isArray(question.answer)
-                    ? `第 ${i + 1} 空`
-                    : "根据提示默写答案"}
-                ariaLabel={
-                    Array.isArray(question.answer)
-                        ? `第 ${i + 1} 空`
-                        : "填空答案"
-                }
+                index={numbered ? i + 1 : undefined}
+                placeholder={numbered ? undefined : "根据提示默写答案"}
+                ariaLabel={numbered ? `第 ${i + 1} 空` : "填空答案"}
                 disabled={showResult}
             />
         {/if}

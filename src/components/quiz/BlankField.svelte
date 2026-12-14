@@ -16,6 +16,9 @@
      *     壳与下划线完全一样，所以「作答」和「对答案」在视觉上是同一个位置。
      *
      * 配色档位 `tone` 只影响那条线：预览/模糊 = warning，答对 = success。
+     *
+     * 多空题传 `index`（从 1 起）：在线的左端放一个小号、淡色的序号「1.」，
+     * 与作答文字同一基线；单空题不传，保持整条线只有作答内容。
      */
     interface Props {
         value?: string;
@@ -27,6 +30,8 @@
         tone?: "neutral" | "success" | "warning" | "destructive";
         /** 只读展示时用：内容替掉 input */
         children?: Snippet;
+        /** 多空题的序号（从 1 起）；单空题不传 */
+        index?: number;
     }
 
     let {
@@ -37,12 +42,14 @@
         ariaLabel,
         tone = "neutral",
         children,
+        index,
     }: Props = $props();
 </script>
 
 <div
     class={cn(
-        "blank-field relative flex w-full items-center",
+        "blank-field relative flex w-full",
+        index === undefined ? "items-center" : "items-baseline",
         disabled && "blank-field-disabled",
     )}
     data-tone={tone === "neutral" ? undefined : tone}
@@ -50,6 +57,9 @@
     aria-label={children ? ariaLabel : undefined}
     role={children ? "group" : undefined}
 >
+    {#if index !== undefined}
+        <span class="blank-index" aria-hidden="true">{index}.</span>
+    {/if}
     {#if children}
         <div class="blank-readout">
             {@render children()}
@@ -100,6 +110,16 @@
         line-height: 1.35;
         font-weight: 500;
         letter-spacing: 0.01em;
+    }
+
+    .blank-index {
+        flex: none;
+        margin-inline-end: 0.625rem;
+        color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+        font-size: calc(var(--blank-font) * 0.7);
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+        user-select: none;
     }
 
     .blank-input::placeholder {
