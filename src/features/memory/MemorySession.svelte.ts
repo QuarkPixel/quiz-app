@@ -133,6 +133,7 @@ import {
   reviewForecastOf,
   reviewableCountOf,
   reviewedTodayOf,
+  settlesOnAdvanceOf,
   reviewingCountOf,
   roundMasteredOf,
   targetPerRoundOf,
@@ -637,11 +638,6 @@ export class MemorySession extends ProgressSessionBase {
   get reviewStreak(): number {
     const id = this.currentQuestion?.id;
     return id ? (reviewOf(this.flow)?.streaks[id] ?? 0) : 0;
-  }
-
-  /** 本轮每张卡已经连对几次（复习轮专用） */
-  private get reviewStreaks(): Readonly<Record<string, number>> {
-    return reviewOf(this.flow)?.streaks ?? EMPTY_REVIEW_TARGET;
   }
 
   /** 当前题在本轮的连对次数 */
@@ -1507,25 +1503,17 @@ export class MemorySession extends ProgressSessionBase {
     const question = this.currentQuestion;
     if (!question) return;
 
-    // 学习流：以 `progress[id].state` 为唯一真相（毕业时已转为 `"reviewing"`），
-    // 不再依赖投影性质的 `activePool` 判断是否学会。
-    if (this.run === "learning") {
-      const state = this.progress[question.id]?.state;
-      if (state !== "reviewing" && state !== "mastered") {
-        this.requeue();
-        return;
-      }
-      this.graduateInLearning(question.id);
+    // 「这一下过不过关」与进度条答案页的投影共用同一判据（`settlesOnAdvanceOf`）：
+    //   - 学习流：以 `progress[id].state` 为唯一真相（毕业时已转为 `"reviewing"`）；
+    //   - 复习流：本轮连对到本轮目标次数（默认 1，答错后是 N），连对次数存在会话的
+    //     `streaks` 里，所以退出 / 刷新 / 换设备后接着数。
+    if (!settlesOnAdvanceOf(this.query, question.id)) {
+      this.requeue();
       return;
     }
 
-    // 复习流：本轮「复习完成」= 连对到本轮目标次数（默认 1，答错后是 N）。
-    // 连对次数存在会话的 `streaks` 里（不再借用 `progress.streak`），
-    // 所以退出 / 刷新 / 换设备后接着数。
-    const target = this.reviewTarget[question.id] ?? 1;
-    const streak = this.reviewStreaks[question.id] ?? 0;
-    if (streak < target) {
-      this.requeue();
+    if (this.run === "learning") {
+      this.graduateInLearning(question.id);
       return;
     }
 

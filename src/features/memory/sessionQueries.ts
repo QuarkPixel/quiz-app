@@ -334,6 +334,43 @@ export interface MemoryRoundProgress {
   segments: LearningSegment[];
 }
 
+/**
+ * 这张卡点「下一题」时会不会**过关**（学习：记入本轮已掌握；复习：记入今天已过关）。
+ *
+ * 这是「下一题」结算分支（`advanceQuestionFlow`）与进度条投影共用的**唯一判据**：
+ *   - 学习流：`progress[id].state` 已离开 `learning`（判分时连对达标即转为复习中）；
+ *   - 复习流：本轮连对已达本轮目标（默认 1，降级后为 N）。
+ */
+export function settlesOnAdvanceOf(input: MemoryQueryInput, id: string): boolean {
+  switch (input.flow.run.kind) {
+    case "idle":
+      return false;
+    case "learning": {
+      const state = progressOf(input)[id]?.state;
+      return state === "reviewing" || state === "mastered";
+    }
+    case "reviewing": {
+      const review = input.flow.run.review;
+      const target = review.target[id] ?? 1;
+      const streak = review.streaks[id] ?? 0;
+      return streak >= target;
+    }
+  }
+}
+
+/**
+ * 答案页上「已判过关、等待点下一题结算」的那张卡。
+ *
+ * 判分那一刻长期进度 / 轮内连对已经写入，但「本轮已掌握 / 今天已过关」要等点
+ * 「下一题」才记账。进度条若只读后者，这张卡会先从中间色带消失、再在下一题时
+ * 才变绿，中间露出一瞬灰色。所以进度条把它直接算进 `done`。
+ */
+function settlingCardOf(input: MemoryQueryInput): string | null {
+  const card = input.flow.card;
+  if (card?.kind !== "answered") return null;
+  return settlesOnAdvanceOf(input, card.id) ? card.id : null;
+}
+
 function buildSegmentsFromLevels(
   levels: readonly number[],
   maxLevel: number,
@@ -370,7 +407,11 @@ export function learningRoundProgressOf(
   }
 
   const total = input.round.goal;
-  const done = Math.min(memoryRoundDone(input.round), total);
+  const settling = settlingCardOf(input);
+  const done = Math.min(
+    memoryRoundDone(input.round) + (settling === null ? 0 : 1),
+    total,
+  );
   const remainingSlots = Math.max(0, total - done);
   const progress = progressOf(input);
   const maxLevel = Math.max(1, input.appState.settings.correctStreakToMaster);
@@ -403,13 +444,17 @@ export function reviewRoundProgressOf(
   input: MemoryQueryInput,
 ): MemoryRoundProgress {
   const { reviewed, total: rawTotal } = reviewedTodayOf(input);
-  const done = reviewed.length;
+  const settling = settlingCardOf(input);
+  const done =
+    reviewed.length +
+    (settling !== null && !reviewed.includes(settling) ? 1 : 0);
   const total = Math.max(rawTotal, done);
   if (total === 0) {
     return { done: 0, seen: 0, total: reviewableCountOf(input), segments: [] };
   }
 
   const doneSet = new Set(reviewed);
+  if (settling !== null) doneSet.add(settling);
   const touchedSet = new Set(touchedTodayOf(input));
   const live = reviewOf(input.flow);
   const stored = storedReviewTodayOf(input);
@@ -428,7 +473,7 @@ export function reviewRoundProgressOf(
     if (doneSet.has(id) || !touchedSet.has(id)) continue;
     const target = Math.max(1, targets[id] ?? 1);
     const streak = Math.max(0, streaks[id] ?? 0);
-    // 答案页刚答对且已达标、尚未点「下一题」结算的卡不进入黄色中间态，直接等待变绿
+    // 已达标却不在答案页的卡（如刷新后停在题干页）等「下一题」结算，不计入中间态
     if (streak >= target) continue;
     seenLevels.push(Math.max(1, target - streak));
   }

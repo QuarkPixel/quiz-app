@@ -82,8 +82,9 @@ describe("Memory 3-state progress projection", () => {
     expect(session.reviewRoundProgress.seen).toBe(0);
     expect(session.reviewRoundProgress.total).toBe(3);
 
-    // 第一题（目标=1）直接答「知道」→ 答案页不闪烁黄色，结算后直接变绿！
+    // 第一题（目标=1）直接答「知道」→ 答案页就变绿，不经过黄色，结算后不再重复计数
     session.pick("know");
+    expect(session.reviewRoundProgress.done).toBe(1);
     expect(session.reviewRoundProgress.seen).toBe(0);
     session.advanceQuestionFlow();
     expect(session.reviewRoundProgress.done).toBe(1);
@@ -94,6 +95,33 @@ describe("Memory 3-state progress projection", () => {
     expect(session.reviewRoundProgress.done).toBe(1);
     expect(session.reviewRoundProgress.seen).toBe(1);
     expect(session.reviewRoundProgress.segments.length).toBeGreaterThan(0);
+  });
+
+  it("answer page counts a just-settled card as done immediately (no gray gap between yellow and green)", () => {
+    localStorage.clear();
+    const bank = createMemoryBank(2);
+    const stored = loadStoredState(bank.hash);
+    stored.settings.correctStreakToMaster = 2;
+    saveState(bank.hash, stored);
+
+    const session = createSession(bank);
+    session.startLearning();
+    const first = session.currentQuestion?.id;
+    // 学习：同一张卡连对两次毕业，第二次判分的答案页就应从黄变绿
+    session.pick("know");
+    session.advanceQuestionFlow();
+    while (session.currentQuestion?.id !== first) {
+      session.pick("forget");
+      session.advanceQuestionFlow();
+    }
+    const before = session.learningRoundProgress;
+    session.pick("know");
+    const after = session.learningRoundProgress;
+    expect(after.done).toBe(before.done + 1);
+    expect(after.done + after.seen).toBe(before.done + before.seen);
+    // 改判「记错了」回到中间态
+    session.markAsWrong();
+    expect(session.learningRoundProgress.done).toBe(before.done);
   });
 
   it("bankLearningProgress reflects overall bank mastery across unlearned/learning/reviewing/mastered", () => {
