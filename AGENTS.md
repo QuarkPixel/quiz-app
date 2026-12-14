@@ -201,13 +201,13 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
   - 「今天要复习哪些卡」唯一判据是 `reviewQueueTodayOf`（到期 + 今日未补完连对）；首页 `reviewableCount`、开轮队列、进度条分母（`doneIds + reviewableCount`）共享同一口径。
   - 队列走完后保留当天 `sessions.review`；跨天开轮重置计数、按 `reviewQueueTodayOf` 重建队列。首页标熟需同步剔除落盘复习会话（`dropFromSavedReview`）。
 - **记忆模式 `activePool`**：仅为运行时投影，`save()` 永远写空池；出题判据（`selectNext`）看会话事实（`review.reviewed` / `round.masteredIds` / `lookupQuestion`），不以 `activePool` 为真相。
-- **子路径路由**：`/<hash>/learn`、`<hash>/review` 通过 `replaceState` 同步；`MemoryView` 的两个路由 effect 互不依赖执行顺序——`会话 → URL` 仅在从非 `idle` 退回 `idle` 时写回首页，`URL → 会话` 在 `/learn` 仅当 `hasOngoingRound` 为真才续学（防止刷新凭空开新轮）。
+- **查询参数路由**：`?bank=<hash>&mode=learn`、`?bank=<hash>&mode=review` 通过 `replaceState` 同步；`MemoryView` 的两个路由 effect 互不依赖执行顺序——`会话 → URL` 仅在从非 `idle` 退回 `idle` 时写回首页，`URL → 会话` 在 `mode=learn` 仅当 `hasOngoingRound` 为真才续学（防止刷新凭空开新轮）。
 - **调试时钟**：`src/features/memory/devClock.ts` 与时间修改控件仅在 `debugOn()` 开启时可见；重置进度、导入带进度题库或覆盖导入进度时自动清零偏移；`MemoryView` 每分钟推进 `clockTick` 使跨凌晨 5 点自动刷新。
 
 ### 路由与部署
 
-- `src/features/routing/`：URL 为当前题库 + 记忆子模式的第二真相（第一真相 `general.activeBank`）。`Router.start(source)` 启动对账；`setActiveBank` 使用 `pushState`（与当前相同时空操作，避免重建视图）；`setMode` 使用 `replaceState`；读写自动处理 `import.meta.env.BASE_URL`。
-- **静态托管必须配置 SPA 回退**：仓库已提供 `vercel.json`（`/(.*) → /index.html`），`vite.config.ts` 未设子路径 `base`，PWA manifest 的 `start_url`/`scope` 均为 `/`。`#/...` 仅作读取兼容退路，写回一律路径式。
+- `src/features/routing/`：URL 查询参数（`?bank=<hash>`、`?bank=<hash>&mode=learn|review`）为当前题库 + 记忆子模式的第二真相（第一真相 `general.activeBank`）。`Router.start(source)` 必须在 `App.svelte` 读取初始 `activeBank` 之前执行；侧边栏切题库走 `router.setActiveBank`（`pushState`）；`setMode` 使用 `replaceState`；不改写 `pathname`，同时只读兼容旧版 `/<hash>(/mode)` 与 `#/<hash>(/mode)` 书签并自动规整。
+- **静态托管部署**：查询参数模式不依赖服务端 SPA 回退，无需 `vercel.json` 重写规则；`vite.config.ts` 未设子路径 `base`，PWA manifest 的 `start_url`/`scope` 均为 `/`。
 
 ### 云同步（Gitee Gist）
 
