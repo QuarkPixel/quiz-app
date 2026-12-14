@@ -11,6 +11,7 @@ This file provides guidance to coding agents working in this repository.
 - **单一真相来源（Single Source of Truth）**：派生数据走 `$derived` 或纯投影函数，不在多处缓存副本；跨模块调参常量集中放在 `src/config/`（判据：改动它是否影响多处或需被他人知晓；只服务单一模块的实现细节留在原模块）。
 - **模式与题型收窄**：`Bank = QuizBank | MemoryBank` 是判别联合，新增消费 `bank.questions` 的代码必须先按 `bank.mode` 收窄。新增题库模式按 `src/quiz/modes/types.ts` 的 `BankModeDef` 注释执行。
 - **不往首屏主包塞非必要依赖**：加依赖前先确认首页 / 答题主路径是否真的用到；重依赖与低频功能走动态 `import()` 懒加载。
+- **定期更新本文件**：当进行一些修改后，应当自查 ./AGENTS.md 的描述是否与新的修改相冲突，并且进行一定的修改。
 
 ### Svelte 5 与 TypeScript 规范
 
