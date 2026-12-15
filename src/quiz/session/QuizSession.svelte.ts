@@ -102,6 +102,14 @@ import { createQuizSession } from "./quizSession";
 /** 两个模式共用的 deps 形状，保留旧名字方便调用方按模式引用。 */
 export type QuizSessionDeps = SessionDeps;
 
+/**
+ * 判分页「视作正确」按钮的可用模式：
+ * - `none`：不可用（不渲染按钮）
+ * - `rewind`：首次判错且有判分前快照 → 回滚并按答对重算算法
+ * - `skip-retry`：填空重写模式下的判错（无快照）→ 不改算法进度，视为本次重写通过并直接下一题
+ */
+export type TreatAsCorrectMode = "none" | "rewind" | "skip-retry";
+
 const EMPTY_COPY_CONTEXT: QuestionCopyContext = {
   shuffledOptions: [],
   selectedAnswers: [],
@@ -238,13 +246,21 @@ export class QuizSession extends ProgressSessionBase {
   }
 
   /**
-   * 「视作正确」现在可用吗。
-   *
-   * 它需要判分前的 `RuntimeState` 快照，而快照**不落盘**（整份状态太大）。
-   * 所以从盘上恢复出来的判分页没有反悔入口——按钮不该出现，而不是点了没反应。
+   * 「视作正确」当前所处的模式：
+   * - 首次判错且持有判分前快照 → `rewind`（回滚并按答对重算）；
+   * - 填空重写模式下的判错（无快照）→ `skip-retry`（不改进度，直接跳过本次重写进下一题）；
+   * - 其余情况（非判错态、或普通题刷新恢复后快照已丢）→ `none`。
    */
+  get treatAsCorrectMode(): TreatAsCorrectMode {
+    if (this.flow.kind !== "judged" || this.flow.correct) return "none";
+    if (rewindOf(this.flow) !== null) return "rewind";
+    if (this.needsBlankRetry) return "skip-retry";
+    return "none";
+  }
+
+  /** 「视作正确」按钮现在是否可用。 */
   get canTreatAsCorrect(): boolean {
-    return rewindOf(this.flow) !== null;
+    return this.treatAsCorrectMode !== "none";
   }
 
   constructor(
@@ -489,14 +505,25 @@ export class QuizSession extends ProgressSessionBase {
   }
 
   /**
-   * 「当作正确」：把上次 submit 时记下的快照当起点，
-   * 以 isCorrect=true 重新走 applyAnswer。
-   * 这样 hasEverMistaken 不会被这次 typo 打上、streak 自然 +1。
+   * 「当作正确」：
+   * - `rewind`：把上次 submit 时记下的快照当起点，以 isCorrect=true 重新走 applyAnswer；
+   * - `skip-retry`：填空重写模式下退化为「跳过，下一题」，不回滚首次答错记录，
+   *   按默对后的反馈直接推进到下一题。
    */
   treatLastAnswerAsCorrect(): void {
-    const rewind = rewindOf(this.flow);
+    const mode = this.treatAsCorrectMode;
     const question = this.currentQuestion;
-    if (!rewind || !question) return;
+    if (mode === "none" || !question) return;
+
+    if (mode === "skip-retry") {
+      this.deps.flash("correct");
+      appSound.play("answer-correct");
+      this.advanceToNext();
+      return;
+    }
+
+    const rewind = rewindOf(this.flow);
+    if (!rewind) return;
     const poolIdsBeforeRewind = this.activePoolIdSet();
     this.appState = applyAnswer(rewind, question.id, true);
     this.enqueueNewlyPooled(poolIdsBeforeRewind);
