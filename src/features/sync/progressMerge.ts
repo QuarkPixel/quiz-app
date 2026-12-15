@@ -75,7 +75,7 @@ export function planProgressMerge(params: {
   // （`settings: {}` 之类），否则「其实没从云端取到东西」会被误判成一次合并，
   // 用户只在一台设备上做过题却看到「合并进度 1」。
   //
-  // 第三条正是 blob 竞态（`docs/sync-redesign.md` §4）的恢复路径：
+  // 第三条正是 blob 竞态（`docs/sync.md` §3）的恢复路径：
   // A 的改动被 B 基于旧副本的写入盖掉之后，A 本地那份就是"云端没有的东西"，
   // 于是这里判成 merge 并把结果推回去，改动不会**本地与云端一起消失**。
   const merged = mergeBankState({

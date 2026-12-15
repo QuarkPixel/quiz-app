@@ -1,0 +1,74 @@
+# 题库模式机制详解（刷题 & 记忆）
+
+> 本文档记录两种题库模式（`quiz` / `memory`）的核心运行机制与状态约定。记忆模式的 FSRS-5 理论依据与数学公式另见 [`memory-fsrs.md`](./memory-fsrs.md)。
+
+## 1. 刷题模式（`quiz`）
+
+支持 `judgment`（判断）/ `single`（单选）/ `multiple`（多选）/ `blank`（填空）四种题型。
+
+- **掌握门槛**：从未答错为 `correctStreakToMaster`（默认 3），曾答错为 `correctStreakAfterMistake`（默认 4）。
+- **入池与选题（`src/algorithm.ts`）**：
+  - `selectionMode`（`"random"` / `"sequential"`）**仅控制 `fillActivePool` 从 `pendingIds` 补新题进活动池的顺序**。
+  - 进入活动池后，`selectNextFromPool` 始终使用加权随机（跳过当前题）：
+    - 冷却期 `cooldown = poolSize * 0.6`
+    - `capped = min(roundsSinceSelected, poolSize)`
+    - 归一化 `t = clamp((capped - cooldown) / (poolSize - cooldown), 0, 1)`
+    - 权重 `w = t * t`
+- **题目阶段**：语义上分 `mastered` / `active` / `pending` / `absent`（`stageOf` 位于 `src/store.ts`）。
+- **屏上会话（`StoredState.quizSession`）**：
+  - 记录 `{ currentId, phase, correct?, selectedAnswers, blankAnswerInputs, optionOrder, lastAskedId?, rev }`，纯函数在 `src/quiz/session/quizSession.ts`。
+  - `initialize()` 先补池再尝试恢复（题目仍在 `activePool` 且选项数量匹配才原样还原顺序）。
+  - 判分前快照不落盘，故恢复后的判分页 `canTreatAsCorrect` 为 `false`。
+  - 属于设备本地字段（`DEVICE_LOCAL_BANK_FIELDS`），不跨设备同步。
+
+---
+
+## 2. 记忆模式（`memory`）
+
+使用第五种题型 `type: "memory"`（仅题干与答案），用户三档自评「知道 / 模糊 / 忘记」，分「学习新的题目」与「复习」两个入口。
+
+### 卡片状态机
+
+`未学习`（`progress[id]` 不存在）→ `学习中`（`state: "learning"`，看轮内 `streak`）→ `复习中`（`state: "reviewing"`，看 FSRS 的 `stability` / `difficulty` / `lastReview` 与 `nextDue`）→ `已掌握`（`state: "mastered"`，终态）。
+
+- 复习降级不退回 `learning`。
+- 老数据缺少 FSRS 字段时由 `level`（`2^(level-1)`）与 `lapses` 无损推导，原有 `nextDue` 不变。
+
+### 两个分开的概念
+
+- **轮内连对**：学习流用 `progress.streak`，复习流用 `sessions.review.streaks`（按天作废）。学习需连对 N 次；复习默认 1 次，答「忘记 / 模糊」后本轮目标 `targets[id]` 提到 N 次。
+- **FSRS-5 复习计划（`src/features/memory/fsrs.ts` + `algorithm.ts`）**：
+  - 学完新题首夜固定隔 1 天验货（$S_0 = 1$），之后按幂律遗忘曲线与 DSR 模型动态推算间隔（默认目标留存率 `targetRetention = 0.90`、掌握阈值 `graduateReviews = 4` 次，典型节奏 `1 → 4 → 14 → 43` 天，单次间隔封顶 365 天）；支持逾期答对增益。
+  - 答对本身不推进稳定性，**本轮复习达标且本轮未降级**才推进并在稳定期达到 `graduateDaysForSettings(graduateReviews, targetRetention)` 后毕业。
+
+### 三档自评、降级矩阵与同轮防叠加
+
+- **`知道`（1）**：连对 +1；复习达标按 FSRS Good（3）推进稳定性；绿光 + `check`。
+- **`模糊`（2）**：轮内连对不变；复习按 FSRS Hard（2）调高难度并施加折减、目标提至 N 且记入 `failed`（补完连对后不再额外推进）；黄光 + `warning`。
+- **`忘记`（0）**：连对清零、复习按 FSRS Again（1）调高难度并按原稳定性幂次保留部分底子（最低 1 天）、`lapses + 1`、目标提至 N 且记入 `failed`；红光 + `error`。
+- **答案页降级矩阵（`memoryAnswerDowngrades`）**：选「知道」可改判「模糊 / 记错了」，选「模糊」可改判「记错了」，选「忘记」不可再降级；基于 `preSubmitState` 重算不叠加。
+- **同轮复习降级不叠加**：`MemoryReviewRun.penalties` 记录每张卡入轮基准与最严重档位（`fuzzy < forget`）；同轮复习中同一张卡多次出现（如「模糊 → 忘记 → 忘记」）只按最严重的一次基于入轮基准结算一次长期进度（$D$ / $S$ / `nextDue` / `lapses`），后续同级或更轻降级仅影响轮内连对。
+
+### 学习轮（`src/features/memory/round.ts`）
+
+- `round = { goal, cardIds, masteredIds, answers }`，三条不变式：
+  1. `masteredIds ⊆ cardIds`
+  2. `1 ≤ goal ≤ cardIds.length`（目标在开轮时收敛到 `min(roundTarget, 实际可学数)`）
+  3. 池子投影 = `cardIds - masteredIds`
+- 默认每毕业 1 题补 1 题（`selectionMode` 仅决定补题顺序，池内出题一律随机）；开启 `lockRoundPool` 时开轮定死该批不补新题。
+- **学完一轮**：记录 `learnedDay = dayKeyOf(now)` 并删除 `sessions.learning`；`finishLearningRound("bank" | "pool")` 仅作兜底且不播成功音。
+- **退出 vs 结束本轮**：
+  - `exitSession` 保留未完成的 `sessions.learning` 供跨刷新/跨天/跨设备续学；若一道未答（`isMemoryRoundUntouched`：`answers === 0 && masteredIds.length === 0`）则直接丢弃该轮，若整份 `StoredState` 未动过（`isUntouchedStoredState`，忽略 `currentRound`）连 key 一并删除。
+  - `endRound` 仅在学习轮提供，作废本轮并将本批「学到一半」的 `learning` 条目删回「未学习」。
+
+### 复习与三条计数（`src/features/memory/session.ts`）
+
+- `doneIds`（今天已过关，进度条分子兼墓碑）、`touchedIds`（今天答过含模糊/忘记，仅统计）、`queue`（仅为顺序提示与当前题位置，**不是**今天待复习集合）。
+- 「今天要复习哪些卡」唯一判据是 `reviewQueueTodayOf`（到期 + 今日未补完连对）；首页 `reviewableCount`、开轮队列、进度条分母（`doneIds + reviewableCount`）共享同一口径。
+- 队列走完后保留当天 `sessions.review`；跨天开轮重置计数、按 `reviewQueueTodayOf` 重建队列。首页标熟需同步剔除落盘复习会话（`dropFromSavedReview`）。
+
+### 运行时投影、路由与调试时钟
+
+- **记忆模式 `activePool`**：仅为运行时投影，`save()` 永远写空池；出题判据（`selectNext`）看会话事实（`review.reviewed` / `round.masteredIds` / `lookupQuestion`），不以 `activePool` 为真相。
+- **查询参数路由**：`?bank=<hash>&mode=learn`、`?bank=<hash>&mode=review` 通过 `replaceState` 同步；`MemoryView` 的两个路由 effect 互不依赖执行顺序——`会话 → URL` 仅在从非 `idle` 退回 `idle` 时写回首页，`URL → 会话` 在 `mode=learn` 仅当 `hasOngoingRound` 为真才续学（防止刷新凭空开新轮）。
+- **调试时钟**：`src/features/memory/devClock.ts` 与时间修改控件仅在 `debugOn()` 开启时可见；重置进度、导入带进度题库或覆盖导入进度时自动清零偏移；`MemoryView` 每分钟推进 `clockTick` 使跨凌晨 5 点自动刷新。

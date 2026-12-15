@@ -1,0 +1,55 @@
+# UI 共享层、交互、音效与首屏体积
+
+> 本文档记录键盘快捷键、音效子系统、双模式共享 UI 壳与视觉组件机制，以及首屏体积与懒加载 chunk 拆分清单。
+
+## 1. 键盘快捷键
+
+- **注册表**：`src/config/shortcuts.ts` 定义所有应用级快捷键（`APP_SHORTCUTS`），菜单 Tooltip（`ToolbarIconButton`）、帮助表（`ShortcutHelp`）与分发器同源。
+- **共用分发（`src/features/appShortcuts.ts`）**：刷题与记忆共用 `createAppKeyboardHandler(session, uiActions)`；输入框 / 对话框 / IME 组词期间不介入，`Space` / `Enter` 在按钮等交互目标上让给原生点击；模式独有能力声明为可选成员。
+- **独立挂载的全局快捷键**：`⌘⇧I`（全局设置，`Sidebar.svelte` + `globalSettingsShortcut.ts`）与 `⌘Y`（立即同步，`AppShell.svelte` + `sync/shortcut.ts`，云同步关闭时自动失效），在无题库空态也可用，须在共用分发器里放行避免落入题目选项。
+- **记忆模式题型键位（`src/quiz/types/memory/logic.ts`）**：`Space` / `Enter` = 知道 / 下一题，`'` = 模糊，`；` / `;` = 忘记 / 记错了，`Esc` = 退出本轮。
+
+---
+
+## 2. 音效系统（`src/sound/`）
+
+- **唯一门面与懒加载**：唯一播放器单例 `appSound`，引擎在 `service.ts`（uisfx `minimal` 包），由 `app.ts` 经 `import("./service")` 按需懒加载（仅在开启音效时于页面 `load` 后空闲加载，默认静音状态不下载）；加载前或首手势前 `play()` 返回 `false` 不排队；关闭时先 `stopAll()` 再禁用。`index.ts` 禁止导出 `service.ts` 避免拉回主包。
+- **音量口径**：音量滑块 0–100% 即实际输出 0–200%（`SOUND_VOLUME_GAIN = 2`，滑块显示与存储不变）；uisfx 主音量上限为 1，倍率在 `service.ts` 的单次播放声源音量上施加。
+- **iOS 后台静音恢复**：`service.ts` 监听 `visibilitychange`（回到 `visible`）与 `pageshow`，作废 `unlocked` 并尝试恢复，失败则在下一次捕获阶段手势时重新 `unlock()`。
+- **发声克制**：
+  - 不配普通 hover / 点击 / 滚动音。
+  - 选择题选项仅在「多选」或「单选/判断未开自动提交」时发 `option-select` / `option-deselect`（与总览筛选共用 `select` / `deselect`）。
+  - 热力图 hover 固定 `hover`（55ms 冷却不变调）、点击 `swipe`。
+  - 手动「下一题」发 `next-question`（不塞进 `advanceQuestionFlow` 防自动推进叠音）。
+  - 侧边栏与活动池开合音盯状态变化而非分散挂点击回调。
+
+---
+
+## 3. UI 共享层与关键视觉组件
+
+- **`ViewShell.svelte`**：双模式唯一版面壳——固定 `header` / `actions` / `progress` + 唯一滚动区 `children`（由 `<ScrollFade>` + `ScrollEdges` 包裹 `[data-main-scroll-viewport="true"]`，通过 CSS `mask-image` 擦淡上下 32px 边缘而非实色覆盖，确保背景光晕自然透出；`MutationObserver` 在 `SwapFade` 退场节点移除后补测 `scrollHeight` 防残留遮罩）+ 宽屏 `aside` 活动池（`0 ↔ 280px` 网格过渡，刻意不 `overflow-hidden`，内容靠右钉住，渐变 mask 挂内层）+ 底部工具栏。窄屏活动池由 `QuizView` 懒加载 `PoolDrawer.svelte` 替代。
+- **答题背景光晕与透光表面（`FlashContainer.svelte`）**：垫在题目内容之下（`--z-flash: 0`），显式三态（`idle | entering | exiting`）单实例防抖；使用 `assets/glow/*.svg` 预模糊有机云团遮罩（`mask-image`，零实时 blur）与 `app.css` 注册的 `@property --flash-glow-base/mid` 实现连击平滑切色；记忆答案卡与单选/多选/判断选项行共用 `.surface-translucent`（`backdrop-filter: saturate(180%)`）与半透明底色承接背景光效。
+- **总览窗口（`src/components/overview/`）**：`OverviewDialog` 自身 `overflow-hidden`，上为横向 `OverviewRail`（无左右箭头，28px 常驻淡入淡出遮罩，颜色随 `surface` 对齐底色；滚轮映射按 300ms 手势窗口区分鼠标与触控板），下为共享 `OverviewFilterBar` + 虚拟列表 `OverviewList`（记忆模式传 `withHeaders={false}` + 自定义行须挂 `data-review-question-id`）。卡片标题 `sticky left-8` 依赖 `OverviewCard` 覆写 `overflow-visible`（水印裁切独立放 `decor` 层）。
+- **热力图（`HeatmapCard.svelte`）**：一格一个最简 `div`（无 `button`，`role="img"`），占位与真格子复用同一批节点；格子 = 底色 `paint` × 标记 `mark`（`kind` × `ink`，点/勾用 Tabler 图标 + `currentColor`，`--heat-cutout` 与调色板 `--heat-1..N` 声明在网格上）；网格级坐标命中（`pointermove` / `click`），tooltip portal 到 `body` 钉在格子正上方；单块 hover 高亮 `animate-heat-pop`；每列 `contain: layout paint style`。常量全在 `src/config/overview.ts`。
+- **填空题（`BlankField.svelte`）**：无框底线输入，只读 diff / 预览与输入态共用同一壳与字号。
+
+---
+
+## 4. 首屏体积与懒加载 Chunk 清单
+
+`vite.config.ts` 中 `vendor` 组显式列举首屏依赖并包含其传递依赖，确保 `vendor` 为纯叶子 chunk、不与业务 chunk 产生 ES 模块循环依赖。
+
+| 懒加载块 | 使用者 | 触发时机 |
+|---|---|---|
+| `QuizView.svelte` / `MemoryView.svelte` | `App.svelte` | 按当前激活题库的模式动态加载 |
+| `SyncPromptDialog.svelte` | `App.svelte` | 出现待裁决冲突或覆盖确认提示时 |
+| `Settings.svelte` / `QuizOverview.svelte` | `QuizView` | 悬停/聚焦底部工具栏按钮或打开弹窗时 |
+| `MemorySettings.svelte` / `MemoryOverview.svelte` | `MemoryView` | 悬停/聚焦底部工具栏按钮、热力图跳转或打开弹窗时 |
+| `GlobalSettings.svelte` | `Sidebar` 全局设置弹窗 | 悬停/聚焦入口按钮、打开全局设置或 `⌘⇧I` |
+| `SyncGuideDrawer.svelte` + `vaul-svelte` | `SyncSettings` | 点「云同步说明」 |
+| `PoolDrawer.svelte` + `vaul-svelte` | `QuizView` 窄屏活动池 | 窄屏进入刷题视图时 |
+| `importExport.ts`（含 `bitset`） | `BankStore` / `progressActions` | 导入/导出题库或进度备份时 |
+| `clipboard-polyfill` & `assets/prompts/*.md?raw` | `Sidebar` / `bankFiles` / `ProgressSessionBase` / `progressActions` | 复制题目、复制 Prompt 或剪贴板导入导出时 |
+| `@dicebear/core` + `slice`（`$lib/identicon.ts`） | `Identicon` / `SyncSettings` | 打开云同步 / 渲染头像 |
+| `@number-flow/svelte`（`$lib/numberFlow.ts`） | `AnimatedNumber` | 渲染滚动数字时动态加载（加载前静态格式化兜底） |
+| `src/sound/service.ts` + `uisfx` | `appSound` | 开启音效时页面 `load` 后空闲加载（默认静音不下载） |
