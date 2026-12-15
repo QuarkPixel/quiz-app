@@ -89,12 +89,14 @@ function render(
   return { host, viewport };
 }
 
-function mask(host: HTMLElement, which: "top" | "bottom"): HTMLElement {
-  const el = host.querySelector<HTMLElement>(
-    `[data-slot="view-${which}-mask"]`,
-  );
-  if (!el) throw new Error(`找不到${which}遮罩`);
+function scrollFade(host: HTMLElement): HTMLElement {
+  const el = host.querySelector<HTMLElement>('[data-scroll-fade-axis="y"]');
+  if (!el) throw new Error("找不到 ScrollFade 遮罩容器");
   return el;
+}
+
+function fadePx(host: HTMLElement, edge: "start" | "end"): string {
+  return scrollFade(host).style.getPropertyValue(`--scroll-fade-${edge}`);
 }
 
 function byTestId(host: HTMLElement, id: string): HTMLElement {
@@ -140,13 +142,13 @@ describe("只有中间那块在滚", () => {
 });
 
 describe("裁切边遮罩", () => {
-  it("不可滚动时两条遮罩都是透明的", () => {
+  it("不可滚动时两端遮罩长度都为 0px", () => {
     const restore = stubMetrics({ scrollHeight: 400, clientHeight: 400 });
     try {
       const { host } = render();
 
-      expect(mask(host, "top").className).toContain("opacity-0");
-      expect(mask(host, "bottom").className).toContain("opacity-0");
+      expect(fadePx(host, "start")).toBe("0px");
+      expect(fadePx(host, "end")).toBe("0px");
       expect(
         host.querySelector('[data-shell-scrollable]')!.getAttribute(
           "data-shell-scrollable",
@@ -157,14 +159,13 @@ describe("裁切边遮罩", () => {
     }
   });
 
-  it("可滚动且贴着顶：只亮下边那条", () => {
+  it("可滚动且贴着顶：只亮下边那条 mask 遮罩", () => {
     const restore = stubMetrics({ scrollHeight: 1000, clientHeight: 400 });
     try {
       const { host } = render();
 
-      expect(mask(host, "top").className).toContain("opacity-0");
-      expect(mask(host, "bottom").className).toContain("opacity-100");
-      expect(mask(host, "bottom").className).toContain("bg-gradient-to-t");
+      expect(fadePx(host, "start")).toBe("0px");
+      expect(fadePx(host, "end")).toBe("32px");
       expect(
         host.querySelector('[data-shell-scrollable]')!.getAttribute(
           "data-shell-scrollable",
@@ -187,16 +188,16 @@ describe("裁切边遮罩", () => {
     try {
       const { host, viewport } = render();
 
-      expect(mask(host, "top").className).toContain("opacity-100");
-      expect(mask(host, "bottom").className).toContain("opacity-100");
+      expect(fadePx(host, "start")).toBe("32px");
+      expect(fadePx(host, "end")).toBe("32px");
 
       // 600 = scrollHeight - clientHeight，正好贴底
       scrollTop = 600;
       viewport.dispatchEvent(new Event("scroll"));
       flushSync();
 
-      expect(mask(host, "top").className).toContain("opacity-100");
-      expect(mask(host, "bottom").className).toContain("opacity-0");
+      expect(fadePx(host, "start")).toBe("32px");
+      expect(fadePx(host, "end")).toBe("0px");
     } finally {
       spies.forEach((spy) => spy.mockRestore());
     }

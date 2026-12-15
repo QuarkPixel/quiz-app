@@ -5,12 +5,12 @@
     import { cn } from "$lib/utils";
     import { COMPACT_LAYOUT_QUERY, SCROLL_TOP_THRESHOLD_PX } from "@/config";
     import IconArrowBigUpLines from "@tabler/icons-svelte/icons/arrow-big-up-lines";
+    import ScrollFade from "@/components/shared/ScrollFade.svelte";
+    import { ScrollEdges } from "@/lib/scrollEdges.svelte";
     import {
-        pinnedToBottom,
         pinnedToTop,
         readScroll,
         scrollOffset,
-        type ScrollReading,
     } from "./scrollMetrics";
 
     /**
@@ -93,17 +93,24 @@
     /** 宽版面且真的有池子时才有那一列 */
     const asideColumn = $derived(!compact.current && aside !== undefined);
 
-    let scrollViewport: HTMLDivElement | null = $state(null);
-    let layoutContent: HTMLDivElement | null = $state(null);
+    let scrollViewport: HTMLElement | null = $state(null);
 
     /**
-     * 滚动区此刻的样子 —— **唯一**一份滚动状态，一次 DOM 读数换一个值。
-     *
-     * `still`（滚不动）/ `scrollable`（能滚，带位置与余量）两态穷尽，
-     * 遮罩要的「能不能滚」、按钮要的「贴不贴顶」都由它派生，
-     * 不存在「只改了位置、忘了改贴边」这种中间态。
+     * 复用 `<ScrollFade>` 背后的单一 `ScrollEdges` 读数（沿用全局
+     * `SCROLL_EDGE_MIN_OVERFLOW_PX` 溢出阈值，避免差几像素就亮起 32px 遮罩），
+     * 由 `mask-image` 直接擦淡内容边缘，背景光晕可自然透出。
      */
-    let reading = $state<ScrollReading>({ kind: "still" });
+    const scrollEdges = new ScrollEdges("y", {
+        edgeSlackPx: 2,
+    });
+
+    const reading = $derived(
+        readScroll({
+            scrollTop: scrollEdges.pos,
+            scrollHeight: scrollEdges.content,
+            clientHeight: scrollEdges.viewport,
+        }),
+    );
 
     /**
      * 「回到顶部」那段平滑滚动的二态。
@@ -116,55 +123,14 @@
     /** 内容超出容器 → 工具栏中间那颗「回到顶部」才有意义 */
     const scrollable = $derived(reading.kind === "scrollable");
 
-    /**
-     * 两条遮罩各自显隐 —— **只看贴不贴边，不看「能不能滚」**。
-     *
-     *   上边贴边 → 上遮罩灭；下边贴边 → 下遮罩灭。
-     *
-     * 于是「放得下」这种情况自然就落到两条都灭：滚不动时 `pinnedToTop` /
-     * `pinnedToBottom` 都为真。反之，即使读数说「能滚」、但实际停在一个几乎
-     * 没有余量的位置上（上下都贴着），两条也还是灭的——这正是想要的效果：
-     * 遮罩的意义是「这一头还有被切掉的东西」，不是「这个容器被判定为可滚动」。
-     */
-    const topMaskShown = $derived(!pinnedToTop(reading));
-    const bottomMaskShown = $derived(!pinnedToBottom(reading));
-
     const scrollTopAble = $derived(
         scrollOffset(reading) > SCROLL_TOP_THRESHOLD_PX && returning === "idle",
     );
 
     $effect(() => {
-        if (!scrollViewport || !layoutContent) return;
-
-        const viewport = scrollViewport;
-        const content = layoutContent;
-
-        const updateViewportState = (): void => {
-            // 先落到局部变量再写回：`$effect` 里读 `$state` 会把它算作依赖，
-            // 边写边读就成了「自己触发自己」，每次滚动都会重建观察器。
-            const next = readScroll(viewport);
-            reading = next;
-
-            // 落到顶上就说明这段平滑滚动结束了。判据取「贴顶」而不是「严格等于 0」：
-            // 亚像素残差（`scrollTop` 剩 0.5）会让标志永远挂着，按钮再也不出现。
-            if (pinnedToTop(next)) {
-                returning = "idle";
-            }
-        };
-
-        updateViewportState();
-
-        const resizeObserver = new ResizeObserver(updateViewportState);
-        resizeObserver.observe(viewport);
-        resizeObserver.observe(content);
-        viewport.addEventListener("scroll", updateViewportState, {
-            passive: true,
-        });
-
-        return () => {
-            viewport.removeEventListener("scroll", updateViewportState);
-            resizeObserver.disconnect();
-        };
+        if (pinnedToTop(reading)) {
+            returning = "idle";
+        }
     });
 
     // ── 窄版面：活动池不在这里 ──
@@ -231,47 +197,19 @@
                         </div>
                     {/if}
 
-                    <div class="relative flex min-h-0 flex-col">
-                        <div
-                            bind:this={scrollViewport}
-                            data-main-scroll-viewport="true"
-                            class="scrollbar-none min-h-0 flex-1 overflow-y-auto overscroll-contain"
-                        >
-                            <div
-                                bind:this={layoutContent}
-                                class={cn(
-                                    "mx-auto flex min-h-full w-full flex-col px-4 py-3 sm:px-6",
-                                    columnClass,
-                                )}
-                            >
-                                {@render children?.()}
-                            </div>
-                        </div>
-
-                        <!--
-                            上下两条裁切边遮罩，各自看自己那一头贴不贴边（见 `topMaskShown` /
-                            `bottomMaskShown`）。**判据里没有「能不能滚」**：放得下的时候两条
-                            都算贴边，所以自然一起灭。
-                        -->
-                        <div
-                            aria-hidden="true"
-                            data-slot="view-top-mask"
-                            class={cn(
-                                "pointer-events-none absolute inset-x-0 top-0 h-8 transition-opacity duration-200",
-                                "bg-gradient-to-b from-background to-background/0",
-                                topMaskShown ? "opacity-100" : "opacity-0",
-                            )}
-                        ></div>
-                        <div
-                            aria-hidden="true"
-                            data-slot="view-bottom-mask"
-                            class={cn(
-                                "pointer-events-none absolute inset-x-0 bottom-0 h-8 transition-opacity duration-200",
-                                "bg-gradient-to-t from-background to-background/0",
-                                bottomMaskShown ? "opacity-100" : "opacity-0",
-                            )}
-                        ></div>
-                    </div>
+                    <ScrollFade
+                        edges={scrollEdges}
+                        fadeSize={32}
+                        hideScrollbar
+                        bind:viewport={scrollViewport}
+                        viewportProps={{ "data-main-scroll-viewport": "true" }}
+                        contentClass={cn(
+                            "mx-auto flex min-h-full w-full flex-col px-4 py-3 sm:px-6",
+                            columnClass,
+                        )}
+                    >
+                        {@render children?.()}
+                    </ScrollFade>
 
                     {#if actions}
                         <div

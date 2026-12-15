@@ -197,11 +197,6 @@
         class="pointer-events-none absolute inset-x-0 top-0 z-20 px-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] sm:px-8 sm:pt-[calc(env(safe-area-inset-top)+1.5rem)]"
     >
         <div
-            aria-hidden="true"
-            class="app-shell-backdrop pointer-events-none absolute inset-x-0 top-0 h-26 bg-linear-to-b from-background via-background/96 to-background/0"
-        ></div>
-
-        <div
             class="pointer-events-auto relative grid grid-cols-[2rem_minmax(0,1fr)_2rem] items-center gap-3 pb-5 sm:pb-6"
             onwheel={forwardWheelToMainScroll}
         >
@@ -318,16 +313,3 @@
 
 <!-- ⌘Y：跟指示点同一个动作（云同步关着时这个监听什么都不做） -->
 <svelte:window onkeydown={onWindowKeydown} />
-
-<style>
-    .app-shell-backdrop {
-        opacity: 0;
-        transition: opacity 200ms ease;
-    }
-
-    :global(
-        .app-shell:has([data-shell-scrollable="true"]) .app-shell-backdrop
-    ) {
-        opacity: 1;
-    }
-</style>

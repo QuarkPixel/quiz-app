@@ -154,4 +154,36 @@ describe("ScrollFade", () => {
       restore();
     }
   });
+
+  it("退场绝对定位子节点移除导致 scrollHeight 回落后，自动清除残留底部遮罩", async () => {
+    let scrollHeight = 600;
+    const spies = [
+      vi.spyOn(Element.prototype, "scrollTop", "get").mockReturnValue(0),
+      vi
+        .spyOn(Element.prototype, "scrollHeight", "get")
+        .mockImplementation(() => scrollHeight),
+      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300),
+    ];
+    try {
+      const el = renderScrollFade({ axis: "y", fadeSize: 32 });
+      expect(el.style.getPropertyValue("--scroll-fade-end")).toBe("32px");
+
+      const inner = el.querySelector<HTMLElement>("[data-testid='inner']")!;
+      const leaving = document.createElement("div");
+      inner.appendChild(leaving);
+
+      // 模拟 SwapFade 退场节点移除、scrollHeight 回落到不再溢出
+      scrollHeight = 300;
+      leaving.remove();
+
+      // MutationObserver 在微任务里触发 scheduleSync，随后在下一帧执行 sync()
+      await Promise.resolve();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      flushSync();
+
+      expect(el.style.getPropertyValue("--scroll-fade-end")).toBe("0px");
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
+  });
 });

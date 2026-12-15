@@ -407,18 +407,18 @@ describe("两个模式的其它工具栏入口", () => {
         expect(document.body.textContent).toContain("池中暂无其它题目");
     });
 
-    it("两个模式都有底部渐变遮罩（曾经记忆模式漏了它）", async () => {
+    it("两个模式都有滚动边缘渐变遮罩（曾经记忆模式漏了它）", async () => {
         view = await mountView(QUIZ_BANK);
         expect(
-            view.host.querySelector('[data-slot="view-bottom-mask"]'),
-            "刷题模式缺底部遮罩",
+            view.host.querySelector('[data-scroll-fade-axis="y"]'),
+            "刷题模式缺滚动边缘遮罩",
         ).not.toBeNull();
         view.destroy();
 
         view = await mountView(MEMORY_BANK);
         expect(
-            view.host.querySelector('[data-slot="view-bottom-mask"]'),
-            "记忆模式缺底部遮罩",
+            view.host.querySelector('[data-scroll-fade-axis="y"]'),
+            "记忆模式缺滚动边缘遮罩",
         ).not.toBeNull();
     });
 });

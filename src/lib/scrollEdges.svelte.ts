@@ -109,11 +109,31 @@ export class ScrollEdges {
      */
     observeContent = (node: HTMLElement) => {
         this.sync();
-        const observer = new ResizeObserver(() => this.sync());
-        observer.observe(node);
+        const resizeObserver = new ResizeObserver(() => this.sync());
+        resizeObserver.observe(node);
+
+        // `SwapFade` 的退场层走 `position: absolute`，会临时撑大 `scrollHeight`；
+        // 退场结束从 DOM 移除时内容盒自身尺寸没变、`ResizeObserver` 不会触发，
+        // 靠 `MutationObserver` 在子节点变动后补一次合并重测，避免底部遮罩残留在不可滚页面上。
+        let pendingRaf: number | null = null;
+        const scheduleSync = (): void => {
+            if (pendingRaf !== null) return;
+            pendingRaf = requestAnimationFrame(() => {
+                pendingRaf = null;
+                this.sync();
+            });
+        };
+        const mutationObserver = new MutationObserver(scheduleSync);
+        mutationObserver.observe(node, { childList: true, subtree: true });
+
         return {
             destroy() {
-                observer.disconnect();
+                resizeObserver.disconnect();
+                mutationObserver.disconnect();
+                if (pendingRaf !== null) {
+                    cancelAnimationFrame(pendingRaf);
+                    pendingRaf = null;
+                }
             },
         };
     };
