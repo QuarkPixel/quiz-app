@@ -15,13 +15,11 @@
     import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
 
     import { Separator } from "$lib/components/ui/separator";
-    import * as Tooltip from "$lib/components/ui/tooltip";
     import { prefersReducedMotion } from "$lib/utils";
     import { formatAbsoluteTime } from "$lib/time";
     import { slide } from "svelte/transition";
     import { EASE_OUT } from "@/config/motion";
     import SyncSettings from "./SyncSettings.svelte";
-    import IconInfoCircle from "@tabler/icons-svelte/icons/info-circle";
     import IconDownload from "@tabler/icons-svelte/icons/download";
     import IconUpload from "@tabler/icons-svelte/icons/upload";
     import IconTrashX from "@tabler/icons-svelte/icons/trash-x";
@@ -44,12 +42,10 @@
     import {
         applySoundEnabledPreference,
         setSoundVolumePreference,
-        toggleAutoNextPreference,
     } from "@/features/globalSettingsActions";
     import {
         appSound,
         playSettingChoice,
-        playSettingToggle,
     } from "@/sound";
     import type { FontFamily } from "@/types";
 
@@ -76,15 +72,6 @@
 
     function setSoundVolume(next: number): void {
         setSoundVolumePreference(settings, next, appSound);
-    }
-
-    function toggleAutoNext(): void {
-        toggleAutoNextPreference(settings, showToast, appSound);
-    }
-
-    function setAutoSubmitOnSelection(next: boolean): void {
-        settings.update({ autoSubmitOnSelection: next });
-        playSettingToggle(next);
     }
 
     // 字体必须恒有一个选中项：bits-ui 单选点击已选项会收到空串，强制回退拒绝取消。
@@ -276,59 +263,6 @@
                         </div>
                     </div>
                 {/if}
-
-                <div class="flex items-center justify-between gap-3">
-                    <Label
-                        for="global-auto-submit"
-                        class="text-sm font-normal flex items-center gap-1"
-                    >
-                        选中答案自动提交
-                        <Tooltip.Root>
-                            <Tooltip.Trigger>
-                                {#snippet child({ props })}
-                                    <button
-                                        {...props}
-                                        type="button"
-                                        class="text-muted-foreground hover:text-foreground inline-flex items-center justify-center"
-                                        aria-label="关于自动提交"
-                                    >
-                                        <IconInfoCircle
-                                            size={14}
-                                            stroke={1.5}
-                                        />
-                                    </button>
-                                {/snippet}
-                            </Tooltip.Trigger>
-                            <Tooltip.Content side="top" align="center">
-                                <span class="flex items-center">
-                                    单选&thinsp;/&thinsp;判断&thinsp;题选中时，自动提交答案。
-                                </span>
-                            </Tooltip.Content>
-                        </Tooltip.Root>
-                    </Label>
-                    <Switch
-                        id="global-auto-submit"
-                        checked={settings.value.autoSubmitOnSelection}
-                        onCheckedChange={(checked) =>
-                            setAutoSubmitOnSelection(checked)}
-                        size="sm"
-                    />
-                </div>
-
-                <div class="flex items-center justify-between gap-3">
-                    <Label
-                        for="global-auto-next"
-                        class="text-sm font-normal"
-                    >
-                        答对自动下一题
-                    </Label>
-                    <Switch
-                        id="global-auto-next"
-                        checked={settings.value.autoNextOnCorrect}
-                        onCheckedChange={() => toggleAutoNext()}
-                        size="sm"
-                    />
-                </div>
 
                 <div class="flex items-center justify-between gap-3">
                     <span

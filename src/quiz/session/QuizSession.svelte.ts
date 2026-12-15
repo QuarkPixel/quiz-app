@@ -230,6 +230,10 @@ export class QuizSession extends ProgressSessionBase {
     return this.blankAnswerInputs.some((value) => value.trim().length > 0);
   }
 
+  get autoSubmitOnSelection(): boolean {
+    return this.appState.settings.autoSubmitOnSelection;
+  }
+
   /**
    * 当前判分页是否需要先清空重填（填空题答错且开启了「填空答错后需重写」）。
    *
@@ -482,7 +486,7 @@ export class QuizSession extends ProgressSessionBase {
       this.persistQuizSession({ phase: "judged", correct: nextIsCorrect });
       this.save();
 
-      if (nextIsCorrect && this.globalSettings.autoNextOnCorrect) {
+      if (nextIsCorrect && this.appState.settings.autoNextOnCorrect) {
         this.advanceQuestionFlow();
       }
       return;
@@ -499,7 +503,7 @@ export class QuizSession extends ProgressSessionBase {
     this.persistQuizSession({ phase: "judged", correct: nextIsCorrect });
     this.save();
 
-    if (nextIsCorrect && this.globalSettings.autoNextOnCorrect) {
+    if (nextIsCorrect && this.appState.settings.autoNextOnCorrect) {
       this.advanceQuestionFlow();
     }
   }
@@ -521,7 +525,7 @@ export class QuizSession extends ProgressSessionBase {
       this.save();
       this.deps.flash("correct");
       appSound.play("answer-correct");
-      if (this.globalSettings.autoNextOnCorrect) {
+      if (this.appState.settings.autoNextOnCorrect) {
         this.advanceQuestionFlow();
       }
       return;

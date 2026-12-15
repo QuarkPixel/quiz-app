@@ -1455,12 +1455,6 @@ export class MemorySession extends ProgressSessionBase {
 
     this.deps.flash(tone);
     appSound.play(sound);
-
-    // 「答对自动下一题」是全局设置（⌘N 切换）：刷题模式在 submit 末尾做同一件事，
-    // 记忆模式的「答对」仅指自评「知道」（「模糊」需停在答案页对照）。
-    if (this.globalSettings.autoNextOnCorrect && kind === "know") {
-      this.advanceQuestionFlow();
-    }
   }
 
   /**

@@ -185,7 +185,7 @@ describe("submit", () => {
       q("b", "judgment", true),
     ];
     const session = new QuizSession(makeBank(questions), deps);
-    session.globalSettings.autoNextOnCorrect = true;
+    session.appState.settings.autoNextOnCorrect = true;
     session.initialize();
     const firstId = session.currentQuestion!.id;
     session.selectedAnswers = [0]; // judgment answer=true 的正确按钮
@@ -486,25 +486,15 @@ describe("UI 偏好 toggle", () => {
     expect(session.appState.ui.progressFocused).toBe(true);
   });
 
-  it("toggleAutoNext 翻转全局设置并触发 toast", () => {
-    const { deps, toast } = makeDeps();
-    const session = new QuizSession(makeBank(), deps);
-    session.toggleAutoNext();
-    expect(session.globalSettings.autoNextOnCorrect).toBe(true);
-    expect(toast).toHaveBeenCalled();
-  });
-
   it("全局设置变更写入 general 配置", () => {
     const { deps } = makeDeps();
     const session = new QuizSession(makeBank(), deps);
 
-    session.toggleAutoNext();
     session.setSoundEnabled(true);
 
     const general = JSON.parse(
       localStorage.getItem(STORAGE_KEY_GENERAL) ?? "{}",
     );
-    expect(general.globalSettings.autoNextOnCorrect).toBe(true);
     expect(general.globalSettings.soundEnabled).toBe(true);
   });
 
@@ -876,7 +866,7 @@ describe("填空答错后需重写（retryBlankOnWrong）", () => {
     const { deps } = makeDeps();
     const session = new QuizSession(blankBank(), deps);
     session.appState.settings.retryBlankOnWrong = true;
-    globalSettingsStore.update({ autoNextOnCorrect: true });
+    session.appState.settings.autoNextOnCorrect = true;
     session.initialize();
 
     const firstId = session.currentQuestion!.id;
@@ -974,7 +964,7 @@ describe("填空答错后需重写（retryBlankOnWrong）", () => {
     const session = new QuizSession(blankBank(), deps);
     session.appState.settings.selectionMode = "sequential";
     session.appState.settings.retryBlankOnWrong = true;
-    globalSettingsStore.update({ autoNextOnCorrect: true });
+    session.appState.settings.autoNextOnCorrect = true;
     session.initialize();
 
     const firstId = session.currentQuestion!.id;

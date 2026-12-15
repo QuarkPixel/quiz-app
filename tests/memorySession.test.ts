@@ -2563,69 +2563,7 @@ describe("记忆模式：模糊", () => {
   });
 });
 
-describe("答对自动下一题（全局设置）", () => {
-  /** 每个用例一份独立 store：默认那个是内存单例，改它会影响别的用例 */
-  function storeWith(autoNextOnCorrect: boolean): GlobalSettingsStore {
-    const store = new GlobalSettingsStore();
-    store.update({ autoNextOnCorrect });
-    return store;
-  }
-
-  it("开启时自评「知道」直接进入下一题，不再停在答案页", () => {
-    const session = makeSession(["a", "b"], {
-      store: storeWith(true),
-    });
-    session.startLearning();
-    const first = session.currentQuestion!.id;
-
-    session.selectedAnswers = [MEMORY_ANSWER_CODE.know];
-    session.submit();
-    flushSync();
-
-    expect(session.currentQuestion!.id, "没有自动进入下一题").not.toBe(first);
-    expect(session.showResult, "新题的答案不该是翻开状态").toBe(false);
-  });
-
-  it("关闭时（默认）停在答案页，等用户点「下一题」", () => {
-    const session = makeSession(["a", "b"], { store: storeWith(false) });
-    session.startLearning();
-    const first = session.currentQuestion!.id;
-
-    session.selectedAnswers = [MEMORY_ANSWER_CODE.know];
-    session.submit();
-    flushSync();
-
-    expect(session.showResult).toBe(true);
-    expect(session.currentQuestion!.id).toBe(first);
-  });
-
-  it("自评「忘记」不算答对，即使开着也不跳", () => {
-    const session = makeSession(["a", "b"], { store: storeWith(true) });
-    session.startLearning();
-    const first = session.currentQuestion!.id;
-
-    session.selectedAnswers = [MEMORY_ANSWER_CODE.forget];
-    session.submit();
-    flushSync();
-
-    expect(session.showResult).toBe(true);
-    expect(session.currentQuestion!.id).toBe(first);
-  });
-
-  it("自评「模糊」即使开启答对自动下一题也停在答案页", () => {
-    const session = makeSession(["a", "b"], { store: storeWith(true) });
-    session.startLearning();
-    const first = session.currentQuestion!.id;
-
-    session.selectedAnswers = [MEMORY_ANSWER_CODE.fuzzy];
-    session.submit();
-    flushSync();
-
-    expect(session.showResult).toBe(true);
-    expect(session.answerKind).toBe("fuzzy");
-    expect(session.currentQuestion!.id).toBe(first);
-  });
-
+describe("记忆模式：复习流模糊回退", () => {
   it("复习流：模糊保留已有轮内连对；答案页「知道 → 模糊」回退多算的连对", () => {
     const hash = "memory_review_fuzzy_rewind_hash";
     saveState(hash, {

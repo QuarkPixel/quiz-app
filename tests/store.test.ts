@@ -87,11 +87,13 @@ describe("createDefaultSettings", () => {
     expect(b.activePoolSize).toBe(ACTIVE_POOL_SIZE);
   });
 
-  it("不包含全局字段（音效 / 自动提交 / 自动下一题）", () => {
+  it("不包含全局字段（音效 / 字体）", () => {
     const s = createDefaultSettings();
     expect("soundEnabled" in s).toBe(false);
-    expect("autoSubmitOnSelection" in s).toBe(false);
-    expect("autoNextOnCorrect" in s).toBe(false);
+    expect("soundVolume" in s).toBe(false);
+    expect("fontFamily" in s).toBe(false);
+    expect(s.autoSubmitOnSelection).toBe(true);
+    expect(s.autoNextOnCorrect).toBe(false);
   });
 });
 
@@ -212,6 +214,8 @@ describe("loadStoredState", () => {
       correctStreakAfterMistake: 8,
       selectionMode: "sequential",
       notifyNewQuestionInPool: true,
+      autoSubmitOnSelection: true,
+      autoNextOnCorrect: false,
       retryBlankOnWrong: false,
     });
   });

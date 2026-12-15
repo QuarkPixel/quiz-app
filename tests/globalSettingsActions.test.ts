@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applySoundEnabledPreference,
   setSoundVolumePreference,
-  toggleAutoNextPreference,
   toggleSoundPreference,
 } from "../src/features/globalSettingsActions";
 import { GlobalSettingsStore } from "../src/features/globalSettings.svelte";
@@ -67,8 +66,6 @@ describe("音效开关", () => {
     expect(sound.applyPreferences).toHaveBeenCalledWith({
       soundEnabled: true,
       soundVolume: SOUND_VOLUME_DEFAULT,
-      autoSubmitOnSelection: true,
-      autoNextOnCorrect: false,
       fontFamily: "sans",
     });
     expect(sound.play).toHaveBeenCalledWith("sound-enabled");
@@ -157,31 +154,6 @@ describe("音效音量", () => {
   });
 });
 
-describe("答对自动下一题", () => {
-  it("翻转开关并给出对应的说明文案", () => {
-    const store = freshStore();
-    const sound = makeSound();
-    const toast = vi.fn();
-
-    toggleAutoNextPreference(store, toast, sound);
-    expect(store.value.autoNextOnCorrect).toBe(true);
-    expect(persistedSettings().autoNextOnCorrect).toBe(true);
-    expect(sound.play).toHaveBeenLastCalledWith("setting-toggle-on");
-    expect(toast).toHaveBeenLastCalledWith(
-      "答对自动下一题已开启",
-      "答对后自动进入下一题。",
-    );
-
-    toggleAutoNextPreference(store, toast, sound);
-    expect(store.value.autoNextOnCorrect).toBe(false);
-    expect(sound.play).toHaveBeenLastCalledWith("setting-toggle-off");
-    expect(toast).toHaveBeenLastCalledWith(
-      "答对自动下一题已关闭",
-      "答对后停留在结果页（按空格继续）。",
-    );
-  });
-});
-
 describe("两个模式共用同一份实现", () => {
   const QUIZ_BANK: QuizBank = {
     hash: "quiz_prefs",
@@ -216,12 +188,10 @@ describe("两个模式共用同一份实现", () => {
     );
 
     quiz.toggleSound();
-    quiz.toggleAutoNext();
     const afterQuiz = { ...persistedSettings() };
 
     localStorage.clear();
     memory.toggleSound();
-    memory.toggleAutoNext();
 
     expect(memoryToast.mock.calls, "记忆模式的提示与刷题模式不一致").toEqual(
       quizToast.mock.calls,
@@ -230,8 +200,6 @@ describe("两个模式共用同一份实现", () => {
 
     // 各自的全局设置视图也跟着变（UI 上那颗开关的选中态）
     expect(quiz.globalSettings.soundEnabled).toBe(true);
-    expect(quiz.globalSettings.autoNextOnCorrect).toBe(true);
     expect(memory.globalSettings.soundEnabled).toBe(true);
-    expect(memory.globalSettings.autoNextOnCorrect).toBe(true);
   });
 });

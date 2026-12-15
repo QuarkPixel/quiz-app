@@ -21,8 +21,6 @@ export function createDefaultGlobalSettings(): GlobalSettings {
   return {
     soundEnabled: SOUND_ENABLED_BY_DEFAULT,
     soundVolume: SOUND_VOLUME_DEFAULT,
-    autoSubmitOnSelection: true,
-    autoNextOnCorrect: false,
     fontFamily: "sans",
   };
 }
@@ -75,11 +73,6 @@ export function sanitizeGlobalSettings(value: unknown): GlobalSettings {
   return {
     soundEnabled: toFlag(raw.soundEnabled, defaults.soundEnabled),
     soundVolume: sanitizeSoundVolume(raw.soundVolume, defaults.soundVolume),
-    autoSubmitOnSelection: toFlag(
-      raw.autoSubmitOnSelection,
-      defaults.autoSubmitOnSelection,
-    ),
-    autoNextOnCorrect: toFlag(raw.autoNextOnCorrect, defaults.autoNextOnCorrect),
     fontFamily: sanitizeFontFamily(raw.fontFamily, defaults.fontFamily),
   };
 }

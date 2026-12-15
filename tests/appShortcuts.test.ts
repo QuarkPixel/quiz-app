@@ -75,10 +75,11 @@ function makeSessionStub(
     shuffledOptions: makeShuffledOptions(optionCount),
     selectedAnswers: options.selectedAnswers ?? [],
     blankAnswerInputs: [""],
+    autoSubmitOnSelection: options.autoSubmitOnSelection ?? true,
     globalSettings: {
       soundEnabled: false,
-      autoSubmitOnSelection: options.autoSubmitOnSelection ?? true,
-      autoNextOnCorrect: false,
+      soundVolume: 0.5,
+      fontFamily: "sans",
     },
     submit: vi.fn(),
     selectNext: vi.fn(),

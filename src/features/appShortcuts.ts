@@ -49,6 +49,8 @@ export interface KeyboardSession {
   globalSettings: GlobalSettings;
   /** 题型级动作会写它（选项 / 自评结果） */
   selectedAnswers: number[];
+  /** 刷题模式才有：单选 / 判断选中即提交 */
+  readonly autoSubmitOnSelection?: boolean;
   /** 刷题模式才有：乱序后的选项 */
   shuffledOptions?: ShuffledOption[];
   /** 刷题模式才有：填空输入 */
@@ -224,7 +226,7 @@ export function createAppKeyboardHandler(
       {
         question,
         showResult: session.showResult,
-        autoSubmitOnSelection: session.globalSettings.autoSubmitOnSelection,
+        autoSubmitOnSelection: session.autoSubmitOnSelection ?? false,
         shuffledOptions: session.shuffledOptions ?? [],
         selectedAnswers: session.selectedAnswers,
         blankAnswerInputs: session.blankAnswerInputs ?? [],

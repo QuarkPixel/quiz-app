@@ -1,11 +1,6 @@
 /**
  * 全局设置里那几个「开关型」偏好的统一入口。
  *
- * 这些动作（音效 / 音量 / 答中自动下一题）写在 `GlobalSettings` 面板上，
- * 但做题界面的快捷键也要能按到——以前 `QuizSession`、`MemorySession`、
- * `GlobalSettings.svelte` 各写了一遍（文案、持久化、试听逻辑还各不相同），
- * 于是记忆模式漏了 ⌘N / ⌘S 两个键。这里收成一份，谁要就调这里。
- *
  * 音效服务从参数注入（而不是在这里 import 单例）：面板 / 会话用的是同一个
  * `appSound`，测试则塞一个假的进来断言「开 / 关 / 试听」的顺序。
  */
@@ -67,19 +62,4 @@ export function setSoundVolumePreference(
       retrigger: "restart",
     });
   }
-}
-
-/** ⌘N：翻转「答对自动下一题」。 */
-export function toggleAutoNextPreference(
-  store: GlobalSettingsStore,
-  toast: Toast,
-  sound: SoundPlayer,
-): void {
-  const next = !store.value.autoNextOnCorrect;
-  store.update({ autoNextOnCorrect: next });
-  sound.play(next ? "setting-toggle-on" : "setting-toggle-off");
-  toast(
-    next ? "答对自动下一题已开启" : "答对自动下一题已关闭",
-    next ? "答对后自动进入下一题。" : "答对后停留在结果页（按空格继续）。",
-  );
 }

@@ -79,6 +79,8 @@ function makeState(overrides: Partial<RuntimeState> = {}): RuntimeState {
       correctStreakAfterMistake: 5,
       selectionMode: "sequential",
       notifyNewQuestionInPool: false,
+      autoSubmitOnSelection: true,
+      autoNextOnCorrect: false,
       retryBlankOnWrong: false,
     },
     ui: {
@@ -218,6 +220,8 @@ describe("exportProgress / importProgress round-trip", () => {
         correctStreakAfterMistake: 4,
         selectionMode: "random",
         notifyNewQuestionInPool: false,
+        autoSubmitOnSelection: true,
+        autoNextOnCorrect: false,
         retryBlankOnWrong: false,
       },
       ui: { progressFocused: false, showPool: false },
@@ -250,7 +254,7 @@ describe("bitmap / index 编码", () => {
       ],
       8,
       1,
-      [20, 3, 5, "sequential", 0, 0],
+      [20, 3, 5, "sequential", 0, 0, 1, 0],
       [0, 0],
       "2",
     ]);
@@ -343,7 +347,7 @@ describe("filterType / settings / ui round-trip", () => {
     });
   }
 
-  it("selectionMode=random / notifyNewQuestionInPool=true / retryBlankOnWrong=true", async () => {
+  it("selectionMode=random / notifyNewQuestionInPool=true / retryBlankOnWrong=true / autoSubmit=false / autoNext=true", async () => {
     const state = makeState({
       settings: {
         activePoolSize: 15,
@@ -351,6 +355,8 @@ describe("filterType / settings / ui round-trip", () => {
         correctStreakAfterMistake: 6,
         selectionMode: "random",
         notifyNewQuestionInPool: true,
+        autoSubmitOnSelection: false,
+        autoNextOnCorrect: true,
         retryBlankOnWrong: true,
       },
     });
@@ -364,10 +370,19 @@ describe("filterType / settings / ui round-trip", () => {
     const encoded = await exportProgress(state, HASH, QUESTIONS);
     const payload = await decodePayload(encoded);
 
-    expect((payload as unknown[])[6]).toEqual([20, 3, 5, "sequential", 0, 0]);
+    expect((payload as unknown[])[6]).toEqual([
+      20,
+      3,
+      5,
+      "sequential",
+      0,
+      0,
+      1,
+      0,
+    ]);
   });
 
-  it("兼容旧版 5 元 v10 settings 数组（缺少 retryBlankOnWrong 时默认 false）", async () => {
+  it("兼容旧版 5 元 v10 settings 数组（缺少新布尔字段时使用默认值）", async () => {
     const encoded = await encodePayload(
       compact({ version: 10, settings: [20, 3, 5, "sequential", 1] }),
     );
@@ -379,19 +394,21 @@ describe("filterType / settings / ui round-trip", () => {
       correctStreakAfterMistake: 5,
       selectionMode: "sequential",
       notifyNewQuestionInPool: true,
+      autoSubmitOnSelection: true,
+      autoNextOnCorrect: false,
       retryBlankOnWrong: false,
     });
   });
 
-  it("进度备份不编码全局设置（音效 / 自动提交 / 自动下一题）", async () => {
+  it("进度备份不编码全局设置（音效 / 字体）", async () => {
     const state = makeState();
     const encoded = await exportProgress(state, HASH, QUESTIONS);
     const restored = await importProgress(encoded, HASH, QUESTIONS);
 
     expect(restored.settings).toEqual(state.settings);
     expect("soundEnabled" in restored.settings).toBe(false);
-    expect("autoSubmitOnSelection" in restored.settings).toBe(false);
-    expect("autoNextOnCorrect" in restored.settings).toBe(false);
+    expect("soundVolume" in restored.settings).toBe(false);
+    expect("fontFamily" in restored.settings).toBe(false);
   });
 
   it("旧进度（v7）忽略全局字段，只还原按库设置", async () => {
@@ -406,10 +423,11 @@ describe("filterType / settings / ui round-trip", () => {
       correctStreakAfterMistake: 5,
       selectionMode: "sequential",
       notifyNewQuestionInPool: true,
+      autoSubmitOnSelection: true,
+      autoNextOnCorrect: false,
       retryBlankOnWrong: false,
     });
     expect("soundEnabled" in restored.settings).toBe(false);
-    expect("autoNextOnCorrect" in restored.settings).toBe(false);
   });
 
   it("旧进度（v4）忽略全局字段，只还原按库设置", async () => {
@@ -424,6 +442,8 @@ describe("filterType / settings / ui round-trip", () => {
       correctStreakAfterMistake: 4,
       selectionMode: "random",
       notifyNewQuestionInPool: false,
+      autoSubmitOnSelection: true,
+      autoNextOnCorrect: false,
       retryBlankOnWrong: false,
     });
   });

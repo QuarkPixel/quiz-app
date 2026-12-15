@@ -81,7 +81,7 @@
             question,
             showResult: session.showResult,
             isCorrect: session.isCorrect,
-            autoSubmitOnSelection: session.globalSettings.autoSubmitOnSelection,
+            autoSubmitOnSelection: session.appState.settings.autoSubmitOnSelection,
             shuffledOptions: session.shuffledOptions,
             selectedAnswers: session.selectedAnswers,
             blankAnswerInputs: session.blankAnswerInputs,

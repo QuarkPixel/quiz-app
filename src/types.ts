@@ -104,10 +104,6 @@ export interface GlobalSettings {
   soundEnabled: boolean;
   /** 音效音量档位（0–1；实际输出增益为档位 × 2，100% = 旧版 200%） */
   soundVolume: number;
-  /** 单选 / 判断题选择答案后是否自动提交 */
-  autoSubmitOnSelection: boolean;
-  /** 答题正确时自动下一题 */
-  autoNextOnCorrect: boolean;
   /** 全局字体风格（非衬线体 / 衬线体，使用系统默认字体） */
   fontFamily: FontFamily;
 }
@@ -128,6 +124,10 @@ export interface BankSettings {
   selectionMode: QuestionOrder;
   /** 新题进入活动池后，在下一步前插入一次题目预览（适合初次了解题库） */
   notifyNewQuestionInPool: boolean;
+  /** 单选 / 判断题选择答案后是否自动提交 */
+  autoSubmitOnSelection: boolean;
+  /** 答题正确时自动下一题 */
+  autoNextOnCorrect: boolean;
   /** 填空题答错后清空作答，要求重新输入正确后才能进入下一题 */
   retryBlankOnWrong: boolean;
 }

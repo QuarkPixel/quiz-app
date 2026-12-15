@@ -114,8 +114,7 @@
                     showResult={session.showResult}
                     isCorrect={session.isCorrect}
                     {answerTone}
-                    autoSubmitOnSelection={session.globalSettings
-                        .autoSubmitOnSelection}
+                    autoSubmitOnSelection={false}
                     shuffledOptions={[]}
                     selectedAnswers={session.selectedAnswers}
                     blankAnswerInputs={[]}

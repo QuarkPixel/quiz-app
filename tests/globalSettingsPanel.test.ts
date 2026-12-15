@@ -100,24 +100,6 @@ describe("音效与音量子项", () => {
         });
     });
 
-    it("普通开关按结果状态响开 / 关", () => {
-        const play = vi.spyOn(appSound, "play").mockReturnValue(false);
-        mountPanel();
-
-        const autoSubmit = document.querySelector<HTMLElement>(
-            "#global-auto-submit",
-        );
-        if (!autoSubmit) throw new Error("找不到自动提交开关");
-
-        autoSubmit.click();
-        flushSync();
-        expect(play).toHaveBeenLastCalledWith("setting-toggle-off");
-
-        autoSubmit.click();
-        flushSync();
-        expect(play).toHaveBeenLastCalledWith("setting-toggle-on");
-    });
-
     it("字体切换：默认非衬线，切到衬线时落盘并响选择音效，重复点已选项不取消", () => {
         const play = vi.spyOn(appSound, "play").mockReturnValue(false);
         mountPanel();

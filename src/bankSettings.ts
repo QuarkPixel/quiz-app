@@ -1,8 +1,7 @@
 /**
  * 按题库的学习设置：默认值、边界与净化。
  *
- * 这里只保留「跟着题库走」的设置。音效 / 选中自动提交 / 答对自动下一题
- * 属于全局设置，见 `src/globalSettings.ts`。
+ * 这里只保留「跟着题库走」的设置。音效 / 字体属于全局设置，见 `src/globalSettings.ts`。
  */
 
 import {
@@ -29,6 +28,8 @@ export function createDefaultBankSettings(): BankSettings {
     correctStreakAfterMistake: CORRECT_STREAK_AFTER_MISTAKE,
     selectionMode: "random",
     notifyNewQuestionInPool: false,
+    autoSubmitOnSelection: true,
+    autoNextOnCorrect: false,
     retryBlankOnWrong: false,
   };
 }
@@ -75,6 +76,14 @@ export function sanitizeBankSettings(
       typeof raw.notifyNewQuestionInPool === "boolean"
         ? raw.notifyNewQuestionInPool
         : fallback.notifyNewQuestionInPool,
+    autoSubmitOnSelection:
+      typeof raw.autoSubmitOnSelection === "boolean"
+        ? raw.autoSubmitOnSelection
+        : fallback.autoSubmitOnSelection,
+    autoNextOnCorrect:
+      typeof raw.autoNextOnCorrect === "boolean"
+        ? raw.autoNextOnCorrect
+        : fallback.autoNextOnCorrect,
     retryBlankOnWrong:
       typeof raw.retryBlankOnWrong === "boolean"
         ? raw.retryBlankOnWrong

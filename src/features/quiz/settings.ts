@@ -49,6 +49,21 @@ export const QUIZ_BEHAVIOR_SETTINGS: readonly QuizBehaviorSettingDef[] = [
     },
   },
   {
+    key: "autoSubmitOnSelection",
+    id: "auto-submit-on-selection",
+    label: "选中答案自动提交",
+    tooltip: {
+      ariaLabel: "关于自动提交",
+      content: "单选 / 判断题选中时，自动提交答案",
+    },
+    whenHasAnyType: ["single", "judgment"],
+  },
+  {
+    key: "autoNextOnCorrect",
+    id: "auto-next-on-correct",
+    label: "答对自动下一题",
+  },
+  {
     key: "retryBlankOnWrong",
     id: "retry-blank-on-wrong",
     label: "填空答错后需重写",

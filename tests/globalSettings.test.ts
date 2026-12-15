@@ -33,14 +33,10 @@ describe("sanitizeGlobalSettings", () => {
     expect(
       sanitizeGlobalSettings({
         soundEnabled: true,
-        autoSubmitOnSelection: false,
-        autoNextOnCorrect: true,
       }),
     ).toEqual({
       soundEnabled: true,
       soundVolume: SOUND_VOLUME_DEFAULT,
-      autoSubmitOnSelection: false,
-      autoNextOnCorrect: true,
       fontFamily: "sans",
     });
 
@@ -48,8 +44,6 @@ describe("sanitizeGlobalSettings", () => {
     expect(
       sanitizeGlobalSettings({
         soundEnabled: 1,
-        autoSubmitOnSelection: "yes",
-        autoNextOnCorrect: 0,
       }),
     ).toEqual(defaults);
   });
@@ -101,13 +95,13 @@ describe("applyFontFamily", () => {
 
 describe("globalSettingsStore", () => {
   it("update 会合并并写回 general 配置的 globalSettings", () => {
-    globalSettingsStore.update({ autoNextOnCorrect: true });
+    globalSettingsStore.update({ soundEnabled: true });
 
-    expect(globalSettingsStore.value.autoNextOnCorrect).toBe(true);
+    expect(globalSettingsStore.value.soundEnabled).toBe(true);
     const general = JSON.parse(
       localStorage.getItem(STORAGE_KEY_GENERAL) ?? "{}",
     );
-    expect(general.globalSettings.autoNextOnCorrect).toBe(true);
+    expect(general.globalSettings.soundEnabled).toBe(true);
   });
 
   it("reload 会读取 external 写入的 general 配置", () => {
@@ -116,8 +110,7 @@ describe("globalSettingsStore", () => {
       JSON.stringify({
         globalSettings: {
           soundEnabled: true,
-          autoSubmitOnSelection: false,
-          autoNextOnCorrect: true,
+          fontFamily: "serif",
         },
       }),
     );
@@ -127,9 +120,7 @@ describe("globalSettingsStore", () => {
     expect(globalSettingsStore.value).toEqual({
       soundEnabled: true,
       soundVolume: SOUND_VOLUME_DEFAULT,
-      autoSubmitOnSelection: false,
-      autoNextOnCorrect: true,
-      fontFamily: "sans",
+      fontFamily: "serif",
     });
   });
 

@@ -39,9 +39,11 @@
  *       selectionMode,
  *       notifyNewQuestionInPool(0|1),
  *       retryBlankOnWrong(0|1)?,
+ *       autoSubmitOnSelection(0|1)?,
+ *       autoNextOnCorrect(0|1)?,
  *     ]
  *   - v7 及更早的 settings 里混有 autoNextOnCorrect / autoSubmitOnSelection /
- *     soundEnabled 等全局字段，解码时会忽略它们（全局设置由 general 配置负责）。
+ *     soundEnabled 等全局字段，解码时会忽略它们（改为使用当前默认值）。
  */
 
 import BitSet from "bitset";
@@ -340,6 +342,8 @@ function encodeBankSettings(settings: BankSettings): unknown[] {
     settings.selectionMode,
     settings.notifyNewQuestionInPool ? 1 : 0,
     settings.retryBlankOnWrong ? 1 : 0,
+    settings.autoSubmitOnSelection ? 1 : 0,
+    settings.autoNextOnCorrect ? 1 : 0,
   ];
 }
 
@@ -502,6 +506,14 @@ function decodeBankSettings(raw: unknown[], version: number): BankSettings {
         raw[5] !== undefined
           ? decodeFlag(raw[5], "数据格式无效：填空答错重写设置格式错误。")
           : false,
+      autoSubmitOnSelection:
+        raw[6] !== undefined
+          ? decodeFlag(raw[6], "数据格式无效：选中自动提交设置格式错误。")
+          : true,
+      autoNextOnCorrect:
+        raw[7] !== undefined
+          ? decodeFlag(raw[7], "数据格式无效：答对自动下一题设置格式错误。")
+          : false,
     };
   }
 
@@ -529,6 +541,8 @@ function decodeBankSettings(raw: unknown[], version: number): BankSettings {
       version >= 7
         ? decodeFlag(raw[7], "数据格式无效：新题提示设置格式错误。")
         : false,
+    autoSubmitOnSelection: true,
+    autoNextOnCorrect: false,
     retryBlankOnWrong: false,
   };
 }

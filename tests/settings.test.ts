@@ -94,39 +94,59 @@ describe("sanitizeBankSettings / retryBlankOnWrong", () => {
 });
 
 describe("getVisibleQuizBehaviorSettings", () => {
-  it("不含填空题时只显示通用行为设置，不显示填空专属开关", () => {
+  it("包含单选 / 判断且不含填空时，显示「选中答案自动提交」但不显示填空专属开关", () => {
     const keys = getVisibleQuizBehaviorSettings(["single", "judgment"]).map(
       (item) => item.key,
     );
-    expect(keys).toEqual(["notifyNewQuestionInPool"]);
+    expect(keys).toEqual([
+      "notifyNewQuestionInPool",
+      "autoSubmitOnSelection",
+      "autoNextOnCorrect",
+    ]);
   });
 
-  it("包含填空题时额外显示「填空答错后需重写」", () => {
+  it("仅含多选题时，不显示「选中答案自动提交」与填空专属开关", () => {
+    const keys = getVisibleQuizBehaviorSettings(["multiple"]).map(
+      (item) => item.key,
+    );
+    expect(keys).toEqual(["notifyNewQuestionInPool", "autoNextOnCorrect"]);
+  });
+
+  it("包含填空题与单选时同时显示「选中答案自动提交」与「填空答错后需重写」", () => {
     const keys = getVisibleQuizBehaviorSettings(["single", "blank"]).map(
       (item) => item.key,
     );
-    expect(keys).toEqual(["notifyNewQuestionInPool", "retryBlankOnWrong"]);
+    expect(keys).toEqual([
+      "notifyNewQuestionInPool",
+      "autoSubmitOnSelection",
+      "autoNextOnCorrect",
+      "retryBlankOnWrong",
+    ]);
   });
 
-  it("纯填空题库也显示「填空答错后需重写」", () => {
+  it("纯填空题库不显示「选中答案自动提交」，显示「填空答错后需重写」", () => {
     const keys = getVisibleQuizBehaviorSettings(["blank"]).map(
       (item) => item.key,
     );
-    expect(keys).toContain("retryBlankOnWrong");
+    expect(keys).toEqual([
+      "notifyNewQuestionInPool",
+      "autoNextOnCorrect",
+      "retryBlankOnWrong",
+    ]);
   });
 });
 
 describe("sanitizeBankSettings / 忽略旧版全局字段", () => {
-  it("旧设置里混入的 audioNextOnCorrect / soundEnabled 等不会出现在结果里", () => {
+  it("旧设置里混入的 soundEnabled / fontFamily 等不会出现在结果里", () => {
     const result = sanitizeBankSettings({
       ...makeSettings(),
-      autoNextOnCorrect: true,
-      autoSubmitOnSelection: false,
       soundEnabled: true,
+      soundVolume: 0.5,
+      fontFamily: "serif",
     });
-    expect("autoNextOnCorrect" in result).toBe(false);
-    expect("autoSubmitOnSelection" in result).toBe(false);
     expect("soundEnabled" in result).toBe(false);
+    expect("soundVolume" in result).toBe(false);
+    expect("fontFamily" in result).toBe(false);
   });
 });
 

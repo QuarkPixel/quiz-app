@@ -6,7 +6,7 @@
  *
  *   - 进度备份：导出到剪贴板 / 从剪贴板读入 / 二次确认后覆盖
  *   - 复制题目：走题型的 `formatCopyText`，失败兜底文案一样
- *   - 全局设置开关：音效、答对自动下一题、选中自动提交
+ *   - 全局设置开关：音效
  *   - 那几个「按钮闪一下再复原」的计时器
  *
  * 抄两份的代价不是多几行，而是**改一处忘一处**：记忆模式就漏过 ⌘N / ⌘S 两个键
@@ -45,7 +45,6 @@ import {
 import { appSound } from "@/sound";
 import {
   applySoundEnabledPreference,
-  toggleAutoNextPreference,
   toggleSoundPreference,
 } from "@/features/globalSettingsActions";
 import type { Toast } from "@/features/toast.svelte";
@@ -125,19 +124,6 @@ export abstract class ProgressSessionBase {
       this.deps.toast,
       appSound,
     );
-  }
-
-  toggleAutoNext(): void {
-    toggleAutoNextPreference(
-      this.globalSettingsRef,
-      this.deps.toast,
-      appSound,
-    );
-  }
-
-  setAutoSubmitOnSelection(next: boolean): void {
-    if (this.globalSettings.autoSubmitOnSelection === next) return;
-    this.globalSettingsRef.update({ autoSubmitOnSelection: next });
   }
 
   // ── 进度备份 ────────────────────────────────────────────────────────
