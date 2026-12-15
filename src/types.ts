@@ -102,7 +102,7 @@ export type FontFamily = "sans" | "serif";
 export interface GlobalSettings {
   /** 是否启用音效 */
   soundEnabled: boolean;
-  /** 音效主音量（0–1 线性增益） */
+  /** 音效音量档位（0–1；实际输出增益为档位 × 2，100% = 旧版 200%） */
   soundVolume: number;
   /** 单选 / 判断题选择答案后是否自动提交 */
   autoSubmitOnSelection: boolean;

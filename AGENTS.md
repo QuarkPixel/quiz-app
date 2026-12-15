@@ -239,6 +239,7 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 ### 音效系统（`src/sound/`）
 
 - 唯一播放器单例 `appSound`，引擎在 `service.ts`（uisfx `minimal` 包），由 `app.ts` 经 `import("./service")` 按需懒加载（仅在开启音效时于页面 `load` 后空闲加载，默认静音状态不下载）；加载前或首手势前 `play()` 返回 `false` 不排队；关闭时先 `stopAll()` 再禁用。
+- **音量口径**：音量滑块 0–100% 即实际输出 0–200%（`SOUND_VOLUME_GAIN = 2`，滑块显示与存储不变）；uisfx 主音量上限为 1，倍率在 `service.ts` 的单次播放声源音量上施加。
 - **iOS 后台静音恢复**：`service.ts` 监听 `visibilitychange`（回到 `visible`）与 `pageshow`，作废 `unlocked` 并尝试恢复，失败则在下一次捕获阶段手势时重新 `unlock()`。
 - **发声克制**：不配普通 hover/点击/滚动音；选择题选项仅在「多选」或「单选/判断未开自动提交」时发 `option-select` / `option-deselect`（与总览筛选共用 `select`/`deselect`）；热力图 hover 固定 `hover`（55ms 冷却不变调）、点击 `swipe`；手动「下一题」发 `next-question`（不塞进 `advanceQuestionFlow` 防自动推进叠音）；侧边栏与活动池开合音盯状态变化而非分散挂点击回调。
 

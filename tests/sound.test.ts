@@ -231,7 +231,7 @@ describe("手势解锁", () => {
     expect(calls.cues).toEqual(["error"]);
   });
 
-  it("单次播放的声学选项原样交给播放器", () => {
+  it("单次播放的声学选项交给播放器，声源音量带上全局 2× 增益", () => {
     const { service, calls } = setup();
     const gesture = createFakeTarget();
     service.attachUnlockGesture(gesture.target);
@@ -243,10 +243,28 @@ describe("手势解锁", () => {
         retrigger: "restart",
       }),
     ).toBe(true);
+    // hover 默认音量 0.12 × 2 = 0.24
     expect(calls.plays.at(-1)).toEqual({
       cue: "hover",
-      options: { cooldownMs: 55, retrigger: "restart" },
+      options: { cooldownMs: 55, retrigger: "restart", volume: 0.24 },
     });
+  });
+
+  it("输出增益为 2×（100% 音量 = 旧版 200%），并受单次音量上限 1 约束", () => {
+    const { service, calls } = setup();
+    const gesture = createFakeTarget();
+    service.attachUnlockGesture(gesture.target);
+    gesture.fire("pointerdown");
+
+    // error 默认音量 0.22 × 2 = 0.44
+    service.play("answer-wrong");
+    expect(calls.plays.at(-1)?.options).toEqual({ volume: 0.44 });
+
+    // 显式覆盖的音量同样乘 2，超过 uisfx 上限时钳到 1
+    service.play("answer-correct", { volume: 0.3 });
+    expect(calls.plays.at(-1)?.options).toEqual({ volume: 0.6 });
+    service.play("answer-correct", { volume: 0.8 });
+    expect(calls.plays.at(-1)?.options).toEqual({ volume: 1 });
   });
 });
 

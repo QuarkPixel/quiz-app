@@ -5,7 +5,7 @@ import type { AppSoundEvent } from "./cues";
 /** 全局偏好里与声音有关的两项（GlobalSettings 的子集）。 */
 export interface SoundPreferences {
   soundEnabled: boolean;
-  /** 0–1 线性主音量 */
+  /** 0–1 音量档位；实际输出增益再乘 `SOUND_VOLUME_GAIN`（2×） */
   soundVolume: number;
 }
 
@@ -89,7 +89,7 @@ export interface SoundService extends SoundPlayer {
 export interface SoundPlayOptions {
   /** 播放速率（同时改变音高与时长），1 = 原样；uisfx 会钳到 0.25–4 */
   playbackRate?: number;
-  /** 覆盖该 cue 的默认音量（仍受全局主音量影响） */
+  /** 覆盖该 cue 的默认音量（仍受全局主音量影响，并与全局输出倍率相乘） */
   volume?: number;
   /** 覆盖内置冷却（毫秒）；热力图 hover / 音量拖动用它限制密度 */
   cooldownMs?: number;

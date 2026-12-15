@@ -21,11 +21,14 @@
 
 import {
   createUISFX,
+  getCue,
+  type CueName,
+  type PlayOptions,
   type UISFXOptions,
   type UISFXPlayer,
 } from "uisfx";
 
-import { SOUND_VOLUME_DEFAULT } from "@/config";
+import { SOUND_VOLUME_DEFAULT, SOUND_VOLUME_GAIN } from "@/config";
 import { sanitizeSoundVolume } from "@/globalSettings";
 import { SOUND_CUES, SOUND_PACK } from "./cues";
 import type {
@@ -59,6 +62,25 @@ export interface CreateSoundServiceOptions {
   getPreferences: () => SoundPreferences;
   /** 测试注入用；默认就是 uisfx 的 `createUISFX`。 */
   createPlayer?: (options: UISFXOptions) => UISFXPlayer;
+}
+
+/**
+ * 把音量档位的全局倍率压到单次播放的声源增益上。
+ *
+ * uisfx 的 `setVolume` 把主增益钳在 0–1，无法表达「100% = 旧版 200%」，
+ * 所以主音量继续直接跟随滑块，额外的 `SOUND_VOLUME_GAIN` 倍率乘在 cue 的
+ * 默认音量（或调用方覆盖的 `volume`）上。minimal 包的 cue 默认音量最高
+ * 0.24，乘 2 后仍远低于 uisfx 的单次音量上限 1。
+ */
+function applyOutputGain(
+  cue: CueName,
+  options?: SoundPlayOptions,
+): PlayOptions {
+  const baseVolume = options?.volume ?? getCue(cue).defaultVolume;
+  return {
+    ...options,
+    volume: Math.min(1, baseVolume * SOUND_VOLUME_GAIN),
+  };
 }
 
 export function createSoundService(
@@ -197,7 +219,8 @@ export function createSoundService(
 
       const target = ensurePlayer();
       syncPlayer(target, prefs);
-      const handle = target.play(SOUND_CUES[event], options);
+      const cue = SOUND_CUES[event];
+      const handle = target.play(cue, applyOutputGain(cue, options));
       // `play` 在开关关着 / 没有 AudioContext 时返回 null——这不是错误，
       // 只是这一声没发出去。
       return handle !== null;
