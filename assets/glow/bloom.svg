@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-125 -125 1484 1035">
+  <defs>
+    <filter
+      id="l"
+      x="-125"
+      y="-125"
+      width="1484"
+      height="1035"
+      filterUnits="userSpaceOnUse"
+      color-interpolation-filters="sRGB"
+    >
+      <feGaussianBlur stdDeviation="65" />
+    </filter>
+  </defs>
+  <g filter="url(#l)" fill="#fff">
+    <ellipse cx="615" cy="385" rx="280" ry="110" transform="rotate(10 615 385)" />
+  </g>
+</svg>

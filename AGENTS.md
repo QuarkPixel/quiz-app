@@ -26,7 +26,7 @@ This file provides guidance to coding agents working in this repository.
 
 ### UI、样式、动效与版面规范
 
-- **浮层层级唯一定义**：所有 `z-index` 阶梯只在 `src/app.css` 的 `--z-*` 变量定义一次（`@/config/layout` 的 `Z_LAYER` 同步列名），严禁在组件里写裸 `z-[数字]` 或裸 `z-40` / `z-50`（`tests/config.test.ts` 扫描守卫）。阶梯：内容 < Dialog（`--z-dialog`）< 抽屉（`--z-drawer`）< Tooltip（`--z-tooltip`）< Toast（`--z-toast`）< 遮罩（`--z-blocker`）< 闪烁。
+- **浮层层级唯一定义**：所有 `z-index` 阶梯只在 `src/app.css` 的 `--z-*` 变量定义一次（`@/config/layout` 的 `Z_LAYER` 同步列名），严禁在组件里写裸 `z-[数字]` 或裸 `z-40` / `z-50`（`tests/config.test.ts` 扫描守卫）。阶梯：背景光晕（`--z-flash`）< 内容 < Dialog（`--z-dialog`）< 抽屉（`--z-drawer`）< Tooltip（`--z-tooltip`）< Toast（`--z-toast`）< 遮罩（`--z-blocker`）。
 - **颜色与透明度**：颜色一律走主题 CSS 变量与 shadcn variant；透明度写进颜色本身（`color-mix` / CSS 变量，如 `--heat-cutout`），不要在同一元素上把颜色与 `opacity-*` 拆成两处维护。
 - **换屏过渡唯一实现**：同一块位置换内容统一用 `SwapFade` / `swapIn` / `swapOut`（`src/lib/transitions/swap.ts`），时长统一为 `SWAP_MS = 200`。
 - **过渡与关键帧铁律**：

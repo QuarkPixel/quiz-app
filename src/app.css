@@ -23,6 +23,23 @@
     initial-value: 0px;
 }
 
+/*
+ * 答题反馈光晕的颜色变量（`FlashContainer.svelte` 写入、这里注册）。
+ * 注册为 `<color>` 后，连击切色时 `radial-gradient()` 内的颜色可直接平滑过渡，
+ * 单套 DOM 即可完成绿 / 黄 / 红实时切换，无需多套叠加。
+ */
+@property --flash-glow-base {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+}
+
+@property --flash-glow-mid {
+    syntax: "<color>";
+    inherits: true;
+    initial-value: transparent;
+}
+
 :root {
     color-scheme: light;
     --background: oklch(1 0 0);
@@ -71,10 +88,11 @@
      *
      * 数值与 `@/config/layout` 的 `Z_LAYER` 一一对应。
      */
+    --z-flash: 0; /* 答题反馈的背景氛围光晕：垫在题目内容之下 */
     --z-content-chrome: 20; /* 视图内固定在底部的工具栏与渐变遮罩 */
     --z-dialog: 60; /* shadcn Dialog（设置 / 总览） */
     --z-drawer: 70; /* 说明抽屉：盖住 Dialog，低于 Toast */
-    --z-tooltip: 80; /* Tooltip / 悬浮说明（同步指示点那颗也在这里） */
+    --z-tooltip: 80; /* Tooltip / 悬浮说明（同步指示点那颗也算） */
     /*
      * 提示**必须**比 Tooltip 高一档：提示落在 header 下沿，正好是同步指示点
      * tooltip 展开的那片区域，两者会重叠。以前同为 80，谁在上只看 DOM 顺序
@@ -83,7 +101,6 @@
      */
     --z-toast: 85;
     --z-blocker: 90; /* 侧边栏拖拽 / 导入时的全屏遮罩 */
-    --z-flash: 1024; /* 答题对错的整屏闪烁：永远最上面 */
 
     --app-font: var(--font-sans);
 }

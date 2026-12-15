@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-125 -125 1484 1035">
+  <defs>
+    <filter
+      id="b"
+      x="-125"
+      y="-125"
+      width="1484"
+      height="1035"
+      filterUnits="userSpaceOnUse"
+      color-interpolation-filters="sRGB"
+    >
+      <feGaussianBlur stdDeviation="125" />
+    </filter>
+  </defs>
+  <g filter="url(#b)" fill="#fff">
+    <rect x="260" y="285" width="710" height="200" rx="100" />
+    <rect x="380" y="245" width="440" height="280" rx="140" />
+  </g>
+</svg>

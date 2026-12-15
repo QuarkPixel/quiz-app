@@ -36,6 +36,8 @@ export const COMPACT_LAYOUT_QUERY = `(max-width: ${COMPACT_LAYOUT_MAX_WIDTH})`;
  * 必须落在 Dialog 之下、内容之上）。
  */
 export const Z_LAYER = {
+  /** 答题反馈的背景氛围光晕：垫在题目内容之下 */
+  flash: "--z-flash",
   /** 视图内固定在顶部 / 底部的渐变遮罩与工具条 */
   contentChrome: "--z-content-chrome",
   /** shadcn Dialog（设置 / 总览） */
@@ -51,6 +53,4 @@ export const Z_LAYER = {
   toast: "--z-toast",
   /** 侧边栏拖拽 / 导入时的全屏遮罩 */
   blocker: "--z-blocker",
-  /** 答题对错的整屏闪烁：永远在最上面 */
-  flash: "--z-flash",
 } as const;

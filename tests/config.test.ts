@@ -78,16 +78,16 @@ describe("浮层层级阶梯", () => {
    * tooltip 是 bits-ui 的 portal，挂到 body 时排在 `<AlertToast>` 之后，
    * 同值下赢的是 tooltip，于是提示一弹出来就被 tooltip 压住。
    */
-  test("层级严格递增：内容 < Dialog < 抽屉 < Tooltip < Toast < 遮罩 < 闪烁", () => {
+  test("层级严格递增：背景光晕 < 内容 < Dialog < 抽屉 < Tooltip < Toast < 遮罩", () => {
     const layers = cssLayerValues();
     const ladder = [
+      Z_LAYER.flash,
       Z_LAYER.contentChrome,
       Z_LAYER.dialog,
       Z_LAYER.drawer,
       Z_LAYER.tooltip,
       Z_LAYER.toast,
       Z_LAYER.blocker,
-      Z_LAYER.flash,
     ];
     for (let i = 1; i < ladder.length; i++) {
       expect(

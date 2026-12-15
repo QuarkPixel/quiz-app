@@ -1,7 +1,17 @@
 /** UI 动画 / 计时常量 */
 
-/** 背景闪烁动画时长（毫秒） */
-export const FLASH_ANIMATION_DURATION = 6000;
+/** 答题反馈光晕：进场扩散时长（毫秒，配合 `--ease-emphasized`） */
+export const FLASH_ENTER_MS = 680;
+
+/** 答题反馈光晕：峰值停留时长（毫秒） */
+export const FLASH_HOLD_MS = 120;
+
+/** 答题反馈光晕：消退收尾时长（毫秒，配合 `--ease-in`） */
+export const FLASH_EXIT_MS = 960;
+
+/** 答题反馈光晕总时长（毫秒） */
+export const FLASH_ANIMATION_DURATION =
+    FLASH_ENTER_MS + FLASH_HOLD_MS + FLASH_EXIT_MS;
 
 /** 「再次点击以确认」类按钮的回退超时（毫秒）。
  *  超时后 confirming 状态自动复位，避免用户长时间未操作后误触。
