@@ -115,13 +115,13 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 - `src/source/` — 题库仓库：`bankStore.ts`（import / export / rename / remove / moveToTop / 导出降级 warning）、`types.ts`（`Bank` 判别联合、`BankSummary`、`QuizSource`）、`context.ts`。
 - `src/lib/` — 通用基础设施：
   - `bankFile.ts` / `validateQuestions.ts` / `compression.ts`（`importExport` 与 `sync/payload` 共用压缩与 Base64url 编解码）/ `hash.ts` / `rev.ts` / `storageBus.ts` / `debug.ts` / `time.ts` / `platform.ts` / `textDiff.ts` / `utils.ts`
-  - `lazyComponent.svelte.ts`（显式三态按需组件加载器 `LazyComponent`）、`identicon.ts`（DiceBear `slice` 异步加载唯一入口）、`numberFlow.ts`（`@number-flow/svelte` 异步加载入口）
+  - `lazyComponent.svelte.ts`（显式三态按需组件加载器 `LazyComponent`）、`identicon.ts`（DiceBear `slice` 异步加载唯一入口）、`numberFlow.ts`（`@number-flow/svelte` 异步加载入口）、`scrollEdges.svelte.ts`（`<ScrollFade>` 共用边缘状态，`ResizeObserver` + `MutationObserver`）
   - `transitions/swap.ts`（`swapIn` / `swapOut`）
   - `hooks/createConfirmAction.svelte.ts` / `hooks/is-mobile.svelte.ts`
   - `components/AnimatedNumber.svelte` / `components/ConfirmActionButton.svelte` / `components/ui/*`（shadcn-svelte 原语；`drawer` 为手动安装，`$UTILS$` 已替换为 `$lib/utils`）
 - `src/quiz/` — 题库模式、题型注册表与刷题会话：
   - `modes/`：`types.ts`、`quiz.ts`、`memory.ts`、`index.ts`（`BANK_MODES`）
-  - `types/`：`registry-logic.ts`（纯逻辑注册表，含 `QUESTION_TYPE_ORDER` 仅刷题四型）、`registry.ts`（含 UI 组件）、`_choice.ts`（含 `evaluateChoiceAnswer`）、`_ChoiceReview.svelte`（单选/多选共用只读预览）、`activation.ts`、`copy.ts`、`optionFeedback.ts`、五种题型子目录 `judgment/` / `single/` / `multiple/` / `blank/` / `memory/`
+  - `types/`：`registry-logic.ts`（纯逻辑注册表，含 `QUESTION_TYPE_ORDER` 仅刷题四型）、`registry.ts`（含 UI 组件）、`_choice.ts`（含 `evaluateChoiceAnswer`）、`_ChoiceReview.svelte`（单选/多选共用只读预览）、`activation.ts`、`copy.ts`、`optionFeedback.ts`、`optionSurface.ts`（单选/多选/判断共用五态透光表面）、五种题型子目录 `judgment/` / `single/` / `multiple/` / `blank/` / `memory/`
   - `session/`：`ProgressSessionBase.svelte.ts`（双模式共享基类：进度导入导出、复制、全局开关）、`QuizSession.svelte.ts`、`quizFlow.ts`（纯状态机 `empty | asking | retrying | judged | preview`）、`quizSession.ts`（跨刷新屏上记录，`phase: "asking" | "retrying" | "judged"` 判别联合）、`types.ts`（共享类型如 `FlashTone` / `KeyboardUiActions`）、`context.ts`、`uiContext.ts`
 - `src/features/` — 业务特性层：
   - `appShortcuts.ts` — 双模式共用窗口级快捷键分发（`createAppKeyboardHandler`）；与会话无关的 ⌘⇧I（`globalSettingsShortcut.ts`）和 ⌘Y（`sync/shortcut.ts`）独立挂载
@@ -145,7 +145,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
   - `memory/`：`MemoryView.svelte`、`MemoryHome.svelte`、`MemoryQuestionMeta.svelte`、`MemoryQuestionBody.svelte`、`MemoryQuestionActions.svelte`、`MemoryRoundActions.svelte`、`MemoryProgressBar.svelte`、`MemoryMasteryButton.svelte`
   - `overview/`：`OverviewDialog.svelte`、`OverviewRail.svelte`、`rail.svelte.ts`、`railContext.ts`、`OverviewCard.svelte`、`HeatmapCard.svelte`、`OverviewFilterBar.svelte`、`OverviewList.svelte`、`list/`、`QuizOverview.svelte`、`QuizOverviewCards.svelte`、`QuizOverviewRow.svelte`、`MemoryOverview.svelte`、`MemoryOverviewCards.svelte`
   - `settings/`：`SettingsDialog.svelte`、`SettingsSection.svelte`、`SettingNumberRow.svelte`、`Settings.svelte`、`MemorySettings.svelte`、`GlobalSettings.svelte`、`SyncSettings.svelte`、`SyncConflictPanel.svelte`、`SyncPromptDialog.svelte`、`SyncGuideDrawer.svelte`、`ImportProgressDialog.svelte`、`BankNameSetting.svelte`、`QuestionOrder.svelte`、`QuestionFilters.svelte`、`ShortcutHelp.svelte`
-  - `shared/`：`FilterBar.svelte`、`SwapFade.svelte`；以及 `Identicon.svelte`
+  - `shared/`：`FilterBar.svelte`、`ScrollFade.svelte`、`SwapFade.svelte`、`RichText.svelte`；以及 `Identicon.svelte`
 
 ---
 
@@ -245,7 +245,8 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 ### UI 共享层、热力图与首屏体积
 
-- **`ViewShell.svelte`**：双模式唯一版面壳——固定 `header` / `actions` / `progress` + 唯一滚动区 `children`（`[data-main-scroll-viewport="true"]`）+ 宽屏 `aside` 活动池（`0 ↔ 280px` 网格过渡，刻意不 `overflow-hidden`，内容靠右钉住，渐变 mask 挂内层）+ 底部工具栏。上下 32px 遮罩各看自己是否贴边（`!pinnedToTop` / `!pinnedToBottom`），不含 `scrollable` 判据。窄屏活动池由 `QuizView` 懒加载 `PoolDrawer.svelte` 替代。
+- **`ViewShell.svelte`**：双模式唯一版面壳——固定 `header` / `actions` / `progress` + 唯一滚动区 `children`（由 `<ScrollFade>` + `ScrollEdges` 包裹 `[data-main-scroll-viewport="true"]`，通过 CSS `mask-image` 擦淡上下 32px 边缘而非实色覆盖，确保背景光晕自然透出；`MutationObserver` 在 `SwapFade` 退场节点移除后补测 `scrollHeight` 防残留遮罩）+ 宽屏 `aside` 活动池（`0 ↔ 280px` 网格过渡，刻意不 `overflow-hidden`，内容靠右钉住，渐变 mask 挂内层）+ 底部工具栏。窄屏活动池由 `QuizView` 懒加载 `PoolDrawer.svelte` 替代。
+- **答题背景光晕与透光表面（`FlashContainer.svelte`）**：垫在题目内容之下（`--z-flash: 0`），显式三态（`idle | entering | exiting`）单实例防抖；使用 `assets/glow/*.svg` 预模糊有机云团遮罩（`mask-image`，零实时 blur）与 `app.css` 注册的 `@property --flash-glow-base/mid` 实现连击平滑切色；记忆答案卡与单选/多选/判断选项行共用 `.surface-translucent`（`backdrop-filter: saturate(180%)`）与半透明底色承接背景光效。
 - **总览窗口（`src/components/overview/`）**：`OverviewDialog` 自身 `overflow-hidden`，上为横向 `OverviewRail`（无左右箭头，28px 常驻淡入淡出遮罩，颜色随 `surface` 对齐底色；滚轮映射按 300ms 手势窗口区分鼠标与触控板），下为共享 `OverviewFilterBar` + 虚拟列表 `OverviewList`（记忆模式传 `withHeaders={false}` + 自定义行须挂 `data-review-question-id`）。卡片标题 `sticky left-8` 依赖 `OverviewCard` 覆写 `overflow-visible`（水印裁切独立放 `decor` 层）。
 - **热力图（`HeatmapCard.svelte`）**：一格一个最简 `div`（无 `button`，`role="img"`），占位与真格子复用同一批节点；格子 = 底色 `paint` × 标记 `mark`（`kind` × `ink`，点/勾用 Tabler 图标 + `currentColor`，`--heat-cutout` 与调色板 `--heat-1..N` 声明在网格上）；网格级坐标命中（`pointermove`/`click`），tooltip portal 到 `body` 钉在格子正上方；单块 hover 高亮 `animate-heat-pop`；每列 `contain: layout paint style`。常量全在 `src/config/overview.ts`。
 - **填空题（`BlankField.svelte`）**：无框底线输入，只读 diff / 预览与输入态共用同一壳与字号。
@@ -271,7 +272,7 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 ## 测试体系与验证约定
 
 - **视图冒烟与路由护栏**：`tests/viewSmoke.test.ts`（双模式挂载点击全主路径，捕捉模板运行期异常）、`tests/memoryRouting.test.ts`、`tests/route.test.ts`、`tests/router.test.ts`。
-- **共享外壳与配置护栏**：`tests/config.test.ts`（快捷键完整、层级严格递增、禁止 `z-[数字]`）、`tests/viewShell.test.ts`、`tests/swapTransition.test.ts`、`tests/toolbarIconButton.test.ts`、`tests/shortcutHelp.test.ts`、`tests/settingsPrimitives.test.ts`、`tests/sharedList.test.ts`、`tests/progressBar.test.ts`、`tests/heatmapCard.test.ts`、`tests/overviewRail.test.ts`、`tests/overviewModels.test.ts`。
+- **共享外壳与配置护栏**：`tests/config.test.ts`（快捷键完整、层级严格递增、禁止 `z-[数字]`）、`tests/viewShell.test.ts`、`tests/scrollFade.test.ts`、`tests/flashContainer.test.ts`、`tests/swapTransition.test.ts`、`tests/toolbarIconButton.test.ts`、`tests/shortcutHelp.test.ts`、`tests/settingsPrimitives.test.ts`、`tests/sharedList.test.ts`、`tests/progressBar.test.ts`、`tests/heatmapCard.test.ts`、`tests/overviewRail.test.ts`、`tests/overviewModels.test.ts`。
 - **音效与全局设置**：`tests/sound.test.ts`、`tests/soundWiring.test.ts`、`tests/soundLazy.test.ts`、`tests/optionFeedback.test.ts`、`tests/overlaySound.test.ts`、`tests/globalSettings*.test.ts`。
 - **领域与同步护栏**：`tests/algorithm.test.ts`、`tests/answerMatcher.test.ts`、`tests/store.test.ts`、`tests/quizFlow.test.ts`、`tests/quizSession*.test.ts`、`tests/memory*.test.ts`、`tests/sync*.test.ts`、`tests/giteeClient.test.ts`（`syncSupport.ts` 装快照须走原始 `writeLocal`）。
 - **测试环境须知（`tests/_setup.ts` & `vite.config.ts`）**：
