@@ -212,6 +212,7 @@ describe("loadStoredState", () => {
       correctStreakAfterMistake: 8,
       selectionMode: "sequential",
       notifyNewQuestionInPool: true,
+      retryBlankOnWrong: false,
     });
   });
 

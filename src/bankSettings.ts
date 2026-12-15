@@ -29,6 +29,7 @@ export function createDefaultBankSettings(): BankSettings {
     correctStreakAfterMistake: CORRECT_STREAK_AFTER_MISTAKE,
     selectionMode: "random",
     notifyNewQuestionInPool: false,
+    retryBlankOnWrong: false,
   };
 }
 
@@ -74,5 +75,9 @@ export function sanitizeBankSettings(
       typeof raw.notifyNewQuestionInPool === "boolean"
         ? raw.notifyNewQuestionInPool
         : fallback.notifyNewQuestionInPool,
+    retryBlankOnWrong:
+      typeof raw.retryBlankOnWrong === "boolean"
+        ? raw.retryBlankOnWrong
+        : fallback.retryBlankOnWrong,
   };
 }

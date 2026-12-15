@@ -128,6 +128,8 @@ export interface BankSettings {
   selectionMode: QuestionOrder;
   /** 新题进入活动池后，在下一步前插入一次题目预览（适合初次了解题库） */
   notifyNewQuestionInPool: boolean;
+  /** 填空题答错后清空作答，要求重新输入正确后才能进入下一题 */
+  retryBlankOnWrong: boolean;
 }
 
 /** UI 偏好（按 bank 持久化，但和「学习算法」分开） */
@@ -382,6 +384,10 @@ export type QuizSessionState =
   | (QuizSessionBase & {
       /** 屏上是题干页（等作答） */
       phase: "asking";
+    })
+  | (QuizSessionBase & {
+      /** 屏上是填空题答错后的订正重填页（提交只判对错，不重复结算算法） */
+      phase: "retrying";
     })
   | (QuizSessionBase & {
       /** 屏上是答案页（已判分） */

@@ -10,6 +10,7 @@ import {
   nextQueuedOf,
   questionOf,
   queuedOf,
+  retry,
   rewindOf,
   showsAnswer,
   type QuizFlow,
@@ -122,5 +123,42 @@ describe("quizFlow：队列与推进", () => {
     judge(base, true, state("1"));
     enqueue(base, [q("c")]);
     expect(JSON.parse(JSON.stringify(base))).toEqual(snapshot);
+  });
+});
+
+describe("quizFlow：填空题订正重填（retrying）", () => {
+  const blankQ: Question = {
+    id: "blank_1",
+    type: "blank",
+    question: "苹果",
+    answer: "apple",
+  };
+
+  it("填空题判错后 retry 进入 retrying，保留队列且不亮答案", () => {
+    const judged = enqueue(judge(ask(blankQ), false, state("1")), [q("b")]);
+    const retrying = retry(judged);
+    expect(retrying.kind).toBe("retrying");
+    expect(questionOf(retrying)?.id).toBe("blank_1");
+    expect(queuedOf(retrying).map((x) => x.id)).toEqual(["b"]);
+    expect(showsAnswer(retrying)).toBe(false);
+    expect(rewindOf(retrying)).toBeNull();
+  });
+
+  it("retrying 状态下判分总是清空 rewind（不能反悔）", () => {
+    const retrying = retry(judge(ask(blankQ), false, state("1")));
+    const judgedAgain = judge(retrying, false, state("2"));
+    expect(judgedAgain.kind).toBe("judged");
+    expect(rewindOf(judgedAgain)).toBeNull();
+  });
+
+  it("非填空题、已答对、或非 judged 态调用 retry 都是空操作", () => {
+    const wrongJudgment = judge(ask(q("a")), false, state("1"));
+    expect(retry(wrongJudgment)).toBe(wrongJudgment);
+
+    const correctBlank = judge(ask(blankQ), true, state("1"));
+    expect(retry(correctBlank)).toBe(correctBlank);
+
+    const askingBlank = ask(blankQ);
+    expect(retry(askingBlank)).toBe(askingBlank);
   });
 });

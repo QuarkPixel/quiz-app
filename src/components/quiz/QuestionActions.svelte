@@ -158,7 +158,7 @@
                 class="px-8"
                 onclick={nextQuestion}
             >
-                下一题
+                {session.needsBlankRetry ? "继续" : "下一题"}
             </Button>
         {:else}
             <Button size="lg" class="px-8" onclick={() => session.submit()}>

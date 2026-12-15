@@ -47,7 +47,7 @@ const MAX_OPTIONS = 200;
 
 export function createQuizSession(params: {
   currentId: string;
-  phase?: "asking" | "judged";
+  phase?: "asking" | "retrying" | "judged";
   correct?: boolean;
   selectedAnswers?: readonly number[];
   blankAnswerInputs?: readonly string[];
@@ -63,9 +63,13 @@ export function createQuizSession(params: {
     ...(params.lastAskedId ? { lastAskedId: params.lastAskedId } : {}),
     rev: toNonNegativeInt(params.rev),
   };
-  return params.phase === "judged"
-    ? { ...base, phase: "judged", correct: params.correct === true }
-    : { ...base, phase: "asking" };
+  if (params.phase === "judged") {
+    return { ...base, phase: "judged", correct: params.correct === true };
+  }
+  if (params.phase === "retrying") {
+    return { ...base, phase: "retrying" };
+  }
+  return { ...base, phase: "asking" };
 }
 
 /**
@@ -98,7 +102,11 @@ export function normalizeQuizSession(
     ...(lastAskedId ? { lastAskedId } : {}),
     rev: toNonNegativeInt(raw.rev),
   };
-  return raw.phase === "judged"
-    ? { ...base, phase: "judged", correct: raw.correct === true }
-    : { ...base, phase: "asking" };
+  if (raw.phase === "judged") {
+    return { ...base, phase: "judged", correct: raw.correct === true };
+  }
+  if (raw.phase === "retrying") {
+    return { ...base, phase: "retrying" };
+  }
+  return { ...base, phase: "asking" };
 }

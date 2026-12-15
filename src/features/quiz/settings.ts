@@ -4,10 +4,70 @@ import { sanitizeBankSettings } from "@/bankSettings";
 import type {
   ActivePoolItem,
   Question,
+  QuestionType,
+  QuizQuestionType,
   RuntimeState,
   StoredState,
   BankSettings,
 } from "@/types";
+
+/** `BankSettings` 中所有布尔开关字段的键名。 */
+export type BooleanBankSettingKey = {
+  [K in keyof BankSettings]: BankSettings[K] extends boolean ? K : never;
+}[keyof BankSettings];
+
+/**
+ * 刷题模式「答题行为」区的动态开关定义。
+ *
+ * 按题库实际包含的题型声明可见条件（`whenHasAnyType`），避免在设置面板模板里
+ * 零散手写 `if (hasBlank)` 之类的特判；后续新增其他题型专属行为开关直接在此登记即可。
+ */
+export interface QuizBehaviorSettingDef {
+  /** 对应 `BankSettings` 中的布尔字段名 */
+  key: BooleanBankSettingKey;
+  /** DOM id（供 Label / Switch 关联） */
+  id: string;
+  /** 开关文案 */
+  label: string;
+  /** 可选说明提示（文案已自解释时省略） */
+  tooltip?: {
+    ariaLabel: string;
+    content: string;
+  };
+  /** 仅当题库包含列表中的任意一种题型时显示；省略表示适用于所有刷题题库 */
+  whenHasAnyType?: readonly QuizQuestionType[];
+}
+
+export const QUIZ_BEHAVIOR_SETTINGS: readonly QuizBehaviorSettingDef[] = [
+  {
+    key: "notifyNewQuestionInPool",
+    id: "notify-new-question",
+    label: "新题入池时预览",
+    tooltip: {
+      ariaLabel: "关于新题入池预览",
+      content: "有新题进入活动题池时插入预览",
+    },
+  },
+  {
+    key: "retryBlankOnWrong",
+    id: "retry-blank-on-wrong",
+    label: "填空答错后需重写",
+    whenHasAnyType: ["blank"],
+  },
+];
+
+/** 根据当前题库包含的题型，筛出应显示的「答题行为」设置项。 */
+export function getVisibleQuizBehaviorSettings(
+  availableTypes: readonly QuestionType[],
+): readonly QuizBehaviorSettingDef[] {
+  const typeSet = new Set(availableTypes);
+  return QUIZ_BEHAVIOR_SETTINGS.filter(
+    (item) =>
+      !item.whenHasAnyType ||
+      item.whenHasAnyType.length === 0 ||
+      item.whenHasAnyType.some((type) => typeSet.has(type)),
+  );
+}
 
 interface ReconcileSettingsResult {
   state: RuntimeState;

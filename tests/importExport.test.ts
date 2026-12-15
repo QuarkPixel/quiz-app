@@ -79,6 +79,7 @@ function makeState(overrides: Partial<RuntimeState> = {}): RuntimeState {
       correctStreakAfterMistake: 5,
       selectionMode: "sequential",
       notifyNewQuestionInPool: false,
+      retryBlankOnWrong: false,
     },
     ui: {
       progressFocused: false,
@@ -217,6 +218,7 @@ describe("exportProgress / importProgress round-trip", () => {
         correctStreakAfterMistake: 4,
         selectionMode: "random",
         notifyNewQuestionInPool: false,
+        retryBlankOnWrong: false,
       },
       ui: { progressFocused: false, showPool: false },
     };
@@ -248,7 +250,7 @@ describe("bitmap / index 编码", () => {
       ],
       8,
       1,
-      [20, 3, 5, "sequential", 0],
+      [20, 3, 5, "sequential", 0, 0],
       [0, 0],
       "2",
     ]);
@@ -341,7 +343,7 @@ describe("filterType / settings / ui round-trip", () => {
     });
   }
 
-  it("selectionMode=random / notifyNewQuestionInPool=true", async () => {
+  it("selectionMode=random / notifyNewQuestionInPool=true / retryBlankOnWrong=true", async () => {
     const state = makeState({
       settings: {
         activePoolSize: 15,
@@ -349,6 +351,7 @@ describe("filterType / settings / ui round-trip", () => {
         correctStreakAfterMistake: 6,
         selectionMode: "random",
         notifyNewQuestionInPool: true,
+        retryBlankOnWrong: true,
       },
     });
     const encoded = await exportProgress(state, HASH, QUESTIONS);
@@ -361,7 +364,23 @@ describe("filterType / settings / ui round-trip", () => {
     const encoded = await exportProgress(state, HASH, QUESTIONS);
     const payload = await decodePayload(encoded);
 
-    expect((payload as unknown[])[6]).toEqual([20, 3, 5, "sequential", 0]);
+    expect((payload as unknown[])[6]).toEqual([20, 3, 5, "sequential", 0, 0]);
+  });
+
+  it("兼容旧版 5 元 v10 settings 数组（缺少 retryBlankOnWrong 时默认 false）", async () => {
+    const encoded = await encodePayload(
+      compact({ version: 10, settings: [20, 3, 5, "sequential", 1] }),
+    );
+    const restored = await importProgress(encoded, HASH, QUESTIONS);
+
+    expect(restored.settings).toEqual({
+      activePoolSize: 20,
+      correctStreakToMaster: 3,
+      correctStreakAfterMistake: 5,
+      selectionMode: "sequential",
+      notifyNewQuestionInPool: true,
+      retryBlankOnWrong: false,
+    });
   });
 
   it("进度备份不编码全局设置（音效 / 自动提交 / 自动下一题）", async () => {
@@ -387,6 +406,7 @@ describe("filterType / settings / ui round-trip", () => {
       correctStreakAfterMistake: 5,
       selectionMode: "sequential",
       notifyNewQuestionInPool: true,
+      retryBlankOnWrong: false,
     });
     expect("soundEnabled" in restored.settings).toBe(false);
     expect("autoNextOnCorrect" in restored.settings).toBe(false);
@@ -404,6 +424,7 @@ describe("filterType / settings / ui round-trip", () => {
       correctStreakAfterMistake: 4,
       selectionMode: "random",
       notifyNewQuestionInPool: false,
+      retryBlankOnWrong: false,
     });
   });
 

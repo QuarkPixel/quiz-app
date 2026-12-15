@@ -14,6 +14,7 @@
     import BankNameSetting from "./BankNameSetting.svelte";
     import IconInfoCircle from "@tabler/icons-svelte/icons/info-circle";
     import { getLearningLevelColor } from "@/features/quiz/learningProgress";
+    import { getVisibleQuizBehaviorSettings } from "@/features/quiz";
     import { playSettingStep, playSettingToggle } from "@/sound";
     import SettingsDialog from "./SettingsDialog.svelte";
     import SettingsSection from "./SettingsSection.svelte";
@@ -31,6 +32,9 @@
 
     const session = useQuizSession();
     let resetButton: ConfirmActionButton;
+    const visibleBehaviorSettings = $derived(
+        getVisibleQuizBehaviorSettings(session.availableQuestionTypes),
+    );
     const pendingFilterLabel = $derived(
         session.pendingFilterType === null
             ? ""
@@ -85,41 +89,47 @@
     <Separator />
 
     <SettingsSection title="答题行为">
-        <div class="flex items-center justify-between gap-3">
-            <Label
-                for="notify-new-question"
-                class="text-sm font-normal flex items-center gap-1"
-            >
-                新题入池时预览
-                <Tooltip.Root>
-                    <Tooltip.Trigger>
-                        {#snippet child({ props })}
-                            <button
-                                {...props}
-                                type="button"
-                                class="text-muted-foreground hover:text-foreground inline-flex items-center justify-center"
-                                aria-label="关于新题入池预览"
-                            >
-                                <IconInfoCircle size={14} stroke={1.5} />
-                            </button>
-                        {/snippet}
-                    </Tooltip.Trigger>
-                    <Tooltip.Content side="top" align="center">
-                        <span class="max-w-56 text-pretty">
-                            有新题进入活动题池时插入预览
-                        </span>
-                    </Tooltip.Content>
-                </Tooltip.Root>
-            </Label>
-            <Switch
-                id="notify-new-question"
-                bind:checked={
-                    session.appState.settings.notifyNewQuestionInPool
-                }
-                onCheckedChange={(checked) => preferenceChanged(checked)}
-                size="sm"
-            />
-        </div>
+        {#each visibleBehaviorSettings as item (item.key)}
+            <div class="flex items-center justify-between gap-3">
+                <Label
+                    for={item.id}
+                    class="text-sm font-normal flex items-center gap-1"
+                >
+                    {item.label}
+                    {#if item.tooltip}
+                        {@const tip = item.tooltip}
+                        <Tooltip.Root>
+                            <Tooltip.Trigger>
+                                {#snippet child({ props })}
+                                    <button
+                                        {...props}
+                                        type="button"
+                                        class="text-muted-foreground hover:text-foreground inline-flex items-center justify-center"
+                                        aria-label={tip.ariaLabel}
+                                    >
+                                        <IconInfoCircle size={14} stroke={1.5} />
+                                    </button>
+                                {/snippet}
+                            </Tooltip.Trigger>
+                            <Tooltip.Content side="top" align="center">
+                                <span class="max-w-56 text-pretty">
+                                    {tip.content}
+                                </span>
+                            </Tooltip.Content>
+                        </Tooltip.Root>
+                    {/if}
+                </Label>
+                <Switch
+                    id={item.id}
+                    checked={session.appState.settings[item.key]}
+                    onCheckedChange={(checked) => {
+                        session.appState.settings[item.key] = checked;
+                        preferenceChanged(checked);
+                    }}
+                    size="sm"
+                />
+            </div>
+        {/each}
     </SettingsSection>
 
     <Separator />

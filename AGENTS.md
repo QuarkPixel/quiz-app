@@ -122,7 +122,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 - `src/quiz/` — 题库模式、题型注册表与刷题会话：
   - `modes/`：`types.ts`、`quiz.ts`、`memory.ts`、`index.ts`（`BANK_MODES`）
   - `types/`：`registry-logic.ts`（纯逻辑注册表，含 `QUESTION_TYPE_ORDER` 仅刷题四型）、`registry.ts`（含 UI 组件）、`_choice.ts`（含 `evaluateChoiceAnswer`）、`_ChoiceReview.svelte`（单选/多选共用只读预览）、`activation.ts`、`copy.ts`、`optionFeedback.ts`、五种题型子目录 `judgment/` / `single/` / `multiple/` / `blank/` / `memory/`
-  - `session/`：`ProgressSessionBase.svelte.ts`（双模式共享基类：进度导入导出、复制、全局开关）、`QuizSession.svelte.ts`、`quizFlow.ts`（纯状态机 `empty | asking | judged | preview`）、`quizSession.ts`（跨刷新屏上记录，`phase: "asking" | "judged"` 判别联合）、`types.ts`（共享类型如 `FlashTone` / `KeyboardUiActions`）、`context.ts`、`uiContext.ts`
+  - `session/`：`ProgressSessionBase.svelte.ts`（双模式共享基类：进度导入导出、复制、全局开关）、`QuizSession.svelte.ts`、`quizFlow.ts`（纯状态机 `empty | asking | retrying | judged | preview`）、`quizSession.ts`（跨刷新屏上记录，`phase: "asking" | "retrying" | "judged"` 判别联合）、`types.ts`（共享类型如 `FlashTone` / `KeyboardUiActions`）、`context.ts`、`uiContext.ts`
 - `src/features/` — 业务特性层：
   - `appShortcuts.ts` — 双模式共用窗口级快捷键分发（`createAppKeyboardHandler`）；与会话无关的 ⌘⇧I（`globalSettingsShortcut.ts`）和 ⌘Y（`sync/shortcut.ts`）独立挂载
   - `bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` 按需懒加载 / `BANK_PROMPT_META`）、`importExport.ts`（进度编解码 v4–v10，按需懒加载）

@@ -43,10 +43,17 @@ import type { Question, RuntimeState } from "@/types";
 export type QuizFlow =
   /** 没有可出的题（空题库 / 全部掌握）。 */
   | { kind: "empty" }
-  /** 出题中：等用户作答。 */
+  /** 出题中：等用户作答（首次提交计入算法）。 */
   | { kind: "asking"; question: Question; queued: readonly Question[] }
   /**
-   * 已判分：等「下一题」。
+   * 订正重填中：填空题答错后清空作答，要求重新输入正确后才能进入下一题。
+   *
+   * 首次答错已经结算进算法（`applyAnswer`），本态下的提交只判对错、不改进度，
+   * 也不再提供「视作正确」反悔入口。
+   */
+  | { kind: "retrying"; question: Question; queued: readonly Question[] }
+  /**
+   * 已判分：等「下一题」（填空答错且开启重写时等「继续」进入 `retrying`）。
    *
    * `rewind` 是提交前的 `RuntimeState` 快照，「视作正确」以它为起点重算——
    * 只有这一态才有它，所以「换题之后还能反悔」这种状态压根表示不出来。
@@ -75,6 +82,7 @@ export const EMPTY_QUIZ_FLOW: QuizFlow = { kind: "empty" };
 export function questionOf(flow: QuizFlow): Question | null {
   switch (flow.kind) {
     case "asking":
+    case "retrying":
     case "judged":
       return flow.question;
     case "preview":
@@ -88,6 +96,7 @@ export function questionOf(flow: QuizFlow): Question | null {
 export function queuedOf(flow: QuizFlow): readonly Question[] {
   switch (flow.kind) {
     case "asking":
+    case "retrying":
     case "judged":
       return flow.queued;
     case "preview":
@@ -130,18 +139,45 @@ export function ask(question: Question, queued: readonly Question[] = []): QuizF
   return { kind: "asking", question, queued };
 }
 
-/** 判分：只有出题中才转得动（重复提交、预告态提交都是空操作）。 */
+/** 判分：只有出题中或订正重填中才转得动（重复提交、预告态提交都是空操作）。 */
 export function judge(
   flow: QuizFlow,
   correct: boolean,
-  rewind: RuntimeState,
+  rewind: RuntimeState | null,
 ): QuizFlow {
-  if (flow.kind !== "asking") return flow;
+  if (flow.kind === "asking") {
+    return {
+      kind: "judged",
+      question: flow.question,
+      correct,
+      rewind,
+      queued: flow.queued,
+    };
+  }
+  if (flow.kind === "retrying") {
+    return {
+      kind: "judged",
+      question: flow.question,
+      correct,
+      rewind: null,
+      queued: flow.queued,
+    };
+  }
+  return flow;
+}
+
+/** 填空题答错后进入订正重填（保留待提示队列，丢弃判分前快照）。 */
+export function retry(flow: QuizFlow): QuizFlow {
+  if (
+    flow.kind !== "judged" ||
+    flow.correct ||
+    flow.question.type !== "blank"
+  ) {
+    return flow;
+  }
   return {
-    kind: "judged",
+    kind: "retrying",
     question: flow.question,
-    correct,
-    rewind,
     queued: flow.queued,
   };
 }
@@ -157,6 +193,7 @@ export function enqueue(flow: QuizFlow, questions: readonly Question[]): QuizFlo
   if (questions.length === 0) return flow;
   switch (flow.kind) {
     case "asking":
+    case "retrying":
     case "judged":
       return { ...flow, queued: [...flow.queued, ...questions] };
     case "preview":
@@ -170,7 +207,7 @@ export function enqueue(flow: QuizFlow, questions: readonly Question[]): QuizFlo
  * 「下一题」：能就地转就转，转不了返回 `null`（由会话去题库里挑新题）。
  *
  *   - 预告态：队列还有下一张 → 继续预告；没有 → `null`
- *   - 判分 / 出题中：队列非空 → 进预告；队列空 → `null`
+ *   - 判分 / 出题中 / 订正重填中：队列非空 → 进预告；队列空 → `null`
  *   - 空：`null`
  */
 export function advance(flow: QuizFlow): QuizFlow | null {
@@ -181,6 +218,7 @@ export function advance(flow: QuizFlow): QuizFlow | null {
       return { kind: "preview", queued: rest as [Question, ...Question[]] };
     }
     case "asking":
+    case "retrying":
     case "judged": {
       const [head, ...rest] = flow.queued;
       if (head === undefined) return null;

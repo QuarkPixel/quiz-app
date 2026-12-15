@@ -3,7 +3,12 @@ export {
   evaluateAnswer,
   getCorrectChoiceLetters,
 } from "./answer";
-export { buildFilterOptions, getTypeName, normalizeFilterType } from "./filters";
+export {
+  buildFilterOptions,
+  getAvailableQuestionTypes,
+  getTypeName,
+  normalizeFilterType,
+} from "./filters";
 export {
   hasSelectedText,
   isEditingTarget,
@@ -20,7 +25,16 @@ export type {
   Correctness,
   LearningStatus,
 } from "./questionClassification";
-export { reconcileAfterSettingsChange, sanitizeBankSettings } from "./settings";
+export {
+  QUIZ_BEHAVIOR_SETTINGS,
+  getVisibleQuizBehaviorSettings,
+  reconcileAfterSettingsChange,
+  sanitizeBankSettings,
+} from "./settings";
+export type {
+  BooleanBankSettingKey,
+  QuizBehaviorSettingDef,
+} from "./settings";
 export {
   applyAnswer,
   computeLearningSegments,

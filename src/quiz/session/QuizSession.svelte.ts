@@ -50,6 +50,7 @@ import {
   evaluateAnswer,
   fillActivePool,
   getActivePoolItem,
+  getAvailableQuestionTypes,
   getRequiredStreak,
   getStats,
   hasShownActivePoolOutsideFilter,
@@ -91,6 +92,7 @@ import {
   nextQueuedOf,
   questionOf,
   resetFlow,
+  retry,
   rewindOf,
   showsAnswer,
   type QuizFlow,
@@ -110,6 +112,7 @@ export class QuizSession extends ProgressSessionBase {
   bank: QuizBank = $state.raw(null as unknown as QuizBank);
   questions: Question[] = $state.raw([]);
   readonly hash!: string;
+  availableQuestionTypes = $derived(getAvailableQuestionTypes(this.questions));
   filterOptions = $derived(buildFilterOptions(this.questions));
 
   // === 答题流 state ===
@@ -214,9 +217,24 @@ export class QuizSession extends ProgressSessionBase {
    * 换题、覆盖进度会把这些抹掉，所以这时才需要问一句。
    */
   get hasWorkInProgress(): boolean {
-    if (this.flow.kind === "judged") return true;
+    if (this.flow.kind === "judged" || this.flow.kind === "retrying") return true;
     if (this.selectedAnswers.length > 0) return true;
     return this.blankAnswerInputs.some((value) => value.trim().length > 0);
+  }
+
+  /**
+   * 当前判分页是否需要先清空重填（填空题答错且开启了「填空答错后需重写」）。
+   *
+   * 按钮文案（`继续` vs `下一题`）与 `advanceQuestionFlow()` 共用这一个判据，
+   * 保证界面展示与按键 / 点击行为完全一致。
+   */
+  get needsBlankRetry(): boolean {
+    return (
+      this.flow.kind === "judged" &&
+      !this.flow.correct &&
+      this.flow.question.type === "blank" &&
+      this.appState.settings.retryBlankOnWrong
+    );
   }
 
   /**
@@ -420,8 +438,9 @@ export class QuizSession extends ProgressSessionBase {
 
   /** 提交当前作答 */
   submit(): void {
-    // 只有「出题中」才收提交：预告态 / 判分后重复提交都是空操作
-    if (this.flow.kind !== "asking") return;
+    // 只有「出题中」或「订正重填中」才收提交：预告态 / 判分后重复提交都是空操作
+    if (this.flow.kind !== "asking" && this.flow.kind !== "retrying") return;
+    const isRetry = this.flow.kind === "retrying";
     const question = this.flow.question;
     if (
       !canSubmitCurrentAnswer(
@@ -438,6 +457,20 @@ export class QuizSession extends ProgressSessionBase {
       this.selectedAnswers,
       this.blankAnswerInputs,
     );
+
+    if (isRetry) {
+      // 订正提交：首次答错已结算进算法，这里只判对错，不重复改进度也不提供「视作正确」
+      this.flow = judge(this.flow, nextIsCorrect, null);
+      this.deps.flash(nextIsCorrect ? "correct" : "wrong");
+      appSound.play(nextIsCorrect ? "answer-correct" : "answer-wrong");
+      this.persistQuizSession({ phase: "judged", correct: nextIsCorrect });
+      this.save();
+
+      if (nextIsCorrect && this.globalSettings.autoNextOnCorrect) {
+        this.advanceQuestionFlow();
+      }
+      return;
+    }
 
     // 快照要在改 appState **之前**取：「视作正确」以它为起点重算
     this.flow = judge(this.flow, nextIsCorrect, this.appState);
@@ -482,7 +515,7 @@ export class QuizSession extends ProgressSessionBase {
     this.applyMastery(questionId);
     // 预告态不动流程：屏上是预告卡，推进由「我知道了」/「标熟」自己那条路走
     if (this.flow.kind !== "preview" && this.currentQuestion?.id === questionId) {
-      this.advanceQuestionFlow();
+      this.advanceToNext();
     }
   }
 
@@ -602,12 +635,34 @@ export class QuizSession extends ProgressSessionBase {
   }
 
   /**
-   * 下一题。
+   * 下一题（或填空答错需重写时进入订正重填）。
    *
-   * 机器自己转得动就转（预告 → 下一张预告、判分 → 预告），转不动
-   * （队列空了）才回到题库出题——这一层判断只在 `advance()` 里写一次。
+   * 机器自己转得动就转（判分 → 订正 / 预告 → 下一张预告 / 判分 → 预告），
+   * 转不动（队列空了）才回到题库出题。
    */
   advanceQuestionFlow(): void {
+    if (this.needsBlankRetry) {
+      this.startBlankRetry();
+      return;
+    }
+    this.advanceToNext();
+  }
+
+  private startBlankRetry(): void {
+    const next = retry(this.flow);
+    if (next.kind !== "retrying") return;
+    this.flow = next;
+    const answerCount = Array.isArray(next.question.answer)
+      ? (next.question.answer as string[]).length
+      : 1;
+    this.blankAnswerInputs = Array(answerCount).fill("");
+    this.resetCopyQuestionStatus();
+    this.persistQuizSession({ phase: "retrying" });
+    this.save();
+    this.focusBlankInputIfNeeded();
+  }
+
+  private advanceToNext(): void {
     const next = advance(this.flow);
     if (next !== null) {
       this.flow = next;
@@ -855,7 +910,13 @@ export class QuizSession extends ProgressSessionBase {
             rewind: null,
             queued: [],
           }
-        : ask(question);
+        : session.phase === "retrying" && question.type === "blank"
+          ? {
+              kind: "retrying",
+              question,
+              queued: [],
+            }
+          : ask(question);
     // 必须在 `this.flow` 赋值之后标记已展示，否则 `this.currentQuestion` 仍为 null
     this.markCurrentQuestionAsShown();
     this.resetCopyQuestionStatus();
@@ -865,7 +926,7 @@ export class QuizSession extends ProgressSessionBase {
 
   /** 把「屏上停在哪」写进 `appState`（下一次 `save()` 会带出去）。 */
   private persistQuizSession(patch: {
-    phase: "asking" | "judged";
+    phase: "asking" | "retrying" | "judged";
     correct?: boolean;
   }): void {
     const question = this.currentQuestion;

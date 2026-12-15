@@ -804,3 +804,142 @@ describe("derived 字段", () => {
     expect(session.requiredStreak).toBeGreaterThan(0);
   });
 });
+
+// ---------------------------------------------------------------------------
+// 填空答错后需重写（retryBlankOnWrong）
+// ---------------------------------------------------------------------------
+
+describe("填空答错后需重写（retryBlankOnWrong）", () => {
+  const blankBank = () =>
+    makeBank([
+      q("word_1", "blank", "apple"),
+      q("word_2", "blank", "banana"),
+    ]);
+
+  it("答错后点击继续清空作答进入重填，再答错仍循环，答对后才可下一题且不重复计入算法", () => {
+    const { deps, flash } = makeDeps();
+    const session = new QuizSession(blankBank(), deps);
+    session.appState.settings.selectionMode = "sequential";
+    session.appState.settings.retryBlankOnWrong = true;
+    session.initialize();
+
+    const firstId = session.currentQuestion!.id;
+    const expectedAnswer = session.currentQuestion!.answer as string;
+
+    // 1. 首次答错
+    session.blankAnswerInputs = ["wrong"];
+    session.submit();
+    expect(session.showResult).toBe(true);
+    expect(session.isCorrect).toBe(false);
+    expect(session.needsBlankRetry).toBe(true);
+    expect(session.canTreatAsCorrect).toBe(true);
+    const roundAfterFirstWrong = session.appState.currentRound;
+    expect(session.currentPoolItem?.hasEverMistaken).toBe(true);
+    expect(session.currentPoolItem?.consecutiveCorrect).toBe(0);
+
+    // 2. 点击「继续」→ 清空输入、仍在同一题、进入重填态
+    session.advanceQuestionFlow();
+    expect(session.currentQuestion?.id).toBe(firstId);
+    expect(session.showResult).toBe(false);
+    expect(session.needsBlankRetry).toBe(false);
+    expect(session.blankAnswerInputs).toEqual([""]);
+    expect(session.hasWorkInProgress).toBe(true);
+
+    // 3. 重填再次答错 → 不推进轮次、不再提供「视作正确」、仍需继续重填
+    session.blankAnswerInputs = ["still_wrong"];
+    session.submit();
+    expect(session.showResult).toBe(true);
+    expect(session.isCorrect).toBe(false);
+    expect(session.needsBlankRetry).toBe(true);
+    expect(session.canTreatAsCorrect).toBe(false);
+    expect(session.appState.currentRound).toBe(roundAfterFirstWrong);
+
+    // 4. 再次点击「继续」并填对 → 亮绿、不增加 consecutiveCorrect、不推进轮次
+    session.advanceQuestionFlow();
+    expect(session.blankAnswerInputs).toEqual([""]);
+    session.blankAnswerInputs = [expectedAnswer];
+    session.submit();
+    expect(session.showResult).toBe(true);
+    expect(session.isCorrect).toBe(true);
+    expect(session.needsBlankRetry).toBe(false);
+    expect(session.appState.currentRound).toBe(roundAfterFirstWrong);
+    expect(session.currentPoolItem?.consecutiveCorrect).toBe(0);
+    expect(flash).toHaveBeenLastCalledWith("correct");
+
+    // 5. 现在点击「下一题」才会换题
+    session.advanceQuestionFlow();
+    expect(session.currentQuestion?.id).not.toBe(firstId);
+  });
+
+  it("重填答对且开启 autoNextOnCorrect 时自动进入下一题", () => {
+    const { deps } = makeDeps();
+    const session = new QuizSession(blankBank(), deps);
+    session.appState.settings.retryBlankOnWrong = true;
+    globalSettingsStore.update({ autoNextOnCorrect: true });
+    session.initialize();
+
+    const firstId = session.currentQuestion!.id;
+    const expectedAnswer = session.currentQuestion!.answer as string;
+
+    session.blankAnswerInputs = ["wrong"];
+    session.submit();
+    expect(session.needsBlankRetry).toBe(true);
+
+    session.advanceQuestionFlow();
+    session.blankAnswerInputs = [expectedAnswer];
+    session.submit();
+
+    expect(session.currentQuestion?.id).not.toBe(firstId);
+    expect(session.showResult).toBe(false);
+  });
+
+  it("首次答错后点击「视作正确」不再要求重写，直接可下一题", () => {
+    const { deps } = makeDeps();
+    const session = new QuizSession(blankBank(), deps);
+    session.appState.settings.retryBlankOnWrong = true;
+    session.initialize();
+
+    const firstId = session.currentQuestion!.id;
+    session.blankAnswerInputs = ["wrong"];
+    session.submit();
+    expect(session.needsBlankRetry).toBe(true);
+
+    session.treatLastAnswerAsCorrect();
+    expect(session.isCorrect).toBe(true);
+    expect(session.needsBlankRetry).toBe(false);
+
+    session.advanceQuestionFlow();
+    expect(session.currentQuestion?.id).not.toBe(firstId);
+  });
+
+  it("答错后手动标熟直接跳到下一题，不会被重写拦截", () => {
+    const { deps } = makeDeps();
+    const session = new QuizSession(blankBank(), deps);
+    session.appState.settings.retryBlankOnWrong = true;
+    session.initialize();
+
+    const firstId = session.currentQuestion!.id;
+    session.blankAnswerInputs = ["wrong"];
+    session.submit();
+    expect(session.needsBlankRetry).toBe(true);
+
+    session.markCurrentAsMastered();
+    expect(session.appState.masteredIds).toContain(firstId);
+    expect(session.currentQuestion?.id).not.toBe(firstId);
+  });
+
+  it("关闭开关时答错直接下一题（不进入重写）", () => {
+    const { deps } = makeDeps();
+    const session = new QuizSession(blankBank(), deps);
+    session.appState.settings.retryBlankOnWrong = false;
+    session.initialize();
+
+    const firstId = session.currentQuestion!.id;
+    session.blankAnswerInputs = ["wrong"];
+    session.submit();
+    expect(session.needsBlankRetry).toBe(false);
+
+    session.advanceQuestionFlow();
+    expect(session.currentQuestion?.id).not.toBe(firstId);
+  });
+});

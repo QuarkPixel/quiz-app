@@ -214,4 +214,39 @@ describe("刷题模式：会话失效时正常出题", () => {
     ) as StoredState;
     expect(stored.quizSession).toBeUndefined();
   });
+
+  it("订正重填页（phase=retrying）：刷新后回到空输入框，提交不重复计入算法", () => {
+    seed({
+      activePool: [
+        {
+          ...createActivePoolItem("blank_1", 1),
+          hasEverMistaken: true,
+          consecutiveCorrect: 0,
+        },
+      ],
+      currentRound: 3,
+      settings: { ...createDefaultSettings(), retryBlankOnWrong: true },
+      quizSession: {
+        currentId: "blank_1",
+        phase: "retrying",
+        selectedAnswers: [],
+        blankAnswerInputs: [""],
+        optionOrder: [],
+        rev: 4,
+      },
+    });
+
+    const session = open();
+    expect(session.currentQuestion?.id).toBe("blank_1");
+    expect(session.showResult).toBe(false);
+    expect(session.blankAnswerInputs).toEqual([""]);
+    expect(session.hasWorkInProgress).toBe(true);
+
+    session.blankAnswerInputs = ["hello"];
+    session.submit();
+    expect(session.showResult).toBe(true);
+    expect(session.isCorrect).toBe(true);
+    expect(session.appState.currentRound).toBe(3);
+    expect(session.currentPoolItem?.consecutiveCorrect).toBe(0);
+  });
 });

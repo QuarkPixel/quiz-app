@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { reconcileAfterSettingsChange } from "../src/features/quiz/settings";
+import {
+  getVisibleQuizBehaviorSettings,
+  reconcileAfterSettingsChange,
+} from "../src/features/quiz/settings";
 import { sanitizeBankSettings } from "../src/bankSettings";
 import { createActivePoolItem, createDefaultSettings } from "../src/store";
 import {
@@ -69,6 +72,47 @@ describe("sanitizeBankSettings / notifyNewQuestionInPool", () => {
         makeSettings({ notifyNewQuestionInPool: 1 as unknown as boolean }),
       ).notifyNewQuestionInPool,
     ).toBe(false);
+  });
+});
+
+describe("sanitizeBankSettings / retryBlankOnWrong", () => {
+  it("仅接受显式 true，其他值一律 false", () => {
+    expect(
+      sanitizeBankSettings(makeSettings({ retryBlankOnWrong: true }))
+        .retryBlankOnWrong,
+    ).toBe(true);
+    expect(
+      sanitizeBankSettings(makeSettings({ retryBlankOnWrong: false }))
+        .retryBlankOnWrong,
+    ).toBe(false);
+    expect(
+      sanitizeBankSettings(
+        makeSettings({ retryBlankOnWrong: 1 as unknown as boolean }),
+      ).retryBlankOnWrong,
+    ).toBe(false);
+  });
+});
+
+describe("getVisibleQuizBehaviorSettings", () => {
+  it("不含填空题时只显示通用行为设置，不显示填空专属开关", () => {
+    const keys = getVisibleQuizBehaviorSettings(["single", "judgment"]).map(
+      (item) => item.key,
+    );
+    expect(keys).toEqual(["notifyNewQuestionInPool"]);
+  });
+
+  it("包含填空题时额外显示「填空答错后需重写」", () => {
+    const keys = getVisibleQuizBehaviorSettings(["single", "blank"]).map(
+      (item) => item.key,
+    );
+    expect(keys).toEqual(["notifyNewQuestionInPool", "retryBlankOnWrong"]);
+  });
+
+  it("纯填空题库也显示「填空答错后需重写」", () => {
+    const keys = getVisibleQuizBehaviorSettings(["blank"]).map(
+      (item) => item.key,
+    );
+    expect(keys).toContain("retryBlankOnWrong");
   });
 });
 
