@@ -7,7 +7,6 @@
     };
 
     const memorySettingsLoader = new LazyComponent<{
-        open: boolean;
         hash: string;
         bankName: string;
     }>(() => import("../settings/MemorySettings.svelte"), {
@@ -15,11 +14,8 @@
     });
 
     const memoryOverviewLoader = new LazyComponent<{
-        open: boolean;
-        onOpenChange: (open: boolean) => void;
         focusId?: string | null;
         onFocusHandled?: () => void;
-        openedByJump?: boolean;
     }>(() => import("@/components/overview/MemoryOverview.svelte"), {
         onError: notifyPanelError,
     });
@@ -41,6 +37,7 @@
     import MemoryProgressBar from "./MemoryProgressBar.svelte";
     import ViewShell from "../layout/ViewShell.svelte";
     import SwapFade from "../shared/SwapFade.svelte";
+    import LazyDialog from "../shared/LazyDialog.svelte";
     import { swapIn } from "@/lib/transitions/swap";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
     import { SWAP_MS } from "@/config";
@@ -159,14 +156,6 @@
             overviewModal = { kind: "jump", focusId: null };
         }
     }
-
-    $effect(() => {
-        if (showSettings) void memorySettingsLoader.load();
-    });
-
-    $effect(() => {
-        if (showOverview) void memoryOverviewLoader.load();
-    });
 
     /**
      * 窗口级快捷键：**与刷题模式共用同一份分发**（`@/features/appShortcuts`）。
@@ -351,22 +340,33 @@
     </SwapFade>
 </ViewShell>
 
-{#if memorySettingsLoader.current}
-    {@const MemorySettings = memorySettingsLoader.current}
-    <MemorySettings
-        bind:open={showSettings}
-        hash={bank.hash}
-        bankName={bank.name}
-    />
-{/if}
+<LazyDialog
+    bind:open={showSettings}
+    loader={memorySettingsLoader}
+    title="当前题库设置"
+>
+    {#snippet children(MemorySettings)}
+        <MemorySettings hash={bank.hash} bankName={bank.name} />
+    {/snippet}
+</LazyDialog>
 
-{#if memoryOverviewLoader.current}
-    {@const MemoryOverview = memoryOverviewLoader.current}
-    <MemoryOverview
-        open={showOverview}
-        onOpenChange={setOverviewOpen}
-        focusId={overviewFocusId}
-        onFocusHandled={clearOverviewFocus}
-        openedByJump={overviewOpenedByJump}
-    />
-{/if}
+<LazyDialog
+    open={showOverview}
+    onOpenChange={setOverviewOpen}
+    loader={memoryOverviewLoader}
+    variant="wide"
+    title="总览"
+    skipOpenSound={() => overviewOpenedByJump}
+>
+    {#snippet headerExtra()}
+        <span class="text-foreground/40 font-mono text-xs">
+            {bank.hash}
+        </span>
+    {/snippet}
+    {#snippet children(MemoryOverview)}
+        <MemoryOverview
+            focusId={overviewFocusId}
+            onFocusHandled={clearOverviewFocus}
+        />
+    {/snippet}
+</LazyDialog>

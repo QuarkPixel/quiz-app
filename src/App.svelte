@@ -22,6 +22,7 @@
     import { syncEngine } from "./features/sync/engine.svelte";
     import { appSound } from "./sound";
     import { LazyComponent } from "./lib/lazyComponent.svelte";
+    import LazyDialog from "./components/shared/LazyDialog.svelte";
     import SwapFade from "./components/shared/SwapFade.svelte";
     import { SWAP_MS } from "./config";
     import IconFishBoneFilled from "@tabler/icons-svelte/icons/fish-bone-filled";
@@ -108,8 +109,34 @@
         if (memoryBank) void memoryViewLoader.load();
     });
 
-    $effect(() => {
-        if (syncEngine.prompt !== null) void syncPromptLoader.load();
+    const syncPrompt = $derived(syncEngine.prompt);
+
+    const syncPromptMeta = $derived.by(() => {
+        if (!syncPrompt) return { title: "", description: "" };
+        if (syncPrompt.kind === "conflict") {
+            return {
+                title: "题库冲突",
+                description:
+                    "这些题库本机和云端改的不是同一份内容，需要你决定保留哪一边。",
+            };
+        }
+        switch (syncPrompt.operation) {
+            case "merge":
+                return {
+                    title: "云端也有新进度",
+                    description: `「${syncPrompt.name}」在云端也有你这边没有的进度。现在合并会把合并结果写回本地，屏幕上这一轮会重新载入。`,
+                };
+            case "remove":
+                return {
+                    title: "这个题库已在云端删除",
+                    description: `「${syncPrompt.name}」在另一台设备上被删除了。现在同步会把本地这份也删掉（进度会一起消失）。`,
+                };
+            default:
+                return {
+                    title: "云端有更新的内容",
+                    description: `「${syncPrompt.name}」在云端有比本机更新的进度。现在更新会覆盖本地，屏幕上这一轮会重新载入。`,
+                };
+        }
     });
 
     /**
@@ -284,7 +311,17 @@
     挂在应用级而不是某个视图里——同步可能在首页、设置面板或任何地方跑完。
     按需加载：绝大多数时候没有待处理提示，不必打进首屏主包。
 -->
-{#if syncPromptLoader.current}
-    {@const SyncPromptDialog = syncPromptLoader.current}
-    <SyncPromptDialog />
-{/if}
+<LazyDialog
+    open={syncPrompt !== null}
+    onOpenChange={(open) => {
+        if (!open) syncEngine.dismissPrompt();
+    }}
+    loader={syncPromptLoader}
+    variant="compact"
+    title={syncPromptMeta.title}
+    description={syncPromptMeta.description}
+>
+    {#snippet children(SyncPromptDialog)}
+        <SyncPromptDialog />
+    {/snippet}
+</LazyDialog>

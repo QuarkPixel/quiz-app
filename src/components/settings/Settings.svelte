@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
     import * as Dialog from "$lib/components/ui/dialog";
     import { Button } from "$lib/components/ui/button";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
@@ -16,22 +17,19 @@
     import { getLearningLevelColor } from "@/features/quiz/learningProgress";
     import { getVisibleQuizBehaviorSettings } from "@/features/quiz";
     import { playSettingStep, playSettingToggle } from "@/sound";
-    import SettingsDialog from "./SettingsDialog.svelte";
     import SettingsSection from "./SettingsSection.svelte";
     import SettingNumberRow from "./SettingNumberRow.svelte";
 
     interface Props {
-        open?: boolean;
         /** 当前题库 hash（用于修改名称） */
         hash: string;
         /** 当前题库名称 */
         bankName: string;
     }
 
-    let { open = $bindable(false), hash, bankName }: Props = $props();
+    let { hash, bankName }: Props = $props();
 
     const session = useQuizSession();
-    let resetButton: ConfirmActionButton;
     const visibleBehaviorSettings = $derived(
         getVisibleQuizBehaviorSettings(session.availableQuestionTypes),
     );
@@ -43,10 +41,8 @@
               )?.label ?? "新筛选"),
     );
 
-    $effect(() => {
-        if (!open) {
-            resetButton?.reset();
-        }
+    onDestroy(() => {
+        session.cancelPendingFilterChange();
     });
 
     /** 数字输入落定 / 算法参数变化：一档一声，统一走 `snap`。 */
@@ -62,8 +58,7 @@
     }
 </script>
 
-<SettingsDialog bind:open>
-    <BankNameSetting {hash} name={bankName} />
+<BankNameSetting {hash} name={bankName} />
 
     <!-- ── 当前题库设置：跟着题库走。全局设置在侧边栏左下角 ── -->
     <SettingsSection title="题型筛选">
@@ -190,7 +185,6 @@
     <Separator />
 
     <ConfirmActionButton
-        bind:this={resetButton}
         variant="destructive"
         size="sm"
         class="w-full"
@@ -202,7 +196,6 @@
             {confirming ? "再次点击以确认" : "重置所有进度"}
         {/snippet}
     </ConfirmActionButton>
-</SettingsDialog>
 
 <Dialog.Root
     open={session.pendingFilterType !== null}

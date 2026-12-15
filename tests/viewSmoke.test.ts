@@ -140,7 +140,8 @@ function toolbarButton(label: string): HTMLElement {
 
 function dialogTitles(): string[] {
     return [...document.querySelectorAll('[role="dialog"]')].map(
-        (dialog) => dialog.textContent?.trim().slice(0, 20) ?? "",
+        (dialog) =>
+            dialog.textContent?.replace(/\s+/g, " ").trim().slice(0, 20) ?? "",
     );
 }
 

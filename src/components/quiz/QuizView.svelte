@@ -12,7 +12,6 @@
     }>(() => import("./PoolDrawer.svelte"), { onError: notifyPanelError });
 
     const quizSettingsLoader = new LazyComponent<{
-        open: boolean;
         hash: string;
         bankName: string;
     }>(() => import("../settings/Settings.svelte"), {
@@ -20,11 +19,8 @@
     });
 
     const quizOverviewLoader = new LazyComponent<{
-        open: boolean;
-        onOpenChange: (open: boolean) => void;
         focusId?: string | null;
         onFocusHandled?: () => void;
-        openedByJump?: boolean;
     }>(() => import("@/components/overview/QuizOverview.svelte"), {
         onError: notifyPanelError,
     });
@@ -39,6 +35,7 @@
     import QuestionActions from "./QuestionActions.svelte";
     import ViewShell from "../layout/ViewShell.svelte";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
+    import LazyDialog from "../shared/LazyDialog.svelte";
 
     import IconBook2 from "@tabler/icons-svelte/icons/book-2";
     import IconStack2 from "@tabler/icons-svelte/icons/stack-2";
@@ -172,14 +169,6 @@
         }
     });
 
-    $effect(() => {
-        if (showSettings) void quizSettingsLoader.load();
-    });
-
-    $effect(() => {
-        if (showReview) void quizOverviewLoader.load();
-    });
-
     const handleKeydown = createAppKeyboardHandler(session, {
         toggleReview: uiActions.toggleReview,
         toggleSettings: uiActions.toggleSettings,
@@ -291,18 +280,33 @@
     />
 {/if}
 
-{#if quizSettingsLoader.current}
-    {@const Settings = quizSettingsLoader.current}
-    <Settings bind:open={showSettings} hash={bank.hash} bankName={bank.name} />
-{/if}
+<LazyDialog
+    bind:open={showSettings}
+    loader={quizSettingsLoader}
+    title="当前题库设置"
+>
+    {#snippet children(Settings)}
+        <Settings hash={bank.hash} bankName={bank.name} />
+    {/snippet}
+</LazyDialog>
 
-{#if quizOverviewLoader.current}
-    {@const QuizOverview = quizOverviewLoader.current}
-    <QuizOverview
-        open={showReview}
-        onOpenChange={setReviewOpen}
-        focusId={reviewFocusId}
-        onFocusHandled={clearReviewFocus}
-        openedByJump={reviewOpenedByJump}
-    />
-{/if}
+<LazyDialog
+    open={showReview}
+    onOpenChange={setReviewOpen}
+    loader={quizOverviewLoader}
+    variant="wide"
+    title="总览"
+    skipOpenSound={() => reviewOpenedByJump}
+>
+    {#snippet headerExtra()}
+        <span class="text-foreground/40 font-mono text-xs">
+            {bank.hash}
+        </span>
+    {/snippet}
+    {#snippet children(QuizOverview)}
+        <QuizOverview
+            focusId={reviewFocusId}
+            onFocusHandled={clearReviewFocus}
+        />
+    {/snippet}
+</LazyDialog>

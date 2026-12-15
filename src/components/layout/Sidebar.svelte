@@ -9,7 +9,7 @@
      * 全局设置对话框是**按需加载**的（内含设置 + 云同步两块重 UI）。
      * 仅在悬停/聚焦入口按钮或打开对话框时拉取，不在首屏空闲时无条件预热。
      */
-    const globalSettingsLoader = new LazyComponent<{ open: boolean }>(
+    const globalSettingsLoader = new LazyComponent<{ onClose?: () => void }>(
         () => import("../settings/GlobalSettings.svelte"),
         {
             onError: (message) => {
@@ -44,10 +44,6 @@
     import IconAdjustments from "@tabler/icons-svelte/icons/adjustments";
     import { appSound, attachOverlaySound } from "@/sound";
     import { bankImportBridge } from "@/features/bankImportBridge";
-
-    $effect(() => {
-        if (globalSettingsDialog.open) void globalSettingsLoader.load();
-    });
 
     $effect(() =>
         bankImportBridge.register({
@@ -93,6 +89,7 @@
         selectSidebarItemFromContextMenu,
     } from "@/features/sidebarSelection";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
+    import LazyDialog from "@/components/shared/LazyDialog.svelte";
     import type { QuizSource } from "@/source/types";
     import { useRouter } from "@/features/routing/context";
 
@@ -976,10 +973,15 @@
     <Sidebar.Rail />
 </Sidebar.Root>
 
-{#if globalSettingsLoader.current}
-    {@const SettingsDialog = globalSettingsLoader.current}
-    <SettingsDialog bind:open={globalSettingsDialog.open} />
-{/if}
+<LazyDialog
+    bind:open={globalSettingsDialog.open}
+    loader={globalSettingsLoader}
+    title="全局设置"
+>
+    {#snippet children(GlobalSettings)}
+        <GlobalSettings onClose={() => globalSettingsDialog.close()} />
+    {/snippet}
+</LazyDialog>
 
 <input
     bind:this={fileInput}

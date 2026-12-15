@@ -8,5 +8,7 @@
 </script>
 
 <Tooltip.Provider>
-    <GlobalSettings {open} />
+    {#if open}
+        <GlobalSettings />
+    {/if}
 </Tooltip.Provider>

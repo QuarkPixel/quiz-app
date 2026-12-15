@@ -33,7 +33,7 @@
         QuestionGroup,
         ReviewIndicator,
     } from "@/components/overview/list/types";
-    import OverviewDialog from "@/components/overview/OverviewDialog.svelte";
+    import OverviewLayout from "@/components/overview/OverviewLayout.svelte";
     import QuizOverviewRow from "@/components/overview/QuizOverviewRow.svelte";
     import QuizOverviewCards from "@/components/overview/QuizOverviewCards.svelte";
     import QuestionEditorDialog from "@/components/overview/QuestionEditorDialog.svelte";
@@ -43,13 +43,11 @@
      * 刷题模式的总览：只准备数据 + 画每一行。
      *
      * 版面（横向 rail、卡片、筛选栏、虚拟列表）全在
-     * `components/overview/OverviewDialog.svelte` 那一份共享外壳里；顶部那一排
-     * 卡片是 `QuizOverviewCards.svelte`（记忆模式对应
-     * `MemoryOverviewCards.svelte`，两边同一套规格）。
+     * `components/overview/OverviewLayout.svelte` 那一份共享版面里（弹窗外壳由
+     * `LazyDialog` 承担）；顶部那一排卡片是 `QuizOverviewCards.svelte`
+     * （记忆模式对应 `MemoryOverviewCards.svelte`，两边同一套规格）。
      */
     interface Props {
-        open: boolean;
-        onOpenChange: (open: boolean) => void;
         /**
          * 打开后直接跳到这道题（完成页热力图点击走这里）。
          * `null` = 没有待处理的跳转。
@@ -57,19 +55,9 @@
         focusId?: string | null;
         /** 跳转已经交给列表，调用方可以把 `focusId` 清掉。 */
         onFocusHandled?: () => void;
-        /**
-         * 这次打开来自热力图跳转（swipe 已经响过）：静音窗口打开音，避免叠音。
-         */
-        openedByJump?: boolean;
     }
 
-    let {
-        open,
-        onOpenChange,
-        focusId = null,
-        onFocusHandled,
-        openedByJump = false,
-    }: Props = $props();
+    let { focusId = null, onFocusHandled }: Props = $props();
 
     const session = useQuizSession();
     const source = useQuizSource();
@@ -86,19 +74,6 @@
     let selectedQuestionId = $state<string | null>(null);
     let jumpTargetId = $state<string | null>(null);
     let editorModal = $state<EditorModalState>({ kind: "closed" });
-
-    // 关掉总览就丢掉筛选、勾选与搜索词：留着上次的条件，下次打开会看到一份
-    // 「少了半题库」的列表，而搜索框 / 勾选项都在看不见的地方。
-    $effect(() => {
-        if (!open) {
-            searchTerm = "";
-            filter = createReviewFilterState();
-            filterOpen = false;
-            selection.clear();
-            selectedQuestionId = null;
-            editorModal = { kind: "closed" };
-        }
-    });
 
     // 收起筛选面板时同步清空勾选，避免隐藏态下残留已选项
     $effect(() => {
@@ -242,7 +217,7 @@
 
     $effect(() => {
         const id = focusId;
-        if (!open || id === null) return;
+        if (id === null) return;
         void jumpToQuestion(id);
         onFocusHandled?.();
     });
@@ -304,11 +279,7 @@
     }
 </script>
 
-<OverviewDialog
-    {open}
-    {onOpenChange}
-    hash={session.bank.hash}
-    skipOpenSound={() => openedByJump}
+<OverviewLayout
     filter={{
         subject: "展示题目",
         searchTerm,
@@ -355,7 +326,7 @@
             class={highlight ? "ring-2 ring-foreground/20" : undefined}
         />
     {/snippet}
-</OverviewDialog>
+</OverviewLayout>
 
 <QuestionEditorDialog
     open={editorModal.kind !== "closed"}

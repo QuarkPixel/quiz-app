@@ -1,16 +1,24 @@
+<script lang="ts" module>
+    import { LazyComponent } from "@/lib/lazyComponent.svelte";
+    import MemoryOverview from "@/components/overview/MemoryOverview.svelte";
+
+    const memoryOverviewLoader = new LazyComponent<{
+        focusId?: string | null;
+        onFocusHandled?: () => void;
+    }>(() => Promise.resolve({ default: MemoryOverview }));
+    void memoryOverviewLoader.load();
+</script>
+
 <script lang="ts">
     /**
-     * 记忆总览（`MemoryOverview.svelte`）的测试外壳。
+     * 记忆总览（`MemoryOverview.svelte` + `LazyDialog`）的测试外壳。
      *
-     * 存在的理由：总览是个 Dialog，要 `MemorySession` 与 `QuizSource` 两个上下文
-     * 才能挂起来，而这两份都由 `MemoryView` / `App.svelte` 在上层 provide。
-     * 外壳按 `MemoryView` 的写法补上它们，再把 `open` 交出去：
-     * 真实应用里这个开关是底部工具栏那颗「总览」按钮，测试要能自己关一次再开一次，
-     * 才能验证「关掉总览会重置搜索与筛选」。
+     * 按 `MemoryView` 的真实装配方式，用 `LazyDialog` 包裹 `MemoryOverview` 并提供
+     * `MemorySession` / `QuizSource` 上下文，同时暴露 `setOpen` 验证关闭卸载重置与静音跳转。
      */
     import { untrack } from "svelte";
     import * as Tooltip from "$lib/components/ui/tooltip";
-    import MemoryOverview from "@/components/overview/MemoryOverview.svelte";
+    import LazyDialog from "@/components/shared/LazyDialog.svelte";
     import { provideMemorySession } from "@/features/memory/context";
     import { provideQuizSource } from "@/source/context";
     import type { MemorySession } from "@/features/memory/MemorySession.svelte";
@@ -47,11 +55,21 @@
 
 <!-- bits-ui 的 Tooltip.Root 没有 Provider 会直接抛错，与 App.svelte 的层级一致 -->
 <Tooltip.Provider delayDuration={0}>
-    <MemoryOverview
+    <LazyDialog
         {open}
         onOpenChange={(value) => (open = value)}
-        {focusId}
-        {onFocusHandled}
-        {openedByJump}
-    />
+        loader={memoryOverviewLoader}
+        variant="wide"
+        title="总览"
+        skipOpenSound={() => openedByJump}
+    >
+        {#snippet headerExtra()}
+            <span class="text-foreground/40 font-mono text-xs">
+                {session.bank.hash}
+            </span>
+        {/snippet}
+        {#snippet children(Overview)}
+            <Overview {focusId} {onFocusHandled} />
+        {/snippet}
+    </LazyDialog>
 </Tooltip.Provider>

@@ -48,9 +48,9 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
   - `layout/`：`AppShell.svelte`、`ViewShell.svelte`、`Sidebar.svelte`、`sidebarState.ts`、`scrollMetrics.ts`、`AlertToast.svelte`、`HeaderSidebarTrigger.svelte`、`ToolbarIconButton.svelte`。
   - `quiz/`：`QuizView.svelte`、`QuestionMeta.svelte`、`QuestionBody.svelte`、`QuestionActions.svelte`、`QuestionPreview.svelte`、`BlankField.svelte`、`CopyQuestionButton.svelte`、`FlashContainer.svelte`、`PoolPanel.svelte`、`PoolDrawer.svelte`、`ProgressBar.svelte`、`StreakIndicator.svelte`、`useQuestionCopyStatus.svelte.ts`。
   - `memory/`：`MemoryView.svelte`、`MemoryHome.svelte`、`MemoryQuestionMeta.svelte`、`MemoryQuestionBody.svelte`、`MemoryQuestionActions.svelte`、`MemoryRoundActions.svelte`、`MemoryProgressBar.svelte`、`MemoryMasteryButton.svelte`。
-  - `overview/`：`OverviewDialog.svelte`、`OverviewRail.svelte`、`rail.svelte.ts`、`railContext.ts`、`OverviewCard.svelte`、`HeatmapCard.svelte`、`OverviewFilterBar.svelte`、`OverviewList.svelte`、`list/`、`QuizOverview.svelte`、`QuizOverviewCards.svelte`、`QuizOverviewRow.svelte`、`MemoryOverview.svelte`、`MemoryOverviewCards.svelte`。
-  - `settings/`：`SettingsDialog.svelte`、`SettingsSection.svelte`、`SettingNumberRow.svelte`、`Settings.svelte`、`MemorySettings.svelte`、`GlobalSettings.svelte`、`SyncSettings.svelte`、`SyncConflictPanel.svelte`、`SyncPromptDialog.svelte`、`SyncGuideDrawer.svelte`、`ImportProgressDialog.svelte`、`BankNameSetting.svelte`、`QuestionOrder.svelte`、`QuestionFilters.svelte`、`ShortcutHelp.svelte`。
-  - `shared/`：`FilterBar.svelte`、`ScrollFade.svelte`、`SwapFade.svelte`、`RichText.svelte`；以及 `Identicon.svelte`。
+  - `overview/`：`OverviewLayout.svelte`、`OverviewRail.svelte`、`rail.svelte.ts`、`railContext.ts`、`OverviewCard.svelte`、`HeatmapCard.svelte`、`OverviewFilterBar.svelte`、`OverviewList.svelte`、`list/`、`QuizOverview.svelte`、`QuizOverviewCards.svelte`、`QuizOverviewRow.svelte`、`MemoryOverview.svelte`、`MemoryOverviewCards.svelte`。
+  - `settings/`：`SettingsSection.svelte`、`SettingNumberRow.svelte`、`Settings.svelte`、`MemorySettings.svelte`、`GlobalSettings.svelte`、`SyncSettings.svelte`、`SyncConflictPanel.svelte`、`SyncPromptDialog.svelte`、`SyncGuideDrawer.svelte`、`ImportProgressDialog.svelte`、`BankNameSetting.svelte`、`QuestionOrder.svelte`、`QuestionFilters.svelte`、`ShortcutHelp.svelte`。
+  - `shared/`：`LazyDialog.svelte`、`FilterBar.svelte`、`ScrollFade.svelte`、`SwapFade.svelte`、`RichText.svelte`；以及 `Identicon.svelte`。
 
 ---
 

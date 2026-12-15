@@ -37,7 +37,6 @@
     import { globalSettingsStore } from "@/features/globalSettings.svelte";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
     import { downloadTextFile } from "@/features/bankFiles";
-    import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import {
         clearAllLocalStorage,
         createLocalBackup,
@@ -52,23 +51,19 @@
     } from "@/features/globalSettingsActions";
     import {
         appSound,
-        attachOverlaySound,
         playSettingChoice,
         playSettingToggle,
     } from "@/sound";
     import type { FontFamily } from "@/types";
 
     interface Props {
-        open?: boolean;
+        onClose?: () => void;
     }
 
-    let { open = $bindable(false) }: Props = $props();
+    let { onClose }: Props = $props();
 
-    // 这个 dialog 挂在侧边栏，不依赖具体题库的 QuizSession，所以直接读写共享 store。
+    // 这个面板由 Sidebar 的 LazyDialog 承载，不依赖具体题库的 QuizSession，直接读写共享 store。
     const settings = globalSettingsStore;
-
-    // 浮层的开合由状态驱动（图标 / ⌘⇧I / 任何 show() 都走同一条）。
-    attachOverlaySound(() => open);
 
     function showToast(
         title: string,
@@ -115,11 +110,9 @@
 
     // ── 空状态「配置云同步」跳转定位 ──────────────────────────────────────
     let syncSectionEl = $state<HTMLDivElement | null>(null);
-    let lastFocusSyncSeq = 0;
     $effect(() => {
-        const seq = globalSettingsDialog.focusSyncSeq;
-        if (!open || seq === 0 || seq === lastFocusSyncSeq) return;
-        lastFocusSyncSeq = seq;
+        if (!globalSettingsDialog.focusSyncPending) return;
+        globalSettingsDialog.consumeFocusSync();
         void tick().then(() => {
             syncSectionEl?.scrollIntoView({
                 behavior: prefersReducedMotion ? "auto" : "smooth",
@@ -207,38 +200,17 @@
     }
 
     // ── 清空本地缓存 ──────────────────────────────────────────────────────
-    let clearCacheButton: ConfirmActionButton;
-    $effect(() => {
-        if (!open) clearCacheButton?.reset();
-    });
-
     function handleClearLocalCache(): void {
         syncEngine.clearSyncState("本地缓存已清空");
         syncConfigStore.clear();
         clearAllLocalStorage();
         settings.reload();
-        open = false;
+        onClose?.();
         window.location.assign("/");
     }
 </script>
 
-<Dialog.Root bind:open>
-    <Dialog.Content
-        mobileFullscreen
-        class="bg-card flex flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100vh-4rem)] sm:w-[calc(100vw-2rem)] sm:max-w-md sm:p-0"
-    >
-        <Dialog.Header class="border-b px-5 py-3.5">
-            <Dialog.Title class="text-base font-semibold">
-                全局设置
-            </Dialog.Title>
-        </Dialog.Header>
-
-        <ScrollFade
-            class="min-h-0 flex-1"
-            viewportClass="px-5 py-4"
-            contentClass="flex flex-col gap-4"
-        >
-            <section class="flex flex-col gap-2.5">
+<section class="flex flex-col gap-2.5">
                 <div class="flex items-center justify-between gap-3">
                     <Label
                         for="global-sound-enabled"
@@ -436,7 +408,6 @@
                     </Button>
                 </div>
                 <ConfirmActionButton
-                    bind:this={clearCacheButton}
                     variant="outline"
                     size="sm"
                     class="text-destructive hover:bg-destructive/10 hover:text-destructive w-full gap-1.5"
@@ -484,9 +455,6 @@
                     <IconExternalLink size={12} stroke={1.75} aria-hidden="true" />
                 </a>
             </div>
-        </ScrollFade>
-    </Dialog.Content>
-</Dialog.Root>
 
 <input
     bind:this={backupFileInput}

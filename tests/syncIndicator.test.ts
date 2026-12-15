@@ -54,9 +54,13 @@ const soundMock = vi.hoisted(() => {
   return { cues, player };
 });
 
-vi.mock("uisfx", () => ({
-  createUISFX: () => soundMock.player,
-}));
+vi.mock("uisfx", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("uisfx")>();
+  return {
+    ...actual,
+    createUISFX: () => soundMock.player,
+  };
+});
 
 const HASH = "aaaabbbbccccdddd";
 

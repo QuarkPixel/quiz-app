@@ -12,8 +12,8 @@
 
 class GlobalSettingsDialogStore {
     open: boolean = $state(false);
-    /** 递增序号：> 0 时请求全局设置弹窗打开后滚动定位到云同步区域。 */
-    focusSyncSeq: number = $state(0);
+    /** 为真时请求全局设置弹窗内容挂载后滚动定位到云同步区域。 */
+    focusSyncPending: boolean = $state(false);
 
     show(): void {
         this.open = true;
@@ -21,12 +21,18 @@ class GlobalSettingsDialogStore {
 
     /** 打开全局设置并定位到云同步配置区。 */
     showSync(): void {
-        this.focusSyncSeq += 1;
+        this.focusSyncPending = true;
         this.open = true;
+    }
+
+    /** 消费一次云同步定位请求，避免下次常规打开重复滚动。 */
+    consumeFocusSync(): void {
+        this.focusSyncPending = false;
     }
 
     close(): void {
         this.open = false;
+        this.focusSyncPending = false;
     }
 }
 

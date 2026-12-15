@@ -29,7 +29,8 @@
 
 - **`ViewShell.svelte`**：双模式唯一版面壳——固定 `header` / `actions` / `progress` + 唯一滚动区 `children`（由 `<ScrollFade>` + `ScrollEdges` 包裹 `[data-main-scroll-viewport="true"]`，通过 CSS `mask-image` 擦淡上下 32px 边缘而非实色覆盖，确保背景光晕自然透出；`MutationObserver` 在 `SwapFade` 退场节点移除后补测 `scrollHeight` 防残留遮罩）+ 宽屏 `aside` 活动池（`0 ↔ 280px` 网格过渡，刻意不 `overflow-hidden`，内容靠右钉住，渐变 mask 挂内层）+ 底部工具栏。窄屏活动池由 `QuizView` 懒加载 `PoolDrawer.svelte` 替代。
 - **答题背景光晕与透光表面（`FlashContainer.svelte`）**：垫在题目内容之下（`--z-flash: 0`），显式三态（`idle | entering | exiting`）单实例防抖；使用 `assets/glow/*.svg` 预模糊有机云团遮罩（`mask-image`，零实时 blur）与 `app.css` 注册的 `@property --flash-glow-base/mid` 实现连击平滑切色；记忆答案卡与单选/多选/判断选项行共用 `.surface-translucent`（`backdrop-filter: saturate(180%)`）与半透明底色承接背景光效。
-- **总览窗口（`src/components/overview/`）**：`OverviewDialog` 自身 `overflow-hidden`，上为横向 `OverviewRail`（无左右箭头，28px 常驻淡入淡出遮罩，颜色随 `surface` 对齐底色；滚轮映射按 300ms 手势窗口区分鼠标与触控板），下为共享 `OverviewFilterBar` + 虚拟列表 `OverviewList`（记忆模式传 `withHeaders={false}` + 自定义行须挂 `data-review-question-id`）。卡片标题 `sticky left-8` 依赖 `OverviewCard` 覆写 `overflow-visible`（水印裁切独立放 `decor` 层）。
+- **懒加载弹窗常驻外壳（`LazyDialog.svelte`）**：随首屏主包下发的统一弹窗壳，支持 `panel`（设置类，含 `ScrollFade`）、`wide`（总览类，定高非滚动外框）与 `compact`（同步提示类）三种形态；承载 `Settings`、`MemorySettings`、`QuizOverview`、`MemoryOverview`、`GlobalSettings`、`SyncPromptDialog` 六个按需弹窗。点击入口或快捷键时立即弹出窗口并触发 `attachOverlaySound` 开合音，远程内容模块就绪前在框内展示「正在加载内容…」，失败时提供就地重试按钮，关闭后内容卸载自然归零局部瞬态。
+- **总览窗口（`src/components/overview/`）**：外层由 `LazyDialog`（`variant="wide"`）提供 `overflow-hidden` 弹窗壳与标题栏，内层 `OverviewLayout` 上为横向 `OverviewRail`（无左右箭头，28px 常驻淡入淡出遮罩，颜色随 `surface` 对齐底色；滚轮映射按 300ms 手势窗口区分鼠标与触控板），下为共享 `OverviewFilterBar` + 虚拟列表 `OverviewList`（记忆模式传 `withHeaders={false}` + 自定义行须挂 `data-review-question-id`）。卡片标题 `sticky left-8` 依赖 `OverviewCard` 覆写 `overflow-visible`（水印裁切独立放 `decor` 层）。
 - **热力图（`HeatmapCard.svelte`）**：一格一个最简 `div`（无 `button`，`role="img"`），占位与真格子复用同一批节点；格子 = 底色 `paint` × 标记 `mark`（`kind` × `ink`，点/勾用 Tabler 图标 + `currentColor`，`--heat-cutout` 与调色板 `--heat-1..N` 声明在网格上）；网格级坐标命中（`pointermove` / `click`），tooltip portal 到 `body` 钉在格子正上方；单块 hover 高亮 `animate-heat-pop`；每列 `contain: layout paint style`。常量全在 `src/config/overview.ts`。
 - **填空题（`BlankField.svelte`）**：无框底线输入，只读 diff / 预览与输入态共用同一壳与字号。
 
@@ -42,10 +43,10 @@
 | 懒加载块 | 使用者 | 触发时机 |
 |---|---|---|
 | `QuizView.svelte` / `MemoryView.svelte` | `App.svelte` | 按当前激活题库的模式动态加载 |
-| `SyncPromptDialog.svelte` | `App.svelte` | 出现待裁决冲突或覆盖确认提示时 |
-| `Settings.svelte` / `QuizOverview.svelte` | `QuizView` | 悬停/聚焦底部工具栏按钮或打开弹窗时 |
-| `MemorySettings.svelte` / `MemoryOverview.svelte` | `MemoryView` | 悬停/聚焦底部工具栏按钮、热力图跳转或打开弹窗时 |
-| `GlobalSettings.svelte` | `Sidebar` 全局设置弹窗 | 悬停/聚焦入口按钮、打开全局设置或 `⌘⇧I` |
+| `SyncPromptDialog.svelte`（内容体，外壳由 `LazyDialog` 常驻） | `App.svelte` | 出现待裁决冲突或覆盖确认提示时 |
+| `Settings.svelte` / `QuizOverview.svelte`（内容体，外壳由 `LazyDialog` 常驻） | `QuizView` | 悬停/聚焦底部工具栏按钮或打开弹窗时 |
+| `MemorySettings.svelte` / `MemoryOverview.svelte`（内容体，外壳由 `LazyDialog` 常驻） | `MemoryView` | 悬停/聚焦底部工具栏按钮、热力图跳转或打开弹窗时 |
+| `GlobalSettings.svelte`（内容体，外壳由 `LazyDialog` 常驻） | `Sidebar` 全局设置弹窗 | 悬停/聚焦入口按钮、打开全局设置或 `⌘⇧I` |
 | `SyncGuideDrawer.svelte` + `vaul-svelte` | `SyncSettings` | 点「云同步说明」 |
 | `PoolDrawer.svelte` + `vaul-svelte` | `QuizView` 窄屏活动池 | 窄屏进入刷题视图时 |
 | `importExport.ts`（含 `bitset`） | `BankStore` / `progressActions` | 导入/导出题库或进度备份时 |

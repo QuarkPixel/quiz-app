@@ -1,8 +1,18 @@
+<script lang="ts" module>
+    import { LazyComponent } from "@/lib/lazyComponent.svelte";
+    import LazyDialogChild from "./LazyDialogChild.svelte";
+
+    const readyChildLoader = new LazyComponent<{ label?: string }>(() =>
+        Promise.resolve({ default: LazyDialogChild }),
+    );
+    void readyChildLoader.load();
+</script>
+
 <script lang="ts">
     /**
-     * 三个共享设置基元（`SettingsDialog` / `SettingsSection` / `SettingNumberRow`）的测试外壳。
+     * 共享设置基元（`LazyDialog` / `SettingsSection` / `SettingNumberRow`）的测试外壳。
      *
-     * 为什么非要一个外壳：`SettingNumberRow.value` 和 `SettingsDialog.open` 都是 `$bindable`，
+     * 为什么非要一个外壳：`SettingNumberRow.value` 和 `LazyDialog.open` 都是 `$bindable`，
      * 「子组件把值写回父组件」这件事只有在**真的有一个持有状态的父组件**时才测得出来——
      * 单独 mount 组件时绑定断没断看不出来。所以外壳自己持有 `value` / `open`、用 `bind:` 接上，
      * 并把父状态渲染到 `[data-probe]` 的属性上：测试断言的是**父状态**，
@@ -11,7 +21,7 @@
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { untrack } from "svelte";
     import SettingNumberRow from "@/components/settings/SettingNumberRow.svelte";
-    import SettingsDialog from "@/components/settings/SettingsDialog.svelte";
+    import LazyDialog from "@/components/shared/LazyDialog.svelte";
     import SettingsSection from "@/components/settings/SettingsSection.svelte";
 
     interface Props {
@@ -43,12 +53,8 @@
     }: Props = $props();
 
     // ── 父状态：`$bindable` 的另一端 ──────────────────────────────────
-    // `untrack` 是故意的：要的就是**挂载时的初值**（用例挂一次就不再动 props），
-    // 这里需要的是可变的父状态，不是跟着 props 走的投影。
     let value = $state(untrack(() => initialValue));
     let open = $state(untrack(() => initialOpen));
-    // `input` / `change` 各触发了什么，靠这个计数器分开：两个面板都只在
-    // change 时落盘（在 input 上落盘 = 每敲一个字符写一次设置）
     let changeCalls = $state(0);
 </script>
 
@@ -65,8 +71,6 @@
         data-change-calls={String(changeCalls)}
     >
         {#if kind === "number-row"}
-            <!-- 装饰要能**真的不传**（记忆模式那两行就没有）：传一个空 snippet
-                 测不出 `{@render children?.()}` 里的 `?.` 丢没丢 -->
             <SettingNumberRow
                 {id}
                 {label}
@@ -81,14 +85,14 @@
                 <p data-section-child>小节内容</p>
             </SettingsSection>
         {:else}
-            <!-- 父组件从外面推 open，用来测「父 → 子」这一半 -->
             <button data-parent-open onclick={() => (open = true)}>父组件置真</button>
             <button data-parent-close onclick={() => (open = false)}>父组件置假</button>
 
-            <!-- 不传 title：默认标题本身就是要守的行为（两个面板曾经一个叫「设置」） -->
-            <SettingsDialog bind:open>
-                <p data-dialog-child>面板内容</p>
-            </SettingsDialog>
+            <LazyDialog bind:open loader={readyChildLoader} title="当前题库设置">
+                {#snippet children(Child)}
+                    <Child />
+                {/snippet}
+            </LazyDialog>
         {/if}
     </div>
 </Tooltip.Provider>

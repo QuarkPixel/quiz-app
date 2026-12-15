@@ -23,26 +23,23 @@
     import IconInfoCircle from "@tabler/icons-svelte/icons/info-circle";
     import { debugOn } from "@/lib/debug";
     import { playSettingStep, playSettingToggle } from "@/sound";
-    import SettingsDialog from "./SettingsDialog.svelte";
     import SettingsSection from "./SettingsSection.svelte";
     import SettingNumberRow from "./SettingNumberRow.svelte";
     import AnimatedNumber from "$lib/components/AnimatedNumber.svelte";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
 
-    // 面板内容按模式各写各的（记忆模式多了「掌握阈值」），同构的部分——Dialog 外壳、
-    // section 标题、数字行、快捷键表——都走共用组件，不再像以前那样两边各抄一遍。
+    // 面板内容按模式各写各的（记忆模式多了「掌握阈值」），同构的部分——Dialog 外壳
+    // （`LazyDialog`）、section 标题、数字行、快捷键表——都走共用组件。
     interface Props {
-        open?: boolean;
         /** 当前题库 hash（用于修改名称） */
         hash: string;
         /** 当前题库名称 */
         bankName: string;
     }
 
-    let { open = $bindable(false), hash, bankName }: Props = $props();
+    let { hash, bankName }: Props = $props();
 
     const session = useMemorySession();
-    let resetButton: ConfirmActionButton;
 
     const graduateReviews = $derived(session.memorySettings.graduateReviews);
     const targetRetention = $derived(session.memorySettings.targetRetention);
@@ -125,13 +122,9 @@
         };
     }
 
-    $effect(() => {
-        if (!open) resetButton?.reset();
-    });
 </script>
 
-<SettingsDialog bind:open>
-    <BankNameSetting {hash} name={bankName} />
+<BankNameSetting {hash} name={bankName} />
 
     <SettingsSection title="学习模式">
         <SettingNumberRow
@@ -440,7 +433,6 @@
     <Separator />
 
     <ConfirmActionButton
-        bind:this={resetButton}
         variant="destructive"
         size="sm"
         class="w-full"
@@ -452,4 +444,3 @@
             {confirming ? "再次点击以确认" : "重置记忆模式进度"}
         {/snippet}
     </ConfirmActionButton>
-</SettingsDialog>
