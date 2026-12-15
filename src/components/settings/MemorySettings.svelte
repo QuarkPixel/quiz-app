@@ -421,7 +421,7 @@
     {/if}
 
     <!-- 快捷键说明：与刷题模式共用同一个组件，应用级那部分直接读
-         `@/config` 的注册表（不手抄，⌘S / ⌘N 这类新键不会漏） -->
+         `@/config` 的注册表（不手抄，应用级新键不会漏） -->
     <ShortcutHelp
         answerRows={[
             { label: "知道 / 下一题", keys: ["Space", "Enter"] },

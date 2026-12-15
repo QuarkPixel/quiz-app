@@ -20,10 +20,6 @@ export const SHORTCUTS = {
   toggleSettings: "i",
   /** 打开全局设置（⌘⇧I） */
   toggleGlobalSettings: "i",
-  /** 切换"答对自动下一题" */
-  toggleAutoNext: "n",
-  /** 切换音效 */
-  toggleSound: "s",
   /** 立即同步（等价于点页头的同步指示点；云同步关掉时连这个键一起没有） */
   syncNow: "y",
 } as const;
@@ -56,8 +52,6 @@ export const APP_SHORTCUTS: Record<ShortcutId, AppShortcutMeta> = {
   copyQuestion: { kbd: "C", label: "复制当前题目" },
   toggleSettings: { kbd: "I", label: "当前题库设置" },
   toggleGlobalSettings: { kbd: "⇧I", label: "全局设置" },
-  toggleAutoNext: { kbd: "N", label: "答对自动下一题" },
-  toggleSound: { kbd: "S", label: "开关音效" },
   // 只有开着云同步时才有这个键（那时页头才有那颗指示点），所以说明不用带条件
   syncNow: { kbd: "Y", label: "立即同步" },
 };
@@ -73,8 +67,6 @@ export const LISTED_SHORTCUTS: readonly ShortcutId[] = [
   "toggleReview",
   "toggleSettings",
   "copyQuestion",
-  "toggleAutoNext",
-  "toggleSound",
   "toggleGlobalSettings",
   "syncNow",
 ];

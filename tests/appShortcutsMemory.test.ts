@@ -50,16 +50,12 @@ function makeMemorySession(
     copyCurrentQuestion: vi.fn(),
     startImport: vi.fn(),
     exportProgress: vi.fn(),
-    toggleAutoNext: vi.fn(),
-    toggleSound: vi.fn(),
   } as unknown as KeyboardSession & {
     submit: ReturnType<typeof vi.fn>;
     advanceQuestionFlow: ReturnType<typeof vi.fn>;
     markAsWrong: ReturnType<typeof vi.fn>;
     markAsFuzzy: ReturnType<typeof vi.fn>;
     exitSession: ReturnType<typeof vi.fn>;
-    toggleSound: ReturnType<typeof vi.fn>;
-    toggleAutoNext: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -204,15 +200,19 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
 });
 
 describe("记忆模式：应用级快捷键不再漏", () => {
-  it("⌘S（音效）/ ⌘N（答对自动下一题）都会命中 session", () => {
+  it("⌘O / ⌘I 走共用分发表命中 ui 动作", () => {
     const session = makeMemorySession();
-    const handler = createAppKeyboardHandler(session, ui);
+    const spyUi: KeyboardUiActions = {
+      toggleReview: vi.fn(),
+      toggleSettings: vi.fn(),
+    };
+    const handler = createAppKeyboardHandler(session, spyUi);
 
-    handler(mkEvent({ metaKey: true, key: SHORTCUTS.toggleSound }));
-    handler(mkEvent({ metaKey: true, key: SHORTCUTS.toggleAutoNext }));
+    handler(mkEvent({ metaKey: true, key: SHORTCUTS.toggleReview }));
+    handler(mkEvent({ metaKey: true, key: SHORTCUTS.toggleSettings }));
 
-    expect(session.toggleSound).toHaveBeenCalledOnce();
-    expect(session.toggleAutoNext).toHaveBeenCalledOnce();
+    expect(spyUi.toggleReview).toHaveBeenCalledOnce();
+    expect(spyUi.toggleSettings).toHaveBeenCalledOnce();
   });
 
   it("⌘⇧I 整体让给应用级处理，不落进题目级分发", () => {

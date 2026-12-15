@@ -1,7 +1,7 @@
 <script lang="ts">
     import { APP_SHORTCUTS, LISTED_SHORTCUTS } from "@/config";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
-    import { modKeyLabel } from "$lib/platform";
+    import { formatAppShortcut } from "$lib/platform";
     import SettingsSection from "./SettingsSection.svelte";
 
     /**
@@ -37,11 +37,6 @@
     }
 
     let { answerRows = [], answerGroupLabel = "答题" }: Props = $props();
-
-    /** `"⇧I"` → `["⇧", "I"]`：每个键各自一个 `<Kbd>`，和手写的那份排版一致。 */
-    function shortcutKeys(kbd: string): string[] {
-        return kbd.split("");
-    }
 </script>
 
 <SettingsSection title="快捷键" class="gap-2">
@@ -70,10 +65,7 @@
             <div class="flex items-center justify-between gap-3">
                 <span>{meta.label}</span>
                 <KbdGroup>
-                    <Kbd>{modKeyLabel}</Kbd>
-                    {#each shortcutKeys(meta.kbd) as key, keyIndex (keyIndex)}
-                        <Kbd>{key}</Kbd>
-                    {/each}
+                    <Kbd>{formatAppShortcut(meta.kbd)}</Kbd>
                 </KbdGroup>
             </div>
         {/each}

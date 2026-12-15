@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import ShortcutHelp from "../src/components/settings/ShortcutHelp.svelte";
 import { APP_SHORTCUTS, LISTED_SHORTCUTS } from "../src/config";
+import { formatAppShortcut } from "../src/lib/platform";
 
 /**
  * 设置面板底部的「快捷键」表。
@@ -68,10 +69,13 @@ describe("应用级快捷键（读注册表）", () => {
     for (const id of LISTED_SHORTCUTS) {
       const meta = APP_SHORTCUTS[id];
       expect(host.textContent, `缺少快捷键说明：${id}`).toContain(meta.label);
-      // `⇧I` 这类要拆成两个 Kbd，所以按键是按字符比的
-      for (const key of meta.kbd.split("")) {
-        expect(host.textContent, `${id} 的按键 ${key} 没渲染`).toContain(key);
-      }
+      const combo = formatAppShortcut(meta.kbd);
+      const kbds = [...host.querySelectorAll('[data-slot="kbd"]')].map(
+        (el) => el.textContent?.trim(),
+      );
+      expect(kbds, `${id} 的组合键 ${combo} 没渲染在同一个 Kbd 中`).toContain(
+        combo,
+      );
     }
   });
 

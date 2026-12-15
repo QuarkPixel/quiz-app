@@ -2,10 +2,10 @@
  * 应用级键盘分发：**刷题模式与记忆模式共用这一份**。
  *
  * 以前这里是 `quiz/session/keyboardHandler.ts`（只服务刷题模式），记忆模式在
- * `MemoryView.svelte` 里另抄了一份。两份一分开，⌘N / ⌘S 这类「后加的应用级
- * 快捷键」就只会落在其中一边——所以现在按**能力**分发：
+ * `MemoryView.svelte` 里另抄了一份。两份一分开，后加的应用级快捷键就只会落在
+ * 其中一边——所以现在按**能力**分发：
  *
- *   - 应用级动作（总览 / 设置 / 复制 / 导入导出 / 音效 / 自动下一题）走
+ *   - 应用级动作（总览 / 设置 / 复制 / 全局设置 / 立即同步）走
  *     `SHORTCUTS` + `APP_SHORTCUTS` 这一份注册表，两个模式行为一致；
  *   - 只有某一个模式有的能力（活动池、本轮会话）声明成可选成员，
  *     宿主没实现就自然跳过，不需要 `if (mode === …)` 这种分支。
@@ -75,9 +75,10 @@ export interface KeyboardSession {
   markAsFuzzy?(): void;
   exitSession?(): void;
 
-  /** 全局设置开关（两个模式都实现，走 `@/features/globalSettingsActions`） */
-  toggleAutoNext(): void;
-  toggleSound(): void;
+  /** 刷题模式才有：判错后是否可「视作正确」 */
+  readonly canTreatAsCorrect?: boolean;
+  /** 刷题模式才有：将判错改为「视作正确」 */
+  treatLastAnswerAsCorrect?(): void;
   /** 刷题模式才有：展开 / 收起活动池 */
   togglePool?(): void;
 }
@@ -130,14 +131,6 @@ function buildModHandlers(
       void session.copyCurrentQuestion({ announce: true });
       return true;
     },
-    toggleAutoNext: () => {
-      session.toggleAutoNext();
-      return true;
-    },
-    toggleSound: () => {
-      session.toggleSound();
-      return true;
-    },
   };
 }
 
@@ -173,12 +166,25 @@ export function createAppKeyboardHandler(
     const inDialog = isInsideDialog(event);
     const inBlankInput = target?.classList.contains("blank-input") === true;
 
-    // Cmd/Ctrl + 单键：应用级快捷键（⇧ / ⌥ 组合不在此列）
+    // Cmd/Ctrl + 单键：应用级快捷键 & 题目级修饰键快捷键（⇧ / ⌥ 组合不在此列）
     if (isMod && !event.altKey && !event.shiftKey) {
-      const id = MOD_KEY_TO_ID.get(event.key.toLowerCase());
-      if (!id) return;
       if (inDialog) return;
-      if (modHandlers[id]?.(event)) event.preventDefault();
+      const id = MOD_KEY_TO_ID.get(event.key.toLowerCase());
+      if (id) {
+        if (modHandlers[id]?.(event)) event.preventDefault();
+        return;
+      }
+      if (
+        event.code === "Enter" ||
+        event.code === "NumpadEnter" ||
+        event.key === "Enter" ||
+        event.key === " "
+      ) {
+        if (session.canTreatAsCorrect && session.treatLastAnswerAsCorrect) {
+          session.treatLastAnswerAsCorrect();
+          event.preventDefault();
+        }
+      }
       return;
     }
 

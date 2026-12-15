@@ -16,7 +16,7 @@
     } from "@/features/sync/indicator";
     import { handleSyncNowShortcut } from "@/features/sync/shortcut";
     import { appSound } from "@/sound";
-    import { modKeyLabel } from "$lib/platform";
+    import { formatAppShortcut } from "$lib/platform";
     import { APP_SHORTCUTS } from "@/config";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import * as Kbd from "$lib/components/ui/kbd";
@@ -109,7 +109,7 @@
 
     const indicatorText = $derived(
         clickable
-            ? `${indicatorLabel}（${modKeyLabel}+${APP_SHORTCUTS.syncNow.kbd}）`
+            ? `${indicatorLabel}（${formatAppShortcut(APP_SHORTCUTS.syncNow.kbd)}）`
             : indicatorLabel,
     );
 
@@ -292,8 +292,7 @@
                                     <Kbd.Group
                                         class="*:bg-muted! *:text-muted-foreground!"
                                     >
-                                        <Kbd.Root>{modKeyLabel}</Kbd.Root>
-                                        <Kbd.Root>{APP_SHORTCUTS.syncNow.kbd}</Kbd.Root>
+                                        <Kbd.Root>{formatAppShortcut(APP_SHORTCUTS.syncNow.kbd)}</Kbd.Root>
                                     </Kbd.Group>{settledTone === "danger"
                                         ? "单击打开设置"
                                         : "单击以立即同步"}

@@ -162,7 +162,7 @@
      *
      * 这里只传两个模式都没有的「视图动作」（两个 dialog 的开关）；题目级按键
      * （知道 / 模糊 / 忘记 / 下一题）走题型注册表，应用级按键（⌘C / ⌘I / ⌘O /
-     * ⌘W / ⌘E / ⌘S / ⌘N / ⌘⇧I）走快捷键注册表——所以记忆模式不会再漏键。
+     * ⌘⇧I / ⌘Y）走快捷键注册表——所以记忆模式不会再漏键。
      * Esc = 退出本轮由 session 的 `isSessionActive` + `exitSession` 表达。
      */
     const handleKeydown = createAppKeyboardHandler(session, {

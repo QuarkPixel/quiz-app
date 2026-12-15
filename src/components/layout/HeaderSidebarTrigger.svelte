@@ -4,7 +4,7 @@
     import { Button } from "$lib/components/ui/button";
     import PanelLeftIcon from "@tabler/icons-svelte/icons/layout-sidebar";
     import { useSidebar } from "$lib/components/ui/sidebar/context.svelte";
-    import { modKeyLabel } from "$lib/platform";
+    import { formatAppShortcut } from "$lib/platform";
     import { APP_SHORTCUTS } from "@/config";
 
     const sidebar = useSidebar();
@@ -28,8 +28,7 @@
     <Tooltip.Content side="bottom">
         <span>{sidebar.open ? "收起" : "展开"}侧边栏</span>
         <KbdGroup>
-            <Kbd>{modKeyLabel}</Kbd>
-            <Kbd>{APP_SHORTCUTS.sidebar.kbd}</Kbd>
+            <Kbd>{formatAppShortcut(APP_SHORTCUTS.sidebar.kbd)}</Kbd>
         </KbdGroup>
     </Tooltip.Content>
 </Tooltip.Root>

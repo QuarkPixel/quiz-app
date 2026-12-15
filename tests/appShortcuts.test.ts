@@ -87,8 +87,8 @@ function makeSessionStub(
     copyPreviewQuestion: vi.fn(),
     copyQuestion: vi.fn(),
     togglePool: vi.fn(),
-    toggleAutoNext: vi.fn(),
-    toggleSound: vi.fn(),
+    canTreatAsCorrect: false,
+    treatLastAnswerAsCorrect: vi.fn(),
   } as unknown as KeyboardSession & {
     submit: ReturnType<typeof vi.fn>;
     selectNext: ReturnType<typeof vi.fn>;
@@ -97,8 +97,8 @@ function makeSessionStub(
     copyPreviewQuestion: ReturnType<typeof vi.fn>;
     copyQuestion: ReturnType<typeof vi.fn>;
     togglePool: ReturnType<typeof vi.fn>;
-    toggleAutoNext: ReturnType<typeof vi.fn>;
-    toggleSound: ReturnType<typeof vi.fn>;
+    canTreatAsCorrect: boolean;
+    treatLastAnswerAsCorrect: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -225,13 +225,47 @@ describe("Mod 快捷键派发", () => {
     expect(ev.preventDefault).toHaveBeenCalledOnce();
   });
 
-  it("Cmd+A → toggleAutoNext", () => {
+  it("Cmd+Enter / Cmd+Space → canTreatAsCorrect 时触发 treatLastAnswerAsCorrect", () => {
+    const session = makeSessionStub(true);
+    session.canTreatAsCorrect = true;
+    const ui = makeUiStub();
+    const handler = createAppKeyboardHandler(session, ui);
+
+    const enterEv = mkEvent({ metaKey: true, code: "Enter", key: "Enter" });
+    handler(enterEv);
+    expect(session.treatLastAnswerAsCorrect).toHaveBeenCalledTimes(1);
+    expect(enterEv.preventDefault).toHaveBeenCalledOnce();
+
+    const spaceEv = mkEvent({ metaKey: true, code: "Space", key: " " });
+    handler(spaceEv);
+    expect(session.treatLastAnswerAsCorrect).toHaveBeenCalledTimes(2);
+    expect(spaceEv.preventDefault).toHaveBeenCalledOnce();
+  });
+
+  it("Cmd+Enter / Cmd+Space → 不可视作正确时不触发且不吃按键", () => {
+    const session = makeSessionStub(false);
+    session.canTreatAsCorrect = false;
+    const ui = makeUiStub();
+    const ev = mkEvent({ metaKey: true, code: "Enter", key: "Enter" });
+
+    createAppKeyboardHandler(session, ui)(ev);
+
+    expect(session.treatLastAnswerAsCorrect).not.toHaveBeenCalled();
+    expect(ev.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("Cmd+N / Cmd+S 已移除，不再拦截或触发动作", () => {
     const session = makeSessionStub();
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ metaKey: true, key: SHORTCUTS.toggleAutoNext }),
-    );
-    expect(session.toggleAutoNext).toHaveBeenCalledOnce();
+    const handler = createAppKeyboardHandler(session, ui);
+
+    const nEv = mkEvent({ metaKey: true, key: "n" });
+    const sEv = mkEvent({ metaKey: true, key: "s" });
+    handler(nEv);
+    handler(sEv);
+
+    expect(nEv.preventDefault).not.toHaveBeenCalled();
+    expect(sEv.preventDefault).not.toHaveBeenCalled();
   });
 
   it("Cmd+B (sidebar) → 不抢，留给 Sidebar context", () => {
@@ -572,16 +606,16 @@ describe("模式能力分发", () => {
     expect(ev.preventDefault).not.toHaveBeenCalled();
   });
 
-  it("⌘S / ⌘N 走同一份分发表，两个模式都会命中", () => {
+  it("⌘I / ⌘O 走同一份分发表，两个模式都会命中", () => {
     const session = makeSessionStub();
     const ui = makeUiStub();
     const handler = createAppKeyboardHandler(session, ui);
 
-    handler(mkEvent({ metaKey: true, key: SHORTCUTS.toggleSound }));
-    handler(mkEvent({ metaKey: true, key: SHORTCUTS.toggleAutoNext }));
+    handler(mkEvent({ metaKey: true, key: SHORTCUTS.toggleSettings }));
+    handler(mkEvent({ metaKey: true, key: SHORTCUTS.toggleReview }));
 
-    expect(session.toggleSound).toHaveBeenCalledOnce();
-    expect(session.toggleAutoNext).toHaveBeenCalledOnce();
+    expect(ui.toggleSettings).toHaveBeenCalledOnce();
+    expect(ui.toggleReview).toHaveBeenCalledOnce();
   });
 
   it("Esc：会话进行中才结束本轮", () => {

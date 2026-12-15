@@ -3,7 +3,7 @@
     import { APP_SHORTCUTS, type ShortcutId } from "@/config";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import * as Tooltip from "$lib/components/ui/tooltip";
-    import { modKeyLabel } from "$lib/platform";
+    import { formatAppShortcut } from "$lib/platform";
     import { cn } from "$lib/utils";
 
     /**
@@ -44,9 +44,8 @@
         onPrefetch,
     }: Props = $props();
 
-    /** `"⇧I"` → `["⇧", "I"]`：每个键一个 `<Kbd>`，与说明表排版一致。 */
-    const shortcutKeys = $derived(
-        shortcut ? APP_SHORTCUTS[shortcut].kbd.split("") : [],
+    const shortcutLabel = $derived(
+        shortcut ? formatAppShortcut(APP_SHORTCUTS[shortcut].kbd) : "",
     );
 </script>
 
@@ -89,10 +88,7 @@
         <span>{tooltip ?? label}</span>
         {#if shortcut}
             <KbdGroup>
-                <Kbd>{modKeyLabel}</Kbd>
-                {#each shortcutKeys as key, keyIndex (keyIndex)}
-                    <Kbd>{key}</Kbd>
-                {/each}
+                <Kbd>{shortcutLabel}</Kbd>
             </KbdGroup>
         {/if}
     </Tooltip.Content>

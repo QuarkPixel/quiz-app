@@ -1,11 +1,9 @@
 <script lang="ts">
     import {
-        APP_SHORTCUTS,
         SOUND_VOLUME_MAX,
         SOUND_VOLUME_MIN,
         SOUND_VOLUME_STEP,
     } from "@/config";
-    import { modKeyLabel } from "$lib/platform";
     import { tick, untrack } from "svelte";
     import * as Dialog from "$lib/components/ui/dialog";
     import { Button } from "$lib/components/ui/button";
@@ -17,7 +15,6 @@
     import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
 
     import { Separator } from "$lib/components/ui/separator";
-    import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { prefersReducedMotion } from "$lib/utils";
     import { formatAbsoluteTime } from "$lib/time";
@@ -214,13 +211,9 @@
                 <div class="flex items-center justify-between gap-3">
                     <Label
                         for="global-sound-enabled"
-                        class="flex items-center gap-2 text-sm font-normal"
+                        class="text-sm font-normal"
                     >
                         音效
-                        <KbdGroup class="text-[10px]">
-                            <Kbd>{modKeyLabel}</Kbd>
-                            <Kbd>{APP_SHORTCUTS.toggleSound.kbd}</Kbd>
-                        </KbdGroup>
                     </Label>
                     <Switch
                         id="global-sound-enabled"
@@ -325,13 +318,9 @@
                 <div class="flex items-center justify-between gap-3">
                     <Label
                         for="global-auto-next"
-                        class="flex items-center gap-2 text-sm font-normal"
+                        class="text-sm font-normal"
                     >
                         答对自动下一题
-                        <KbdGroup class="text-[10px]">
-                            <Kbd>{modKeyLabel}</Kbd>
-                            <Kbd>{APP_SHORTCUTS.toggleAutoNext.kbd}</Kbd>
-                        </KbdGroup>
                     </Label>
                     <Switch
                         id="global-auto-next"

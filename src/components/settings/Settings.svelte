@@ -19,6 +19,7 @@
     import { playSettingStep, playSettingToggle } from "@/sound";
     import SettingsSection from "./SettingsSection.svelte";
     import SettingNumberRow from "./SettingNumberRow.svelte";
+    import { formatModCombo } from "$lib/platform";
 
     interface Props {
         /** 当前题库 hash（用于修改名称） */
@@ -179,6 +180,10 @@
             // 字母与数字都能选中选项（见题型层的 getChoiceAnswerIndexForKey）。
             // 合成一行写：拆成字母 / 数字两行会出现两行同名，既难读也容易被当成重复项
             { label: "选择 / 切换选项", keys: ["A–Z", "1–9"] },
+            {
+                label: "视作正确",
+                keys: [formatModCombo("Enter"), formatModCombo("Space")],
+            },
         ]}
     />
 

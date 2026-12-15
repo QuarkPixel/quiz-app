@@ -28,7 +28,7 @@
     import { Input } from "$lib/components/ui/input";
     import { Label } from "$lib/components/ui/label";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
-    import { modKeyLabel } from "$lib/platform";
+    import { formatAppShortcut } from "$lib/platform";
     import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
     import logoRaw from "/assets/icons/logo.svg?raw";
     import { cn } from "$lib/utils";
@@ -56,7 +56,7 @@
     import { labelOf, toneOf } from "@/features/sync/indicator";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
     import { handleGlobalSettingsShortcut } from "@/features/globalSettingsShortcut";
-    import { SHORTCUTS } from "@/config";
+    import { APP_SHORTCUTS } from "@/config";
     import { syncConfigStore } from "@/features/sync/config.svelte";
     import {
         exportBanks,
@@ -946,11 +946,7 @@
                         <span>{syncIssue || "全局设置"}</span>
                         <!-- 侧边栏收成图标栏时只剩这条 tooltip，快捷键只在这儿露出来 -->
                         <KbdGroup>
-                            <Kbd>{modKeyLabel}</Kbd>
-                            <Kbd>⇧</Kbd>
-                            <Kbd>
-                                {SHORTCUTS.toggleGlobalSettings.toUpperCase()}
-                            </Kbd>
+                            <Kbd>{formatAppShortcut(APP_SHORTCUTS.toggleGlobalSettings.kbd)}</Kbd>
                         </KbdGroup>
                     {/snippet}
                     <span class="relative inline-flex">
