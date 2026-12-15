@@ -104,12 +104,14 @@ function buildModHandlers(
     // ⌘Y 由 AppShell 的窗口监听做「点一下同步指示点」，见 `sync/shortcut.ts`
     syncNow: null,
 
-    togglePool: session.togglePool
-      ? () => {
-          session.togglePool?.();
-          return true;
-        }
-      : null,
+    togglePool:
+      ui.togglePool || session.togglePool
+        ? () => {
+            if (ui.togglePool) ui.togglePool();
+            else session.togglePool?.();
+            return true;
+          }
+        : null,
     toggleReview: () => {
       ui.toggleReview();
       return true;

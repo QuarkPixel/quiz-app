@@ -50,4 +50,6 @@ export interface CopyQuestionSession {
 export interface KeyboardUiActions {
   toggleReview: () => void;
   toggleSettings: () => void;
+  /** 可选：视图层接管活动池开合（例如窄屏下切换瞬态抽屉而非持久化侧栏）。 */
+  togglePool?: () => void;
 }

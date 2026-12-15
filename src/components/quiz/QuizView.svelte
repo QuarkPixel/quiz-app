@@ -172,6 +172,10 @@
     const handleKeydown = createAppKeyboardHandler(session, {
         toggleReview: uiActions.toggleReview,
         toggleSettings: uiActions.toggleSettings,
+        togglePool: () => {
+            if (compact.current) setPoolDrawerOpen(!poolDrawerOpen);
+            else session.togglePool();
+        },
     });
 
     session.initialize();
