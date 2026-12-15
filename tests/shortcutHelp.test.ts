@@ -79,10 +79,18 @@ describe("应用级快捷键（读注册表）", () => {
     }
   });
 
-  it("未列入清单的快捷键不出现（它们由各自的 UI 自己表达）", () => {
+  it("未传入 extraAppIds 时，模式专属快捷键不出现", () => {
     const host = render();
 
     expect(host.textContent).not.toContain(APP_SHORTCUTS.togglePool.label);
-    expect(host.textContent).not.toContain(APP_SHORTCUTS.sidebar.label);
+  });
+
+  it("传入 extraAppIds 时展示对应的模式专属快捷键", () => {
+    const host = render({ extraAppIds: ["togglePool"] });
+
+    expect(host.textContent).toContain(APP_SHORTCUTS.togglePool.label);
+    expect(host.textContent).toContain(
+      formatAppShortcut(APP_SHORTCUTS.togglePool.kbd),
+    );
   });
 });

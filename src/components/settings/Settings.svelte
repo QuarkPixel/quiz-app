@@ -176,15 +176,16 @@
          应用级那部分直接读 `@/config` 的注册表 -->
     <ShortcutHelp
         answerRows={[
-            { label: "提交答案 / 下一题", keys: ["Space", "Enter"] },
             // 字母与数字都能选中选项（见题型层的 getChoiceAnswerIndexForKey）。
             // 合成一行写：拆成字母 / 数字两行会出现两行同名，既难读也容易被当成重复项
             { label: "选择 / 切换选项", keys: ["A–Z", "1–9"] },
+            { label: "提交答案 / 下一题", keys: ["Space", "Enter"] },
             {
                 label: "视作正确",
                 keys: [formatModCombo("Space"), formatModCombo("Enter")],
             },
         ]}
+        extraAppIds={["togglePool"]}
     />
 
     <Separator />

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { APP_SHORTCUTS, LISTED_SHORTCUTS } from "@/config";
+    import { APP_SHORTCUTS, LISTED_SHORTCUTS, type ShortcutId } from "@/config";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import { formatAppShortcut } from "$lib/platform";
     import SettingsSection from "./SettingsSection.svelte";
@@ -34,9 +34,17 @@
         answerRows?: AnswerRow[];
         /** 题目级那段的标题，默认「答题」 */
         answerGroupLabel?: string;
+        /** 仅当前模式可用的额外应用级快捷键（如刷题模式的 `togglePool`） */
+        extraAppIds?: readonly ShortcutId[];
     }
 
-    let { answerRows = [], answerGroupLabel = "答题" }: Props = $props();
+    let {
+        answerRows = [],
+        answerGroupLabel = "答题",
+        extraAppIds = [],
+    }: Props = $props();
+
+    const appShortcutIds = $derived([...LISTED_SHORTCUTS, ...extraAppIds]);
 </script>
 
 <SettingsSection title="快捷键" class="gap-2">
@@ -60,7 +68,7 @@
         <span class="text-foreground/40 text-[10px] tracking-wider uppercase">
             应用
         </span>
-        {#each LISTED_SHORTCUTS as id (id)}
+        {#each appShortcutIds as id (id)}
             {@const meta = APP_SHORTCUTS[id]}
             <div class="flex items-center justify-between gap-3">
                 <span>{meta.label}</span>

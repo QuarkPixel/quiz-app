@@ -64,15 +64,15 @@ export const APP_SHORTCUTS: Record<ShortcutId, AppShortcutMeta> = {
  * `UNLISTED_SHORTCUTS` 里，新增快捷键不会静默漏掉。
  */
 export const LISTED_SHORTCUTS: readonly ShortcutId[] = [
-  "toggleReview",
-  "toggleSettings",
   "copyQuestion",
+  "toggleReview",
+  "sidebar",
+  "toggleSettings",
   "toggleGlobalSettings",
   "syncNow",
 ];
 
-/** 不进说明面板的快捷键：要么由别的 UI 自己表达（侧边栏 / 活动池按钮），要么太冷门。 */
+/** 仅刷题模式可用的应用级快捷键，不在通用「应用」清单里全局列出，由刷题设置面板按需传入。 */
 export const UNLISTED_SHORTCUTS: readonly ShortcutId[] = [
-  "sidebar",
   "togglePool",
 ];
