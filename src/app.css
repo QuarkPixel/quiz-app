@@ -529,6 +529,16 @@
     animation: dialog-pop-out 120ms var(--ease-emphasized) both;
 }
 
+@media (max-width: 639.98px) {
+    [data-slot="dialog-content"][data-mobile-fullscreen][data-state="open"] {
+        animation: overlay-fade-in 160ms var(--ease-emphasized) both;
+    }
+
+    [data-slot="dialog-content"][data-mobile-fullscreen][data-state="closed"] {
+        animation: overlay-fade-out 120ms var(--ease-emphasized) both;
+    }
+}
+
 [data-slot="dialog-overlay"][data-state="open"] {
     animation: overlay-fade-in 160ms ease both;
 }

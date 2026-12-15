@@ -97,13 +97,14 @@
 
 <Dialog.Root bind:open {onOpenChange}>
     <Dialog.Content
+        mobileFullscreen
         onOpenAutoFocus={(e) => {
             // 默认会把焦点给第一个可聚焦元素。和以前一致：焦点给搜索框，
             // 触屏设备不抢焦点（免得弹键盘）
             e.preventDefault();
             if (!isCoarsePointer) searchInputRef?.focus();
         }}
-        class="bg-card flex h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
+        class="bg-card flex flex-col gap-0 overflow-hidden p-0 sm:h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-3xl sm:p-0"
     >
         <Dialog.Header
             class="flex flex-row items-center justify-between gap-3 border-b px-5 py-3"

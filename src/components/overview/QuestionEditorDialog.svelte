@@ -232,7 +232,8 @@
 
 <Dialog.Root bind:open {onOpenChange}>
     <Dialog.Content
-        class="bg-card flex max-h-[calc(100vh-4rem)] w-[calc(100vw-2rem)] max-w-lg flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+        mobileFullscreen
+        class="bg-card flex flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100vh-4rem)] sm:w-[calc(100vw-2rem)] sm:max-w-lg sm:p-0"
     >
         <Dialog.Header class="border-b px-5 py-3.5">
             <Dialog.Title class="text-base font-semibold">
