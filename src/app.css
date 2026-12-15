@@ -168,6 +168,16 @@
     --learning-color-high: var(--warning);
 }
 
+/*
+ * 浮在答题背景光晕之上的透光表面（记忆答案卡、单选 / 多选 / 判断选项行共用）。
+ * 配合各组件自己的半透明底色使用：开启 `backdrop-filter: saturate(180%)`，
+ * 让背后扩散的反馈光晕透过表面时色彩更有层次，而不是被实色底板一刀挡死。
+ */
+.surface-translucent {
+    -webkit-backdrop-filter: saturate(180%);
+    backdrop-filter: saturate(180%);
+}
+
 @media (prefers-color-scheme: dark) {
     :root:not(.light) .surface-inverted {
         color-scheme: light;
