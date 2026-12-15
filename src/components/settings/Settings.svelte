@@ -182,7 +182,7 @@
             { label: "选择 / 切换选项", keys: ["A–Z", "1–9"] },
             {
                 label: "视作正确",
-                keys: [formatModCombo("Enter"), formatModCombo("Space")],
+                keys: [formatModCombo("Space"), formatModCombo("Enter")],
             },
         ]}
     />
