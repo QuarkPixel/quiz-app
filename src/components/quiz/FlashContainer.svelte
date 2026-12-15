@@ -149,7 +149,7 @@
      * 1. **垫在题目内容之下（`z-(--z-flash)` = 0）**：卡片、选项与按钮自然浮在
      *    光晕之上，无需混合模式即可保持文字 100% 锐利，且不覆盖侧边栏。
      * 2. **克制的高明度粉彩 + 中心白/黑 Bloom 洗亮层（`::after`）**：浅色模式叠加
-     *    `#fff`、深色模式叠加 `#000` 柔化云团中心，主层峰值透明度控制在 0.55，
+     *    `#fff`、深色模式叠加 `#000` 柔化云团中心，主层峰值透明度控制在 0.38，
      *    呈现轻盈不喧宾夺主的氛围光感。
      * 3. **以 `opacity` 淡入淡出为主，辅以轻微呼吸缩放（`0.82 → 1 → 1.06`）**：
      *    居中位移走独立 `translate: -50% -50%`，保证缩放与旋转严格以中心为原点。
@@ -157,9 +157,9 @@
     .flash-glow {
         position: absolute;
         inset: 0;
-        --flash-body-peak: 0.55;
+        --flash-body-peak: 0.38;
         --flash-glow-bloom: #ffffff;
-        --flash-bloom-peak: 0.35;
+        --flash-bloom-peak: 0.24;
         transition: none;
     }
 
@@ -188,9 +188,9 @@
     /* 深色模式：对齐 Gemini `#1f3b9b` + `#000` bloom 的深邃通透色阶 */
     @media (prefers-color-scheme: dark) {
         .flash-glow {
-            --flash-body-peak: 0.58;
+            --flash-body-peak: 0.4;
             --flash-glow-bloom: #000000;
-            --flash-bloom-peak: 0.35;
+            --flash-bloom-peak: 0.24;
         }
 
         .flash-glow.tone-correct {

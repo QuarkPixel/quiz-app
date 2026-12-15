@@ -4,10 +4,10 @@
 export const FLASH_ENTER_MS = 680;
 
 /** 答题反馈光晕：峰值停留时长（毫秒） */
-export const FLASH_HOLD_MS = 120;
+export const FLASH_HOLD_MS = 60;
 
 /** 答题反馈光晕：消退收尾时长（毫秒，配合 `--ease-in`） */
-export const FLASH_EXIT_MS = 960;
+export const FLASH_EXIT_MS = 2200;
 
 /** 答题反馈光晕总时长（毫秒） */
 export const FLASH_ANIMATION_DURATION =

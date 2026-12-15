@@ -76,14 +76,13 @@ describe("FlashContainer", () => {
         expect(glow().dataset.tone).toBe("correct");
         expect(glow().classList.contains("is-morphing")).toBe(false);
 
-        // 原定退场时间已过，但新计时重新从 entering 开始，不会提前熄灭
-        vi.advanceTimersByTime(FLASH_EXIT_MS / 2);
+        // 原定退场时间已过（第一次触发只剩 FLASH_EXIT_MS / 2），但新计时已重置，仍处于可见期
+        const beforeExit = Math.max(1, FLASH_ENTER_MS + FLASH_HOLD_MS - 10);
+        vi.advanceTimersByTime(beforeExit);
         flushSync();
         expect(glow().dataset.phase).toBe("entering");
 
-        vi.advanceTimersByTime(
-            FLASH_ENTER_MS + FLASH_HOLD_MS - FLASH_EXIT_MS / 2,
-        );
+        vi.advanceTimersByTime(FLASH_ENTER_MS + FLASH_HOLD_MS - beforeExit);
         flushSync();
         expect(glow().dataset.phase).toBe("exiting");
 
