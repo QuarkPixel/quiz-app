@@ -54,6 +54,7 @@
     import { activeWork } from "@/features/sync/activeWork.svelte";
     import { MediaQuery } from "svelte/reactivity";
     import { COMPACT_LAYOUT_QUERY } from "@/config";
+    import { appSound } from "@/sound";
 
     /**
      * 刷题模式的装配层：只做「把哪几块放进 `ViewShell` 的哪个槽」。
@@ -146,17 +147,29 @@
 
     provideQuizUiActions(uiActions);
 
-    // ── 活动池的两种摆法（同一个状态，两个壳） ──────────────────────────
+    // ── 活动池的两种摆法（宽屏持久化偏好，窄屏瞬态抽屉） ──────────────────
     //
-    //  宽版面 → `ViewShell` 右边那一列（宽度 0 ↔ 280px）
-    //  窄版面 → 底部抽屉 `PoolDrawer`
+    //  宽版面 → `ViewShell` 右边那一列（宽度 0 ↔ 280px），读持久化偏好 `ui.showPool`
+    //  窄版面 → 底部抽屉 `PoolDrawer`，纯瞬态 `poolDrawerOpen`（默认关，仅主动点击打开）
     //
-    // 两边读的都是 `session.appState.ui.showPool`，所以不存在「切了宽度状态对不上」。
+    // 两者解耦：窄屏下抽屉是模态遮挡层，不该在切题库、导入备份或宽→窄缩窗时自动弹出；
+    // 宽屏下则继续记住用户的侧栏展开偏好，不会被临时缩窄窗口抹掉。
     // 断点用同一个 `COMPACT_LAYOUT_QUERY`，与 `ViewShell` 内部那个 `MediaQuery` 同源。
     const compact = new MediaQuery(COMPACT_LAYOUT_QUERY);
+    let poolDrawerOpen = $state(false);
+
+    function setPoolDrawerOpen(next: boolean): void {
+        if (poolDrawerOpen === next) return;
+        poolDrawerOpen = next;
+        appSound.play(next ? "pool-expand" : "pool-collapse");
+    }
 
     $effect(() => {
-        if (compact.current) void poolDrawerLoader.load();
+        if (compact.current) {
+            void poolDrawerLoader.load();
+        } else {
+            poolDrawerOpen = false;
+        }
     });
 
     $effect(() => {
@@ -216,7 +229,7 @@
             tooltip="查看活动池"
             shortcut="togglePool"
             rotateClass="hover:-rotate-[8deg]"
-            onclick={() => session.setPoolOpen(true)}
+            onclick={() => setPoolDrawerOpen(true)}
         />
     {:else}
         <ToolbarIconButton
@@ -267,14 +280,14 @@
 
 <!--
     窄版面的池子：底部抽屉。与 `ViewShell` 里那一列**互斥**（同一个 `compact` 判据），
-    所以任何时刻只有一份池子的 DOM。`onOpenChange` 把抽屉自己的关闭动作写回
-    `ui.showPool`——否则宽窄切换时会「明明关掉了、再切回来又弹出来」。
+    所以任何时刻只有一份池子的 DOM。开合状态使用局部瞬态 `poolDrawerOpen`，不读写
+    `ui.showPool`，避免切题库、缩窗或导入备份时自动弹出打断做题。
 -->
 {#if compact.current && poolDrawerLoader.current}
     {@const PoolDrawer = poolDrawerLoader.current}
     <PoolDrawer
-        open={session.appState.ui.showPool}
-        onOpenChange={(open) => session.setPoolOpen(open)}
+        open={poolDrawerOpen}
+        onOpenChange={setPoolDrawerOpen}
     />
 {/if}
 
