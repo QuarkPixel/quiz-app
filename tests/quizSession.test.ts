@@ -929,7 +929,7 @@ describe("填空答错后需重写（retryBlankOnWrong）", () => {
     expect(session.currentQuestion?.id).not.toBe(firstId);
   });
 
-  it("重填再次答错后点击「视作正确」退化为跳过重写并直接下一题，不回滚首次答错进度", () => {
+  it("重填再次答错后点击「视作正确」转到回答正确页（不回滚首次答错进度），手动点下一题才换题", () => {
     const { deps, flash } = makeDeps();
     const session = new QuizSession(blankBank(), deps);
     session.appState.settings.selectionMode = "sequential";
@@ -949,17 +949,47 @@ describe("填空答错后需重写（retryBlankOnWrong）", () => {
     expect(session.canTreatAsCorrect).toBe(true);
     expect(session.treatAsCorrectMode).toBe("skip-retry");
 
-    // 点击「视作正确」→ 绿闪 + 直接下一题，且首次答错的算法记录不被回滚
+    // 点击「视作正确」→ 绿闪 + 停在「回答正确」页（按钮变为「下一题」），且不回滚首次答错记录
     session.treatLastAnswerAsCorrect();
     expect(flash).toHaveBeenLastCalledWith("correct");
-    expect(session.currentQuestion?.id).not.toBe(firstId);
-    expect(session.showResult).toBe(false);
+    expect(session.currentQuestion?.id).toBe(firstId);
+    expect(session.showResult).toBe(true);
+    expect(session.isCorrect).toBe(true);
+    expect(session.needsBlankRetry).toBe(false);
+    expect(session.canTreatAsCorrect).toBe(false);
     expect(session.appState.currentRound).toBe(roundAfterFirstWrong);
     const firstPoolItem = session.appState.activePool.find(
       (item) => item.id === firstId,
     );
     expect(firstPoolItem?.hasEverMistaken).toBe(true);
     expect(firstPoolItem?.consecutiveCorrect).toBe(0);
+
+    // 手动点击「下一题」→ 换题
+    session.advanceQuestionFlow();
+    expect(session.currentQuestion?.id).not.toBe(firstId);
+  });
+
+  it("重填再次答错后点击「视作正确」在开启 autoNextOnCorrect 时自动下一题", () => {
+    const { deps } = makeDeps();
+    const session = new QuizSession(blankBank(), deps);
+    session.appState.settings.selectionMode = "sequential";
+    session.appState.settings.retryBlankOnWrong = true;
+    globalSettingsStore.update({ autoNextOnCorrect: true });
+    session.initialize();
+
+    const firstId = session.currentQuestion!.id;
+
+    session.blankAnswerInputs = ["wrong"];
+    session.submit();
+    const roundAfterFirstWrong = session.appState.currentRound;
+    session.advanceQuestionFlow();
+    session.blankAnswerInputs = ["still_wrong"];
+    session.submit();
+
+    session.treatLastAnswerAsCorrect();
+    expect(session.currentQuestion?.id).not.toBe(firstId);
+    expect(session.showResult).toBe(false);
+    expect(session.appState.currentRound).toBe(roundAfterFirstWrong);
   });
 
   it("关闭开关时答错直接下一题（不进入重写）", () => {

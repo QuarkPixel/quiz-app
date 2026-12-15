@@ -106,7 +106,7 @@ export type QuizSessionDeps = SessionDeps;
  * 判分页「视作正确」按钮的可用模式：
  * - `none`：不可用（不渲染按钮）
  * - `rewind`：首次判错且有判分前快照 → 回滚并按答对重算算法
- * - `skip-retry`：填空重写模式下的判错（无快照）→ 不改算法进度，视为本次重写通过并直接下一题
+ * - `skip-retry`：填空重写模式下的判错（无快照）→ 不改算法进度，转到「回答正确」页（开启自动下一题时直接跳走）
  */
 export type TreatAsCorrectMode = "none" | "rewind" | "skip-retry";
 
@@ -248,7 +248,7 @@ export class QuizSession extends ProgressSessionBase {
   /**
    * 「视作正确」当前所处的模式：
    * - 首次判错且持有判分前快照 → `rewind`（回滚并按答对重算）；
-   * - 填空重写模式下的判错（无快照）→ `skip-retry`（不改进度，直接跳过本次重写进下一题）；
+   * - 填空重写模式下的判错（无快照）→ `skip-retry`（不改进度，转到「回答正确」页，开启自动下一题时直接下一题）；
    * - 其余情况（非判错态、或普通题刷新恢复后快照已丢）→ `none`。
    */
   get treatAsCorrectMode(): TreatAsCorrectMode {
@@ -507,8 +507,8 @@ export class QuizSession extends ProgressSessionBase {
   /**
    * 「当作正确」：
    * - `rewind`：把上次 submit 时记下的快照当起点，以 isCorrect=true 重新走 applyAnswer；
-   * - `skip-retry`：填空重写模式下退化为「跳过，下一题」，不回滚首次答错记录，
-   *   按默对后的反馈直接推进到下一题。
+   * - `skip-retry`：填空重写模式下不回滚首次答错记录，只将本次判分转为「回答正确」页，
+   *   由用户点「下一题」（开启「答对自动下一题」时自动推进）。
    */
   treatLastAnswerAsCorrect(): void {
     const mode = this.treatAsCorrectMode;
@@ -516,9 +516,14 @@ export class QuizSession extends ProgressSessionBase {
     if (mode === "none" || !question) return;
 
     if (mode === "skip-retry") {
+      this.flow = markCorrect(this.flow);
+      this.persistQuizSession({ phase: "judged", correct: true });
+      this.save();
       this.deps.flash("correct");
       appSound.play("answer-correct");
-      this.advanceToNext();
+      if (this.globalSettings.autoNextOnCorrect) {
+        this.advanceQuestionFlow();
+      }
       return;
     }
 
