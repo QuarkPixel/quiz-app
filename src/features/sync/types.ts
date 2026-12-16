@@ -404,9 +404,9 @@ export const EMPTY_SYNC_CONFIG: SyncConfig = {
 };
 
 /*
- * 存储键与时间间隔（`SYNC_*_MS` / `STORAGE_KEY_SYNC_*`）统一放在
- * `@/config/storage.ts` 与 `@/config/sync.ts`——它们是跨模块的全局调参。
- * 这里只留与实现绑定的协议常量（Gist 文件名、分片数、payload 版本）。
+ * 存储键（`STORAGE_KEY_SYNC_*`）统一放在 `@/config/storage.ts`。
+ * 这里只留与同步协议绑定的常量（Gist 文件名、分片数、payload 版本）；
+ * 引擎调度间隔（防抖 / 轮询 / 节流）就近写在 `engine.svelte.ts`。
  */
 
 /** 云端一个文件都没有时的元数据默认值。 */

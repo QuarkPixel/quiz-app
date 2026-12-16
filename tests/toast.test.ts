@@ -8,8 +8,11 @@
 
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { toastStore } from "@/features/toast.svelte";
-import { TOAST_DURATION_MS, TOAST_FADE_MS } from "@/config";
+import {
+  TOAST_DURATION_MS,
+  TOAST_FADE_MS,
+  toastStore,
+} from "@/features/toast.svelte";
 
 describe("全局提示", () => {
   afterEach(() => {

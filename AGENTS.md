@@ -10,7 +10,7 @@ This file provides guidance to coding agents working in this repository.
 - **文档只描述当前状态，不带时间维度**：文档文件名与正文只需客观描述项目此刻的设计、不变量与约定（例如 `docs/sync.md` 而非 `docs/sync-redesign.md`），不需要包含「是否重设计过」「旧版如何演进而来」等时间维度叙事，历史演进交给 Git。改动代码若影响架构或约定，同步自查并更新 `AGENTS.md` 与对应 `docs/` 文档。
 - **永远不要狗皮膏药式的修改代码，当前架构不满足需求时，应该考虑重构代码，我们不想要太多技术债。**
 - **规避隐式状态机，当代码明显有大量隐式状态机时，应当将其显化表示。** 用判别联合（discriminated union）+ 纯转移函数 + 穷尽 `switch`（不写 `default` 兜底）表达阶段与迁移；禁止用多个平行布尔值 / 可空字段拼装状态，禁止在多处维护平行优先级链（例如同步指示点的颜色与文案统一收敛到 `sync/indicator.ts`）。
-- **单一真相来源（Single Source of Truth）**：派生数据走 `$derived` 或纯投影函数，不在多处缓存副本；跨模块调参常量集中放在 `src/config/`（判据：改动它是否影响多处或需被他人知晓；只服务单一模块的实现细节留在原模块）。
+- **单一真相来源（Single Source of Truth）**：派生数据走 `$derived` 或纯投影函数，不在多处缓存副本；常量默认就近写在消费它的模块/组件旁边（单测需要时从该模块 `export`），仅当满足「被 ≥ 2 个不互相依赖的模块共用且须保持一致」或「需与 `src/app.css` / `tests/config.test.ts` 成对校验」时才放进 `src/config/`。
 - **模式与题型收窄**：`Bank = QuizBank | MemoryBank` 是判别联合，新增消费 `bank.questions` 的代码必须先按 `bank.mode` 收窄。新增题库模式按 `src/quiz/modes/types.ts` 的 `BankModeDef` 注释执行。
 - **不往首屏主包塞非必要依赖**：加依赖前先确认首页 / 答题主路径是否真的用到；重依赖与低频功能走动态 `import()` 懒加载（分包清单见 [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md)）。
 

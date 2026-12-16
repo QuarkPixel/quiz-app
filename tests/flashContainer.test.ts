@@ -3,13 +3,12 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 
-import FlashContainer from "@/components/quiz/FlashContainer.svelte";
-import {
+import FlashContainer, {
     FLASH_ANIMATION_DURATION,
     FLASH_ENTER_MS,
     FLASH_EXIT_MS,
     FLASH_HOLD_MS,
-} from "@/config";
+} from "@/components/quiz/FlashContainer.svelte";
 
 describe("FlashContainer", () => {
     const cleanups: (() => void)[] = [];

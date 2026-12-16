@@ -1,7 +1,9 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte";
-    import { CARD_HIGHLIGHT_MS } from "@/config";
     import { useMemorySession } from "@/features/memory/context";
+
+    /** 总览里从热力图跳到某道卡时，高亮那一下的时长（毫秒）。 */
+    const CARD_HIGHLIGHT_MS = 1600;
     import { studyDay } from "@/features/memory/algorithm";
     import {
         createMemoryFilterState,

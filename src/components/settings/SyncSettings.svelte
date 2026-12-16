@@ -27,8 +27,13 @@
     import IconEyeOff from "@tabler/icons-svelte/icons/eye-off";
     import IconChevronDown from "@tabler/icons-svelte/icons/chevron-down";
     import IconCheck from "@tabler/icons-svelte/icons/check";
-    import { SYNC_VERIFIED_FLASH_MS } from "@/config";
     import { toastStore } from "@/features/toast.svelte";
+
+    /**
+     * 「测试连接」成功后，绿勾在展示页停留多久（毫秒）。
+     * 编辑态不受它影响（那边一直留着，直到改令牌 / 保存 / 取消）。
+     */
+    const SYNC_VERIFIED_FLASH_MS = 2000;
     import { playSettingChoice, playSettingToggle } from "@/sound";
     import { syncConfigStore } from "@/features/sync/config.svelte";
     import { syncEngine } from "@/features/sync/engine.svelte";

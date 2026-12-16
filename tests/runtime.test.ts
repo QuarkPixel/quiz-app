@@ -13,11 +13,11 @@ import {
   saveState,
 } from "../src/store";
 import {
-  STORAGE_PREFIX_STATE,
   ACTIVE_POOL_SIZE,
   CORRECT_STREAK_TO_MASTER,
   CORRECT_STREAK_AFTER_MISTAKE,
-} from "../src/config";
+} from "../src/bankSettings";
+import { STORAGE_PREFIX_STATE } from "../src/config";
 import type {
   Question,
   QuestionType,

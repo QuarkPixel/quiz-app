@@ -136,12 +136,29 @@ import {
   saveSyncMeta,
 } from "./storage";
 import { resolveSyncTarget } from "./target";
-import {
-  SYNC_FOCUS_THROTTLE_MS,
-  SYNC_LOCAL_POLL_MS,
-  SYNC_POLL_INTERVAL_MS,
-  SYNC_PUSH_DEBOUNCE_MS,
-} from "@/config";
+
+/**
+ * 本地改动后，等这么久没有新改动就自动上传（毫秒）。
+ *
+ * 是**防抖**不是节流：连续答题时定时器会一直被推后，所以真正兜底的是
+ * `SYNC_POLL_INTERVAL_MS`（3 分钟）与切回页面时那次检查。
+ * 20 秒是刻意的：做题时每次保存进度都写 localStorage，2 秒一传太吵。
+ */
+const SYNC_PUSH_DEBOUNCE_MS = 20_000;
+
+/** 前台定期检查云端更新的间隔（毫秒）。 */
+const SYNC_POLL_INTERVAL_MS = 3 * 60 * 1000;
+
+/**
+ * `localStorage` 钩子不生效时的兜底检查间隔（毫秒）。
+ *
+ * 正常情况下用不着：写入会直接通知引擎「本地脏了」。这条只在探针发现
+ * 「写得进去但钩子不通知」时启用（iOS 上踩过），代价是定期比一遍内容哈希。
+ */
+const SYNC_LOCAL_POLL_MS = 5000;
+
+/** 窗口重新获得焦点时，两次检查之间至少间隔这么久（毫秒）。 */
+const SYNC_FOCUS_THROTTLE_MS = 30 * 1000;
 import {
   GIST_GENERAL_FILE,
   actionWritesLocal,

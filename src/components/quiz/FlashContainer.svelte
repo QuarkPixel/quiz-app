@@ -1,6 +1,20 @@
+<script module lang="ts">
+    /** 答题反馈光晕：进场扩散时长（毫秒，配合 `--ease-emphasized`） */
+    export const FLASH_ENTER_MS = 680;
+
+    /** 答题反馈光晕：峰值停留时长（毫秒） */
+    export const FLASH_HOLD_MS = 60;
+
+    /** 答题反馈光晕：消退收尾时长（毫秒，配合 `--ease-in`） */
+    export const FLASH_EXIT_MS = 2200;
+
+    /** 答题反馈光晕总时长（毫秒） */
+    export const FLASH_ANIMATION_DURATION =
+        FLASH_ENTER_MS + FLASH_HOLD_MS + FLASH_EXIT_MS;
+</script>
+
 <script lang="ts">
     import { onDestroy } from "svelte";
-    import { FLASH_ENTER_MS, FLASH_EXIT_MS, FLASH_HOLD_MS } from "@/config";
     import type { FlashTone } from "@/quiz/session/types";
     import cloud1Url from "/assets/glow/cloud-1.svg";
     import cloud2Url from "/assets/glow/cloud-2.svg";

@@ -8,7 +8,7 @@
         OVERVIEW_CELL_STRIDE,
         OVERVIEW_HEATMAP_BUFFER_COLUMNS,
         OVERVIEW_HEATMAP_HEIGHT,
-    } from "@/config/overview";
+    } from "./constants";
     import type { HeatmapCell, HeatmapMark } from "@/features/overview/types";
     import { playHeatmapHover, playHeatmapJump } from "@/sound";
     import IconCheck from "@tabler/icons-svelte/icons/check";

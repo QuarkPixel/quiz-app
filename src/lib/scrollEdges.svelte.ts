@@ -1,4 +1,9 @@
-import { SCROLL_EDGE_MIN_OVERFLOW_PX } from "@/config/ui";
+/**
+ * 滚动容器两端的「还能滚」判定阈值（像素）。
+ *
+ * 超出部分小于这个数就不提示——差几像素不值得亮起边缘渐变遮罩。
+ */
+export const SCROLL_EDGE_MIN_OVERFLOW_PX = 8;
 
 /**
  * 一根滚动轴两端的边缘状态。

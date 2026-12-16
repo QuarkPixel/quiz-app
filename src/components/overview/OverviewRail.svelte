@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import { cn } from "$lib/utils";
-    import { OVERVIEW_RAIL_HEIGHT } from "@/config/overview";
+    import { OVERVIEW_RAIL_HEIGHT } from "./constants";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import { RailScroll } from "./rail.svelte";
     import { provideOverviewRail } from "./railContext";

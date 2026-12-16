@@ -1,9 +1,14 @@
+<script module lang="ts">
+    /** 「回到顶部」按钮的出现阈值（像素）：滚过这么多才显示。 */
+    export const SCROLL_TOP_THRESHOLD_PX = 256;
+</script>
+
 <script lang="ts">
     import type { Snippet } from "svelte";
     import { Button } from "$lib/components/ui/button";
     import { MediaQuery } from "svelte/reactivity";
     import { cn } from "$lib/utils";
-    import { COMPACT_LAYOUT_QUERY, SCROLL_TOP_THRESHOLD_PX } from "@/config";
+    import { COMPACT_LAYOUT_QUERY } from "@/config";
     import IconArrowBigUpLines from "@tabler/icons-svelte/icons/arrow-big-up-lines";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import { ScrollEdges } from "@/lib/scrollEdges.svelte";

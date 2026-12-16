@@ -2,12 +2,6 @@
     import type { Question, ActivePoolItem } from "@/types";
     import { getRequiredStreak } from "@/features/quiz";
     import { QUESTION_TYPES_LOGIC } from "@/quiz/types/registry-logic";
-    import {
-        POOL_ANSWER_POINTER_REVEAL_MS,
-        POOL_ANSWER_POINTER_TAP_TOLERANCE_PX,
-        POOL_ITEM_FLIP_DURATION_MS,
-        POOL_ITEM_OUT_DURATION_MS,
-    } from "@/config";
     import { cn } from "$lib/utils";
     import { flip } from "svelte/animate";
     import { fly } from "svelte/transition";
@@ -22,6 +16,18 @@
     import { QuestionCopyStatusStore } from "./useQuestionCopyStatus.svelte";
     import { useQuizSession } from "@/quiz/session/context";
     import { QuestionCopyPattern } from "@/quiz/types/types";
+
+    /** 活动池列表项的 flip / in 动画时长（毫秒）。 */
+    const POOL_ITEM_FLIP_DURATION_MS = 420;
+
+    /** 活动池列表项的 out 动画时长（毫秒）。 */
+    const POOL_ITEM_OUT_DURATION_MS = 260;
+
+    /** 活动池里「答案在这张卡上」的指示点展示时长（毫秒）。 */
+    const POOL_ANSWER_POINTER_REVEAL_MS = 3000;
+
+    /** 活动池里判定「这是一次点击而不是拖动」的位移容差（像素）。 */
+    const POOL_ANSWER_POINTER_TAP_TOLERANCE_PX = 10;
 
     const session = useQuizSession();
     const copy = new QuestionCopyStatusStore(session);

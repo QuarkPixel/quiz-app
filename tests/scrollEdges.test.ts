@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ScrollEdges } from "../src/lib/scrollEdges.svelte";
-import { SCROLL_EDGE_MIN_OVERFLOW_PX } from "../src/config/ui";
+import {
+    SCROLL_EDGE_MIN_OVERFLOW_PX,
+    ScrollEdges,
+} from "../src/lib/scrollEdges.svelte";
 
 /**
  * 一根滚动轴两端的「还能不能滚」。

@@ -1,13 +1,17 @@
+<script module lang="ts">
+    /** mastered 进度条段「庆祝」动画时长（毫秒）。需要和 CSS 里的 animation duration 保持一致。 */
+    export const MASTERED_CELEBRATE_DURATION_MS = 700;
+</script>
+
 <script lang="ts">
     import { onDestroy } from "svelte";
     import type { Stats } from "@/types";
     import type { LearningSegment } from "@/features/quiz";
-    import {
-        PROGRESS_SIDE_CAP_PERCENT,
-        MASTERED_CELEBRATE_DURATION_MS,
-    } from "@/config";
     import { cn } from "$lib/utils";
     import AnimatedNumber from "$lib/components/AnimatedNumber.svelte";
+
+    /** 进度条聚焦学习中部分时，已掌握/待学习两端的最大宽度百分比上限。 */
+    const PROGRESS_SIDE_CAP_PERCENT = 5;
 
     interface Props {
         stats: Stats;

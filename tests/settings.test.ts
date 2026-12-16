@@ -3,13 +3,13 @@ import {
   getVisibleQuizBehaviorSettings,
   reconcileAfterSettingsChange,
 } from "../src/features/quiz/settings";
-import { sanitizeBankSettings } from "../src/bankSettings";
-import { createActivePoolItem, createDefaultSettings } from "../src/store";
 import {
   ACTIVE_POOL_SIZE,
   CORRECT_STREAK_TO_MASTER,
   CORRECT_STREAK_AFTER_MISTAKE,
-} from "../src/config";
+  sanitizeBankSettings,
+} from "../src/bankSettings";
+import { createActivePoolItem, createDefaultSettings } from "../src/store";
 import type {
   Question,
   RuntimeState,

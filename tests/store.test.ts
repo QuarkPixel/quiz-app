@@ -20,6 +20,8 @@ import {
   ACTIVE_POOL_SIZE,
   CORRECT_STREAK_TO_MASTER,
   CORRECT_STREAK_AFTER_MISTAKE,
+} from "../src/bankSettings";
+import {
   STORAGE_PREFIX_STATE,
   STORAGE_KEY_GENERAL,
 } from "../src/config";

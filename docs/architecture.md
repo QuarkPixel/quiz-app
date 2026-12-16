@@ -20,7 +20,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 ## 2. 目录与模块详细索引
 
 - **`src/types.ts`** — 核心领域类型：`BankMode`、`Question`、`MemoryQuestion`、`BankSettings`、`MemoryBankSettings`、`GlobalSettings`、`StoredState`、`MemoryStoredState`、`MemoryProgress`、`QuizSessionState`、`RuntimeState`。
-- **`src/config/`** — 跨模块全局调参集中地：`algorithm.ts`、`layout.ts`、`matcher.ts`、`overview.ts`、`progress-bar.ts`、`shortcuts.ts`、`sound.ts`、`storage.ts`、`sync.ts`、`ui.ts`，统一从 `config/index.ts` 导出。
+- **`src/config/`** — 应用级跨模块契约常量集中地：`layout.ts`、`motion.ts`、`shortcuts.ts`、`sound.ts`、`storage.ts`、`ui.ts`，统一从 `config/index.ts` 导出；只服务单一模块或子目录的常量就近放在消费它的模块旁边（如 `components/overview/constants.ts`）。
 - **`src/generalConfig.ts` / `src/bankSettings.ts` / `src/globalSettings.ts`** — `general` 配置与两层设置默认值及净化。
 - **`src/store.ts`** — 按题库 `hash` 的状态读写、重置、未动存档判定（`isUntouchedStoredState` / `removeStoredState`）、阶段判据（`stageOf`）、`buildRuntimeState`（读盘收敛已删题目 ID）及外部写入订阅转发（`subscribeStoredStateWrite`）。
 - **`src/algorithm.ts`** — 刷题模式核心算法：`fillActivePool`、`selectNextFromPool`、`processAnswer`、`applyAnswer`。

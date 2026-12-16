@@ -37,11 +37,7 @@ import {
   parseImportedProgress,
   readProgressFromClipboard,
 } from "@/features/quiz/progressActions";
-import {
-  COPY_STATUS_RESET_MS,
-  EXPORT_STATUS_ERROR_RESET_MS,
-  EXPORT_STATUS_SUCCESS_RESET_MS,
-} from "@/config";
+import { COPY_STATUS_RESET_MS } from "@/config";
 import { appSound } from "@/sound";
 import {
   applySoundEnabledPreference,
@@ -53,6 +49,12 @@ import type {
   QuestionCopyPattern,
   QuestionTypeLogic,
 } from "@/quiz/types/types";
+
+/** 「导出已复制」按钮回到 idle 状态的延迟（毫秒）。 */
+const EXPORT_STATUS_SUCCESS_RESET_MS = 2000;
+
+/** 「导出失败」按钮回到 idle 状态的延迟（毫秒）。 */
+const EXPORT_STATUS_ERROR_RESET_MS = 3000;
 import type {
   CopyQuestionOptions,
   CopyQuestionResult,

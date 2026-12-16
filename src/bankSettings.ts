@@ -4,13 +4,17 @@
  * 这里只保留「跟着题库走」的设置。音效 / 字体属于全局设置，见 `src/globalSettings.ts`。
  */
 
-import {
-  ACTIVE_POOL_SIZE,
-  CORRECT_STREAK_AFTER_MISTAKE,
-  CORRECT_STREAK_TO_MASTER,
-} from "./config";
 import { isRecord, toBoundedInt } from "./lib/utils";
 import type { BankSettings } from "./types";
+
+/** 活动题目池默认大小 */
+export const ACTIVE_POOL_SIZE = 25;
+
+/** 从未答错时，默认需要连续答对的次数才能掌握 */
+export const CORRECT_STREAK_TO_MASTER = 3;
+
+/** 答错后，默认需要连续答对的次数才能掌握 */
+export const CORRECT_STREAK_AFTER_MISTAKE = 4;
 
 export const BANK_SETTINGS_BOUNDS = {
   activePoolSize: { min: 5, max: 100 },

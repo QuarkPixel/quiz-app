@@ -4,7 +4,7 @@ import {
     OVERVIEW_CELL_ROWS,
     OVERVIEW_HEATMAP_HEIGHT,
     OVERVIEW_RAIL_HEIGHT,
-} from "../src/config/overview";
+} from "../src/components/overview/constants";
 
 /**
  * 顶部横向 rail：滚轮接管规则 + 版面常量自洽。

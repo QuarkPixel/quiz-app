@@ -1,4 +1,8 @@
-import { CONFIRM_TIMEOUT_MS } from "@/config";
+/**
+ * 「再次点击以确认」类按钮的回退超时（毫秒）。
+ * 超时后 confirming 状态自动复位，避免用户长时间未操作后误触。
+ */
+export const CONFIRM_TIMEOUT_MS = 3000;
 
 interface ConfirmActionOptions {
   /** 第一次 trigger 后到自动复位的时长（毫秒），默认 CONFIRM_TIMEOUT_MS。 */

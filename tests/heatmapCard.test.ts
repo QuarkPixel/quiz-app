@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import HeatmapCard from "../src/components/overview/HeatmapCard.svelte";
-import { OVERVIEW_CELL_CHECK_SIZE } from "../src/config/overview";
+import { OVERVIEW_CELL_CHECK_SIZE } from "../src/components/overview/constants";
 import type { HeatmapCell } from "../src/features/overview/types";
 import { appSound } from "../src/sound";
 

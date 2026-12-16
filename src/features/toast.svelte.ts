@@ -10,7 +10,11 @@
  * 现在谁都可以 `toastStore.show(...)`，出现的位置只有一处、在弹窗之上。
  */
 
-import { TOAST_DURATION_MS, TOAST_FADE_MS } from "@/config";
+/** Toast 可见时长（毫秒）。 */
+export const TOAST_DURATION_MS = 2200;
+
+/** Toast 淡出后清理 DOM 节点的延迟（毫秒）。 */
+export const TOAST_FADE_MS = 250;
 
 export type ToastVariant = "default" | "success" | "destructive";
 
