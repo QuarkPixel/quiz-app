@@ -1,9 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
+import { flushSync, mount, unmount } from "svelte";
 import { blankType } from "../../src/quiz/types/blank";
+import BlankInput from "../../src/quiz/types/blank/Input.svelte";
 import type { Question } from "../../src/types";
 import {
   QuestionCopyPattern,
   type QuestionCopyContext,
+  type QuestionInputProps,
 } from "../../src/quiz/types/types";
 
 describe("blankType 元信息", () => {
@@ -220,5 +223,134 @@ describe("blankType.getKeyboardAction", () => {
         },
       ),
     ).toEqual({ kind: "next" });
+  });
+});
+
+describe("BlankInput 逐空反馈", () => {
+  const cleanups: Array<() => void> = [];
+
+  afterEach(() => {
+    while (cleanups.length > 0) {
+      cleanups.pop()?.();
+    }
+  });
+
+  function mountBlankInput(props: Partial<QuestionInputProps> & { question: Question }) {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(BlankInput, {
+      target: host,
+      props: {
+        showResult: false,
+        isCorrect: false,
+        autoSubmitOnSelection: false,
+        shuffledOptions: [],
+        selectedAnswers: [],
+        blankAnswerInputs: [],
+        ...props,
+      },
+    });
+    flushSync();
+    cleanups.push(() => {
+      unmount(app);
+      host.remove();
+    });
+    return {
+      host,
+      fields: () => Array.from(host.querySelectorAll<HTMLElement>(".blank-field")),
+    };
+  }
+
+  const multiQuestion: Question = {
+    id: "b-multi",
+    type: "blank",
+    question: "This document not only helps us ___ about our country, but also makes us ___ our country.",
+    answer: ["learn more", "proud of"],
+  };
+
+  it("多空题部分答对时，按空分别标红线与绿线，且答对的空不渲染 diff", () => {
+    const { fields } = mountBlankInput({
+      question: multiQuestion,
+      showResult: true,
+      isCorrect: false,
+      blankAnswerInputs: ["know more", "proud of"],
+    });
+
+    const [first, second] = fields();
+    expect(first.dataset.tone).toBe("destructive");
+    expect(second.dataset.tone).toBe("success");
+    expect(second.querySelector("input")).not.toBeNull();
+    expect(second.getAttribute("role")).toBeNull();
+  });
+
+  it("多空题错空相似度足够高时仅对错空渲染 diff，对空保持绿线普通展示", () => {
+    const { fields } = mountBlankInput({
+      question: multiQuestion,
+      showResult: true,
+      isCorrect: false,
+      blankAnswerInputs: ["learn mor", "proud of"],
+    });
+
+    const [first, second] = fields();
+    expect(first.dataset.tone).toBe("destructive");
+    expect(first.getAttribute("role")).toBe("group");
+    expect(first.querySelector(".blank-readout")?.textContent?.trim()).toBe("learn more");
+
+    expect(second.dataset.tone).toBe("success");
+    expect(second.querySelector("input")?.value).toBe("proud of");
+  });
+
+  it("多空题存在未填的空时，未填空标红线，填对的空标绿线", () => {
+    const { fields } = mountBlankInput({
+      question: multiQuestion,
+      showResult: true,
+      isCorrect: false,
+      blankAnswerInputs: ["", "proud of"],
+    });
+
+    const [first, second] = fields();
+    expect(first.dataset.tone).toBe("destructive");
+    expect(second.dataset.tone).toBe("success");
+  });
+
+  it("整题判对（含手动「当作正确」）时，所有空均标绿线且不渲染 diff", () => {
+    const { fields } = mountBlankInput({
+      question: multiQuestion,
+      showResult: true,
+      isCorrect: true,
+      blankAnswerInputs: ["know more", "proud of"],
+    });
+
+    for (const field of fields()) {
+      expect(field.dataset.tone).toBe("success");
+      expect(field.querySelector("input")).not.toBeNull();
+    }
+  });
+
+  it("预览态下所有空均标 warning", () => {
+    const { fields } = mountBlankInput({
+      question: multiQuestion,
+      showResult: true,
+      isCorrect: true,
+      readonlyDisplayMode: "preview",
+      blankAnswerInputs: ["learn more", "proud of"],
+    });
+
+    for (const field of fields()) {
+      expect(field.dataset.tone).toBe("warning");
+    }
+  });
+
+  it("作答中所有空均为中性色（无 data-tone）", () => {
+    const { fields } = mountBlankInput({
+      question: multiQuestion,
+      showResult: false,
+      isCorrect: false,
+      blankAnswerInputs: ["know more", "proud of"],
+    });
+
+    for (const field of fields()) {
+      expect(field.dataset.tone).toBeUndefined();
+    }
   });
 });

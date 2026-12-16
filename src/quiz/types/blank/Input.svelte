@@ -2,12 +2,14 @@
     import type { QuestionInputProps } from "../types";
     import BlankField from "@/components/quiz/BlankField.svelte";
     import { computeBlankDiff } from "./diff";
+    import { getBlankAnswers, isBlankItemCorrect } from "./logic";
 
     /**
      * 填空题的作答区：每个空一条下划线（`BlankField`）。
      *
-     * 答错时那一条线换成只读的 diff（多打的划掉、漏掉的补灰）——**位置和字号都不变**，
+     * 答错时，错的空换成只读的 diff（多打的划掉、漏掉的补灰）——**位置和字号都不变**，
      * 所以「我写的」和「错在哪」在同一个位置，不需要用户在两块 UI 之间来回看。
+     * 多空题按空独立标绿 / 标红，答对的空保留原样并标绿。
      */
     let {
         question,
@@ -19,32 +21,47 @@
         onBlankAnswerInputsChange,
     }: QuestionInputProps = $props();
 
-    const answers = $derived(
-        Array.isArray(question.answer)
-            ? (question.answer as string[])
-            : [question.answer as string],
+    const answers = $derived(getBlankAnswers(question));
+
+    // 仅整题答错（非预览）时逐空判分，用于按空决定绿线/红线与是否算 diff。
+    const itemCorrectness = $derived(
+        showResult && readonlyDisplayMode !== "preview" && !isCorrect
+            ? answers.map((ans, i) =>
+                  isBlankItemCorrect(ans, blankAnswerInputs[i] ?? ""),
+              )
+            : null,
     );
 
-    // 仅答错时逐空算 diff；为 null 的空回退到普通（禁用的）下划线。
+    // 仅答错的空算 diff；为 null 的空回退到普通（禁用的）下划线。
     const diffs = $derived(
-        showResult && !isCorrect
+        itemCorrectness
             ? answers.map((ans, i) =>
-                  computeBlankDiff(blankAnswerInputs[i] ?? "", ans),
+                  itemCorrectness[i]
+                      ? null
+                      : computeBlankDiff(blankAnswerInputs[i] ?? "", ans),
               )
             : answers.map(() => null),
     );
 
     /**
-     * 下划线的颜色档位。预览态用 warning（与其它题型的预览同一套口径），
-     * 作答后按对错走 success / destructive。
+     * 逐空下划线的颜色档位：
+     * - 未提交：neutral
+     * - 预览态：warning（与其它题型的预览同一套口径）
+     * - 整题正确（含手动「当作正确」）：全标 success
+     * - 整题答错：按空分别判分，对的标 success、错的标 destructive
      */
-    const tone = $derived.by<"neutral" | "success" | "warning" | "destructive">(
-        () => {
-            if (!showResult) return "neutral";
-            if (readonlyDisplayMode === "preview") return "warning";
-            return isCorrect ? "success" : "destructive";
-        },
-    );
+    const tones = $derived.by<
+        ("neutral" | "success" | "warning" | "destructive")[]
+    >(() => {
+        if (!showResult) return answers.map(() => "neutral");
+        if (readonlyDisplayMode === "preview") {
+            return answers.map(() => "warning");
+        }
+        if (isCorrect) return answers.map(() => "success");
+        return answers.map((_, i) =>
+            itemCorrectness?.[i] ? "success" : "destructive",
+        );
+    });
 
     // 多空题才标序号；单空题（含长度为 1 的数组）保持原样
     const numbered = $derived(answers.length > 1);
@@ -60,7 +77,7 @@
     {#each answers as _, i}
         {#if diffs[i]}
             <BlankField
-                {tone}
+                tone={tones[i]}
                 index={numbered ? i + 1 : undefined}
                 ariaLabel="你的作答与答案的差异"
                 disabled
@@ -84,7 +101,7 @@
             </BlankField>
         {:else}
             <BlankField
-                {tone}
+                tone={tones[i]}
                 value={blankAnswerInputs[i] ?? ""}
                 onInput={(value) => setAt(i, value)}
                 index={numbered ? i + 1 : undefined}
