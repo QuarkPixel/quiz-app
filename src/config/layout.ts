@@ -1,32 +1,19 @@
 /**
  * 版面常量：断点、层级。
  *
- * 这些值以前散在各组件里——两个视图各写一遍 `63.99rem` 的 matchMedia，
- * z-index 只在注释里约定「谁盖谁」。集中到这里之后：
- *
- *   - CSS 里的 `@media (min-width: …)` 与 JS 里的 `MediaQuery` 用同一个字符串，
- *     不会出现「CSS 改了、JS 没改」；
+ *   - 断点与 CSS `@media (min-width: 64rem)` / Tailwind `lg` 同源；
  *   - 浮层层级只在 `app.css` 的 `--z-*` 变量里定义一次，组件引用变量名。
  */
 
-/**
- * 窄版面的上界（含）：答题区与底部工具栏改成上下堆叠。
- *
- * 用 `63.99rem` 而不是 `64rem`：`max-width` 与 `min-width` 在同一个断点上
- * 必须刚好错开，否则 1024px 那一档会两边都命中。
- */
-export const COMPACT_LAYOUT_MAX_WIDTH = "63.99rem";
-
-/** 宽版面的下界：与 `COMPACT_LAYOUT_MAX_WIDTH` 是同一个断点的两侧。 */
-export const DESKTOP_LAYOUT_MIN_WIDTH = "64rem";
+/** 宽版面断点（与 CSS `@media (min-width: 64rem)` / Tailwind `lg` 同源）。 */
+export const DESKTOP_BREAKPOINT = "64rem";
 
 /**
- * 直接喂给 `matchMedia` / Svelte 的 `MediaQuery` 的查询串。
+ * 窄版面媒体查询：严格小于宽版面断点，与 `min-width: 64rem` 数学互补、无缝衔接。
  *
- * 用法：`const compact = new MediaQuery(COMPACT_LAYOUT_QUERY)`——
- * 别再自己写 `addEventListener("change", …)` 那一套。
+ * 用法：`const compact = new MediaQuery(COMPACT_LAYOUT_QUERY)`。
  */
-export const COMPACT_LAYOUT_QUERY = `(max-width: ${COMPACT_LAYOUT_MAX_WIDTH})`;
+export const COMPACT_LAYOUT_QUERY = `(width < ${DESKTOP_BREAKPOINT})`;
 
 /**
  * 浮层层级（对应 `app.css` 里的 `--z-*` 变量）。

@@ -357,7 +357,7 @@
 
     /* 宽版面并排时给活动池左侧加渐变 mask，柔化它与主列的接缝。
        窄版面没有这一列（换成底部抽屉了），所以只在宽断点里挂。
-       64rem 这个断点与 `@/config/layout` 的 DESKTOP_LAYOUT_MIN_WIDTH 是同一个
+       64rem 这个断点与 `@/config/layout` 的 DESKTOP_BREAKPOINT 是同一个
        （CSS 的 @media 条件里不能引用 CSS 变量，所以只能各写一次）。 */
     @media (min-width: 64rem) {
         .pool-edge-mask {
