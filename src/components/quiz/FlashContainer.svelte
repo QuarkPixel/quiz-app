@@ -171,9 +171,9 @@
     .flash-glow {
         position: absolute;
         inset: 0;
-        --flash-body-peak: 0.38;
+        --flash-body-peak: 0.55;
         --flash-glow-bloom: #ffffff;
-        --flash-bloom-peak: 0.24;
+        --flash-bloom-peak: 0.35;
         transition: none;
     }
 
@@ -202,9 +202,9 @@
     /* 深色模式：对齐 Gemini `#1f3b9b` + `#000` bloom 的深邃通透色阶 */
     @media (prefers-color-scheme: dark) {
         .flash-glow {
-            --flash-body-peak: 0.4;
+            --flash-body-peak: 0.58;
             --flash-glow-bloom: #000000;
-            --flash-bloom-peak: 0.24;
+            --flash-bloom-peak: 0.35;
         }
 
         .flash-glow.tone-correct {
@@ -218,8 +218,16 @@
         }
 
         .flash-glow.tone-wrong {
-            --flash-glow-base: color-mix(in oklab, var(--destructive) 52%, #1a060a);
-            --flash-glow-mid: color-mix(in oklab, var(--destructive) 44%, #240812);
+            --flash-glow-base: color-mix(
+                in oklab,
+                var(--destructive) 52%,
+                #1a060a
+            );
+            --flash-glow-mid: color-mix(
+                in oklab,
+                var(--destructive) 44%,
+                #240812
+            );
         }
     }
 
@@ -230,7 +238,7 @@
         left: var(--flash-center-x);
         top: var(--flash-center-y);
         translate: -50% -50%;
-        width: max(135vw, 135vh);
+        width: max(148vw, 148vh);
         aspect-ratio: 1484 / 1035;
         pointer-events: none;
         will-change: opacity, scale;
