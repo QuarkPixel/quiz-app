@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { QuestionInputProps } from "../types";
-    import { blurPointerActivatedButton } from "../activation";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import { playOptionDeselect, playOptionSelect } from "../optionFeedback";
     import {
         optionSurfaceClass,
@@ -19,7 +19,7 @@
         onSelectedAnswersChange,
     }: QuestionInputProps = $props();
 
-    function handleClick(event: MouseEvent, originalIndex: number): void {
+    function handleClick(originalIndex: number): void {
         if (showResult) return;
         // 多选没有「选中即提交」，点一下永远有方向：进入 select，离开 deselect
         const wasSelected = selectedAnswers.includes(originalIndex);
@@ -27,7 +27,6 @@
             ? selectedAnswers.filter((i) => i !== originalIndex)
             : [...selectedAnswers, originalIndex];
         onSelectedAnswersChange?.(next);
-        blurPointerActivatedButton(event);
         if (wasSelected) {
             playOptionDeselect();
         } else {
@@ -45,10 +44,10 @@
         readonlyDisplayMode,
     })}
     {@const displayLetter = String.fromCharCode(65 + idx)}
-    <button
-        type="button"
+    <PointerBlurButton
+        unstyled
         class={optionSurfaceClass(visualState, "items-start")}
-        onclick={(event) => handleClick(event, opt.originalIndex)}
+        onclick={() => handleClick(opt.originalIndex)}
         disabled={showResult}
     >
         <span
@@ -77,5 +76,5 @@
                 visualState === "wrong" && "text-destructive",
             )}
         />
-    </button>
+    </PointerBlurButton>
 {/each}

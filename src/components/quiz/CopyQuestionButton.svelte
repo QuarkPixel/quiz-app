@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { cn } from "$lib/utils";
     import IconCopy from "@tabler/icons-svelte/icons/copy";
@@ -37,7 +37,7 @@
 <Tooltip.Root delayDuration={0}>
     <Tooltip.Trigger>
         {#snippet child({ props })}
-            <Button
+            <PointerBlurButton
                 {...props}
                 variant={status === "idle" ? "ghost" : "secondary"}
                 size="icon-xs"
@@ -60,7 +60,7 @@
                 {:else}
                     <IconCopy stroke={1.75} />
                 {/if}
-            </Button>
+            </PointerBlurButton>
         {/snippet}
     </Tooltip.Trigger>
     <Tooltip.Content>

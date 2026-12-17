@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import SwapFade from "../shared/SwapFade.svelte";
     import RichText from "../shared/RichText.svelte";
@@ -132,9 +132,9 @@
                 <OverviewRail label="统计卡片" bleed class="my-2">
                     <QuizOverviewCards onJump={uiActions.openReviewAt} />
                 </OverviewRail>
-                <Button onclick={uiActions.openReview}>
+                <PointerBlurButton onclick={uiActions.openReview}>
                     <IconCircleArrowUpRightFilled size={14} stroke={1.75} />
-                    查看总览</Button
+                    查看总览</PointerBlurButton
                 >
                 <ConfirmActionButton
                     variant="destructive"
@@ -152,10 +152,10 @@
                 <span class="text-foreground text-lg font-bold mb-3">
                     当前题型筛选下所有题目已掌握
                 </span>
-                <Button onclick={() => session.setFilter("all")}>
+                <PointerBlurButton onclick={() => session.setFilter("all")}>
                     <IconFilterMinus size={14} stroke={1.75} />
                     切换到全部题型
-                </Button>
+                </PointerBlurButton>
             {/if}
         {:else}
             <span class="text-sm">正在加载...</span>

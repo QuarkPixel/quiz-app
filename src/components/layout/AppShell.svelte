@@ -20,6 +20,7 @@
     import { APP_SHORTCUTS } from "@/config";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import * as Kbd from "$lib/components/ui/kbd";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
 
     interface Props {
         headerStart?: Snippet;
@@ -223,9 +224,9 @@
                     <Tooltip.Root>
                         <Tooltip.Trigger>
                             {#snippet child({ props })}
-                                <button
+                                <PointerBlurButton
                                     {...props}
-                                    type="button"
+                                    unstyled
                                     data-slot="sync-indicator"
                                     data-syncing={syncing ? "true" : undefined}
                                     style={toneStyle}
@@ -271,7 +272,7 @@
                                                 "group-hover:brightness-125 group-hover:scale-[1.333]",
                                         )}
                                     ></span>
-                                </button>
+                                </PointerBlurButton>
                             {/snippet}
                         </Tooltip.Trigger>
                         <Tooltip.Content

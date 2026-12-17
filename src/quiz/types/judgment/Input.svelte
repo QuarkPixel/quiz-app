@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { QuestionInputProps } from "../types";
-    import { blurPointerActivatedButton } from "../activation";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import { playOptionSelect } from "../optionFeedback";
     import {
         optionSurfaceClass,
@@ -25,10 +25,9 @@
         { idx: 1, label: "错误", value: false, icon: IconX },
     ];
 
-    function handleClick(event: MouseEvent, idx: number): void {
+    function handleClick(idx: number): void {
         if (showResult) return;
         onSelectedAnswersChange?.([idx]);
-        blurPointerActivatedButton(event);
         if (autoSubmitOnSelection) {
             // 紧接着就会判分（answer-correct / answer-wrong），这里不能再响
             onAutoSubmit?.();
@@ -46,8 +45,8 @@
         readonlyDisplayMode,
     })}
     {@const OptIcon = opt.icon}
-    <button
-        type="button"
+    <PointerBlurButton
+        unstyled
         class={optionSurfaceClass(
             visualState,
             cn(
@@ -57,10 +56,10 @@
                 visualState === "wrong" && "text-destructive",
             ),
         )}
-        onclick={(event) => handleClick(event, opt.idx)}
+        onclick={() => handleClick(opt.idx)}
         disabled={showResult}
     >
         <OptIcon size={18} stroke={2} />
         {opt.label}
-    </button>
+    </PointerBlurButton>
 {/each}

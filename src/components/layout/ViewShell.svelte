@@ -5,7 +5,7 @@
 
 <script lang="ts">
     import type { Snippet } from "svelte";
-    import { Button } from "$lib/components/ui/button";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import { MediaQuery } from "svelte/reactivity";
     import { cn } from "$lib/utils";
     import { COMPACT_LAYOUT_QUERY } from "@/config";
@@ -300,7 +300,7 @@
 
             <div class="justify-self-center">
                 {#if scrollTopButton}
-                    <Button
+                    <PointerBlurButton
                         variant="outline"
                         class={cn(
                             "transition-all duration-300 min-w-26 rounded-full backdrop-blur-lg",
@@ -314,7 +314,7 @@
                         onclick={scrollToTop}
                     >
                         <IconArrowBigUpLines />
-                    </Button>
+                    </PointerBlurButton>
                 {/if}
             </div>
 

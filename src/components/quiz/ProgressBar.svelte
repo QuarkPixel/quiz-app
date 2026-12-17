@@ -9,6 +9,7 @@
     import type { LearningSegment } from "@/features/quiz";
     import { cn } from "$lib/utils";
     import AnimatedNumber from "$lib/components/AnimatedNumber.svelte";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
 
     /** 进度条聚焦学习中部分时，已掌握/待学习两端的最大宽度百分比上限。 */
     const PROGRESS_SIDE_CAP_PERCENT = 5;
@@ -227,8 +228,8 @@
 {/snippet}
 
 {#if interactive}
-    <button
-        type="button"
+    <PointerBlurButton
+        unstyled
         class={cn(
             "group focus-visible:outline-foreground block w-full h-[42px] cursor-pointer rounded-md py-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 disabled:cursor-default",
             barFocused && "focused",
@@ -238,7 +239,7 @@
         aria-label={barFocused ? "显示完整进度" : "聚焦学习中进度"}
     >
         {@render barContent()}
-    </button>
+    </PointerBlurButton>
 {:else}
     <!-- 纯展示形态（记忆模式）：同一个条、同一套数字动画，只是不可点 -->
     <div

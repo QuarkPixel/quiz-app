@@ -2,6 +2,7 @@
     import type { IconComponent } from "@/quiz/types/types";
     import { APP_SHORTCUTS, type ShortcutId } from "@/config";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { formatAppShortcut } from "$lib/platform";
     import { cn } from "$lib/utils";
@@ -52,9 +53,9 @@
 <Tooltip.Root>
     <Tooltip.Trigger>
         {#snippet child({ props })}
-            <button
+            <PointerBlurButton
                 {...props}
-                type="button"
+                unstyled
                 class={cn(
                     "text-muted-foreground hover:text-foreground backdrop-blur-lg inline-flex size-10 items-center justify-center rounded-full transition-all duration-200",
                     rotateClass,
@@ -81,7 +82,7 @@
                 }}
             >
                 <Icon size={22} stroke={1.5} />
-            </button>
+            </PointerBlurButton>
         {/snippet}
     </Tooltip.Trigger>
     <Tooltip.Content side="top">

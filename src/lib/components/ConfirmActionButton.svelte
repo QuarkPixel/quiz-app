@@ -1,11 +1,11 @@
 <script lang="ts">
     import { onDestroy, type Snippet } from "svelte";
     import type { HTMLButtonAttributes } from "svelte/elements";
-    import {
-        buttonVariants,
-        type ButtonSize,
-        type ButtonVariant,
+    import type {
+        ButtonSize,
+        ButtonVariant,
     } from "$lib/components/ui/button";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import { createConfirmAction } from "$lib/hooks/createConfirmAction.svelte";
     import { cn, type WithElementRef } from "$lib/utils";
 
@@ -59,11 +59,7 @@
     onDestroy(() => action.reset());
 
     const resolvedClass = $derived(
-        cn(
-            !unstyled && buttonVariants({ variant, size }),
-            className,
-            action.confirming && confirmClass,
-        ),
+        cn(className, action.confirming && confirmClass),
     );
     const resolvedStyle = $derived(
         action.confirming ? (confirmStyle ?? style) : style,
@@ -80,10 +76,13 @@
     }
 </script>
 
-<button
-    bind:this={ref}
+<PointerBlurButton
+    bind:ref
     data-slot="confirm-action-button"
     {...restProps}
+    {variant}
+    {size}
+    {unstyled}
     class={resolvedClass}
     style={resolvedStyle}
     {type}
@@ -99,4 +98,4 @@
     {:else}
         {action.confirming ? confirmLabel : idleLabel}
     {/if}
-</button>
+</PointerBlurButton>

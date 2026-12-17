@@ -1,7 +1,7 @@
 <script lang="ts">
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
-    import { Button } from "$lib/components/ui/button";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import PanelLeftIcon from "@tabler/icons-svelte/icons/layout-sidebar";
     import { useSidebar } from "$lib/components/ui/sidebar/context.svelte";
     import { formatAppShortcut } from "$lib/platform";
@@ -13,7 +13,7 @@
 <Tooltip.Root>
     <Tooltip.Trigger>
         {#snippet child({ props })}
-            <Button
+            <PointerBlurButton
                 {...props}
                 variant="ghost"
                 size="icon-sm"
@@ -22,7 +22,7 @@
                 onclick={() => sidebar.toggle()}
             >
                 <PanelLeftIcon />
-            </Button>
+            </PointerBlurButton>
         {/snippet}
     </Tooltip.Trigger>
     <Tooltip.Content side="bottom">

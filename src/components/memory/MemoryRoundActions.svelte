@@ -1,6 +1,6 @@
 <script lang="ts">
     import { useMemorySession } from "@/features/memory/context";
-    import { Button } from "$lib/components/ui/button";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { Kbd } from "$lib/components/ui/kbd";
@@ -114,7 +114,7 @@
                     <!-- `{...props}` 必须排在 `onclick` 前面：工具提示的触发属性里
                          也有一个 `onclick`（用来点一下收起提示），排在后面会把
                          退出这个动作顶掉 -->
-                    <Button
+                    <PointerBlurButton
                         {...props}
                         variant="ghost"
                         size="sm"
@@ -140,7 +140,7 @@
                                 退出本轮
                             </span>
                         {/if}
-                    </Button>
+                    </PointerBlurButton>
                 {/snippet}
             </Tooltip.Trigger>
             <!-- 提示的内容只在「点亮」时挂上（`revealed`）：同一时刻只留一份提示，

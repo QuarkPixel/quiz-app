@@ -29,10 +29,10 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
   - 数据与工具：`bankFile.ts`、`validateQuestions.ts`、`compression.ts`（`importExport` 与 `sync/payload` 共用压缩与 Base64url 编解码）、`hash.ts`、`rev.ts`、`storageBus.ts`、`debug.ts`、`time.ts`、`platform.ts`、`textDiff.ts`、`utils.ts`。
   - 懒加载与 DOM 观察：`lazyComponent.svelte.ts`（显式三态按需组件加载器 `LazyComponent`）、`identicon.ts`（DiceBear `slice` 异步加载唯一入口）、`numberFlow.ts`（`@number-flow/svelte` 异步加载入口）、`scrollEdges.svelte.ts`（`<ScrollFade>` 共用边缘状态，`ResizeObserver` + `MutationObserver`）。
   - 过渡与 Hooks：`transitions/swap.ts`（`swapIn` / `swapOut`）、`hooks/createConfirmAction.svelte.ts`、`hooks/is-mobile.svelte.ts`。
-  - 通用原语组件：`components/AnimatedNumber.svelte`、`components/ConfirmActionButton.svelte`、`components/ui/*`（shadcn-svelte 原语；`drawer` 为手动安装，`$UTILS$` 已替换为 `$lib/utils`）。
+  - 通用原语组件：`components/AnimatedNumber.svelte`、`components/ConfirmActionButton.svelte`、`components/PointerBlurButton.svelte`、`components/ui/*`（shadcn-svelte 原语；`drawer` 为手动安装，`$UTILS$` 已替换为 `$lib/utils`）。
 - **`src/quiz/`** — 题库模式、题型注册表与刷题会话：
   - `modes/`：`types.ts`、`quiz.ts`、`memory.ts`、`index.ts`（`BANK_MODES`）。
-  - `types/`：`registry-logic.ts`（纯逻辑注册表，含 `QUESTION_TYPE_ORDER` 仅刷题四型）、`registry.ts`（含 UI 组件）、`_choice.ts`（含 `evaluateChoiceAnswer`）、`_ChoiceReview.svelte`（单选/多选共用只读预览）、`activation.ts`、`copy.ts`、`optionFeedback.ts`、`optionSurface.ts`（单选/多选/判断共用五态透光表面）、五种题型子目录 `judgment/` / `single/` / `multiple/` / `blank/` / `memory/`。
+  - `types/`：`registry-logic.ts`（纯逻辑注册表，含 `QUESTION_TYPE_ORDER` 仅刷题四型）、`registry.ts`（含 UI 组件）、`_choice.ts`（含 `evaluateChoiceAnswer`）、`_ChoiceReview.svelte`（单选/多选共用只读预览）、`copy.ts`、`optionFeedback.ts`、`optionSurface.ts`（单选/多选/判断共用五态透光表面）、五种题型子目录 `judgment/` / `single/` / `multiple/` / `blank/` / `memory/`。
   - `session/`：`ProgressSessionBase.svelte.ts`（双模式共享基类：进度导入导出、复制、全局开关）、`QuizSession.svelte.ts`、`quizFlow.ts`（纯状态机 `empty | asking | retrying | judged | preview`）、`quizSession.ts`（跨刷新屏上记录，`phase: "asking" | "retrying" | "judged"` 判别联合）、`types.ts`（共享类型如 `FlashTone` / `KeyboardUiActions`）、`context.ts`、`uiContext.ts`。
 - **`src/features/`** — 业务特性层：
   - 跨模式共享：`appShortcuts.ts`（双模式共用窗口级快捷键分发 `createAppKeyboardHandler`；与会话无关的 `⌘⇧I` 与 `⌘Y` 独立挂载）、`bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` 按需懒加载 / `BANK_PROMPT_META`）、`importExport.ts`（进度编解码 v4–v10，按需懒加载）。

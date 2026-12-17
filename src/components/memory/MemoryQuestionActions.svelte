@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import { useMemorySession } from "@/features/memory/context";
     import { appSound } from "@/sound";
     import {
@@ -38,7 +38,7 @@
      内边距，并允许换行兜底，免得在 320px 宽的手机上溢出 -->
 <div class="flex min-h-11 flex-wrap items-center justify-end gap-2">
     {#if !session.showResult}
-        <Button
+        <PointerBlurButton
             variant="outline"
             size="lg"
             class="px-5 sm:px-8"
@@ -46,8 +46,8 @@
         >
             <IconX size={16} stroke={2} />
             忘记
-        </Button>
-        <Button
+        </PointerBlurButton>
+        <PointerBlurButton
             variant="outline"
             size="lg"
             class="px-5 sm:px-8"
@@ -55,40 +55,44 @@
         >
             <IconCircleHalf2 size={16} stroke={2} />
             模糊
-        </Button>
-        <Button size="lg" class="px-5 sm:px-8" onclick={() => pick("know")}>
+        </PointerBlurButton>
+        <PointerBlurButton
+            size="lg"
+            class="px-5 sm:px-8"
+            onclick={() => pick("know")}
+        >
             <IconCheck size={16} stroke={2} />
             知道
-        </Button>
+        </PointerBlurButton>
     {:else}
         {#if downgrades.wrong}
             <!-- 反悔入口（一步到位、不叠加）：知道 / 模糊 → 记错了 -->
-            <Button
+            <PointerBlurButton
                 variant="outline"
                 size="icon-lg"
                 onclick={() => session.markAsWrong()}
                 title="记错了"
             >
                 <IconX size={16} stroke={2} />
-            </Button>
+            </PointerBlurButton>
         {/if}
         {#if downgrades.fuzzy}
             <!-- 刚选了「知道」才给这一档：其实只是模糊 -->
-            <Button
+            <PointerBlurButton
                 variant="outline"
                 size="icon-lg"
                 onclick={() => session.markAsFuzzy()}
                 title="模糊"
             >
                 <IconCircleHalf2 size={16} stroke={2} />
-            </Button>
+            </PointerBlurButton>
         {/if}
-        <Button
+        <PointerBlurButton
             size="lg"
             class="px-5 sm:px-8"
             onclick={nextQuestion}
         >
             下一题
-        </Button>
+        </PointerBlurButton>
     {/if}
 </div>

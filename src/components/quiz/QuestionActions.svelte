@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from "$lib/components/ui/button";
+    import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import { cn, prefersReducedMotion } from "$lib/utils";
     import { getCorrectChoiceLetters } from "@/features/quiz";
@@ -125,13 +125,13 @@
 
     <div class="flex min-h-11 items-center justify-end gap-2">
         {#if previewing}
-            <Button
+            <PointerBlurButton
                 size="lg"
                 class="px-8"
                 onclick={nextQuestion}
             >
                 我知道了
-            </Button>
+            </PointerBlurButton>
         {:else if session.showResult}
             {#if !session.isCorrect && session.canTreatAsCorrect}
                 <ConfirmActionButton
@@ -153,17 +153,21 @@
                     {/snippet}
                 </ConfirmActionButton>
             {/if}
-            <Button
+            <PointerBlurButton
                 size="lg"
                 class="px-8"
                 onclick={nextQuestion}
             >
                 {session.needsBlankRetry ? "继续" : "下一题"}
-            </Button>
+            </PointerBlurButton>
         {:else}
-            <Button size="lg" class="px-8" onclick={() => session.submit()}>
+            <PointerBlurButton
+                size="lg"
+                class="px-8"
+                onclick={() => session.submit()}
+            >
                 提交答案
-            </Button>
+            </PointerBlurButton>
         {/if}
     </div>
 {/if}
