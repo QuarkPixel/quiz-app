@@ -1274,11 +1274,11 @@
                             <span class="truncate font-medium">
                                 {match.name}
                             </span>
-                            {#if match.hasProgress}
-                                <span class="text-muted-foreground text-xs">
-                                    该题库尚无进度，直接写入导入进度。
-                                </span>
-                            {/if}
+                            <span class="text-muted-foreground text-xs">
+                                {match.hasProgress
+                                    ? "覆盖该题库现有的学习进度。"
+                                    : "该题库尚无进度，直接写入导入进度。"}
+                            </span>
                         </span>
                     </Label>
                 {/each}
@@ -1306,7 +1306,11 @@
                                   },
                         )}
                 >
-                    {isCreateNew ? "新建题库" : "覆盖进度"}
+                    {isCreateNew
+                        ? "新建题库"
+                        : chosenMatch?.hasProgress
+                          ? "覆盖进度"
+                          : "写入进度"}
                 </Button>
             </Dialog.Footer>
         {/if}
