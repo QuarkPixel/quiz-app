@@ -1,8 +1,10 @@
 <script lang="ts">
     import { useQuizSession } from "@/quiz/session/context";
-    import { hasEverMistakenQuestion } from "@/features/quiz";
     import { getLearningLevelColor } from "@/features/quiz/learningProgress";
-    import { quizHeatmapCells } from "@/features/quiz/overview";
+    import {
+        computeQuizAccuracy,
+        quizHeatmapCells,
+    } from "@/features/quiz/overview";
     import IconInnerShadowTopLeft from "@tabler/icons-svelte/icons/inner-shadow-top-left";
     import IconProgressCheck from "@tabler/icons-svelte/icons/progress-check";
     import IconTargetArrow from "@tabler/icons-svelte/icons/target-arrow";
@@ -32,26 +34,18 @@
     const session = useQuizSession();
 
     const masteredSet = $derived(new Set(session.appState.masteredIds));
-    const masteredQuestions = $derived(
-        session.questions.filter((q) => masteredSet.has(q.id)),
+    const mastered = $derived(
+        session.questions.filter((q) => masteredSet.has(q.id)).length,
     );
     const total = $derived(session.questions.length);
-    const mastered = $derived(masteredQuestions.length);
     const active = $derived(session.appState.activePool.length);
     const unlearned = $derived(Math.max(0, total - mastered - active));
-    const mistaken = $derived(
-        session.questions.filter((q) =>
-            hasEverMistakenQuestion(q, session.appState),
-        ).length,
+    const accuracyStats = $derived(
+        computeQuizAccuracy(session.questions, session.appState),
     );
-    const correct = $derived(
-        masteredQuestions.filter(
-            (q) => !hasEverMistakenQuestion(q, session.appState),
-        ).length,
-    );
-    const accuracy = $derived(
-        mastered > 0 ? Math.round((correct / mastered) * 100) : null,
-    );
+    const mistaken = $derived(accuracyStats.mistaken);
+    const correct = $derived(accuracyStats.correct);
+    const accuracy = $derived(accuracyStats.accuracy);
 </script>
 
 <OverviewCard

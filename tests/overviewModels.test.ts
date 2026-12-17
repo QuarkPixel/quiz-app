@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { QuizSession } from "../src/quiz/session/QuizSession.svelte";
 import { MemorySession } from "../src/features/memory/MemorySession.svelte";
 import { globalSettingsStore } from "../src/features/globalSettings.svelte";
-import { quizHeatmapCells } from "../src/features/quiz/overview";
+import {
+  computeQuizAccuracy,
+  quizHeatmapCells,
+} from "../src/features/quiz/overview";
 import { memoryHeatmapCells } from "../src/features/memory/overview";
 import { createActivePoolItem, saveState } from "../src/store";
 import type {
@@ -313,5 +316,64 @@ describe("记忆模式：热力图格子", () => {
     expect(tokenWeight(lateColor, "--success")).toBeGreaterThan(
       tokenWeight(earlyColor, "--success"),
     );
+  });
+});
+
+describe("刷题模式正确率（computeQuizAccuracy）", () => {
+  it("没有任何提交记录时返回 null，仅展示但未提交的活动池题目不计入", () => {
+    const state = {
+      ...baseState(),
+      masteredMistakes: {},
+      activePool: [
+        { ...createActivePoolItem("learning"), hasBeenShown: true },
+        createActivePoolItem("fresh"),
+      ],
+      pendingIds: [],
+    };
+    expect(computeQuizAccuracy(QUIZ_QUESTIONS, state)).toEqual({
+      attempted: 0,
+      correct: 0,
+      mistaken: 0,
+      accuracy: null,
+    });
+  });
+
+  it("同时计入已掌握与活动池中至少提交过一次答案的题目", () => {
+    const session = quizSession();
+    expect(
+      computeQuizAccuracy(session.questions, session.appState),
+    ).toEqual({
+      attempted: 4,
+      correct: 2,
+      mistaken: 2,
+      accuracy: 50,
+    });
+  });
+
+  it("尚未掌握任何题目时，只要有提交记录也能计算正确率", () => {
+    const state = {
+      ...baseState(),
+      masteredMistakes: {},
+      activePool: [
+        {
+          ...createActivePoolItem("learning"),
+          consecutiveCorrect: 1,
+          hasBeenShown: true,
+        },
+        {
+          ...createActivePoolItem("learning-mistake"),
+          consecutiveCorrect: 0,
+          hasEverMistaken: true,
+          hasBeenShown: true,
+        },
+      ],
+      pendingIds: ["done", "done-mistake", "fresh"],
+    };
+    expect(computeQuizAccuracy(QUIZ_QUESTIONS, state)).toEqual({
+      attempted: 2,
+      correct: 1,
+      mistaken: 1,
+      accuracy: 50,
+    });
   });
 });

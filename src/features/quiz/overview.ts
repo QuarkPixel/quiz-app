@@ -1,7 +1,66 @@
 import type { QuizSession } from "@/quiz/session/QuizSession.svelte";
-import type { ActivePoolItem } from "@/types";
+import type { ActivePoolItem, Question, RuntimeState } from "@/types";
 import { ACTIONABLE_DOT, type HeatmapCell } from "@/features/overview/types";
 import { getRemainingCorrectLevel } from "./learningProgress";
+
+export interface QuizAccuracyStats {
+  /** 至少提交过一次答案的题目数 */
+  attempted: number;
+  /** 至少提交过一次答案且从未答错的题目数 */
+  correct: number;
+  /** 至少答错过一次的题目数 */
+  mistaken: number;
+  /** 正确率百分比（0–100 整数，= 1 - mistaken / attempted）；没有任何提交记录时为 null */
+  accuracy: number | null;
+}
+
+/**
+ * 计算刷题模式总览「正确率」卡片的统计口径：
+ * - 分母 `attempted`：所有至少提交过一次答案的题目（已掌握，或活动池中 `consecutiveCorrect > 0 || hasEverMistaken`）
+ * - 分子 `mistaken`：其中至少答错过一次的题目（已掌握看 `masteredMistakes`，活动池看 `hasEverMistaken`）
+ * - `correct` = `attempted - mistaken`
+ * - `accuracy` = `attempted > 0 ? Math.round((correct / attempted) * 100) : null`
+ */
+export function computeQuizAccuracy(
+  questions: readonly Question[],
+  state: RuntimeState,
+): QuizAccuracyStats {
+  const masteredSet = new Set(state.masteredIds);
+  const activePoolById = new Map(
+    state.activePool.map((item) => [item.id, item]),
+  );
+  const masteredMistakes = state.masteredMistakes ?? {};
+
+  let attempted = 0;
+  let mistaken = 0;
+
+  for (const question of questions) {
+    if (masteredSet.has(question.id)) {
+      attempted += 1;
+      if (masteredMistakes[question.id] === true) {
+        mistaken += 1;
+      }
+      continue;
+    }
+
+    const activeItem = activePoolById.get(question.id);
+    if (!activeItem) continue;
+    if (activeItem.consecutiveCorrect <= 0 && !activeItem.hasEverMistaken) {
+      continue;
+    }
+
+    attempted += 1;
+    if (activeItem.hasEverMistaken) {
+      mistaken += 1;
+    }
+  }
+
+  const correct = attempted - mistaken;
+  const accuracy =
+    attempted > 0 ? Math.round((correct / attempted) * 100) : null;
+
+  return { attempted, correct, mistaken, accuracy };
+}
 
 /**
  * 刷题模式总览的视图模型：热力图格子的「底色 + 标记」。
