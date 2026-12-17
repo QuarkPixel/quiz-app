@@ -19,7 +19,7 @@
     <div
         class={cn(
             "memory-answer-card surface-translucent rounded-2xl px-6 py-5 sm:px-7 sm:py-6 transition-colors duration-200",
-            answerTone === "neutral" && "bg-muted/55 dark:bg-muted/45",
+            answerTone === "neutral" && "tone-neutral",
             answerTone === "success" && "tone-success",
             answerTone === "warning" && "bg-warning/10 dark:bg-warning/12",
             answerTone === "destructive" &&
@@ -58,6 +58,10 @@
                 transparent
             );
         }
+    }
+
+    .memory-answer-card.tone-neutral {
+        background-color: var(--answer-neutral-bg);
     }
 
     /*
