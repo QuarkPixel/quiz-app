@@ -11,8 +11,6 @@
     import { Label } from "$lib/components/ui/label";
     import * as Slider from "$lib/components/ui/slider";
     import * as ToggleGroup from "$lib/components/ui/toggle-group";
-    import logoRaw from "/assets/icons/logo.svg?raw";
-    import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
 
     import { Separator } from "$lib/components/ui/separator";
     import { prefersReducedMotion } from "$lib/utils";
@@ -23,8 +21,6 @@
     import IconDownload from "@tabler/icons-svelte/icons/download";
     import IconUpload from "@tabler/icons-svelte/icons/upload";
     import IconTrashX from "@tabler/icons-svelte/icons/trash-x";
-    import IconBrandGithub from "@tabler/icons-svelte/icons/brand-github";
-    import IconExternalLink from "@tabler/icons-svelte/icons/external-link";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import { syncEngine } from "@/features/sync/engine.svelte";
     import { syncConfigStore } from "@/features/sync/config.svelte";
@@ -345,39 +341,6 @@
                     {/snippet}
                 </ConfirmActionButton>
             </section>
-
-            <Separator />
-
-            <!-- 底部品牌落款与 GitHub 链接 -->
-            <div
-                class="flex flex-col items-center gap-2 pt-1.5 pb-2 select-none"
-            >
-                <div class="text-foreground/45 flex items-center gap-2.5">
-                    <div
-                        class="flex size-7 shrink-0 items-center justify-center [&_svg]:size-6.5"
-                        aria-hidden="true"
-                    >
-                        {@html iconMonoRaw}
-                    </div>
-                    <div
-                        class="[&_svg]:h-4.5 [&_svg]:w-auto"
-                        role="img"
-                        aria-label="Quiz! aPP."
-                    >
-                        {@html logoRaw}
-                    </div>
-                </div>
-                <a
-                    href="https://github.com/QuarkPixel/quiz-app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-muted-foreground/80 hover:text-foreground inline-flex items-center gap-1.5 text-xs transition-colors"
-                >
-                    <IconBrandGithub size={13} stroke={1.75} aria-hidden="true" />
-                    <span>QuarkPixel/quiz-app</span>
-                    <IconExternalLink size={12} stroke={1.75} aria-hidden="true" />
-                </a>
-            </div>
 
 <input
     bind:this={backupFileInput}

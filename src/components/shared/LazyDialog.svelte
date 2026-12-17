@@ -1,5 +1,5 @@
 <script lang="ts" module>
-    export type LazyDialogVariant = "panel" | "wide" | "compact";
+    export type LazyDialogVariant = "panel" | "wide" | "compact" | "about";
 </script>
 
 <script lang="ts" generics="P extends Record<string, unknown>">
@@ -37,6 +37,7 @@
          *   - `panel`（默认）：设置类弹窗，窄屏全屏、`max-w-md`、内容区走 `ScrollFade`
          *   - `wide`：总览类弹窗，窄屏全屏、`max-w-3xl`、定高非滚动外框
          *   - `compact`：轻量提示弹窗（非全屏、`max-w-md`）
+         *   - `about`：关于 / 说明类弹窗，窄屏全屏、`max-w-2xl`、内容区走无内边距 `ScrollFade`（便于顶部全宽横幅与正文一同滚动）
          */
         variant?: LazyDialogVariant;
         /** 本次打开已有前置动作音（如热力图跳转），不再叠加 `dialog-open` */
@@ -70,12 +71,15 @@
                 return "bg-card flex flex-col gap-0 overflow-hidden p-0 sm:h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-3xl sm:p-0";
             case "compact":
                 return "max-w-md";
+            case "about":
+                return "bg-card flex flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100vh-4rem)] sm:w-[calc(100vw-2rem)] sm:max-w-2xl sm:p-0";
         }
     });
 
     const headerClass = $derived.by(() => {
         switch (variant) {
             case "panel":
+            case "about":
                 return "border-b px-5 py-3.5";
             case "wide":
                 return "flex flex-row items-center justify-between gap-3 border-b px-5 py-3";
@@ -162,6 +166,15 @@
                     class="min-h-0 flex-1"
                     viewportClass="px-5 py-4"
                     contentClass="flex flex-col gap-4"
+                >
+                    {@render children(Loaded)}
+                </ScrollFade>
+            {:else if variant === "about"}
+                <!-- 关于页顶部横幅需贴边占满窗口宽度，由内容组件自行管理正文内边距 -->
+                <ScrollFade
+                    class="min-h-0 flex-1"
+                    viewportClass="p-0"
+                    contentClass="flex flex-col"
                 >
                     {@render children(Loaded)}
                 </ScrollFade>

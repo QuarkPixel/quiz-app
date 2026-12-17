@@ -17,6 +17,15 @@
             },
         },
     );
+
+    const aboutDialogLoader = new LazyComponent<Record<string, never>>(
+        () => import("../about/AboutDialog.svelte"),
+        {
+            onError: (message) => {
+                toastStore.show("加载失败", message, "destructive");
+            },
+        },
+    );
 </script>
 
 <script lang="ts">
@@ -97,6 +106,7 @@
     const router = useRouter();
     const sidebar = Sidebar.useSidebar();
     const showSidebarLogo = $derived(sidebar.isMobile || sidebar.open);
+    let aboutOpen = $state(false);
 
     /**
      * 侧边栏开合的声音。
@@ -751,27 +761,33 @@
     {/if}
 
     <Sidebar.Header class="pt-3.5 pb-2.5">
-        <div class="flex h-10 items-center gap-3 overflow-hidden select-none">
+        <button
+            type="button"
+            class="group/about focus-visible:ring-sidebar-ring flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2"
+            aria-label="关于 Quiz! aPP."
+            title="关于 Quiz! aPP."
+            onclick={() => (aboutOpen = true)}
+            onpointerenter={() => void aboutDialogLoader.load()}
+            onfocus={() => void aboutDialogLoader.load()}
+        >
             <div
-                class="text-sidebar-foreground flex size-8 shrink-0 items-center justify-center [&_svg]:size-6.5"
+                class="text-sidebar-foreground flex size-8 shrink-0 items-center justify-center transition-transform duration-200 group-hover/about:-rotate-[8deg] motion-reduce:transition-none [&_svg]:size-6.5"
                 aria-hidden="true"
             >
                 {@html iconMonoRaw}
             </div>
             <div
                 class={cn(
-                    "text-sidebar-foreground flex shrink-0 items-center [&_svg]:h-4.5 [&_svg]:w-auto transition-opacity duration-200 ease-emphasized motion-reduce:transition-none",
+                    "text-sidebar-foreground flex shrink-0 items-center [&_svg]:h-4.5 [&_svg]:w-auto transition-[opacity,translate] duration-200 ease-emphasized group-hover/about:-translate-x-1 motion-reduce:transition-none",
                     showSidebarLogo
                         ? "opacity-100"
                         : "pointer-events-none opacity-0",
                 )}
-                role="img"
-                aria-label="Quiz! aPP."
-                aria-hidden={!showSidebarLogo}
+                aria-hidden="true"
             >
                 {@html logoRaw}
             </div>
-        </div>
+        </button>
     </Sidebar.Header>
 
     <!--
@@ -979,6 +995,17 @@
 >
     {#snippet children(GlobalSettings)}
         <GlobalSettings onClose={() => globalSettingsDialog.close()} />
+    {/snippet}
+</LazyDialog>
+
+<LazyDialog
+    bind:open={aboutOpen}
+    loader={aboutDialogLoader}
+    variant="about"
+    title="关于"
+>
+    {#snippet children(AboutDialog)}
+        <AboutDialog />
     {/snippet}
 </LazyDialog>
 

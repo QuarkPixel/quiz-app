@@ -26,7 +26,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 - **`src/algorithm.ts`** — 刷题模式核心算法：`fillActivePool`、`selectNextFromPool`、`processAnswer`、`applyAnswer`。
 - **`src/source/`** — 题库仓库：`bankStore.ts`（import / export / rename / remove / moveToTop / 导出降级 warning）、`types.ts`（`Bank` 判别联合、`BankSummary`、`QuizSource`）、`context.ts`。
 - **`src/lib/`** — 通用基础设施：
-  - 数据与工具：`bankFile.ts`、`validateQuestions.ts`、`compression.ts`（`importExport` 与 `sync/payload` 共用压缩与 Base64url 编解码）、`hash.ts`、`rev.ts`、`storageBus.ts`、`debug.ts`、`time.ts`、`platform.ts`、`textDiff.ts`、`utils.ts`。
+  - 数据与工具：`bankFile.ts`、`validateQuestions.ts`、`compression.ts`（`importExport` 与 `sync/payload` 共用压缩与 Base64url 编解码）、`hash.ts`、`rev.ts`、`storageBus.ts`、`debug.ts`、`time.ts`、`platform.ts`、`textDiff.ts`、`richText.ts`、`docMarkdown.ts`、`utils.ts`。
   - 懒加载与 DOM 观察：`lazyComponent.svelte.ts`（显式三态按需组件加载器 `LazyComponent`）、`identicon.ts`（DiceBear `slice` 异步加载唯一入口）、`numberFlow.ts`（`@number-flow/svelte` 异步加载入口）、`scrollEdges.svelte.ts`（`<ScrollFade>` 共用边缘状态，`ResizeObserver` + `MutationObserver`）。
   - 过渡与 Hooks：`transitions/swap.ts`（`swapIn` / `swapOut`）、`hooks/createConfirmAction.svelte.ts`、`hooks/is-mobile.svelte.ts`。
   - 通用原语组件：`components/AnimatedNumber.svelte`、`components/ConfirmActionButton.svelte`、`components/PointerBlurButton.svelte`、`components/ui/*`（shadcn-svelte 原语；`drawer` 为手动安装，`$UTILS$` 已替换为 `$lib/utils`）。
@@ -50,6 +50,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
   - `memory/`：`MemoryView.svelte`、`MemoryHome.svelte`、`MemoryQuestionMeta.svelte`、`MemoryQuestionBody.svelte`、`MemoryQuestionActions.svelte`、`MemoryRoundActions.svelte`、`MemoryProgressBar.svelte`、`MemoryMasteryButton.svelte`。
   - `overview/`：`OverviewLayout.svelte`、`OverviewRail.svelte`、`rail.svelte.ts`、`railContext.ts`、`OverviewCard.svelte`、`HeatmapCard.svelte`、`OverviewFilterBar.svelte`、`OverviewList.svelte`、`list/`、`QuizOverview.svelte`、`QuizOverviewCards.svelte`、`QuizOverviewRow.svelte`、`MemoryOverview.svelte`、`MemoryOverviewCards.svelte`。
   - `settings/`：`SettingsSection.svelte`、`SettingNumberRow.svelte`、`Settings.svelte`、`MemorySettings.svelte`、`GlobalSettings.svelte`、`SyncSettings.svelte`、`SyncConflictPanel.svelte`、`SyncPromptDialog.svelte`、`SyncGuideDrawer.svelte`、`ImportProgressDialog.svelte`、`BankNameSetting.svelte`、`QuestionOrder.svelte`、`QuestionFilters.svelte`、`ShortcutHelp.svelte`。
+  - `about/`：`AboutDialog.svelte`、`DocMarkdownInline.svelte`、`about.md`（关于窗口与使用教程数据源）。
   - `shared/`：`LazyDialog.svelte`、`FilterBar.svelte`、`ScrollFade.svelte`、`SwapFade.svelte`、`RichText.svelte`；以及 `Identicon.svelte`。
 
 ---
