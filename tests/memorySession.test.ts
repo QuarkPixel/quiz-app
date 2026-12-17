@@ -3139,3 +3139,172 @@ describe("记忆模式：一道都没答就退出", () => {
     expect(session.learnableCount).toBe(3);
   });
 });
+
+describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("复习中：远端已做到下一题 → 重读后屏上立刻切到下一题并同步计数", () => {
+    const hash = "memory_reload_review_next";
+    const today = dayKeyOf(BASE_TIME);
+    const dueYesterday = studyDay(BASE_TIME - DAY);
+    const dueTomorrow = studyDay(BASE_TIME + DAY);
+
+    // 初始盘上：a、b 两张卡今天到期
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+            b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          },
+          settings: createDefaultMemorySettings(),
+          sessions: {
+            review: createReviewSession({
+              day: today,
+              queue: ["a", "b"],
+              currentId: "a",
+              rev: 1,
+            }),
+          },
+        },
+      }),
+    );
+
+    const session = makeSession(["a", "b"], { hash });
+    session.startReview();
+    expect(session.run).toBe("reviewing");
+    expect(session.currentQuestion?.id).toBe("a");
+    expect(session.reviewDoneCount).toBe(0);
+
+    // 模拟远端把 a 复习完并切到 b，落盘后触发 reloadFromStorage
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            a: { ...createReviewProgress(BASE_TIME), nextDue: dueTomorrow, rev: 2 },
+            b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          },
+          settings: createDefaultMemorySettings(),
+          sessions: {
+            review: createReviewSession({
+              day: today,
+              queue: ["b"],
+              currentId: "b",
+              doneIds: ["a"],
+              touchedIds: ["a"],
+              rev: 2,
+            }),
+          },
+        },
+      }),
+    );
+
+    session.reloadFromStorage();
+    expect(session.run).toBe("reviewing");
+    expect(session.currentQuestion?.id).toBe("b");
+    expect(session.reviewDoneCount).toBe(1);
+  });
+
+  it("复习中：远端已完成今日整轮复习 → 重读后立刻收尾回首页", () => {
+    const hash = "memory_reload_review_done";
+    const today = dayKeyOf(BASE_TIME);
+    const dueYesterday = studyDay(BASE_TIME - DAY);
+    const dueTomorrow = studyDay(BASE_TIME + DAY);
+    const toasts: string[] = [];
+
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          },
+          settings: createDefaultMemorySettings(),
+          sessions: {
+            review: createReviewSession({
+              day: today,
+              queue: ["a"],
+              currentId: "a",
+              rev: 1,
+            }),
+          },
+        },
+      }),
+    );
+
+    const session = makeSession(["a"], {
+      hash,
+      toast: (title) => toasts.push(title),
+    });
+    session.startReview();
+    expect(session.run).toBe("reviewing");
+    expect(session.currentQuestion?.id).toBe("a");
+
+    // 模拟远端已将今天所有待复习卡全部完成
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            a: { ...createReviewProgress(BASE_TIME), nextDue: dueTomorrow, rev: 2 },
+          },
+          settings: createDefaultMemorySettings(),
+          sessions: {
+            review: createReviewSession({
+              day: today,
+              queue: [],
+              currentId: null,
+              doneIds: ["a"],
+              touchedIds: ["a"],
+              rev: 2,
+            }),
+          },
+        },
+      }),
+    );
+
+    session.reloadFromStorage();
+    expect(session.run).toBe("idle");
+    expect(session.currentQuestion).toBeNull();
+    expect(toasts).toContain("本轮复习完成");
+  });
+
+  it("学习中：远端已学完本轮 → 重读后立刻收尾回首页", () => {
+    const hash = "memory_reload_learning_done";
+    const today = dayKeyOf(BASE_TIME);
+    const dueTomorrow = studyDay(BASE_TIME + DAY);
+
+    const session = makeSession(["a", "b"], { hash });
+    session.startLearning();
+    expect(session.run).toBe("learning");
+
+    // 模拟远端学完了整轮（两张卡都进入 reviewing，learning session 已清空）
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            a: { ...createReviewProgress(BASE_TIME), nextDue: dueTomorrow, rev: 2 },
+            b: { ...createReviewProgress(BASE_TIME), nextDue: dueTomorrow, rev: 2 },
+          },
+          settings: createDefaultMemorySettings(),
+          learnedDay: today,
+        },
+      }),
+    );
+
+    session.reloadFromStorage();
+    expect(session.run).toBe("idle");
+    expect(session.currentQuestion).toBeNull();
+    expect(session.hasOngoingRound).toBe(false);
+  });
+});

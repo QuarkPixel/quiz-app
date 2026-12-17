@@ -638,8 +638,11 @@ export class SyncEngine {
   async acceptRemoteWrite(): Promise<SyncOutcome> {
     const prompt = this.prompt;
     if (prompt?.kind !== "remote-write") return IDLE_OUTCOME;
-    this.approvedWrites.add(prompt.hash);
     this.prompt = null;
+    // 若此刻正好有后台同步在跑，先等它结束，避免其 finally 清空 approvedWrites
+    const running = this.running?.task ?? null;
+    if (running !== null) await running.catch(() => {});
+    this.approvedWrites.add(prompt.hash);
     return this.run("merge");
   }
 

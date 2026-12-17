@@ -249,4 +249,83 @@ describe("刷题模式：会话失效时正常出题", () => {
     expect(session.appState.currentRound).toBe(3);
     expect(session.currentPoolItem?.consecutiveCorrect).toBe(0);
   });
+
+  it("reloadFromStorage：当前题在远端已掌握 → 重读后立刻切到下一道未掌握题目", () => {
+    saveState(HASH, {
+      ...emptyState(),
+      activePool: [
+        createActivePoolItem("single_1", 1),
+        createActivePoolItem("judgment_1", 1),
+      ],
+      currentRound: 1,
+      quizSession: {
+        currentId: "single_1",
+        phase: "asking",
+        selectedAnswers: [],
+        blankAnswerInputs: [""],
+        optionOrder: [0, 1, 2],
+        rev: 1,
+      },
+    });
+
+    const session = open();
+    expect(session.currentQuestion?.id).toBe("single_1");
+
+    // 模拟远端已掌握 single_1（与 blank_1），只剩 judgment_1
+    saveState(HASH, {
+      ...emptyState(),
+      masteredIds: ["single_1", "blank_1"],
+      activePool: [createActivePoolItem("judgment_1", 2)],
+      currentRound: 2,
+      quizSession: {
+        currentId: "single_1",
+        phase: "asking",
+        selectedAnswers: [],
+        blankAnswerInputs: [""],
+        optionOrder: [0, 1, 2],
+        rev: 1,
+      },
+    });
+
+    session.reloadFromStorage();
+    expect(session.currentQuestion?.id).toBe("judgment_1");
+  });
+
+  it("reloadFromStorage：所有题目在远端已掌握 → 重读后立刻进入全部掌握态", () => {
+    saveState(HASH, {
+      ...emptyState(),
+      activePool: [createActivePoolItem("single_1", 1)],
+      currentRound: 1,
+      quizSession: {
+        currentId: "single_1",
+        phase: "asking",
+        selectedAnswers: [],
+        blankAnswerInputs: [""],
+        optionOrder: [0, 1, 2],
+        rev: 1,
+      },
+    });
+
+    const session = open();
+    expect(session.currentQuestion?.id).toBe("single_1");
+
+    saveState(HASH, {
+      ...emptyState(),
+      masteredIds: ["single_1", "judgment_1", "blank_1"],
+      activePool: [],
+      currentRound: 5,
+      quizSession: {
+        currentId: "single_1",
+        phase: "asking",
+        selectedAnswers: [],
+        blankAnswerInputs: [""],
+        optionOrder: [0, 1, 2],
+        rev: 1,
+      },
+    });
+
+    session.reloadFromStorage();
+    expect(session.currentQuestion).toBeNull();
+    expect(session.appState.masteredIds).toHaveLength(3);
+  });
 });

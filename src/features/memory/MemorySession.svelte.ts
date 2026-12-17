@@ -148,7 +148,6 @@ import {
   createLearningSession,
   createReviewSession,
   createSessionId,
-  mergeSessions,
 } from "@/features/memory/session";
 import {
   devAddDay,
@@ -391,17 +390,13 @@ export class MemorySession extends ProgressSessionBase {
   }
 
   /**
-   * 盘上那份被**外部**改写了（同步拉取 / 合并）→ 重新读回来。
+   * 盘上那份被外部改写（同步拉取 / 合并 / 导入覆盖）时，直接以盘上为准重读。
    *
-   * 会话是内存快照：构造之后只由自己的 `save()` 单向下写。可盘上那份还有第二个
-   * 写入方——同步的 `applyRemoteState`。它写完不重读，就会出现「手机上已经
-   * 1 / 10，电脑上还是 0 / 9」；更糟的是再接一次 `save()` 会把旧会话盖回去，
-   * 于是下一次同步把 0 / 9 传到云端，两台设备一起错。
-   *
-   * 规则：
-   *   - `run === "idle"` → 完全以盘上为准（没有进行中的一轮，内存里没有额外信息）；
-   *   - 正在跑一轮 → 盘上那份与内存**合并**（`mergeSessions`），队列保留本机顺序，
-   *     远端新过关的卡剔掉、新到期的补到队尾，屏上那道不跳。
+   * 是否打断当前作答由云同步的 `SyncPromptDialog` 统一把关（点「稍后」不会写盘，
+   * 点「现在更新」立即写盘并触发重读）：
+   *   - `idle` → 刷新快照；
+   *   - `learning` → 按盘上学习会话重建队列与当前卡，本轮已完成或清空则回到首页；
+   *   - `reviewing` → 按盘上复习会话重建队列与当前卡，今日待复习已清空则回到首页。
    */
   reloadFromStorage(): void {
     if (this.isReloading) return;
@@ -412,30 +407,25 @@ export class MemorySession extends ProgressSessionBase {
       const stored = loadStoredState(this.hash);
       const next = this.loadState(stored);
       const disk = next.memory?.sessions;
-      const sessions =
-        this.run === "idle" ? disk : mergeSessions(this.savedSessions, disk);
-      // 记忆模式的 `activePool` 是**运行态**：盘上那份永远是空池子，
-      // 同步写回的那份（合并结果）也恒为 `[]`。直接整份替换会把正在用的池子
-      // 抹掉——学习轮因此丢掉轮内连对，复习轮因此把整条队列判成"不在池子里"。
-      const runtimePool = this.appState.activePool;
 
       this.appState = next;
-      this.savedSessions = sessions;
-      this.round = sessions?.learning?.round ?? null;
+      this.savedSessions = disk;
+      this.round = disk?.learning?.round ?? null;
 
-      if (this.run === "learning") {
-        // 池子由**本轮**重建：成员跟着新的 `round` 走，连对计数沿用内存里那份。
-        // 这一步同时把「合并后本轮已经学掉的卡」摘出去。
-        this.appState = { ...this.appState, activePool: runtimePool };
-        this.syncPoolToRound();
+      switch (this.run) {
+        case "idle":
+          break;
+        case "learning":
+          this.reloadLearningFromDisk(disk?.learning);
+          break;
+        case "reviewing":
+          this.reloadReviewFromDisk(disk?.review);
+          break;
       }
-
-      if (this.run === "reviewing") this.adoptReviewSession(sessions?.review);
 
       debugLog(
         "session:reload",
         `run=${this.run} disk:${sessionSummary({ memory: { sessions: disk } })}` +
-          ` merged:${sessionSummary({ memory: { sessions } })}` +
           ` queue:${queueOf(this.flow).length}`,
       );
     } finally {
@@ -443,37 +433,193 @@ export class MemorySession extends ProgressSessionBase {
     }
   }
 
-  /**
-   * 把合并后的复习会话并回正在跑的这一轮。
-   *
-   * 队列保留本机顺序（用户正在答的那一串不该因为一次同步跳位），远端新过关的卡
-   * 从队列里剔掉、新到期的补到队尾；`doneIds` / `targets` / `streaks` 一律以合并
-   * 结果为准——进度条的分子分母就是从这里读的。
-   *
-   * **远端那份队列只当顺序提示**：它可能来自旧版本 / 旧的一天，里面会留着已经
-   * 推到未来的卡。只接受「今天这一批」里还有的 id，否则一次同步就能把队列撑大。
-   */
-  private adoptReviewSession(session: MemoryReviewSession | undefined): void {
-    if (!session) return;
+  /** 按盘上学习会话组装当前轮队列（供 `startLearning` 与 `reloadFromStorage` 共用）。 */
+  private buildLearningQueueFromDisk(
+    stored: MemoryLearningSession | undefined,
+    round: MemoryRoundState,
+    resumable: boolean,
+  ): string[] {
+    const remaining = new Set(this.appState.activePool.map((item) => item.id));
+    let queue: string[];
+    if (resumable && stored) {
+      queue = stored.queue.filter((id) => remaining.has(id));
+      // 补上这一轮还没学、但队列里没有的卡（老数据 / 被剪枝过）
+      for (const id of memoryRoundRemaining(round)) {
+        if (remaining.has(id) && !queue.includes(id)) queue.push(id);
+      }
+    } else {
+      queue = shuffle(this.appState.activePool.map((item) => item.id));
+    }
+    if (resumable && stored?.currentId) {
+      queue = promoteToHead(queue, stored.currentId);
+    }
+    return queue;
+  }
 
-    const done = new Set(session.doneIds);
-    const today = new Set(this.reviewQueueToday().map((q) => q.id));
-    const queue = queueOf(this.flow).filter((id) => !done.has(id));
-    for (const id of session.queue) {
-      if (done.has(id) || !today.has(id) || queue.includes(id)) continue;
-      queue.push(id);
+  /** 挂载学习轮并展示首卡（供 `startLearning` 与 `reloadFromStorage` 共用）。 */
+  private mountLearningRun(
+    queue: string[],
+    stored: MemoryLearningSession | undefined,
+    options: { playStartSound: boolean; settleAnswered: boolean },
+  ): void {
+    this.flow = beginLearningRun(queue);
+    this.selectedAnswers = [];
+    // `selectNext()` 末尾会落盘一次，避免开轮连续双写 localStorage（重读期间 `save()` 自动跳过）
+    this.selectNext();
+    if (options.playStartSound) appSound.play("session-start");
+    // 上次停在答案页：答案已经写进 `progress`，恢复时先走一次结算
+    if (
+      options.settleAnswered &&
+      stored?.answered &&
+      stored.currentId === cardIdOf(this.flow)
+    ) {
+      this.advanceQuestionFlow();
+    }
+  }
+
+  /** 按盘上最新的学习会话重建当前学习轮；若本轮已完成或已清空，立刻回到首页。 */
+  private reloadLearningFromDisk(
+    stored: MemoryLearningSession | undefined,
+  ): void {
+    this.syncPoolToRound();
+    if (
+      !this.round ||
+      this.appState.activePool.length === 0 ||
+      isMemoryRoundComplete(this.round)
+    ) {
+      this.round = null;
+      this.flow = finishRun();
+      this.selectedAnswers = [];
+      this.appState = { ...this.appState, activePool: [] };
+      this.deps.toast("本轮学习已完成");
+      return;
     }
 
-    // **只换记账，不动屏上那张卡**：用户正在答的那道题、已经选好的自评都不该
-    // 因为一次同步跳一下。远端新过关的卡从队列里剔掉，新到期的补到队尾。
-    this.flow = patchReview(this.flow, {
+    const queue = this.buildLearningQueueFromDisk(stored, this.round, true);
+    if (queue.length === 0) {
+      this.round = null;
+      this.flow = finishRun();
+      this.selectedAnswers = [];
+      this.appState = { ...this.appState, activePool: [] };
+      this.deps.toast("本轮学习已完成");
+      return;
+    }
+
+    this.mountLearningRun(queue, stored, {
+      playStartSound: false,
+      settleAnswered: true,
+    });
+  }
+
+  /**
+   * 按今天到期队列与盘上复习会话构建当前复习计划
+   * （供 `startReview` 与 `reloadFromStorage` 共用）。
+   */
+  private buildReviewSessionFromDisk(
+    stored: MemoryReviewSession | undefined,
+    options: { bumpRevOnNewDay: boolean },
+  ): {
+    todayIds: string[];
+    sameDay: boolean;
+    session: MemoryReviewSession;
+  } {
+    const today = dayKeyOf(this.now);
+    const todayIds = this.reviewQueueToday().map((q) => q.id);
+    const sameDay = stored !== undefined && stored.day === today;
+
+    // 盘上的顺序（仅同一天有意义）→ 补上今天新到期的（新的一天打散）→ 当前题回队头
+    const allowed = new Set(todayIds);
+    const prevQueue = sameDay ? (stored.queue ?? []) : [];
+    const prevCurrentId = sameDay ? (stored.currentId ?? null) : null;
+    const queue = prevQueue.filter((id) => allowed.has(id));
+    const fresh = todayIds.filter((id) => !queue.includes(id));
+    queue.push(...(sameDay ? fresh : shuffle(fresh)));
+    const orderedQueue = promoteToHead(queue, prevCurrentId);
+
+    const session = createReviewSession({
+      day: today,
+      queue: orderedQueue,
+      currentId: prevCurrentId,
+      // 跨天：计数归零，卡片按常规到期重来
+      answered: sameDay ? stored.answered : false,
+      doneIds: sameDay ? stored.doneIds : [],
+      touchedIds: sameDay ? stored.touchedIds : [],
+      targets: sameDay ? stored.targets : {},
+      failed: sameDay ? stored.failed : [],
+      streaks: sameDay ? stored.streaks : {},
+      rev: sameDay
+        ? stored.rev
+        : options.bumpRevOnNewDay
+          ? nextRev(stored?.rev ?? 0)
+          : 0,
+    });
+
+    return { todayIds, sameDay, session };
+  }
+
+  /** 挂载复习轮并展示首卡（供 `startReview` 与 `reloadFromStorage` 共用）。 */
+  private mountReviewRun(
+    session: MemoryReviewSession,
+    stored: MemoryReviewSession | undefined,
+    sameDay: boolean,
+    options: { playStartSound: boolean },
+  ): void {
+    this.flow = beginReviewRun(session.queue, {
       target: { ...session.targets },
       reviewed: [...session.doneIds],
       touched: [...session.touchedIds],
       failed: [...session.failed],
       streaks: { ...session.streaks },
     });
-    this.flow = replaceQueue(this.flow, queue);
+    this.selectedAnswers = [];
+    this.appState = {
+      ...this.appState,
+      // 复习轮借 `activePool` 当到期队列用；仅作运行时投影，不落盘
+      activePool: session.queue.map((id) => ({
+        id,
+        consecutiveCorrect: session.streaks[id] ?? 0,
+        hasEverMistaken: false,
+        hasBeenShown: false,
+        lastSelectedRound: 0,
+      })),
+    };
+    this.selectNext();
+    if (options.playStartSound) appSound.play("session-start");
+    if (
+      sameDay &&
+      stored?.answered &&
+      stored.currentId === cardIdOf(this.flow)
+    ) {
+      this.advanceQuestionFlow();
+    }
+  }
+
+  /** 按盘上最新的复习会话重建当前复习轮；若今日待复习已清空，立刻回到首页。 */
+  private reloadReviewFromDisk(
+    stored: MemoryReviewSession | undefined,
+  ): void {
+    const { todayIds, sameDay, session } = this.buildReviewSessionFromDisk(
+      stored,
+      { bumpRevOnNewDay: false },
+    );
+
+    if (todayIds.length === 0 || session.queue.length === 0) {
+      this.flow = finishRun();
+      this.selectedAnswers = [];
+      this.appState = { ...this.appState, activePool: [] };
+      if (session.doneIds.length > 0) {
+        this.deps.toast(
+          "本轮复习完成",
+          `共复习 ${session.doneIds.length} 道卡片。`,
+          "success",
+        );
+      } else {
+        this.deps.toast("今天没有需要复习的题目");
+      }
+      return;
+    }
+
+    this.mountReviewRun(session, stored, sameDay, { playStartSound: false });
   }
 
   // ── ProgressSessionBase 的四个挂钩 ──────────────────────────────────
@@ -901,22 +1047,11 @@ export class MemorySession extends ProgressSessionBase {
       return;
     }
 
-    const remaining = new Set(this.appState.activePool.map((item) => item.id));
-    let queue: string[];
-    if (resumable && stored) {
-      queue = stored.queue.filter((id) => remaining.has(id));
-      // 补上这一轮还没学、但队列里没有的卡（老数据 / 被剪枝过）
-      for (const id of memoryRoundRemaining(this.round!)) {
-        if (remaining.has(id) && !queue.includes(id)) queue.push(id);
-      }
-    } else {
-      queue = shuffle(this.appState.activePool.map((item) => item.id));
-    }
-
-    // 上次停在答案页：把那张卡放回队头，先结算它，再继续下一张。
-    if (resumable && stored?.currentId) {
-      queue = promoteToHead(queue, stored.currentId);
-    }
+    const queue = this.buildLearningQueueFromDisk(
+      stored,
+      this.round!,
+      resumable,
+    );
 
     if (queue.length === 0) {
       this.deps.toast("没有新的题目了", "去「复习」里继续吧。");
@@ -926,17 +1061,10 @@ export class MemorySession extends ProgressSessionBase {
       return;
     }
 
-    this.flow = beginLearningRun(queue);
-    this.selectedAnswers = [];
-    // `selectNext()` 末尾会落盘一次，避免开轮连续双写 localStorage
-    this.selectNext();
-    appSound.play("session-start");
-
-    // 上次停在答案页：答案已经写进 `progress`，恢复时先走一次结算
-    // （学习轮可能因此在 `advanceQuestionFlow` 里毕业 / 补题 / 收尾）。
-    if (resumable && stored?.answered && stored.currentId === cardIdOf(this.flow)) {
-      this.advanceQuestionFlow();
-    }
+    this.mountLearningRun(queue, stored, {
+      playStartSound: true,
+      settleAnswered: resumable,
+    });
   }
 
   /**
@@ -987,79 +1115,19 @@ export class MemorySession extends ProgressSessionBase {
     // `savedSessions` 还是构造时那份（订阅通知能覆盖绝大多数情况，但「同步在
     // 视图挂载之前就完成了」这类时序只能靠入口这一次重读兜住）。
     this.reloadFromStorage();
-    const today = dayKeyOf(this.now);
-    const todayIds = this.reviewQueueToday().map((q) => q.id);
-    if (todayIds.length === 0) {
-      this.deps.toast("今天没有需要复习的题目");
-      return;
-    }
-
     const stored = this.savedSessions?.review;
-    const sameDay = stored !== undefined && stored.day === today;
+    const { todayIds, sameDay, session } = this.buildReviewSessionFromDisk(
+      stored,
+      { bumpRevOnNewDay: true },
+    );
 
-    // 盘上的顺序（仅同一天有意义）→ 补上今天新到期的（新的一天打散）→ 当前题回队头
-    const allowed = new Set(todayIds);
-    const prevQueue = sameDay ? (stored?.queue ?? []) : [];
-    const prevCurrentId = sameDay ? (stored?.currentId ?? null) : null;
-    const queue = prevQueue.filter((id) => allowed.has(id));
-    const fresh = todayIds.filter((id) => !queue.includes(id));
-    queue.push(...(sameDay ? fresh : shuffle(fresh)));
-    const orderedQueue = promoteToHead(queue, prevCurrentId);
-
-    const session = createReviewSession({
-      day: today,
-      queue: orderedQueue,
-      currentId: prevCurrentId,
-      // 跨天：计数归零，卡片按常规到期重来（昨天差一次没补完不是今天的包袱）
-      answered: sameDay ? stored?.answered : false,
-      doneIds: sameDay ? stored?.doneIds : [],
-      touchedIds: sameDay ? stored?.touchedIds : [],
-      targets: sameDay ? stored?.targets : {},
-      failed: sameDay ? stored?.failed : [],
-      streaks: sameDay ? stored?.streaks : {},
-      rev: sameDay ? (stored?.rev ?? 0) : nextRev(stored?.rev ?? 0),
-    });
-
-    // 今天到期的都过完了（`doneIds` 会从队列里剔掉），就不要再开一轮空会话：
-    // 首页这时显示「今日已复习完」，两边说的是同一件事。
-    if (session.queue.length === 0) {
+    if (todayIds.length === 0 || session.queue.length === 0) {
       this.deps.toast("今天没有需要复习的题目");
       return;
     }
 
     this.savedSessions = buildSessions(this.savedSessions?.learning, session);
-    this.flow = beginReviewRun(session.queue, {
-      target: { ...session.targets },
-      reviewed: [...session.doneIds],
-      touched: [...session.touchedIds],
-      failed: [...session.failed],
-      streaks: { ...session.streaks },
-    });
-    this.selectedAnswers = [];
-    this.appState = {
-      ...this.appState,
-      // 复习轮借 `activePool` 当到期队列用。它只是运行时的投影，不落盘
-      // （记忆模式的 `save()` 永远写空池子，见 `save`）。
-      activePool: session.queue.map((id) => ({
-        id,
-        consecutiveCorrect: session.streaks[id] ?? 0,
-        hasEverMistaken: false,
-        hasBeenShown: false,
-        lastSelectedRound: 0,
-      })),
-    };
-    // `selectNext()` 末尾会落盘一次，避免连续双写 localStorage
-    this.selectNext();
-    appSound.play("session-start");
-
-    // 上次停在答案页：答案已经写进 `progress`，恢复时先走一次结算。
-    if (
-      sameDay &&
-      stored?.answered &&
-      stored.currentId === cardIdOf(this.flow)
-    ) {
-      this.advanceQuestionFlow();
-    }
+    this.mountReviewRun(session, stored, sameDay, { playStartSound: true });
   }
 
   /** 回到首页。 */

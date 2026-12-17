@@ -540,19 +540,6 @@ export function normalizeSessions(
 }
 
 /**
- * 合并两份会话记录（**没有基准**的两方合并，用于本机重读盘上那份）。
- *
- * 没有基准就分不清"谁改过"，只能逐字段合；同步链路一律走
- * `mergeSessionsWithBase`（它带上次同步的基准，能先做因果裁决）。
- */
-export function mergeSessions(
-  local: MemorySessionsState | undefined,
-  remote: MemorySessionsState | undefined,
-): MemorySessionsState | undefined {
-  return mergeSessionsWithBase(undefined, local, remote);
-}
-
-/**
  * 三方合并（同步层用）：先按基准裁决「谁改过」，再决定要不要逐字段合。
  *
  * 会话是**会结束**的：学完一轮 / 今天复习完就把记录删掉。如果只看 local /
