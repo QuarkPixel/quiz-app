@@ -414,9 +414,8 @@
     }
 
     $effect(() => {
-        const req = overwriteRequest;
-        if (req) {
-            selectedOverwriteTarget = req.matches[0]?.hash ?? CREATE_NEW_CHOICE;
+        if (overwriteRequest) {
+            selectedOverwriteTarget = CREATE_NEW_CHOICE;
         }
     });
 
@@ -946,7 +945,11 @@
                         <span>{syncIssue || "全局设置"}</span>
                         <!-- 侧边栏收成图标栏时只剩这条 tooltip，快捷键只在这儿露出来 -->
                         <KbdGroup>
-                            <Kbd>{formatAppShortcut(APP_SHORTCUTS.toggleGlobalSettings.kbd)}</Kbd>
+                            <Kbd>
+                                {formatAppShortcut(
+                                    APP_SHORTCUTS.toggleGlobalSettings.kbd,
+                                )}
+                            </Kbd>
                         </KbdGroup>
                     {/snippet}
                     <span class="relative inline-flex">
@@ -1198,6 +1201,35 @@
             </Dialog.Header>
 
             <div class="flex flex-col gap-3 py-1">
+                <Label
+                    for="import-target-create-new"
+                    class="flex cursor-pointer items-start gap-2.5 text-sm font-normal"
+                >
+                    <input
+                        id="import-target-create-new"
+                        type="radio"
+                        name="import-overwrite-target"
+                        value={CREATE_NEW_CHOICE}
+                        bind:group={selectedOverwriteTarget}
+                        class="accent-primary mt-0.5 size-4 shrink-0"
+                    />
+                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span
+                            class="inline-flex items-center gap-1.5 font-medium"
+                        >
+                            <IconCopyPlus
+                                size={15}
+                                stroke={1.75}
+                                class="text-muted-foreground"
+                            />
+                            新建题库
+                        </span>
+                        <span class="text-muted-foreground text-xs">
+                            保留已有题库不变，复制一份新题库并写入导入进度。
+                        </span>
+                    </span>
+                </Label>
+
                 {#each overwriteRequest.matches as match (match.hash)}
                     <Label
                         for={`import-target-${match.hash}`}
@@ -1223,33 +1255,6 @@
                         </span>
                     </Label>
                 {/each}
-
-                <Label
-                    for="import-target-create-new"
-                    class="flex cursor-pointer items-start gap-2.5 text-sm font-normal"
-                >
-                    <input
-                        id="import-target-create-new"
-                        type="radio"
-                        name="import-overwrite-target"
-                        value={CREATE_NEW_CHOICE}
-                        bind:group={selectedOverwriteTarget}
-                        class="accent-primary mt-0.5 size-4 shrink-0"
-                    />
-                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span class="inline-flex items-center gap-1.5 font-medium">
-                            <IconCopyPlus
-                                size={15}
-                                stroke={1.75}
-                                class="text-muted-foreground"
-                            />
-                            新建题库
-                        </span>
-                        <span class="text-muted-foreground text-xs">
-                            保留已有题库不变，复制一份新题库并写入导入进度。
-                        </span>
-                    </span>
-                </Label>
             </div>
 
             <Dialog.Footer>
