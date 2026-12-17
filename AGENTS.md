@@ -6,18 +6,20 @@ This file provides guidance to coding agents working in this repository.
 
 ### 架构与设计原则
 
-- **`AGENTS.md` 仅作总览与目录索引**：为防止单个文件承载过多内容，本文件只保留全局工程规范、常用约定、项目概览与核心目录总览；各子系统的详细设计、完整模块清单、算法说明与测试备忘统一放在 `docs/` 下，并在本文件「详细文档索引」中维护对应索引。
-- **文档只描述当前状态，不带时间维度**：文档文件名与正文只需客观描述项目此刻的设计、不变量与约定（例如 `docs/sync.md` 而非 `docs/sync-redesign.md`），不需要包含「是否重设计过」「旧版如何演进而来」等时间维度叙事，历史演进交给 Git。改动代码若影响架构或约定，同步自查并更新 `AGENTS.md` 与对应 `docs/` 文档；若影响面向用户的功能、设置、题库格式或快捷键，同步更新「关于」窗口文档 [`src/components/about/about.md`](./src/components/about/about.md)。
-- **永远不要狗皮膏药式的修改代码，当前架构不满足需求时，应该考虑重构代码，我们不想要太多技术债。**
+- **永远不要狗皮膏药式的修改代码，当前架构不满足需求时，应该考虑重构代码，规避技术债。**
 - **规避隐式状态机，当代码明显有大量隐式状态机时，应当将其显化表示。** 用判别联合（discriminated union）+ 纯转移函数 + 穷尽 `switch`（不写 `default` 兜底）表达阶段与迁移；禁止用多个平行布尔值 / 可空字段拼装状态，禁止在多处维护平行优先级链（例如同步指示点的颜色与文案统一收敛到 `sync/indicator.ts`）。
 - **单一真相来源（Single Source of Truth）**：派生数据走 `$derived` 或纯投影函数，不在多处缓存副本；常量默认就近写在消费它的模块/组件旁边（单测需要时从该模块 `export`），仅当满足「被 ≥ 2 个不互相依赖的模块共用且须保持一致」或「需与 `src/app.css` / `tests/config.test.ts` 成对校验」时才放进 `src/config/`。
-- **模式与题型收窄**：`Bank = QuizBank | MemoryBank` 是判别联合，新增消费 `bank.questions` 的代码必须先按 `bank.mode` 收窄。新增题库模式按 `src/quiz/modes/types.ts` 的 `BankModeDef` 注释执行。
 - **不往首屏主包塞非必要依赖**：加依赖前先确认首页 / 答题主路径是否真的用到；重依赖与低频功能走动态 `import()` 懒加载（分包清单见 [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md)）。
+- **改动后复盘与审视（不深究、先汇报再动手）**：每次修改代码时，你不仅是当前需求的实现者，也是既有代码的审视者。改动完成后，秉持「不深究、只顺手检查」的原则，利用已有上下文廉价复盘本次触碰过的代码及其周边实现，对照本文件规范留意是否存在明显同类问题、重复逻辑、死代码或架构隐患（不额外展开大范围排查，避免增加成本或喧宾夺主）；发现后整理记录并向用户询问是否需要一并处理，待用户确认后再执行修改。
+- **提交代码按职责分类、大改动分阶段提交**：执行 Git 提交时尽量按独立的问题修复、重构、规范/文档更新等职责拆分提交，避免把互不相关的改动混进同一个 commit；若单次任务涉及面广、改动量大或风险较高，应每完成一个可独立验证的子部分就及时提交，尽可能让每一阶段的新改动都在干净的工作区内进行。
+- **`AGENTS.md` 仅作总览与目录索引**：为防止单个文件承载过多内容，本文件只保留全局工程规范、常用约定、项目概览与核心目录总览；各子系统的详细设计、完整模块清单、算法说明与测试备忘统一放在 `docs/` 下，并在本文件「详细文档索引」中维护对应索引。
+- **文档只描述当前状态，不带时间维度**：文档文件名与正文只需客观描述项目此刻的设计、不变量与约定（例如 `docs/sync.md` 而非 `docs/sync-redesign.md`），不需要包含「是否重设计过」「旧版如何演进而来」等时间维度叙事，历史演进交给 Git。改动代码若影响架构或约定，同步自查并更新 `AGENTS.md` 与对应 `docs/` 文档；若影响面向用户的功能、设置、题库格式或快捷键，同步更新「关于」窗口文档 [`src/components/about/about.md`](./src/components/about/about.md)。
 
 ### Svelte 5 与 TypeScript 规范
 
 - **禁止 destructure session**：组件通过 `useQuizSession()` / `useMemorySession()` 获取 session，链式访问 `session.appState.xxx` / `session.globalSettings.xxx`，解构会切断 `$state` proxy 响应性。
 - **`$state` 初始化读取 `$derived` 一律包 `untrack(...)`**：避免触发 Svelte `state_referenced_locally` 警告，明确「只取初始快照」的意图。
+- **模式与题型收窄**：`Bank = QuizBank | MemoryBank` 是判别联合，新增消费 `bank.questions` 的代码必须先按 `bank.mode` 收窄。新增题库模式按 `src/quiz/modes/types.ts` 的 `BankModeDef` 注释执行。
 - **严格类型与编译期护栏**：
   - 新增可同步字段必须在 `src/features/sync/model/policy.ts` 登记（内含编译期穷尽护栏；护栏必须放在 `src/` 下，因为 `tsconfig.json` 只检查 `src/**`）。
   - 新增 `StoredState` 字段时同步核查四处：`persistedState`（`src/store.ts`）、`toStoredStateLike`（`src/features/quiz/settings.ts`）、`rebuildRuntimeState` / `rebuildRuntimeStateForFilterChange`（`src/features/quiz/runtime.ts`）、以及同步字段策略表（`src/features/sync/model/policy.ts`）。
