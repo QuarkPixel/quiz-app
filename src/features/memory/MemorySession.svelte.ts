@@ -280,7 +280,7 @@ export class MemorySession extends ProgressSessionBase {
 
   appState: RuntimeState = $state(buildRuntimeState([], createEmptyState()));
 
-  private readonly hash: string;
+  private readonly bankId: string;
   /**
    * 固定时间源（只有测试会传）。
    *
@@ -298,11 +298,11 @@ export class MemorySession extends ProgressSessionBase {
   ) {
     super(deps, globalSettingsRef);
     this.bank = bank;
-    this.hash = bank.hash;
+    this.bankId = bank.id;
     this.questions = bank.questions;
     this.debugOffset = devDayOffset();
     this.fixedNow = options.now ?? null;
-    const stored = loadStoredState(bank.hash);
+    const stored = loadStoredState(bank.id);
     this.appState = this.loadState(stored);
     this.savedSessions = this.appState.memory?.sessions;
     // 进行中的一轮（如果有）：目标 / 这一批 / 已掌握整份读回来
@@ -323,7 +323,7 @@ export class MemorySession extends ProgressSessionBase {
    * 同一题库被原地编辑 / 重命名 → 就地同步题目与运行时状态，避免整棵视图重建。
    */
   updateBank(nextBank: MemoryBank): void {
-    if (nextBank.hash !== this.hash) return;
+    if (nextBank.id !== this.bankId) return;
     if (
       nextBank.questions === this.questions &&
       nextBank.name === this.bank.name
@@ -404,7 +404,7 @@ export class MemorySession extends ProgressSessionBase {
     try {
       // 外部覆盖导入进度时会清零 devClock，同步内存里的偏移快照
       this.debugOffset = devDayOffset();
-      const stored = loadStoredState(this.hash);
+      const stored = loadStoredState(this.bankId);
       const next = this.loadState(stored);
       const disk = next.memory?.sessions;
 
@@ -624,8 +624,8 @@ export class MemorySession extends ProgressSessionBase {
 
   // ── ProgressSessionBase 的四个挂钩 ──────────────────────────────────
 
-  protected get sessionHash(): string {
-    return this.hash;
+  protected get sessionBankId(): string {
+    return this.bankId;
   }
 
   protected get sessionQuestions(): readonly Question[] {
@@ -983,7 +983,7 @@ export class MemorySession extends ProgressSessionBase {
     this.appState = buildRuntimeState(this.questions, this.appState);
     try {
       localStorage.setItem(
-        STORAGE_PREFIX_QUESTIONS + this.hash,
+        STORAGE_PREFIX_QUESTIONS + this.bankId,
         JSON.stringify(normalized),
       );
     } catch {
@@ -2000,7 +2000,7 @@ export class MemorySession extends ProgressSessionBase {
     // 正在从盘上重读：盘上那份就是要写的东西，这时再写会把半成品（或刚被合并
     // 进来的结果）覆盖掉。见 `isReloading`。
     if (this.isReloading) return;
-    saveState(this.hash, this.storableState());
+    saveState(this.bankId, this.storableState());
   }
 
   /**
@@ -2017,10 +2017,10 @@ export class MemorySession extends ProgressSessionBase {
     if (this.isReloading) return;
     const state = this.storableState();
     if (isUntouchedStoredState(state)) {
-      removeStoredState(this.hash);
+      removeStoredState(this.bankId);
       return;
     }
-    saveState(this.hash, state);
+    saveState(this.bankId, state);
   }
 
   /**

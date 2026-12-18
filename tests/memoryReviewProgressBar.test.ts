@@ -136,7 +136,7 @@ afterEach(() => {
 describe("记忆模式：复习轮的进度条（跨会话）", () => {
   it("复习 5 / 10 后退出再进来：进度条仍是 5 / 10，接着把剩下的 5 道做完", async () => {
     const first = await mountView();
-    seedDue(first.bank.hash, 10);
+    seedDue(first.bank.id, 10);
     // 进度是挂载后才铺的，重挂一次让会话读到它（相当于刷新页面）
     first.destroy();
     document.body.innerHTML = "";
@@ -175,7 +175,7 @@ describe("记忆模式：复习轮的进度条（跨会话）", () => {
 
   it("答错一道后退出再进来：分母还是 10（不因为补连对又长出来）", async () => {
     const seed = await mountView();
-    seedDue(seed.bank.hash, 3);
+    seedDue(seed.bank.id, 3);
     seed.destroy();
     document.body.innerHTML = "";
 

@@ -20,7 +20,7 @@ import {
 } from "@/config";
 import {
   GIST_GENERAL_FILE,
-  bankHashFromRowKey,
+  bankIdFromRowKey,
   bankRowKey,
   shardIndexOf,
   type BankAction,
@@ -75,7 +75,7 @@ export function settledThisRound(plan: SyncPlan, action: BankAction): boolean {
       return false;
     case "upload":
     case "remove-remote":
-      return plan.pushShards.includes(shardIndexOf(action.hash));
+      return plan.pushShards.includes(shardIndexOf(action.bankId));
     default:
       return true;
   }
@@ -95,12 +95,12 @@ export function settledThisRound(plan: SyncPlan, action: BankAction): boolean {
  */
 export function pruneConflictSeen(meta: SyncMeta): Record<string, number> {
   const kept: Record<string, number> = {};
-  for (const [hash, at] of Object.entries(meta.conflicts)) {
+  for (const [bankId, at] of Object.entries(meta.conflicts)) {
     if (!(at > 0)) continue;
-    const row = meta.rows[bankRowKey(hash)];
+    const row = meta.rows[bankRowKey(bankId)];
     if (row !== undefined && row.syncedAt >= at) continue;
-    if (readLocal(STORAGE_PREFIX_QUESTIONS + hash) === null) continue;
-    kept[hash] = at;
+    if (readLocal(STORAGE_PREFIX_QUESTIONS + bankId) === null) continue;
+    kept[bankId] = at;
   }
   return kept;
 }
@@ -122,7 +122,7 @@ export function toConflict(
   remoteAt: number,
 ): SyncConflict {
   return {
-    hash: action.hash,
+    bankId: action.bankId,
     name: action.name,
     // 判定层给的是具体理由（"题目两边都改过" / "云端改过题目，本机这边已经删了它"…），
     // 比一句通用的"两边都改过"更能帮用户判断该保留哪边。
@@ -145,8 +145,8 @@ export function toConflict(
  *
  * 这里是**唯一**把状态落盘的入口（拉取与合并都走它），漏一处就会丢本机状态。
  */
-export function applyRemoteState(hash: string, syncable: unknown): void {
-  const stateKey = STORAGE_PREFIX_STATE + hash;
+export function applyRemoteState(bankId: string, syncable: unknown): void {
+  const stateKey = STORAGE_PREFIX_STATE + bankId;
   const existing = (() => {
     const raw = readLocal(stateKey);
     if (raw === null) return undefined;
@@ -165,7 +165,7 @@ export function applyRemoteState(hash: string, syncable: unknown): void {
   } else {
     applyRemoteValue(stateKey, JSON.stringify(next));
     // 诊断：写回本地的到底是哪一份（判定说"合并"时，这里能看出合并结果长什么样）
-    debugLog("sync:write", `${hash.slice(0, 4)} ← ${sessionSummary(next)}`);
+    debugLog("sync:write", `${bankId.slice(0, 4)} ← ${sessionSummary(next)}`);
   }
 }
 
@@ -176,17 +176,17 @@ export function applyRemoteState(hash: string, syncable: unknown): void {
  * 不是这台设备改的，记成「本地改动」会让下一次同步白推一遍甚至撞成冲突。
  */
 export function writeBankLocally(bank: {
-  hash: string;
+  bankId: string;
   snapshot: { questions: unknown[]; state?: unknown };
 }): void {
-  const questionsKey = STORAGE_PREFIX_QUESTIONS + bank.hash;
-  const stateKey = STORAGE_PREFIX_STATE + bank.hash;
+  const questionsKey = STORAGE_PREFIX_QUESTIONS + bank.bankId;
+  const stateKey = STORAGE_PREFIX_STATE + bank.bankId;
 
   applyRemoteValue(questionsKey, JSON.stringify(bank.snapshot.questions));
   // `state == null` = 云端这份没有进度 = 就是没有进度（跟着云端走，别留一份孤儿进度）。
   // `== null` 而不是 `=== undefined`：两者是同一个意思，原样写下去会在盘上留下
   // 字符串 `"null"`，然后被当成「有进度」一路传（见 `merge.ts` 的 `hasNoState`）。
-  applyRemoteState(bank.hash, bank.snapshot.state);
+  applyRemoteState(bank.bankId, bank.snapshot.state);
   clearMtime(questionsKey);
   clearMtime(stateKey);
 }
@@ -200,7 +200,7 @@ export function writeBankLocally(bank: {
  * 库列表的权威是 `_general.json`（下一轮合并会把它补全），这里只是**先把哈希
  * 口径对齐**，不碰名字 / 顺序那些真正的列表内容。
  */
-export function ensureLibraryEntry(hash: string, mode: "quiz" | "memory"): void {
+export function ensureLibraryEntry(bankId: string, mode: "quiz" | "memory"): void {
   const raw = readLocal(STORAGE_KEY_GENERAL);
   if (raw === null) return;
   let general: { library?: unknown };
@@ -210,10 +210,11 @@ export function ensureLibraryEntry(hash: string, mode: "quiz" | "memory"): void 
     return;
   }
   if (!Array.isArray(general.library)) return;
-  const entry = general.library.find(
-    (item): item is { hash?: unknown } =>
-      item !== null && typeof item === "object" && (item as { hash?: unknown }).hash === hash,
-  );
+  const entry = general.library.find((item): item is { id?: unknown; hash?: unknown } => {
+    if (item === null || typeof item !== "object") return false;
+    const record = item as { id?: unknown; hash?: unknown };
+    return record.id === bankId || record.hash === bankId;
+  });
   if (entry === undefined) return; // 列表里没有它：那是 general 的事，别在这里插队
   if ((entry as { mode?: unknown }).mode === mode) return;
   (entry as { mode?: unknown }).mode = mode;
@@ -221,9 +222,9 @@ export function ensureLibraryEntry(hash: string, mode: "quiz" | "memory"): void 
 }
 
 /** 删掉本地一个题库的题目与进度。 */
-export function removeBankLocally(hash: string): void {
-  const questionsKey = STORAGE_PREFIX_QUESTIONS + hash;
-  const stateKey = STORAGE_PREFIX_STATE + hash;
+export function removeBankLocally(bankId: string): void {
+  const questionsKey = STORAGE_PREFIX_QUESTIONS + bankId;
+  const stateKey = STORAGE_PREFIX_STATE + bankId;
   removeLocal(questionsKey);
   removeLocal(stateKey);
   clearMtime(questionsKey);
@@ -235,7 +236,7 @@ export function baselineMeta(state: CollectedState, remoteUpdatedAt: number): Sy
   const now = Date.now();
   const rows: Record<string, SyncRowMeta> = {};
   for (const bank of state.banks.values()) {
-    rows[bankRowKey(bank.hash)] = {
+    rows[bankRowKey(bank.bankId)] = {
       // `remoteHash` = 完整哈希（有没有没推上去的东西），`contentHash` = 只含题目
       remoteHash: bankFullHash(bank.snapshot),
       contentHash: bank.contentHash,
@@ -297,8 +298,8 @@ export function nextMeta(params: {
   const rows: Record<string, SyncRowMeta> = { ...previous.rows };
 
   for (const action of plan.actions) {
-    const key = bankRowKey(action.hash);
-    const bank = state.banks.get(action.hash);
+    const key = bankRowKey(action.bankId);
+    const bank = state.banks.get(action.bankId);
     switch (action.kind) {
       // 这一轮结束后本地与云端都是 `bank.snapshot`（download 是云端那份、
       // reconcile 是合并出来的那份、upload / in-sync 是本地那份），
@@ -338,9 +339,9 @@ export function nextMeta(params: {
   // 旧版记账里没有 `snapshot` 的行：这一轮没被上面几个分支更新到的，借着
   // 本地现成的那份补上——下一轮合并进度时才有三方参照可用。
   for (const [key, row] of Object.entries(rows)) {
-    const hash = bankHashFromRowKey(key);
-    if (hash === null) continue;
-    const local = state.banks.get(hash);
+    const bankId = bankIdFromRowKey(key);
+    if (bankId === null) continue;
+    const local = state.banks.get(bankId);
     if (local === undefined) continue;
     if (row.snapshot === undefined) row.snapshot = ledgerSnapshot(local.snapshot);
     row.mode ??= local.snapshot.mode;
@@ -357,8 +358,8 @@ export function nextMeta(params: {
       delete rows[key];
       continue;
     }
-    const hash = key.slice("bank:".length);
-    if (!state.banks.has(hash) && !plan.conflicts.some((c) => c.hash === hash)) {
+    const bankId = key.slice("bank:".length);
+    if (!state.banks.has(bankId) && !plan.conflicts.some((c) => c.bankId === bankId)) {
       delete rows[key];
     }
   }

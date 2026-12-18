@@ -135,20 +135,20 @@
     // svelte-ignore state_referenced_locally
     let banks = $state(source.listBanks());
     // svelte-ignore state_referenced_locally
-    let activeHash = $state(source.getActiveBank()?.hash ?? null);
+    let activeId = $state(source.getActiveBank()?.id ?? null);
 
     $effect(() => {
         const unsubscribe = source.subscribe(() => {
             const nextBanks = source.listBanks();
             banks = nextBanks;
-            activeHash = source.getActiveBank()?.hash ?? null;
+            activeId = source.getActiveBank()?.id ?? null;
             applySelection(
                 reconcileSidebarSelection(
                     {
-                        selectedHashes,
-                        anchorHash: selectionAnchorHash,
+                        selectedIds,
+                        anchorId: selectionAnchorId,
                     },
-                    nextBanks.map((bank) => bank.hash),
+                    nextBanks.map((bank) => bank.id),
                 ),
             );
         });
@@ -157,7 +157,7 @@
 
     $effect(() => {
         if (supportsMultiSelection()) return;
-        if (selectedHashes.length === 0 && selectionAnchorHash === null) return;
+        if (selectedIds.length === 0 && selectionAnchorId === null) return;
         clearSelection();
     });
 
@@ -196,21 +196,21 @@
         return `云同步：${labelOf(indicator)}`;
     });
 
-    let selectedHashes = $state<string[]>([]);
-    let selectionAnchorHash = $state<string | null>(null);
+    let selectedIds = $state<string[]>([]);
+    let selectionAnchorId = $state<string | null>(null);
     let activeMenu = $state<{
         kind: "dropdown" | "context";
-        hash: string;
+        bankId: string;
     } | null>(null);
     let menuDismissGuard = $state(false);
     let menuDismissTimer: ReturnType<typeof setTimeout> | null = null;
     type BankDialogState =
         | { kind: "none" }
-        | { kind: "rename"; hash: string; name: string }
-        | { kind: "delete"; hashes: string[]; names: string[] }
+        | { kind: "rename"; bankId: string; name: string }
+        | { kind: "delete"; bankIds: string[]; names: string[] }
         | {
               kind: "export";
-              hashes: string[];
+              bankIds: string[];
               names: string[];
               hasProgress: boolean;
           };
@@ -244,20 +244,20 @@
         skipClose: () => closeSoundHandled,
     });
 
-    function orderedHashes(): string[] {
-        return banks.map((bank) => bank.hash);
+    function orderedIds(): string[] {
+        return banks.map((bank) => bank.id);
     }
 
     function applySelection(selection: {
-        selectedHashes: string[];
-        anchorHash: string | null;
+        selectedIds: string[];
+        anchorId: string | null;
     }): void {
-        selectedHashes = selection.selectedHashes;
-        selectionAnchorHash = selection.anchorHash;
+        selectedIds = selection.selectedIds;
+        selectionAnchorId = selection.anchorId;
     }
 
     function clearSelection(): void {
-        applySelection({ selectedHashes: [], anchorHash: null });
+        applySelection({ selectedIds: [], anchorId: null });
     }
 
     function armMenuDismissGuard(): void {
@@ -283,60 +283,60 @@
         return sidebar.state !== "collapsed";
     }
 
-    function selectOnly(hash: string): void {
+    function selectOnly(bankId: string): void {
         applySelection({
-            selectedHashes: [hash],
-            anchorHash: hash,
+            selectedIds: [bankId],
+            anchorId: bankId,
         });
     }
 
-    function isSelected(hash: string): boolean {
-        return selectedHashes.includes(hash);
+    function isSelected(bankId: string): boolean {
+        return selectedIds.includes(bankId);
     }
 
-    function selectionScopeFor(hash: string): string[] {
-        return isSelected(hash) && selectedHashes.length > 0
-            ? selectedHashes
-            : [hash];
+    function selectionScopeFor(bankId: string): string[] {
+        return isSelected(bankId) && selectedIds.length > 0
+            ? selectedIds
+            : [bankId];
     }
 
-    function namesForHashes(hashes: readonly string[]): string[] {
-        const namesByHash = new Map(
-            banks.map((bank) => [bank.hash, bank.name]),
+    function namesForIds(bankIds: readonly string[]): string[] {
+        const namesById = new Map(
+            banks.map((bank) => [bank.id, bank.name]),
         );
-        return hashes
-            .map((hash) => namesByHash.get(hash))
+        return bankIds
+            .map((bankId) => namesById.get(bankId))
             .filter((name): name is string => name !== undefined);
     }
 
-    function hasMultiSelection(hash: string): boolean {
-        return isSelected(hash) && selectedHashes.length > 1;
+    function hasMultiSelection(bankId: string): boolean {
+        return isSelected(bankId) && selectedIds.length > 1;
     }
 
-    function deleteActionLabel(hash: string): string {
-        return hasMultiSelection(hash) ? `删除所选题库` : "删除";
+    function deleteActionLabel(bankId: string): string {
+        return hasMultiSelection(bankId) ? `删除所选题库` : "删除";
     }
 
-    function moveToTopActionLabel(hash: string): string {
-        return hasMultiSelection(hash)
+    function moveToTopActionLabel(bankId: string): string {
+        return hasMultiSelection(bankId)
             ? `将所选题库移到最上方`
             : "移动到最上方";
     }
 
     function deleteDialogTitle(): string {
         if (bankDialog.kind !== "delete") return "删除题库";
-        return bankDialog.hashes.length > 1
-            ? `删除 ${bankDialog.hashes.length} 个题库`
+        return bankDialog.bankIds.length > 1
+            ? `删除 ${bankDialog.bankIds.length} 个题库`
             : "删除题库";
     }
 
     function deleteDialogDescription(): string {
         if (bankDialog.kind !== "delete") return "";
-        if (bankDialog.hashes.length === 1) {
+        if (bankDialog.bankIds.length === 1) {
             return `确定删除「${bankDialog.names[0]}」？该题库的题目内容和学习进度都会被清除，无法撤销。`;
         }
 
-        return `确定删除已选中的 ${bankDialog.hashes.length} 个题库？这些题库的题目内容和学习进度都会被清除，无法撤销。`;
+        return `确定删除已选中的 ${bankDialog.bankIds.length} 个题库？这些题库的题目内容和学习进度都会被清除，无法撤销。`;
     }
 
     /** 复制指定模式的题库生成 Prompt（两个入口在导入菜单的「复制 Prompt」子菜单）。 */
@@ -459,9 +459,9 @@
         }
     }
 
-    function startRename(hash: string, name: string): void {
+    function startRename(bankId: string, name: string): void {
         closeMenus(true);
-        bankDialog = { kind: "rename", hash, name };
+        bankDialog = { kind: "rename", bankId, name };
         renameInput = name;
     }
 
@@ -469,7 +469,7 @@
         if (bankDialog.kind !== "rename") return;
         const trimmed = renameInput.trim();
         if (trimmed && trimmed !== bankDialog.name) {
-            source.renameBank(bankDialog.hash, trimmed);
+            source.renameBank(bankDialog.bankId, trimmed);
             // 结果音自己会响：这次关闭就不再补 dialog-close
             muteCloseSound();
             appSound.play("bank-renamed");
@@ -477,92 +477,92 @@
         bankDialog = { kind: "none" };
     }
 
-    function startDelete(hashes: string[]): void {
+    function startDelete(bankIds: string[]): void {
         closeMenus(true);
         bankDialog = {
             kind: "delete",
-            hashes,
-            names: namesForHashes(hashes),
+            bankIds,
+            names: namesForIds(bankIds),
         };
     }
 
     function commitDelete(): void {
         if (bankDialog.kind !== "delete") return;
-        const hashes = bankDialog.hashes;
+        const bankIds = bankDialog.bankIds;
         // 删除结果音会盖住退场音，这一下不再补 dialog-close
         muteCloseSound();
         bankDialog = { kind: "none" };
         closeMenus(true);
-        const deleted = new Set(hashes);
-        selectedHashes = selectedHashes.filter((hash) => !deleted.has(hash));
-        if (selectionAnchorHash !== null && deleted.has(selectionAnchorHash)) {
-            selectionAnchorHash = null;
+        const deleted = new Set(bankIds);
+        selectedIds = selectedIds.filter((bankId) => !deleted.has(bankId));
+        if (selectionAnchorId !== null && deleted.has(selectionAnchorId)) {
+            selectionAnchorId = null;
         }
-        for (const hash of hashes) {
-            source.removeBank(hash);
+        for (const bankId of bankIds) {
+            source.removeBank(bankId);
         }
         appSound.play("bank-deleted");
     }
 
-    function pickBank(hash: string): void {
+    function pickBank(bankId: string): void {
         // 点的是当前题库：什么都不做，也不该响（否则每次点当前项都有一声）。
-        if (source.getActiveBank()?.hash === hash) return;
-        router.setActiveBank(hash);
+        if (source.getActiveBank()?.id === bankId) return;
+        router.setActiveBank(bankId);
         appSound.play("bank-switch");
     }
 
-    function handleBankClick(event: MouseEvent, hash: string): void {
+    function handleBankClick(event: MouseEvent, bankId: string): void {
         if (!supportsMultiSelection()) {
             clearSelection();
-            pickBank(hash);
+            pickBank(bankId);
             return;
         }
 
         applySelection(
             selectSidebarItem(
                 {
-                    selectedHashes,
-                    anchorHash: selectionAnchorHash,
+                    selectedIds,
+                    anchorId: selectionAnchorId,
                 },
-                orderedHashes(),
-                hash,
+                orderedIds(),
+                bankId,
                 {
                     shiftKey: event.shiftKey,
                     metaKey: event.metaKey,
                 },
             ),
         );
-        pickBank(hash);
+        pickBank(bankId);
     }
 
-    function prepareContextMenu(hash: string): void {
+    function prepareContextMenu(bankId: string): void {
         if (!supportsMultiSelection()) {
-            selectOnly(hash);
+            selectOnly(bankId);
         } else {
             applySelection(
                 selectSidebarItemFromContextMenu(
                     {
-                        selectedHashes,
-                        anchorHash: selectionAnchorHash,
+                        selectedIds,
+                        anchorId: selectionAnchorId,
                     },
-                    orderedHashes(),
-                    hash,
+                    orderedIds(),
+                    bankId,
                 ),
             );
         }
     }
 
-    function prepareDropdownMenu(hash: string): void {
-        prepareContextMenu(hash);
+    function prepareDropdownMenu(bankId: string): void {
+        prepareContextMenu(bankId);
     }
 
-    function isMenuOpen(kind: "dropdown" | "context", hash: string): boolean {
-        return activeMenu?.kind === kind && activeMenu.hash === hash;
+    function isMenuOpen(kind: "dropdown" | "context", bankId: string): boolean {
+        return activeMenu?.kind === kind && activeMenu.bankId === bankId;
     }
 
     function handleMenuOpenChange(
         kind: "dropdown" | "context",
-        hash: string,
+        bankId: string,
         open: boolean,
     ): void {
         if (open) {
@@ -572,39 +572,39 @@
             }
             menuDismissGuard = false;
         }
-        activeMenu = open ? { kind, hash } : null;
+        activeMenu = open ? { kind, bankId } : null;
     }
 
-    function moveSelectionToTop(hash: string): void {
+    function moveSelectionToTop(bankId: string): void {
         closeMenus(true);
-        source.moveBanksToTop(selectionScopeFor(hash));
+        source.moveBanksToTop(selectionScopeFor(bankId));
         appSound.play("banks-moved");
     }
 
-    function startExport(hashes: string[]): void {
+    function startExport(bankIds: string[]): void {
         closeMenus(true);
-        const hasProgress = hashes.some(
-            (hash) => !isUntouchedStoredState(loadStoredState(hash)),
+        const hasProgress = bankIds.some(
+            (bankId) => !isUntouchedStoredState(loadStoredState(bankId)),
         );
         exportIncludeQuestions = true;
         exportIncludeProgress = hasProgress;
         bankDialog = {
             kind: "export",
-            hashes,
-            names: namesForHashes(hashes),
+            bankIds,
+            names: namesForIds(bankIds),
             hasProgress,
         };
     }
 
     async function commitExport(): Promise<void> {
         if (bankDialog.kind !== "export") return;
-        const { hashes, hasProgress } = bankDialog;
+        const { bankIds, hasProgress } = bankDialog;
         const includeQuestions = exportIncludeQuestions;
         const includeProgress = hasProgress && exportIncludeProgress;
         if (!includeQuestions && !includeProgress) return;
         muteCloseSound();
         bankDialog = { kind: "none" };
-        const result = await exportBanks(source, hashes, {
+        const result = await exportBanks(source, bankIds, {
             includeQuestions,
             includeProgress,
         });
@@ -620,18 +620,18 @@
         }
     }
 
-    function exportActionLabel(hash: string): string {
-        return hasMultiSelection(hash)
-            ? `导出已选 ${selectedHashes.length} 个题库…`
+    function exportActionLabel(bankId: string): string {
+        return hasMultiSelection(bankId)
+            ? `导出已选 ${selectedIds.length} 个题库…`
             : "导出…";
     }
 
-    function shouldShowSelectionLabel(hash: string): boolean {
-        return hasMultiSelection(hash);
+    function shouldShowSelectionLabel(bankId: string): boolean {
+        return hasMultiSelection(bankId);
     }
 
-    function shouldShowSingleBankDetails(hash: string): boolean {
-        return !hasMultiSelection(hash);
+    function shouldShowSingleBankDetails(bankId: string): boolean {
+        return !hasMultiSelection(bankId);
     }
 </script>
 
@@ -640,47 +640,47 @@
     kind: "dropdown" | "context",
 )}
     {@const Menu = kind === "dropdown" ? DropdownMenu : ContextMenu}
-    {#if shouldShowSelectionLabel(bank.hash)}
+    {#if shouldShowSelectionLabel(bank.id)}
         <Menu.Label>
-            已选 {selectedHashes.length} 个题库
+            已选 {selectedIds.length} 个题库
         </Menu.Label>
         <Menu.Separator />
     {/if}
 
-    {#if shouldShowSingleBankDetails(bank.hash)}
-        <Menu.Item onSelect={() => startRename(bank.hash, bank.name)}>
+    {#if shouldShowSingleBankDetails(bank.id)}
+        <Menu.Item onSelect={() => startRename(bank.id, bank.name)}>
             <IconEdit size={14} stroke={1.75} />
             <span>重命名</span>
         </Menu.Item>
-        <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.hash))}>
+        <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.id))}>
             <IconExport size={14} stroke={1.75} />
-            <span>{exportActionLabel(bank.hash)}</span>
+            <span>{exportActionLabel(bank.id)}</span>
         </Menu.Item>
         <Menu.Separator />
         <Menu.Label
             class="text-muted-foreground/60 font-mono text-[11px] font-normal"
         >
-            {bank.hash}
+            {bank.id}
         </Menu.Label>
         <Menu.Separator />
     {:else}
-        <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.hash))}>
+        <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.id))}>
             <IconExport size={14} stroke={1.75} />
-            <span>{exportActionLabel(bank.hash)}</span>
+            <span>{exportActionLabel(bank.id)}</span>
         </Menu.Item>
         <Menu.Separator />
     {/if}
 
-    <Menu.Item onSelect={() => moveSelectionToTop(bank.hash)}>
+    <Menu.Item onSelect={() => moveSelectionToTop(bank.id)}>
         <IconArrowUp size={14} stroke={1.75} />
-        <span>{moveToTopActionLabel(bank.hash)}</span>
+        <span>{moveToTopActionLabel(bank.id)}</span>
     </Menu.Item>
     <Menu.Item
         variant="destructive"
-        onSelect={() => startDelete(selectionScopeFor(bank.hash))}
+        onSelect={() => startDelete(selectionScopeFor(bank.id))}
     >
         <IconTrash size={14} stroke={1.75} />
-        <span>{deleteActionLabel(bank.hash)}</span>
+        <span>{deleteActionLabel(bank.id)}</span>
     </Menu.Item>
 {/snippet}
 
@@ -819,14 +819,14 @@
                 </DropdownMenu.Root>
                 <Sidebar.GroupContent>
                     <Sidebar.Menu class="gap-1">
-                        {#each banks as bank (bank.hash)}
+                        {#each banks as bank (bank.id)}
                             {@const modeMeta = BANK_MODE_META[bank.mode]}
                             <ContextMenu.Root
-                                open={isMenuOpen("context", bank.hash)}
+                                open={isMenuOpen("context", bank.id)}
                                 onOpenChange={(open) =>
                                     handleMenuOpenChange(
                                         "context",
-                                        bank.hash,
+                                        bank.id,
                                         open,
                                     )}
                             >
@@ -835,21 +835,20 @@
                                         <Sidebar.MenuItem
                                             {...props}
                                             oncontextmenucapture={() =>
-                                                prepareContextMenu(bank.hash)}
+                                                prepareContextMenu(bank.id)}
                                         >
                                             <Sidebar.MenuButton
-                                                isActive={bank.hash ===
-                                                    activeHash}
+                                                isActive={bank.id === activeId}
                                                 class={[
                                                     "group/btn",
-                                                    isSelected(bank.hash)
+                                                    isSelected(bank.id)
                                                         ? "ring-sidebar-ring/50 bg-sidebar-accent/60 text-sidebar-accent-foreground ring-1"
                                                         : undefined,
                                                 ]}
                                                 onclick={(event) =>
                                                     handleBankClick(
                                                         event,
-                                                        bank.hash,
+                                                        bank.id,
                                                     )}
                                                 tooltipContent={bank.name}
                                             >
@@ -889,12 +888,12 @@
                                             <DropdownMenu.Root
                                                 open={isMenuOpen(
                                                     "dropdown",
-                                                    bank.hash,
+                                                    bank.id,
                                                 )}
                                                 onOpenChange={(open) =>
                                                     handleMenuOpenChange(
                                                         "dropdown",
-                                                        bank.hash,
+                                                        bank.id,
                                                         open,
                                                     )}
                                             >
@@ -904,7 +903,7 @@
                                                             {...props}
                                                             onclick={() =>
                                                                 prepareDropdownMenu(
-                                                                    bank.hash,
+                                                                    bank.id,
                                                                 )}
                                                             showOnHover
                                                         >
@@ -1114,8 +1113,8 @@
             <Dialog.Header>
                 <Dialog.Title>导出题库</Dialog.Title>
                 <Dialog.Description>
-                    {#if bankDialog.kind === "export" && bankDialog.hashes.length > 1}
-                        已选 {bankDialog.hashes.length} 个题库，将依次导出为 JSON
+                    {#if bankDialog.kind === "export" && bankDialog.bankIds.length > 1}
+                        已选 {bankDialog.bankIds.length} 个题库，将依次导出为 JSON
                         文件。
                     {:else if bankDialog.kind === "export"}
                         将「{bankDialog.names[0]}」导出为 JSON 文件。
@@ -1218,7 +1217,7 @@
         {#if overwriteRequest}
             {@const isCreateNew = selectedOverwriteTarget === CREATE_NEW_CHOICE}
             {@const chosenMatch = overwriteRequest.matches.find(
-                (m) => m.hash === selectedOverwriteTarget,
+                (m) => m.id === selectedOverwriteTarget,
             )}
             <Dialog.Header>
                 <Dialog.Title>选择导入方式</Dialog.Title>
@@ -1257,16 +1256,16 @@
                     </span>
                 </Label>
 
-                {#each overwriteRequest.matches as match (match.hash)}
+                {#each overwriteRequest.matches as match (match.id)}
                     <Label
-                        for={`import-target-${match.hash}`}
+                        for={`import-target-${match.id}`}
                         class="flex cursor-pointer items-start gap-2.5 text-sm font-normal"
                     >
                         <input
-                            id={`import-target-${match.hash}`}
+                            id={`import-target-${match.id}`}
                             type="radio"
                             name="import-overwrite-target"
-                            value={match.hash}
+                            value={match.id}
                             bind:group={selectedOverwriteTarget}
                             class="accent-primary mt-0.5 size-4 shrink-0"
                         />
@@ -1302,7 +1301,7 @@
                                 ? { kind: "create-new" }
                                 : {
                                       kind: "overwrite",
-                                      targetHash: selectedOverwriteTarget,
+                                      targetId: selectedOverwriteTarget,
                                   },
                         )}
                 >

@@ -256,7 +256,7 @@
     function saveQuestion(originalId: string | null, next: Question): string | null {
         return saveOverviewQuestion({
             source,
-            bankHash: session.bank.hash,
+            bankId: session.bank.id,
             questions: session.questions,
             originalId,
             next,
@@ -267,7 +267,7 @@
     function deleteQuestion(id: string): string | null {
         const error = deleteOverviewQuestion({
             source,
-            bankHash: session.bank.hash,
+            bankId: session.bank.id,
             questions: session.questions,
             id,
             noun: "题目",

@@ -71,8 +71,8 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
       continue;
     }
 
-    const hashes: string[] = [];
-    for (const [hash, raw] of Object.entries(record)) {
+    const bankIds: string[] = [];
+    for (const [bankId, raw] of Object.entries(record)) {
       if (raw === null || typeof raw !== "object") continue;
       const bank = raw as BankSnapshot;
       if (!Array.isArray(bank.questions)) continue;
@@ -95,9 +95,9 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
         // 老数据被安静忽略，下一次真正的上传顺手把云端也洗干净。
         ...(bank.state == null ? {} : { state: stripDeviceLocal(bank.state) }),
       };
-      hashes.push(hash);
-      banks.set(hash, {
-        hash,
+      bankIds.push(bankId);
+      banks.set(bankId, {
+        bankId,
         shard: index,
         // 哈希算在归一化后的快照上，和本地那份用同一套口径
         contentHash: bankContentHash(snapshot),
@@ -106,7 +106,7 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
         snapshot,
       });
     }
-    shardBanks.set(index, hashes);
+    shardBanks.set(index, bankIds);
   }
 
   return { general, generalHash, files: [...files], banks, shardBanks, unreadableShards };
@@ -131,14 +131,14 @@ function parseGeneral(json: string | null): GeneralSnapshot | null {
  */
 export function bankContentHashInRemoteFiles(
   remote: RemoteState,
-  hash: string,
+  bankId: string,
 ): string | undefined {
-  const cached = remote.banks.get(hash);
+  const cached = remote.banks.get(bankId);
   if (cached !== undefined) return cached.contentHash;
 
-  const index = shardIndexOf(hash);
+  const index = shardIndexOf(bankId);
   // `buildRemoteState` 已经完整解过这一片分片且收录了其中所有合法题库；
-  // 若该片已被解析且 `remote.banks` 里没有 `hash`，无需再重复 JSON.parse。
+  // 若该片已被解析且 `remote.banks` 里没有 `bankId`，无需再重复 JSON.parse。
   if (remote.shardBanks.has(index)) return undefined;
 
   const file = remote.files.find(
@@ -147,7 +147,7 @@ export function bankContentHashInRemoteFiles(
   if (file?.json == null) return undefined;
   try {
     const parsed = JSON.parse(file.json) as { banks?: Record<string, unknown> };
-    const bank = parsed?.banks?.[hash];
+    const bank = parsed?.banks?.[bankId];
     if (bank === null || typeof bank !== "object") return undefined;
     const rawSnapshot = bank as BankSnapshot;
     if (!Array.isArray(rawSnapshot.questions)) return undefined;

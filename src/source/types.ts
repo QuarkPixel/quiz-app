@@ -2,15 +2,15 @@ import type { BankMode, Question, MemoryQuestion } from "../types";
 
 /** 刷题模式的激活题库 */
 export interface QuizBank {
-  hash: string;
+  id: string;
   name: string;
   mode: "quiz";
   questions: Question[];
 }
 
-/** 记忆模式的激活题库（正在实现） */
+/** 记忆模式的激活题库 */
 export interface MemoryBank {
-  hash: string;
+  id: string;
   name: string;
   mode: "memory";
   questions: MemoryQuestion[];
@@ -21,7 +21,7 @@ export type Bank = QuizBank | MemoryBank;
 
 /** 题库列表项（不含 questions，UI 渲染列表用） */
 export interface BankSummary {
-  hash: string;
+  id: string;
   name: string;
   /** 题库模式；旧数据缺失时按 "quiz" 处理 */
   mode: BankMode;
@@ -33,7 +33,7 @@ export interface BankSummary {
 export type ImportBankResult =
   | {
       kind: "ok";
-      hash: string;
+      id: string;
       /** 题库导入成功，但文件里附带的进度备份解码/写入失败 */
       stateError?: string;
     }
@@ -49,7 +49,7 @@ export type UpdateBankQuestionsResult =
 
 /** 按题目内容哈希匹配到的既有题库信息 */
 export interface BankContentMatch {
-  hash: string;
+  id: string;
   name: string;
   /** 该题库是否已有学习进度（非初始空态） */
   hasProgress: boolean;
@@ -91,15 +91,15 @@ export interface QuizSource {
   subscribe(listener: () => void): () => void;
 
   listBanks(): BankSummary[];
-  setActiveBank(hash: string): void;
+  setActiveBank(bankId: string): void;
   importBank(name: string, rawJson: string): Promise<ImportBankResult>;
-  renameBank(hash: string, name: string): void;
+  renameBank(bankId: string, name: string): void;
   updateBankQuestions(
-    hash: string,
+    bankId: string,
     questions: Question[] | MemoryQuestion[],
   ): UpdateBankQuestionsResult;
-  removeBank(hash: string): void;
-  moveBanksToTop(hashes: string[]): void;
+  removeBank(bankId: string): void;
+  moveBanksToTop(bankIds: string[]): void;
 
   /**
    * 查找与指定题目内容哈希（SHA-1 前 16 位）匹配的全部既有题库。
@@ -110,7 +110,7 @@ export interface QuizSource {
    * 复制指定既有题库的题目为一份新题库（分配新随机 ID），并将给定进度写入新题库。
    */
   duplicateBankWithState(
-    sourceHash: string,
+    sourceId: string,
     stateStr: string,
     name?: string,
   ): Promise<ImportBankResult>;
@@ -118,15 +118,15 @@ export interface QuizSource {
   /**
    * 把进度备份字符串解码后覆盖到指定 bank 的 state（严格校验内容哈希一致）。
    */
-  applyStateToBank(hash: string, stateStr: string): Promise<ApplyStateResult>;
+  applyStateToBank(bankId: string, stateStr: string): Promise<ApplyStateResult>;
 
   /**
    * 导出一份题库为可下载内容。
-   * 返回 null 表示该 hash 找不到。文件内容是 `{ mode, title?, state?, questions }`，
+   * 返回 null 表示该题库 ID 找不到。文件内容是 `{ mode, title?, state?, questions }`，
    * 当 `includeProgress !== false` 时附带 `state` 紧凑字符串。
    */
   exportBank(
-    hash: string,
+    bankId: string,
     options?: ExportBankOptions,
   ): Promise<BankExportFile | null>;
 }

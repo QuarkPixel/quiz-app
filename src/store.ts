@@ -329,16 +329,16 @@ function cleanMemoryState(
   } as MemoryStoredState;
 }
 
-function stateKey(hash: string): string {
-  return STORAGE_PREFIX_STATE + hash;
+function stateKey(bankId: string): string {
+  return STORAGE_PREFIX_STATE + bankId;
 }
 
 /** 从 localStorage 加载指定 bank 的状态 */
-export function loadStoredState(hash: string): StoredState {
+export function loadStoredState(bankId: string): StoredState {
   const defaultState = createDefaultStoredState();
 
   try {
-    const saved = localStorage.getItem(stateKey(hash));
+    const saved = localStorage.getItem(stateKey(bankId));
     if (saved) {
       const parsed = JSON.parse(saved);
       const parsedState = isRecord(parsed)
@@ -432,29 +432,29 @@ export const STORED_STATE_COVERAGE: Covered<MissingFromPersist> = true;
 // 结果经 `features/sync/localwrite.ts` 的 `applyRemoteState` 直接落进
 // localStorage。
 //
-// 这条订阅只是把存储键翻译成题库 hash；**广播本身在 `@/lib/storageBus`**，
+// 这条订阅只是把存储键翻译成题库 id；**广播本身在 `@/lib/storageBus`**，
 // 消费方（会话、题库仓库、全局设置）都订阅那条总线。以前同步落盘后会整页
 // `location.reload()`——那会把正在答题的会话直接打断，这里是它的替代。
 
 /** 订阅「某个题库的 `StoredState` 被外部改写」；返回取消订阅的函数。 */
 export function subscribeStoredStateWrite(
-  listener: (hash: string) => void,
+  listener: (bankId: string) => void,
 ): () => void {
   return subscribeStorageWrite((key) => {
     if (!key.startsWith(STORAGE_PREFIX_STATE)) return;
-    const hash = key.slice(STORAGE_PREFIX_STATE.length);
-    if (hash.length > 0) listener(hash);
+    const bankId = key.slice(STORAGE_PREFIX_STATE.length);
+    if (bankId.length > 0) listener(bankId);
   });
 }
 
 export function saveState(
-  hash: string,
+  bankId: string,
   state: StoredState,
   options: SaveStateOptions = {},
 ): void {
   const toStore: StoredState = persistedState(state);
   try {
-    localStorage.setItem(stateKey(hash), JSON.stringify(toStore));
+    localStorage.setItem(stateKey(bankId), JSON.stringify(toStore));
   } catch (e) {
     console.warn("Failed to save state:", e);
   }
@@ -476,20 +476,20 @@ export function saveState(
  * 所以它只该用在「这份存档里本来就没有内容」的地方（判据见
  * `isUntouchedStoredState`）：没有墓碑戳，云端的旧进度不会被这里挡住。
  */
-export function removeStoredState(hash: string): void {
+export function removeStoredState(bankId: string): void {
   try {
-    localStorage.removeItem(stateKey(hash));
+    localStorage.removeItem(stateKey(bankId));
   } catch (e) {
     console.warn("Failed to remove state:", e);
   }
 }
 
 /** 重置指定 bank 的进度（保留 filterType / settings / ui） */
-export function resetStoredState(hash: string): StoredState {
-  const previous = loadStoredState(hash);
+export function resetStoredState(bankId: string): StoredState {
+  const previous = loadStoredState(bankId);
   const defaultState = createDefaultStoredState();
 
-  removeStoredState(hash);
+  removeStoredState(bankId);
 
   return {
     ...defaultState,

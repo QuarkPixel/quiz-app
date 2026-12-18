@@ -121,7 +121,7 @@ async function mountOverview(
   }
 
   // 进度必须先落盘：MemorySession 是在构造函数里读 localStorage 的
-  saveState(bank.hash, {
+  saveState(bank.id, {
     ...emptyState(),
     memory: { progress, settings: createDefaultMemorySettings() },
   });
@@ -330,14 +330,14 @@ describe("记忆模式：总览导出为新题库", () => {
 
     const exported = mounted.source
       .listBanks()
-      .find((summary) => summary.hash !== mounted.bank.hash);
+      .find((summary) => summary.id !== mounted.bank.id);
     expect(exported).toBeDefined();
     // 题库名 = 原题库名 + 筛选描述（描述口径见 memoryFilters.test.ts）
     expect(exported!.name).toBe("记忆题库 复习中");
     expect(exported!.mode).toBe("memory");
     expect(exported!.count).toBe(2);
     // 内容确实只是筛出来的那两张复习中卡片，不是整库 6 张
-    expect(storedQuestionIds(exported!.hash)).toEqual(["m4", "m5"]);
+    expect(storedQuestionIds(exported!.id)).toEqual(["m4", "m5"]);
   });
 });
 
@@ -439,7 +439,7 @@ describe("记忆模式：总览里点两下「标熟」", () => {
     // 第二下才真的标熟，并且立刻落盘
     expect(mounted.session.progress.m6?.state).toBe("mastered");
     expect(
-      loadStoredState(mounted.bank.hash).memory?.progress.m6?.state,
+      loadStoredState(mounted.bank.id).memory?.progress.m6?.state,
     ).toBe("mastered");
     // 这一行换回一句绿色的「已掌握」，按钮不再存在
     expect(masteryButton()).toBeNull();

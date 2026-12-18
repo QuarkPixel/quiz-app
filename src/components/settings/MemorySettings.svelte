@@ -31,13 +31,13 @@
     // 面板内容按模式各写各的（记忆模式多了「掌握阈值」），同构的部分——Dialog 外壳
     // （`LazyDialog`）、section 标题、数字行、快捷键表——都走共用组件。
     interface Props {
-        /** 当前题库 hash（用于修改名称） */
-        hash: string;
+        /** 当前题库 ID（用于修改名称） */
+        bankId: string;
         /** 当前题库名称 */
         bankName: string;
     }
 
-    let { hash, bankName }: Props = $props();
+    let { bankId, bankName }: Props = $props();
 
     const session = useMemorySession();
 
@@ -124,7 +124,7 @@
 
 </script>
 
-<BankNameSetting {hash} name={bankName} />
+<BankNameSetting {bankId} name={bankName} />
 
     <SettingsSection title="学习模式">
         <SettingNumberRow

@@ -29,8 +29,8 @@ function plan(pushShards: number[]): SyncPlan {
   };
 }
 
-function action(hash: string, kind: BankAction["kind"]): BankAction {
-  return { hash, name: "题库", kind, localAt: 0, reason: "测试" };
+function action(bankId: string, kind: BankAction["kind"]): BankAction {
+  return { bankId, name: "题库", kind, localAt: 0, reason: "测试" };
 }
 
 describe("settledThisRound", () => {

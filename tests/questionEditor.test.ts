@@ -126,9 +126,9 @@ describe("BankStore random IDs and in-place question editing", () => {
     expect(second.kind).toBe("ok");
     if (first.kind !== "ok" || second.kind !== "ok") return;
 
-    expect(first.hash).toMatch(/^[0-9a-f]{16}$/);
-    expect(second.hash).toMatch(/^[0-9a-f]{16}$/);
-    expect(first.hash).not.toBe(second.hash);
+    expect(first.id).toMatch(/^[0-9a-f]{16}$/);
+    expect(second.id).toMatch(/^[0-9a-f]{16}$/);
+    expect(first.id).not.toBe(second.id);
     expect(store.listBanks()).toHaveLength(2);
   });
 
@@ -147,11 +147,11 @@ describe("BankStore random IDs and in-place question editing", () => {
       { id: "m1", type: "memory", question: "正面1（已改）", answer: "背面1" },
       { id: "m2", type: "memory", question: "正面2", answer: "背面2" },
     ];
-    const result = store.updateBankQuestions(imported.hash, updated);
+    const result = store.updateBankQuestions(imported.id, updated);
     expect(result).toEqual({ ok: true });
 
     const bank = store.getActiveBank();
-    expect(bank?.hash).toBe(imported.hash);
+    expect(bank?.id).toBe(imported.id);
     expect(bank?.questions).toEqual(updated);
     expect(store.listBanks()[0]?.count).toBe(2);
   });

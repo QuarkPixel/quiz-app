@@ -22,7 +22,7 @@ const BASE_TIME = new Date(2025, 0, 1, 10, 30, 0).getTime();
 
 function makeBank(ids: string[]): MemoryBank {
   return {
-    hash: "rev_test_hash",
+    id: "rev_test_hash",
     name: "记忆题库",
     mode: "memory",
     questions: ids.map((id) => ({

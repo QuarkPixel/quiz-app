@@ -23,37 +23,37 @@
  */
 
 class ActiveWorkStore {
-  private current = $state<{ token: symbol; hash: string; busy: boolean } | null>(null);
+  private current = $state<{ token: symbol; bankId: string; busy: boolean } | null>(null);
 
   /**
    * 声明"当前视图在看这个题库"。返回卸载时调用的清理函数。
    *
    * 每次挂载分配唯一 token，避免同题库重挂载时旧视图的清理回调误清掉新视图。
    */
-  enter(hash: string): () => void {
-    const token = Symbol(hash);
-    this.current = { token, hash, busy: false };
+  enter(bankId: string): () => void {
+    const token = Symbol(bankId);
+    this.current = { token, bankId, busy: false };
     return () => {
       if (this.current?.token === token) this.current = null;
     };
   }
 
   /** 屏上有没有正在做的东西。只对当前挂载的那个题库生效。 */
-  setBusy(hash: string, busy: boolean): void {
+  setBusy(bankId: string, busy: boolean): void {
     const current = this.current;
-    if (current === null || current.hash !== hash) return;
+    if (current === null || current.bankId !== bankId) return;
     if (current.busy === busy) return;
     this.current = { ...current, busy };
   }
 
   /** 这个题库此刻是不是"用户正在做"（同步写本地前要问的就是这一句）。 */
-  isBusy(hash: string): boolean {
-    return this.current?.hash === hash && this.current.busy;
+  isBusy(bankId: string): boolean {
+    return this.current?.bankId === bankId && this.current.busy;
   }
 
-  /** 当前挂载的题库（排查 / 测试用）。 */
-  get hash(): string | null {
-    return this.current?.hash ?? null;
+  /** 当前挂载的题库 ID（排查 / 测试用）。 */
+  get bankId(): string | null {
+    return this.current?.bankId ?? null;
   }
 
   /** 测试之间复位。 */

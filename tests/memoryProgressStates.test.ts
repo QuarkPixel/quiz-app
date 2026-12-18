@@ -8,7 +8,7 @@ const NOW = new Date(2026, 5, 10, 10, 0, 0).getTime();
 
 function createMemoryBank(count = 4): MemoryBank {
   return {
-    hash: "aabbccdd11223344",
+    id: "aabbccdd11223344",
     name: "记忆测试库",
     mode: "memory",
     questions: Array.from({ length: count }, (_, i) => ({
@@ -33,9 +33,9 @@ describe("Memory 3-state progress projection", () => {
   it("learning mode: unseen stays gray, seen-unmastered enters intermediate state, mastered turns green", () => {
     localStorage.clear();
     const bank = createMemoryBank(3);
-    const stored = loadStoredState(bank.hash);
+    const stored = loadStoredState(bank.id);
     stored.settings.correctStreakToMaster = 2;
-    saveState(bank.hash, stored);
+    saveState(bank.id, stored);
 
     const session = createSession(bank);
     session.startLearning();
@@ -61,7 +61,7 @@ describe("Memory 3-state progress projection", () => {
   it("review mode: first-try know skips intermediate state directly to green; forget/fuzzy enters intermediate state", () => {
     localStorage.clear();
     const bank = createMemoryBank(3);
-    const stored = loadStoredState(bank.hash);
+    const stored = loadStoredState(bank.id);
     stored.settings.correctStreakToMaster = 2;
     const dueToday = studyDay(NOW);
     stored.memory = {
@@ -72,7 +72,7 @@ describe("Memory 3-state progress projection", () => {
       },
       settings: { graduateLevel: 7, roundTarget: 5, lockRoundPool: false },
     };
-    saveState(bank.hash, stored);
+    saveState(bank.id, stored);
 
     const session = createSession(bank);
     session.startReview();
@@ -100,9 +100,9 @@ describe("Memory 3-state progress projection", () => {
   it("answer page counts a just-settled card as done immediately (no gray gap between yellow and green)", () => {
     localStorage.clear();
     const bank = createMemoryBank(2);
-    const stored = loadStoredState(bank.hash);
+    const stored = loadStoredState(bank.id);
     stored.settings.correctStreakToMaster = 2;
-    saveState(bank.hash, stored);
+    saveState(bank.id, stored);
 
     const session = createSession(bank);
     session.startLearning();
@@ -127,7 +127,7 @@ describe("Memory 3-state progress projection", () => {
   it("bankLearningProgress reflects overall bank mastery across unlearned/learning/reviewing/mastered", () => {
     localStorage.clear();
     const bank = createMemoryBank(5);
-    const stored = loadStoredState(bank.hash);
+    const stored = loadStoredState(bank.id);
     stored.memory = {
       progress: {
         m1: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 0 },
@@ -136,7 +136,7 @@ describe("Memory 3-state progress projection", () => {
       },
       settings: { graduateLevel: 7, roundTarget: 5, lockRoundPool: false },
     };
-    saveState(bank.hash, stored);
+    saveState(bank.id, stored);
 
     const session = createSession(bank);
     const overall = session.bankLearningProgress;

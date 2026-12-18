@@ -86,14 +86,14 @@ function makeBankSnapshot(
 }
 
 function localBank(
-  hash: string,
+  bankId: string,
   name: string,
   options: { localAt?: number; state?: unknown } = {},
 ): BankRecord {
   const snapshot = makeBankSnapshot(name, options);
   return {
-    hash,
-    shard: shardIndexOf(hash),
+    bankId,
+    shard: shardIndexOf(bankId),
     contentHash: bankContentHash(snapshot),
     progressHash: bankProgressHash(snapshot),
     localAt: options.localAt ?? 0,
@@ -102,14 +102,14 @@ function localBank(
 }
 
 function remoteBank(
-  hash: string,
+  bankId: string,
   name: string,
   options: { state?: unknown } = {},
 ): RemoteBank {
   const snapshot = makeBankSnapshot(name, options);
   return {
-    hash,
-    shard: shardIndexOf(hash),
+    bankId,
+    shard: shardIndexOf(bankId),
     contentHash: bankContentHash(snapshot),
     progressHash: bankProgressHash(snapshot),
     name,
@@ -127,7 +127,7 @@ function localState(
     generalHash: syncableGeneralHash(normalized),
     generalLocalAt: 0,
     generalHasEdits: normalized.library.length > 0 || normalized.activeBank !== null,
-    banks: new Map(banks.map((bank) => [bank.hash, bank])),
+    banks: new Map(banks.map((bank) => [bank.bankId, bank])),
   };
 }
 
@@ -139,19 +139,19 @@ function remoteState(
   const shardBanks = new Map<number, string[]>();
   for (const bank of banks) {
     const list = shardBanks.get(bank.shard) ?? [];
-    list.push(bank.hash);
+    list.push(bank.bankId);
     shardBanks.set(bank.shard, list);
   }
   const files: RemoteFile[] = [...extraFiles];
-  for (const [index, hashes] of shardBanks) {
+  for (const [index, bankIds] of shardBanks) {
     files.push({
       name: shardFileName(index),
       hash: `file-${index}`,
       json: JSON.stringify({
         banks: Object.fromEntries(
-          hashes.map((hash) => [
-            hash,
-            banks.find((bank) => bank.hash === hash)?.snapshot,
+          bankIds.map((bankId) => [
+            bankId,
+            banks.find((bank) => bank.bankId === bankId)?.snapshot,
           ]),
         ),
       }),
@@ -171,7 +171,7 @@ function remoteState(
     general: normalized,
     generalHash,
     files,
-    banks: new Map(banks.map((bank) => [bank.hash, bank])),
+    banks: new Map(banks.map((bank) => [bank.bankId, bank])),
     shardBanks,
     unreadableShards: [],
   };
@@ -612,7 +612,7 @@ describe("合并计划", () => {
     });
 
     const kinds = Object.fromEntries(
-      plan.actions.map((action) => [action.hash, action.kind]),
+      plan.actions.map((action) => [action.bankId, action.kind]),
     );
     expect(kinds[HASH_A]).toBe("upload");
     expect(kinds[HASH_B]).toBe("download");
@@ -639,7 +639,7 @@ describe("合并计划", () => {
       }),
     });
 
-    expect(plan.conflicts.map((conflict) => conflict.hash)).toEqual([hash1]);
+    expect(plan.conflicts.map((conflict) => conflict.bankId)).toEqual([hash1]);
     expect(plan.pushShards).toEqual([]);
   });
 
@@ -703,8 +703,8 @@ describe("合并计划", () => {
 
     const push = forcePushPlan(localState([local]), remoteState([remote, remote2]));
     expect(push.conflicts).toEqual([]);
-    expect(push.actions.find((a) => a.hash === HASH_A)?.kind).toBe("upload");
-    expect(push.actions.find((a) => a.hash === HASH_B)?.kind).toBe("remove-remote");
+    expect(push.actions.find((a) => a.bankId === HASH_A)?.kind).toBe("upload");
+    expect(push.actions.find((a) => a.bankId === HASH_B)?.kind).toBe("remove-remote");
 
     const pull = forcePullPlan(localState([local]), remoteState([remote]));
     expect(pull.conflicts).toEqual([]);
@@ -754,9 +754,9 @@ describe("合并计划", () => {
 
     // 用户只对题库一做了选择
     const resolved = applyResolution(plan, new Map([[hash1, "keepLocal"]]));
-    expect(resolved.actions.find((a) => a.hash === hash1)?.kind).toBe("upload");
-    expect(resolved.actions.find((a) => a.hash === hash2)?.kind).toBe("conflict");
-    expect(resolved.conflicts.map((c) => c.hash)).toEqual([hash2]);
+    expect(resolved.actions.find((a) => a.bankId === hash1)?.kind).toBe("upload");
+    expect(resolved.actions.find((a) => a.bankId === hash2)?.kind).toBe("conflict");
+    expect(resolved.conflicts.map((c) => c.bankId)).toEqual([hash2]);
     // 还剩冲突 → 那一片不能动
     expect(resolved.pushShards).toEqual([]);
   });
@@ -785,7 +785,7 @@ describe("general 的合并", () => {
       base: null,
       actions: [
         {
-          hash: HASH_A,
+          bankId: HASH_A,
           name: "题库一",
           kind: "download",
           remoteHash: "h",
@@ -798,7 +798,7 @@ describe("general 的合并", () => {
       localHasEdits: false,
     });
 
-    expect(merged.library.map((entry) => entry.hash)).toEqual([HASH_A]);
+    expect(merged.library.map((entry) => entry.id)).toEqual([HASH_A]);
     expect(merged.activeBank).toBe(HASH_A);
     expect(merged.globalSettings).toEqual({ soundEnabled: true });
   });
@@ -815,15 +815,15 @@ describe("general 的合并", () => {
       remote: remoteGeneral,
       base: null,
       actions: [
-        { hash: HASH_A, name: "题库一", kind: "download", localAt: 0, reason: "测试" },
-        { hash: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
+        { bankId: HASH_A, name: "题库一", kind: "download", localAt: 0, reason: "测试" },
+        { bankId: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
       ],
       localBanks: new Map([[HASH_B, localBank(HASH_B, "题库二")]]),
       remoteBanks: new Map([[HASH_A, remoteBank(HASH_A, "题库一")]]),
       localHasEdits: true,
     });
 
-    expect(merged.library.map((entry) => entry.hash)).toEqual([HASH_B, HASH_A]);
+    expect(merged.library.map((entry) => entry.id)).toEqual([HASH_B, HASH_A]);
     expect(merged.activeBank).toBe(HASH_B);
   });
 
@@ -837,8 +837,8 @@ describe("general 的合并", () => {
       remote: remoteGeneral,
       base: null,
       actions: [
-        { hash: HASH_A, name: "题库一", kind: "in-sync", localAt: 0, reason: "测试" },
-        { hash: HASH_B, name: "题库二", kind: "remove-local", localAt: 0, reason: "测试" },
+        { bankId: HASH_A, name: "题库一", kind: "in-sync", localAt: 0, reason: "测试" },
+        { bankId: HASH_B, name: "题库二", kind: "remove-local", localAt: 0, reason: "测试" },
       ],
       localBanks: new Map([[HASH_B, localBank(HASH_B, "题库二")]]),
       remoteBanks: new Map([[HASH_A, remoteBank(HASH_A, "题库一")]]),
@@ -899,8 +899,8 @@ describe("general 的合并", () => {
       remote,
       base,
       actions: [
-        { hash: HASH_A, name: "题库一", kind: "in-sync", localAt: 0, reason: "测试" },
-        { hash: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
+        { bankId: HASH_A, name: "题库一", kind: "in-sync", localAt: 0, reason: "测试" },
+        { bankId: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
       ],
       localBanks: new Map([
         [HASH_A, localBank(HASH_A, "题库一")],
@@ -913,7 +913,7 @@ describe("general 的合并", () => {
       localHasEdits: true,
     });
 
-    expect(merged.library.map((entry) => entry.hash)).toEqual([HASH_B, HASH_A]);
+    expect(merged.library.map((entry) => entry.id)).toEqual([HASH_B, HASH_A]);
   });
 
   test("题库顺序：本地调了顺序、云端没动 → 保留本地", () => {
@@ -936,8 +936,8 @@ describe("general 的合并", () => {
       remote,
       base,
       actions: [
-        { hash: HASH_A, name: "题库一", kind: "in-sync", localAt: 0, reason: "测试" },
-        { hash: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
+        { bankId: HASH_A, name: "题库一", kind: "in-sync", localAt: 0, reason: "测试" },
+        { bankId: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
       ],
       localBanks: new Map([
         [HASH_A, localBank(HASH_A, "题库一")],
@@ -950,7 +950,7 @@ describe("general 的合并", () => {
       localHasEdits: true,
     });
 
-    expect(merged.library.map((entry) => entry.hash)).toEqual([HASH_B, HASH_A]);
+    expect(merged.library.map((entry) => entry.id)).toEqual([HASH_B, HASH_A]);
   });
 
   test("删掉题库不该被当成「重排」：剩下那些的顺序保持不变", () => {
@@ -970,8 +970,8 @@ describe("general 的合并", () => {
       remote,
       base,
       actions: [
-        { hash: HASH_A, name: "题库一", kind: "remove-local", localAt: 0, reason: "测试" },
-        { hash: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
+        { bankId: HASH_A, name: "题库一", kind: "remove-local", localAt: 0, reason: "测试" },
+        { bankId: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
       ],
       localBanks: new Map([[HASH_B, localBank(HASH_B, "题库二")]]),
       remoteBanks: new Map([
@@ -981,7 +981,7 @@ describe("general 的合并", () => {
       localHasEdits: true,
     });
 
-    expect(merged.library.map((entry) => entry.hash)).toEqual([HASH_B]);
+    expect(merged.library.map((entry) => entry.id)).toEqual([HASH_B]);
   });
 
   test("题库名按「哪边改过听哪边」：云端改了名就跟着改", () => {
@@ -998,7 +998,7 @@ describe("general 的合并", () => {
       local,
       remote,
       base,
-      actions: [{ hash: HASH_A, name: "新名字", kind: "in-sync", localAt: 0, reason: "测试" }],
+      actions: [{ bankId: HASH_A, name: "新名字", kind: "in-sync", localAt: 0, reason: "测试" }],
       localBanks: new Map([[HASH_A, localBank(HASH_A, "旧名字")]]),
       remoteBanks: new Map([[HASH_A, remoteBank(HASH_A, "新名字")]]),
       localHasEdits: true,
@@ -1461,6 +1461,25 @@ describe("本地改动时间", () => {
     expect(activeWork.isBusy(HASH_A)).toBe(true);
     leaveNew();
     expect(activeWork.isBusy(HASH_A)).toBe(false);
+  });
+
+  test("兼容读取 v1 云端 payload 与旧版 library.hash 字段并归一化为 id", async () => {
+    const encodedV2 = await encodePayload({
+      activeBank: HASH_A,
+      library: [{ hash: HASH_A, name: "旧版云端题库", mode: "quiz", count: 1 }],
+    });
+    // 模拟 v1 客户端上传的 payload（v: 1）
+    const parsedEnvelope = JSON.parse(encodedV2) as { v: number; d: string };
+    const v1Payload = JSON.stringify({ v: 1, d: parsedEnvelope.d });
+
+    const decoded = await decodePayload(v1Payload);
+    expect(decoded).not.toBeNull();
+
+    const general = normalizeGeneralSnapshot(JSON.parse(decoded!));
+    expect(general.library).toEqual([
+      { id: HASH_A, name: "旧版云端题库", mode: "quiz", count: 1 },
+    ]);
+    expect("hash" in general.library[0]).toBe(false);
   });
 });
 

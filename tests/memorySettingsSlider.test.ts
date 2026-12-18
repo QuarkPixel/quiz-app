@@ -68,7 +68,7 @@ async function mountSettings(
         throw new Error("导入成功但拿不到记忆题库");
     }
 
-    saveState(bank.hash, {
+    saveState(bank.id, {
         ...emptyState(),
         memory: { progress: {}, settings: createDefaultMemorySettings() },
     });
@@ -85,13 +85,13 @@ async function mountSettings(
     document.body.appendChild(host);
     const app = mount(MemorySettingsHarness, {
         target: host,
-        props: { session, source, hash: bank.hash, bankName: bank.title },
+        props: { session, source, bankId: bank.id, bankName: bank.title },
     });
     flushSync();
 
     return {
         session,
-        hash: bank.hash,
+        hash: bank.id,
         destroy: () => {
             void unmount(app);
             host.remove();

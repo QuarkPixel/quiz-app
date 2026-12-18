@@ -7,15 +7,15 @@
 
     // 两个模式的设置面板共用这一段：修改侧边栏里展示的题库名称。
     // 名称来源是 App 的 activeBank（重命名后会自动更新），所以这里只接
-    // hash + name 两个 prop，不依赖具体是哪种 session。
+    // bankId + name 两个 prop，不依赖具体是哪种 session。
     interface Props {
-        /** 当前题库 ID（字段名沿用历史 hash） */
-        hash: string;
+        /** 当前题库 ID */
+        bankId: string;
         /** 当前题库名称 */
         name: string;
     }
 
-    let { hash, name }: Props = $props();
+    let { bankId, name }: Props = $props();
 
     const source = useQuizSource();
 
@@ -32,7 +32,7 @@
             draft = name;
             return;
         }
-        source.renameBank(hash, trimmed);
+        source.renameBank(bankId, trimmed);
     }
 </script>
 

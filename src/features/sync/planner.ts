@@ -60,7 +60,7 @@ export function emptyPlan(general: GeneralSnapshot): SyncPlan {
  * 快照与内容哈希。`localAt` 只带进 `BankAction` 供展示，**不参与判定**。
  */
 function actionOf(params: {
-  hash: string;
+  bankId: string;
   name: string;
   local?: BankRecord;
   remote?: RemoteBank;
@@ -68,7 +68,7 @@ function actionOf(params: {
   /** 云端分片里这个题库的内容哈希（判断"云端改过还是删了"） */
   cloudContentHash?: string;
 }): BankAction {
-  const { hash, name, local, remote, row, cloudContentHash } = params;
+  const { bankId, name, local, remote, row, cloudContentHash } = params;
   const decision = decideBankSync({
     local:
       local === undefined
@@ -99,7 +99,7 @@ function actionOf(params: {
   if (decision.kind !== "in-sync") {
     debugLog(
       "sync:decide",
-      `${name}(${hash.slice(0, 4)}) → ${decision.kind} — ${decision.reason}` +
+      `${name}(${bankId.slice(0, 4)}) → ${decision.kind} — ${decision.reason}` +
         ` | local:${sessionSummary(local?.snapshot.state)}` +
         ` remote:${sessionSummary(remote?.snapshot.state)}` +
         ` base:${sessionSummary((row?.snapshot as { state?: unknown } | undefined)?.state)}`,
@@ -107,7 +107,7 @@ function actionOf(params: {
   }
 
   return {
-    hash,
+    bankId,
     name,
     kind: decision.kind,
     localHash: local?.contentHash,
@@ -127,34 +127,34 @@ export function buildSyncPlan(params: {
   const { local, remote, meta } = params;
 
   const actions: BankAction[] = [];
-  const hashes = new Set<string>([
+  const bankIds = new Set<string>([
     ...local.banks.keys(),
     ...remote.banks.keys(),
   ]);
 
-  for (const hash of hashes) {
-    const localBank = local.banks.get(hash);
-    const remoteBank = remote.banks.get(hash);
+  for (const bankId of bankIds) {
+    const localBank = local.banks.get(bankId);
+    const remoteBank = remote.banks.get(bankId);
     actions.push(
       actionOf({
-        hash,
+        bankId,
         name:
           localBank?.snapshot.name ??
           remoteBank?.name ??
           "未命名题库",
         local: localBank,
         remote: remoteBank,
-        row: meta.rows[bankRowKey(hash)],
+        row: meta.rows[bankRowKey(bankId)],
         // `remoteBank` 为 undefined 时再从云端分片快照里找一次：那边可能改了
-        // 题目（所以按题库表匹配不上），但同片的快照里仍然有这个 hash。
+        // 题目（所以按题库表匹配不上），但同片的快照里仍然有这个 bankId。
         cloudContentHash:
           remoteBank?.contentHash ??
-          bankContentHashInRemoteFiles(remote, hash),
+          bankContentHashInRemoteFiles(remote, bankId),
       }),
     );
   }
 
-  actions.sort((a, b) => (a.hash < b.hash ? -1 : 1));
+  actions.sort((a, b) => (a.bankId < b.bankId ? -1 : 1));
 
   const conflicts = actions.filter((action) => action.kind === "conflict");
   const general = mergeGeneral({
@@ -204,19 +204,19 @@ export function forcePushPlan(
   const plan = emptyPlan(local.general);
   for (const bank of local.banks.values()) {
     plan.actions.push({
-      hash: bank.hash,
+      bankId: bank.bankId,
       name: bank.snapshot.name,
       kind: "upload",
       localHash: bank.contentHash,
-      remoteHash: remote.banks.get(bank.hash)?.contentHash,
+      remoteHash: remote.banks.get(bank.bankId)?.contentHash,
       localAt: bank.localAt,
       reason: "强制上传",
     });
   }
   for (const bank of remote.banks.values()) {
-    if (local.banks.has(bank.hash)) continue;
+    if (local.banks.has(bank.bankId)) continue;
     plan.actions.push({
-      hash: bank.hash,
+      bankId: bank.bankId,
       name: bank.name,
       kind: "remove-remote",
       remoteHash: bank.contentHash,
@@ -258,19 +258,19 @@ export function forcePullPlan(
   const plan = emptyPlan({ ...remoteGeneral, activeBank });
   for (const bank of remote.banks.values()) {
     plan.actions.push({
-      hash: bank.hash,
+      bankId: bank.bankId,
       name: bank.name,
       kind: "download",
-      localHash: local.banks.get(bank.hash)?.contentHash,
+      localHash: local.banks.get(bank.bankId)?.contentHash,
       remoteHash: bank.contentHash,
-      localAt: local.banks.get(bank.hash)?.localAt ?? 0,
+      localAt: local.banks.get(bank.bankId)?.localAt ?? 0,
       reason: "强制下载",
     });
   }
   for (const bank of local.banks.values()) {
-    if (remote.banks.has(bank.hash)) continue;
+    if (remote.banks.has(bank.bankId)) continue;
     plan.actions.push({
-      hash: bank.hash,
+      bankId: bank.bankId,
       name: bank.snapshot.name,
       kind: "remove-local",
       localHash: bank.contentHash,
@@ -295,12 +295,12 @@ export function shardsToPush(actions: readonly BankAction[]): number[] {
   const blocked = new Set(
     actions
       .filter((action) => action.kind === "conflict")
-      .map((action) => shardIndexOf(action.hash)),
+      .map((action) => shardIndexOf(action.bankId)),
   );
   const indexes = new Set<number>();
   for (const action of actions) {
     if (!actionUploads(action)) continue;
-    const index = shardIndexOf(action.hash);
+    const index = shardIndexOf(action.bankId);
     if (blocked.has(index)) continue;
     indexes.add(index);
   }
@@ -321,7 +321,7 @@ function emptyRemoteFiles(
   const conflicted = new Set(
     actions
       .filter((action) => action.kind === "conflict")
-      .map((action) => action.hash),
+      .map((action) => action.bankId),
   );
   // 「这一轮结束后还会留在云端」的题库：in-sync / upload / download / reconcile。
   // `remove-*` 都不留（一个删本地、一个删云端），冲突由上面单独冻结。
@@ -334,14 +334,14 @@ function emptyRemoteFiles(
           action.kind === "download" ||
           action.kind === "reconcile",
       )
-      .map((action) => action.hash),
+      .map((action) => action.bankId),
   );
 
   const files: string[] = [...junk];
   for (const [index, banks] of shardBanks) {
     if (banks.length === 0) continue;
-    if (banks.some((hash) => conflicted.has(hash))) continue;
-    if (banks.some((hash) => alive.has(hash))) continue;
+    if (banks.some((bankId) => conflicted.has(bankId))) continue;
+    if (banks.some((bankId) => alive.has(bankId))) continue;
     files.push(shardFileName(index));
   }
 
@@ -377,7 +377,7 @@ export function applyResolution(
   if (plan.conflicts.length === 0) return plan;
 
   const actions = plan.actions.map((action) => {
-    const resolution = resolutions.get(action.hash);
+    const resolution = resolutions.get(action.bankId);
     if (resolution === undefined || action.kind !== "conflict") return action;
     // 裁决之后不再合并：保留本地就是原样上传，保留云端就是原样下载
     return resolution === "keepLocal"

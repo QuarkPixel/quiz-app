@@ -139,7 +139,7 @@ function quizSession(): QuizSession {
     ],
   });
   return new QuizSession(
-    { hash: HASH, name: "总览题库", mode: "quiz", questions: QUIZ_QUESTIONS },
+    { id: HASH, name: "总览题库", mode: "quiz", questions: QUIZ_QUESTIONS },
     { flash: () => {}, toast: () => {} },
   );
 }
@@ -159,7 +159,7 @@ function memorySession(): MemorySession {
   });
   return new MemorySession(
     {
-      hash: HASH,
+      id: HASH,
       name: "总览题库",
       mode: "memory",
       questions: MEMORY_QUESTIONS,
@@ -231,7 +231,7 @@ describe("刷题模式：热力图格子", () => {
       activePool: [createActivePoolItem("fresh")],
     });
     const session = new QuizSession(
-      { hash: HASH, name: "总览题库", mode: "quiz", questions: QUIZ_QUESTIONS },
+      { id: HASH, name: "总览题库", mode: "quiz", questions: QUIZ_QUESTIONS },
       { flash: () => {}, toast: () => {} },
     );
     const cell = byId(quizHeatmapCells(session)).get("fresh")!;

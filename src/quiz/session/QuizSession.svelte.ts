@@ -119,7 +119,7 @@ const EMPTY_COPY_CONTEXT: QuestionCopyContext = {
 export class QuizSession extends ProgressSessionBase {
   bank: QuizBank = $state.raw(null as unknown as QuizBank);
   questions: Question[] = $state.raw([]);
-  readonly hash!: string;
+  readonly bankId!: string;
   availableQuestionTypes = $derived(getAvailableQuestionTypes(this.questions));
   filterOptions = $derived(buildFilterOptions(this.questions));
 
@@ -275,8 +275,8 @@ export class QuizSession extends ProgressSessionBase {
     super(deps, globalSettingsRef);
     this.bank = bank;
     this.questions = bank.questions;
-    this.hash = bank.hash;
-    this.appState = loadRuntimeState(this.questions, this.hash);
+    this.bankId = bank.id;
+    this.appState = loadRuntimeState(this.questions, this.bankId);
   }
 
   /**
@@ -284,7 +284,7 @@ export class QuizSession extends ProgressSessionBase {
    * 避免整棵视图重建（保持总览弹窗等 UI 状态不中断）。
    */
   updateBank(nextBank: QuizBank): void {
-    if (nextBank.hash !== this.hash) return;
+    if (nextBank.id !== this.bankId) return;
     if (
       nextBank.questions === this.questions &&
       nextBank.name === this.bank.name
@@ -368,7 +368,7 @@ export class QuizSession extends ProgressSessionBase {
     if (this.isReloading) return;
     this.isReloading = true;
     try {
-      const next = fillActivePool(loadRuntimeState(this.questions, this.hash));
+      const next = fillActivePool(loadRuntimeState(this.questions, this.bankId));
       this.appState = next;
       this.flow = resetFlow();
       if (!this.restoreQuizSession()) {
@@ -383,8 +383,8 @@ export class QuizSession extends ProgressSessionBase {
 
   // ── ProgressSessionBase 的四个挂钩 ──────────────────────────────────
 
-  protected get sessionHash(): string {
-    return this.hash;
+  protected get sessionBankId(): string {
+    return this.bankId;
   }
 
   protected get sessionQuestions(): readonly Question[] {
@@ -613,7 +613,7 @@ export class QuizSession extends ProgressSessionBase {
 
   reset(): void {
     this.completionSoundPlayed = false;
-    this.appState = createResetRuntimeState(this.questions, this.hash);
+    this.appState = createResetRuntimeState(this.questions, this.bankId);
     this.initialize();
     appSound.play("progress-reset");
   }
@@ -809,7 +809,7 @@ export class QuizSession extends ProgressSessionBase {
     // 正在从盘上重读：盘上那份就是要写的东西，这时再写会把刚同步下来的
     // 合并结果覆盖掉（`reloadFromStorage` 里会走到 `selectNext()`）。
     if (this.isReloading) return;
-    saveState(this.hash, this.appState, {
+    saveState(this.bankId, this.appState, {
       updateDefaultSettings: options.updateDefaultSettings === true,
     });
   }

@@ -22,13 +22,13 @@
     import { formatModCombo } from "$lib/platform";
 
     interface Props {
-        /** 当前题库 hash（用于修改名称） */
-        hash: string;
+        /** 当前题库 ID（用于修改名称） */
+        bankId: string;
         /** 当前题库名称 */
         bankName: string;
     }
 
-    let { hash, bankName }: Props = $props();
+    let { bankId, bankName }: Props = $props();
 
     const session = useQuizSession();
     const visibleBehaviorSettings = $derived(
@@ -59,7 +59,7 @@
     }
 </script>
 
-<BankNameSetting {hash} name={bankName} />
+<BankNameSetting {bankId} name={bankName} />
 
     <!-- ── 当前题库设置：跟着题库走。全局设置在侧边栏左下角 ── -->
     <SettingsSection title="题型筛选">

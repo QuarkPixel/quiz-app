@@ -12,7 +12,7 @@
     }>(() => import("./PoolDrawer.svelte"), { onError: notifyPanelError });
 
     const quizSettingsLoader = new LazyComponent<{
-        hash: string;
+        bankId: string;
         bankName: string;
     }>(() => import("../settings/Settings.svelte"), {
         onError: notifyPanelError,
@@ -86,9 +86,9 @@
     // `subscribeStoredStateWrite` 与 `QuizSession.reloadFromStorage`）。
     // 顺便把自己登记成"当前正在看的题库"：同步写本地之前会问 `activeWork.isBusy`。
     onMount(() => {
-        const leave = activeWork.enter(bank.hash);
-        const off = subscribeStoredStateWrite((hash) => {
-            if (hash === bank.hash) session.reloadFromStorage();
+        const leave = activeWork.enter(bank.id);
+        const off = subscribeStoredStateWrite((bankId) => {
+            if (bankId === bank.id) session.reloadFromStorage();
         });
         return () => {
             off();
@@ -99,7 +99,7 @@
     // 屏上有没有未提交的作答 = 同步"要不要先问一句"的唯一依据。
     // 刚打开、还没作答时换一道题不会打断任何人，直接落地。
     $effect(() => {
-        activeWork.setBusy(bank.hash, session.hasWorkInProgress);
+        activeWork.setBusy(bank.id, session.hasWorkInProgress);
     });
 
     type OverviewModalState =
@@ -291,7 +291,7 @@
     title="当前题库设置"
 >
     {#snippet children(Settings)}
-        <Settings hash={bank.hash} bankName={bank.name} />
+        <Settings bankId={bank.id} bankName={bank.name} />
     {/snippet}
     {#snippet footer()}
         <BankIdFooter {bank} />
@@ -308,7 +308,7 @@
 >
     {#snippet headerExtra()}
         <span class="text-foreground/40 font-mono text-xs">
-            {bank.hash}
+            {bank.id}
         </span>
     {/snippet}
     {#snippet children(QuizOverview)}

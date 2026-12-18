@@ -832,7 +832,7 @@ describe("侧边栏「全局设置」上的冲突提示点", () => {
       phase: "conflict",
       conflicts: [
         {
-          hash: "aaaabbbbccccdddd",
+          bankId: "aaaabbbbccccdddd",
           name: "题库一",
           detail: "两边都改过",
           localAt: 1,

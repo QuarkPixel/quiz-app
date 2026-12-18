@@ -173,12 +173,12 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
     localStorage.clear();
     const questions = makeQuestions(["q1", "q2", "q3"]);
     const bank: MemoryBank = {
-      hash: "forecast-e2e-bank",
+      id: "forecast-e2e-bank",
       name: "预报测试",
       mode: "memory",
       questions,
     };
-    saveState(bank.hash, {
+    saveState(bank.id, {
       masteredIds: [],
       masteredMistakes: {},
       activePool: [],

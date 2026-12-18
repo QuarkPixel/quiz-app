@@ -16,11 +16,11 @@
     interface Props {
         session: MemorySession;
         source: QuizSource;
-        hash: string;
+        bankId: string;
         bankName: string;
     }
 
-    let { session, source, hash, bankName }: Props = $props();
+    let { session, source, bankId, bankName }: Props = $props();
 
     provideMemorySession(untrack(() => session));
     provideQuizSource(untrack(() => source));
@@ -28,5 +28,5 @@
 
 <!-- 与 App.svelte 的层级一致：面板底下的 bits-ui 原语可能需要 Provider -->
 <Tooltip.Provider delayDuration={0}>
-    <MemorySettings {hash} {bankName} />
+    <MemorySettings {bankId} {bankName} />
 </Tooltip.Provider>

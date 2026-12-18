@@ -112,7 +112,7 @@ async function mountView(
 
     const bank = source.getActiveBank();
     if (!bank) throw new Error("导入成功但拿不到当前题库");
-    seed?.(bank.hash);
+    seed?.(bank.id);
 
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -557,7 +557,7 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
 
         // 自评一次「知道」：这一轮的轮内连对变成 1
         pressKey(" ", "Space");
-        expect(storedStreak(view.bank.hash, "m1")).toBe(1);
+        expect(storedStreak(view.bank.id, "m1")).toBe(1);
 
         // 未点亮：三部分各占着自己的壳（位置不变），只是被样式压成 opacity 0，
         // 唯一露着的是箭头；「退出本轮」的文案要悬停后才长出来
@@ -580,7 +580,7 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
         flushSync();
         expect(stop.textContent).toContain("确认结束");
         expect(stop.textContent).not.toContain("？");
-        expect(storedStreak(view.bank.hash, "m1"), "第一下不该动进度").toBe(1);
+        expect(storedStreak(view.bank.id, "m1"), "第一下不该动进度").toBe(1);
 
         // 第二下才真的结束：本轮作废，并像退出一样回首页
         stop.click();
@@ -588,14 +588,14 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
         // 这一批「学到一半」的卡退回**未学习**——在模型里「未学习」只有一种表达：
         // 没有那条进度。所以这里不是 streak 变 0，而是整条进度消失
         // （这一轮又是唯一的存档内容，于是连整份存档都按「不留空壳」删掉了）
-        expect(storedStreak(view.bank.hash, "m1")).toBeUndefined();
+        expect(storedStreak(view.bank.id, "m1")).toBeUndefined();
         expect(
             () => buttonWithText("学习新的题目"),
             "结束本轮之后应当回到首页",
         ).not.toThrow();
         expect(document.querySelector('[role="progressbar"]')).toBeNull();
         // 本轮的池子与轮模型一起清了：下次点「学习新的题目」是**新的一轮**
-        const stored = loadStoredState(view.bank.hash);
+        const stored = loadStoredState(view.bank.id);
         expect(stored.activePool).toEqual([]);
         expect(stored.round).toBeUndefined();
     });
@@ -650,7 +650,7 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
         buttonWithText("学习新的题目").click();
         flushSync();
         pressKey(" ", "Space");
-        expect(storedStreak(view.bank.hash, "m1")).toBe(1);
+        expect(storedStreak(view.bank.id, "m1")).toBe(1);
 
         // 平时按钮里只有那颗箭头，没有文字
         expect(toolbarButton("退出本轮").textContent?.trim()).toBe("");
@@ -663,7 +663,7 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
 
         // 回首页了（「学习新的题目」又在），而这一轮的成绩没被清掉
         expect(() => buttonWithText("学习新的题目")).not.toThrow();
-        expect(storedStreak(view.bank.hash, "m1")).toBe(1);
+        expect(storedStreak(view.bank.id, "m1")).toBe(1);
     });
 });
 

@@ -95,8 +95,8 @@ export abstract class ProgressSessionBase {
 
   // ── 子类必须回答的四件事 ────────────────────────────────────────────
 
-  /** 当前题库的 hash（进度备份按它校验是不是同一个库）。 */
-  protected abstract get sessionHash(): string;
+  /** 当前题库的 ID。 */
+  protected abstract get sessionBankId(): string;
   /** 当前题库的题目（备份里要带上题号顺序）。 */
   protected abstract get sessionQuestions(): readonly Question[];
   /** 要导出的运行时状态。 */
@@ -134,7 +134,7 @@ export abstract class ProgressSessionBase {
     if (this.exportStatus !== "idle") return;
     const result = await copyProgressToClipboard(
       this.sessionState,
-      this.sessionHash,
+      this.sessionBankId,
       this.sessionQuestions,
     );
     if (result.ok) {
@@ -182,7 +182,7 @@ export abstract class ProgressSessionBase {
 
     const parsed = await parseImportedProgress(
       text,
-      this.sessionHash,
+      this.sessionBankId,
       this.sessionQuestions,
     );
     if (!parsed.ok) {

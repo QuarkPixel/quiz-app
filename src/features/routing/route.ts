@@ -41,8 +41,8 @@ const MODE_VALUES: Record<string, RouteMode> = {
   review: "review",
 };
 
-/** 题库 hash 的形状：`hashQuestionsJson` / `generateBankId` = 16 位小写十六进制。 */
-const BANK_HASH_PATTERN = /^[0-9a-f]{16}$/;
+/** 题库 ID 的形状：`generateBankId` / 旧版 `hashQuestionsJson` = 16 位小写十六进制。 */
+const BANK_ID_PATTERN = /^[0-9a-f]{16}$/;
 
 /** 浏览器 location 里路由关心的那三段。 */
 export interface RouteLocationLike {
@@ -63,22 +63,22 @@ function stripPrefix(path: string, prefix: string): string {
   return path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path;
 }
 
-/** 解析旧版路径式 `/<hash>(/learn|/review)`（仅作老书签只读兼容）。 */
+/** 解析旧版路径式 `/<bankId>(/learn|/review)`（仅作老书签只读兼容）。 */
 function parseLegacyPath(path: string): Route {
   const segments = normalizePath(path)
     .split("/")
     .filter((segment) => segment.length > 0);
 
-  const [hash = "", mode = ""] = segments;
-  if (!BANK_HASH_PATTERN.test(hash)) return HOME_ROUTE;
-  return { bank: hash, mode: MODE_VALUES[mode] ?? "home" };
+  const [bankId = "", mode = ""] = segments;
+  if (!BANK_ID_PATTERN.test(bankId)) return HOME_ROUTE;
+  return { bank: bankId, mode: MODE_VALUES[mode] ?? "home" };
 }
 
 /** 解析查询串（带或不带前导 `?` 均可）。 */
 export function parseRouteSearch(search: string): Route {
   const params = new URLSearchParams(search);
   const bank = params.get(ROUTE_PARAM_BANK) ?? "";
-  if (!BANK_HASH_PATTERN.test(bank)) return HOME_ROUTE;
+  if (!BANK_ID_PATTERN.test(bank)) return HOME_ROUTE;
   const rawMode = params.get(ROUTE_PARAM_MODE) ?? "";
   return { bank, mode: MODE_VALUES[rawMode] ?? "home" };
 }

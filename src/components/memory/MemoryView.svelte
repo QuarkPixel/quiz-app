@@ -7,7 +7,7 @@
     };
 
     const memorySettingsLoader = new LazyComponent<{
-        hash: string;
+        bankId: string;
         bankName: string;
     }>(() => import("../settings/MemorySettings.svelte"), {
         onError: notifyPanelError,
@@ -92,9 +92,9 @@
      * 之前会问 `activeWork.isBusy`。
      */
     onMount(() => {
-        const leave = activeWork.enter(bank.hash);
-        const off = subscribeStoredStateWrite((hash) => {
-            if (hash === bank.hash) session.reloadFromStorage();
+        const leave = activeWork.enter(bank.id);
+        const off = subscribeStoredStateWrite((bankId) => {
+            if (bankId === bank.id) session.reloadFromStorage();
         });
         return () => {
             off();
@@ -105,7 +105,7 @@
     // 屏上有没有"已经投入过"的东西 = 同步"要不要先问一句"的唯一依据。
     // 首页（idle）换一份进度不会打断任何东西，直接落地。
     $effect(() => {
-        activeWork.setBusy(bank.hash, session.hasWorkInProgress);
+        activeWork.setBusy(bank.id, session.hasWorkInProgress);
     });
 
     // 会话时钟：每分钟让 `session.now` 重新求值一次。
@@ -347,7 +347,7 @@
     title="当前题库设置"
 >
     {#snippet children(MemorySettings)}
-        <MemorySettings hash={bank.hash} bankName={bank.name} />
+        <MemorySettings bankId={bank.id} bankName={bank.name} />
     {/snippet}
     {#snippet footer()}
         <BankIdFooter {bank} />
@@ -364,7 +364,7 @@
 >
     {#snippet headerExtra()}
         <span class="text-foreground/40 font-mono text-xs">
-            {bank.hash}
+            {bank.id}
         </span>
     {/snippet}
     {#snippet children(MemoryOverview)}

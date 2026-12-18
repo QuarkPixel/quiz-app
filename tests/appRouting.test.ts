@@ -25,8 +25,8 @@ function seedTwoQuizBanks(storedActive: string): void {
       activeBank: storedActive,
       defaultSettings: createDefaultSettings(),
       library: [
-        { hash: HASH_A, name: "题库甲", mode: "quiz", count: 1, addedAt: 1 },
-        { hash: HASH_B, name: "题库乙", mode: "quiz", count: 1, addedAt: 2 },
+        { id: HASH_A, name: "题库甲", mode: "quiz", count: 1, addedAt: 1 },
+        { id: HASH_B, name: "题库乙", mode: "quiz", count: 1, addedAt: 2 },
       ],
       globalSettings: {},
     }),

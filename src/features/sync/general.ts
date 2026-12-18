@@ -41,11 +41,11 @@ export function summarize(
     if (action.kind === "remove-local" || action.kind === "remove-remote") {
       continue;
     }
-    const local = localBanks.get(action.hash);
-    const remote = remoteBanks.get(action.hash);
+    const local = localBanks.get(action.bankId);
+    const remote = remoteBanks.get(action.bankId);
     const bank = local?.snapshot ?? remote?.snapshot;
     if (bank === undefined) continue;
-    result.set(action.hash, {
+    result.set(action.bankId, {
       name: bank.name,
       mode: bank.mode,
       count: Array.isArray(bank.questions) ? bank.questions.length : 0,
@@ -75,21 +75,21 @@ export function sameSettings(a: GeneralSnapshot, b: GeneralSnapshot): boolean {
   const fingerprint = (snapshot: GeneralSnapshot): Map<string, string> => {
     const map = new Map<string, string>();
     for (const entry of snapshot.library) {
-      const { hash, ...rest } = entry;
-      map.set(hash, stableHash(rest));
+      const { id, ...rest } = entry;
+      map.set(id, stableHash(rest));
     }
     return map;
   };
 
   const aMap = fingerprint(a);
   const bMap = fingerprint(b);
-  const shared = new Set([...aMap.keys()].filter((hash) => bMap.has(hash)));
-  for (const hash of shared) {
-    if (aMap.get(hash) !== bMap.get(hash)) return false;
+  const shared = new Set([...aMap.keys()].filter((id) => bMap.has(id)));
+  for (const id of shared) {
+    if (aMap.get(id) !== bMap.get(id)) return false;
   }
 
   const sequence = (snapshot: GeneralSnapshot): string[] =>
-    snapshot.library.map((entry) => entry.hash).filter((hash) => shared.has(hash));
+    snapshot.library.map((entry) => entry.id).filter((id) => shared.has(id));
   return sameList(sequence(a), sequence(b));
 }
 
@@ -173,7 +173,7 @@ function mergeLibrary(params: {
 
   const index = (entries: readonly LibraryEntry[]): Map<string, LibraryEntry> => {
     const map = new Map<string, LibraryEntry>();
-    for (const entry of entries) map.set(entry.hash, entry);
+    for (const entry of entries) map.set(entry.id, entry);
     return map;
   };
   const localMap = index(local);
@@ -181,25 +181,25 @@ function mergeLibrary(params: {
   const baseMap = base === null ? null : index(base);
 
   const chosen = new Map<string, LibraryEntry>();
-  for (const [hash, summary] of alive) {
-    const l = localMap.get(hash);
-    const r = remoteMap.get(hash);
+  for (const [bankId, summary] of alive) {
+    const l = localMap.get(bankId);
+    const r = remoteMap.get(bankId);
     if (l && r) {
       if (baseMap === null) {
-        chosen.set(hash, l);
+        chosen.set(bankId, l);
       } else {
-        const b = baseMap.get(hash);
+        const b = baseMap.get(bankId);
         const localChanged = !same(l, b);
         const remoteChanged = !same(r, b);
-        chosen.set(hash, !localChanged && remoteChanged ? r : l);
+        chosen.set(bankId, !localChanged && remoteChanged ? r : l);
       }
     } else if (l) {
-      chosen.set(hash, l);
+      chosen.set(bankId, l);
     } else if (r) {
-      chosen.set(hash, r);
+      chosen.set(bankId, r);
     } else {
-      chosen.set(hash, {
-        hash,
+      chosen.set(bankId, {
+        id: bankId,
         name: summary.name,
         mode: summary.mode,
         count: summary.count,
@@ -228,15 +228,15 @@ function mergeLibrary(params: {
     order = [...(!localReordered && remoteReordered ? remoteOrder : localOrder)];
   }
 
-  // 顺序里还没提到的（新合成的条目等）接在后面，按 hash 排
+  // 顺序里还没提到的（新合成的条目等）接在后面，按 bankId 排
   const seen = new Set(order);
-  for (const hash of [...alive.keys()].sort()) {
-    if (seen.has(hash)) continue;
-    seen.add(hash);
-    order.push(hash);
+  for (const bankId of [...alive.keys()].sort()) {
+    if (seen.has(bankId)) continue;
+    seen.add(bankId);
+    order.push(bankId);
   }
 
-  return order.map((hash) => chosen.get(hash) as LibraryEntry);
+  return order.map((bankId) => chosen.get(bankId) as LibraryEntry);
 }
 
 /** 题库列表里「还活着的那些」的顺序，用来判断谁动过排序。 */
@@ -247,9 +247,9 @@ function orderOf(
   const seen = new Set<string>();
   const order: string[] = [];
   for (const entry of entries) {
-    if (!alive.has(entry.hash) || seen.has(entry.hash)) continue;
-    seen.add(entry.hash);
-    order.push(entry.hash);
+    if (!alive.has(entry.id) || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    order.push(entry.id);
   }
   return order;
 }

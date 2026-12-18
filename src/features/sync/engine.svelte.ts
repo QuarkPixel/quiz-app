@@ -642,7 +642,7 @@ export class SyncEngine {
     // 若此刻正好有后台同步在跑，先等它结束，避免其 finally 清空 approvedWrites
     const running = this.running?.task ?? null;
     if (running !== null) await running.catch(() => {});
-    this.approvedWrites.add(prompt.hash);
+    this.approvedWrites.add(prompt.bankId);
     return this.run("merge");
   }
 
@@ -658,7 +658,7 @@ export class SyncEngine {
     if (prompt.kind === "conflict") {
       this.dismissedConflictSignature = prompt.signature;
     } else {
-      this.dismissedWrites.add(prompt.hash);
+      this.dismissedWrites.add(prompt.bankId);
     }
     this.prompt = null;
   }
@@ -670,8 +670,8 @@ export class SyncEngine {
    * 否则用户点了按钮却什么都没发生（裁决还躺在表里等下一轮）。
    */
   private async resolveConflicts(kind: ConflictResolution): Promise<SyncOutcome> {
-    const hashes = this.status.conflicts.map((conflict) => conflict.hash);
-    for (const hash of hashes) this.resolutions.set(hash, kind);
+    const bankIds = this.status.conflicts.map((conflict) => conflict.bankId);
+    for (const bankId of bankIds) this.resolutions.set(bankId, kind);
 
     // 如果此刻正好有一次同步在跑，它已经读过裁决表了——必须先等它结束再跑，
     // 否则用户点了按钮却什么都没发生（裁决还躺在表里等下一轮）。
@@ -680,7 +680,7 @@ export class SyncEngine {
 
     // 等它结束**之后**再记"已经批准覆盖"：那一轮的 finally 会把这张表清空，
     // 提前记会被顺手抹掉，于是「保留云端」又会被"你正在做题"拦一次。
-    for (const hash of hashes) this.approvedWrites.add(hash);
+    for (const bankId of bankIds) this.approvedWrites.add(bankId);
 
     return this.run("merge");
   }
@@ -1190,7 +1190,7 @@ export class SyncEngine {
           // 「题库二」的新冲突而作废，等他答完题库二，两者一起生效。
           return {
             ...IDLE_OUTCOME,
-            conflicts: plan.conflicts.map((conflict) => conflict.hash),
+            conflicts: plan.conflicts.map((conflict) => conflict.bankId),
           };
         }
       }
@@ -1208,17 +1208,17 @@ export class SyncEngine {
         const busyWrites = plan.actions.filter(
           (action) =>
             actionWritesLocal(action) &&
-            activeWork.isBusy(action.hash) &&
-            !this.approvedWrites.has(action.hash),
+            activeWork.isBusy(action.bankId) &&
+            !this.approvedWrites.has(action.bankId),
         );
         const needsPrompt = busyWrites.filter(
-          (action) => !this.dismissedWrites.has(action.hash),
+          (action) => !this.dismissedWrites.has(action.bankId),
         );
         if (needsPrompt.length > 0) {
           this.reportRemoteWrite(needsPrompt, gist.files.size, remote.banks.size);
           return {
             ...IDLE_OUTCOME,
-            awaiting: needsPrompt.map((action) => action.hash),
+            awaiting: needsPrompt.map((action) => action.bankId),
           };
         }
         // 用户已经点了「稍后」：这一轮**什么都不写**（包括别的题库）。
@@ -1235,7 +1235,7 @@ export class SyncEngine {
           };
           return {
             ...IDLE_OUTCOME,
-            awaiting: busyWrites.map((action) => action.hash),
+            awaiting: busyWrites.map((action) => action.bankId),
           };
         }
       }
@@ -1319,25 +1319,25 @@ export class SyncEngine {
         // 两边都做过这同一个题库、题目却一样：合并出来的那一份**先落到本地**，
         // 后面第 ③ 步再从本地重建分片推上去——于是两台设备的进度都在，
         // 不需要用户去「保留本地 / 保留云端」里二选一。
-        const hash = action.hash;
-        const questionsKey = STORAGE_PREFIX_QUESTIONS + hash;
-        const stateKey = STORAGE_PREFIX_STATE + hash;
+        const bankId = action.bankId;
+        const questionsKey = STORAGE_PREFIX_QUESTIONS + bankId;
+        const stateKey = STORAGE_PREFIX_STATE + bankId;
         const merged = action.merged as { questions: unknown[]; state?: unknown };
         applyRemoteValue(
           questionsKey,
           JSON.stringify(merged.questions),
         );
-        applyRemoteState(hash, merged.state);
+        applyRemoteState(bankId, merged.state);
         clearMtime(questionsKey);
         clearMtime(stateKey);
         outcome.progressMerged += action.progressMerged === true ? 1 : 0;
       } else if (action.kind === "download") {
-        const bank = remote.banks.get(action.hash);
+        const bank = remote.banks.get(action.bankId);
         if (!bank) continue;
         writeBankLocally(bank);
-        ensureLibraryEntry(action.hash, bank.snapshot.mode);
+        ensureLibraryEntry(action.bankId, bank.snapshot.mode);
       } else if (action.kind === "remove-local") {
-        removeBankLocally(action.hash);
+        removeBankLocally(action.bankId);
       }
     }
 
@@ -1515,7 +1515,7 @@ export class SyncEngine {
 
     this.prompt = {
       kind: "remote-write",
-      hash: action.hash,
+      bankId: action.bankId,
       name: action.name,
       operation,
     };
@@ -1546,7 +1546,7 @@ export class SyncEngine {
     remoteAt: number,
   ): void {
     const signature = conflicts
-      .map((conflict) => conflict.hash)
+      .map((conflict) => conflict.bankId)
       .sort()
       .join(",");
 
@@ -1560,8 +1560,8 @@ export class SyncEngine {
     const seen = pruneConflictSeen(loadSyncMeta());
     let added = false;
     for (const conflict of conflicts) {
-      if (seen[conflict.hash] === undefined) {
-        seen[conflict.hash] = now;
+      if (seen[conflict.bankId] === undefined) {
+        seen[conflict.bankId] = now;
         added = true;
       }
     }
@@ -1576,7 +1576,7 @@ export class SyncEngine {
       remoteCount,
       remoteBanks,
       conflicts: conflicts.map((conflict) =>
-        toConflict(conflict, seen[conflict.hash], remoteAt),
+        toConflict(conflict, seen[conflict.bankId], remoteAt),
       ),
     };
 
@@ -1646,7 +1646,7 @@ export class SyncEngine {
 
     const seen = new Set<string>();
     for (const bank of local.banks.values()) {
-      const key = bankRowKey(bank.hash);
+      const key = bankRowKey(bank.bankId);
       seen.add(key);
       const row = meta.rows[key];
       // 没有基准 = 这个题库还没上去过；内容不一样 = 同步之后又改了

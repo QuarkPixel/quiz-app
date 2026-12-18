@@ -63,9 +63,9 @@ export interface LocalFile {
 
 /** 本地的一个题库。 */
 export interface BankRecord {
-  /** 题库 hash（= 题目数组的 SHA-1 前 16 位，也是存储键后缀） */
-  hash: string;
-  /** 它落在哪个分片（`shardIndexOf(hash)`） */
+  /** 题库 ID（也是存储键后缀） */
+  bankId: string;
+  /** 它落在哪个分片（`shardIndexOf(bankId)`） */
   shard: number;
   /**
    * 题库**内容**哈希：题目 + 模式（**不含进度、不含题库名**）。
@@ -93,7 +93,7 @@ export interface CollectedState {
 }
 
 interface BankSummaryLike {
-  hash?: unknown;
+  id?: unknown;
   name?: unknown;
   mode?: unknown;
 }
@@ -160,7 +160,7 @@ function libraryIndex(
   for (const item of general.library) {
     if (item === null || typeof item !== "object") continue;
     const record = item as BankSummaryLike;
-    if (typeof record.hash === "string") map.set(record.hash, record);
+    if (typeof record.id === "string") map.set(record.id, record);
   }
   return map;
 }
@@ -202,24 +202,24 @@ export function collectLocalState(
   const questionKeys = listKeysWithPrefix(STORAGE_PREFIX_QUESTIONS);
   const stateKeys = listKeysWithPrefix(STORAGE_PREFIX_STATE);
 
-  const hashes = new Set<string>();
+  const bankIds = new Set<string>();
   for (const key of questionKeys) {
-    hashes.add(key.slice(STORAGE_PREFIX_QUESTIONS.length));
+    bankIds.add(key.slice(STORAGE_PREFIX_QUESTIONS.length));
   }
   for (const key of stateKeys) {
-    hashes.add(key.slice(STORAGE_PREFIX_STATE.length));
+    bankIds.add(key.slice(STORAGE_PREFIX_STATE.length));
   }
 
   const banks = new Map<string, BankRecord>();
-  for (const hash of hashes) {
-    const questionsKey = STORAGE_PREFIX_QUESTIONS + hash;
-    const stateKey = STORAGE_PREFIX_STATE + hash;
+  for (const bankId of bankIds) {
+    const questionsKey = STORAGE_PREFIX_QUESTIONS + bankId;
+    const stateKey = STORAGE_PREFIX_STATE + bankId;
 
     const questions = parseJson(readLocal(questionsKey));
     // 没有题目数组就没有这个题库：进度单独留着没有意义，跳过
     if (!Array.isArray(questions)) continue;
 
-    const summary = names.get(hash);
+    const summary = names.get(bankId);
     const state = parseJson(readLocal(stateKey));
     const snapshot: BankSnapshot = {
       mode: summary?.mode === "memory" ? "memory" : "quiz",
@@ -238,9 +238,9 @@ export function collectLocalState(
       ...(state == null ? {} : { state: stripDeviceLocal(state) }),
     };
 
-    banks.set(hash, {
-      hash,
-      shard: shardIndexOf(hash),
+    banks.set(bankId, {
+      bankId,
+      shard: shardIndexOf(bankId),
       contentHash: bankContentHash(snapshot),
       progressHash: bankProgressHash(snapshot),
       // 题库的「本地改动时间」取题目键与进度键里最晚的那个：
@@ -265,7 +265,7 @@ export function buildShardSnapshot(
   banks: Iterable<BankRecord>,
 ): ShardSnapshot {
   const bucket: Record<string, BankSnapshot> = {};
-  for (const bank of banks) bucket[bank.hash] = bank.snapshot;
+  for (const bank of banks) bucket[bank.bankId] = bank.snapshot;
   return { banks: bucket };
 }
 

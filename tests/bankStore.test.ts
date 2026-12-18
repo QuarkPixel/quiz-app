@@ -8,7 +8,7 @@ function seedGeneral(raw: unknown): void {
 
 function readGeneral(): {
   activeBank: string | null;
-  library: { hash: string }[];
+  library: { id: string }[];
 } {
   return JSON.parse(localStorage.getItem(STORAGE_KEY_GENERAL) ?? "{}");
 }
@@ -31,13 +31,13 @@ describe("BankStore", () => {
     expect(source.getActiveBank()).toBeNull();
   });
 
-  it("keeps only valid unique bank summaries from a corrupted index", () => {
+  it("keeps only valid unique bank summaries from a corrupted index (including legacy hash entries)", () => {
     seedGeneral({
       library: [
         { hash: "a", name: "A", count: 1, addedAt: 1 },
-        { hash: "a", name: "Duplicate A", count: 1, addedAt: 2 },
-        { hash: "", name: "Missing hash", count: 1, addedAt: 3 },
-        { hash: "b", name: "B", count: 2, addedAt: 4 },
+        { id: "a", name: "Duplicate A", count: 1, addedAt: 2 },
+        { id: "", name: "Missing id", count: 1, addedAt: 3 },
+        { id: "b", name: "B", count: 2, addedAt: 4 },
         null,
       ],
     });
@@ -45,8 +45,8 @@ describe("BankStore", () => {
     const source = new BankStore();
 
     expect(source.listBanks()).toEqual([
-      { hash: "a", name: "A", mode: "quiz", count: 1, addedAt: 1 },
-      { hash: "b", name: "B", mode: "quiz", count: 2, addedAt: 4 },
+      { id: "a", name: "A", mode: "quiz", count: 1, addedAt: 1 },
+      { id: "b", name: "B", mode: "quiz", count: 2, addedAt: 4 },
     ]);
   });
 
@@ -54,17 +54,17 @@ describe("BankStore", () => {
     seedGeneral({
       activeBank: "c",
       library: [
-        { hash: "a", name: "A", count: 1, addedAt: 1 },
-        { hash: "b", name: "B", count: 1, addedAt: 2 },
-        { hash: "c", name: "C", count: 1, addedAt: 3 },
-        { hash: "d", name: "D", count: 1, addedAt: 4 },
+        { id: "a", name: "A", count: 1, addedAt: 1 },
+        { id: "b", name: "B", count: 1, addedAt: 2 },
+        { id: "c", name: "C", count: 1, addedAt: 3 },
+        { id: "d", name: "D", count: 1, addedAt: 4 },
       ],
     });
 
     const source = new BankStore();
     source.moveBanksToTop(["d", "b", "missing", "d"]);
 
-    expect(source.listBanks().map((bank) => bank.hash)).toEqual([
+    expect(source.listBanks().map((bank) => bank.id)).toEqual([
       "b",
       "d",
       "a",
@@ -73,7 +73,7 @@ describe("BankStore", () => {
 
     const general = readGeneral();
     expect(general.activeBank).toBe("c");
-    expect(general.library.map((bank) => bank.hash)).toEqual([
+    expect(general.library.map((bank) => bank.id)).toEqual([
       "b",
       "d",
       "a",
@@ -135,9 +135,9 @@ describe("BankStore", () => {
         ],
       }),
     );
-    const hash = source.listBanks()[0].hash;
+    const bankId = source.listBanks()[0].id;
 
-    const exported = await source.exportBank(hash);
+    const exported = await source.exportBank(bankId);
     expect(exported).not.toBeNull();
     const parsed = JSON.parse(exported!.content);
     expect(parsed.title).toBe("导出用题库");
@@ -178,11 +178,11 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       "记忆题库",
       JSON.stringify({ mode: "memory", questions: memoryQuestions }),
     );
-    const hash = source.listBanks()[0].hash;
+    const bankId = source.listBanks()[0].id;
 
     // 直接往盘上塞一份带脏 id 的状态（绕过 buildRuntimeState 的清理），
     // 模拟「改过题库之后留下的旧进度」
-    const stateKey = STORAGE_PREFIX_STATE + hash;
+    const stateKey = STORAGE_PREFIX_STATE + bankId;
     const stored = JSON.parse(localStorage.getItem(stateKey) ?? "{}");
     localStorage.setItem(
       stateKey,
@@ -203,7 +203,7 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       }),
     );
 
-    const exported = await source.exportBank(hash);
+    const exported = await source.exportBank(bankId);
 
     expect(exported).not.toBeNull();
     expect(exported!.warning).toMatch(/进度没有一起导出/);
@@ -220,9 +220,9 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       "记忆题库",
       JSON.stringify({ mode: "memory", questions: memoryQuestions }),
     );
-    const hash = source.listBanks()[0].hash;
+    const bankId = source.listBanks()[0].id;
 
-    const stateKey = STORAGE_PREFIX_STATE + hash;
+    const stateKey = STORAGE_PREFIX_STATE + bankId;
     const stored = JSON.parse(localStorage.getItem(stateKey) ?? "{}");
     localStorage.setItem(
       stateKey,
@@ -243,7 +243,7 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       }),
     );
 
-    const exported = await source.exportBank(hash);
+    const exported = await source.exportBank(bankId);
 
     expect(exported!.warning).toBeUndefined();
     expect(typeof JSON.parse(exported!.content).state).toBe("string");
@@ -256,17 +256,17 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       "记忆题库",
       JSON.stringify({ mode: "memory", questions: memoryQuestions }),
     );
-    const hash = source.listBanks()[0].hash;
-    const exported = await source.exportBank(hash);
+    const bankId = source.listBanks()[0].id;
+    const exported = await source.exportBank(bankId);
     const stateStr = JSON.parse(exported!.content).state as string;
 
-    const stateKey = STORAGE_PREFIX_STATE + hash;
+    const stateKey = STORAGE_PREFIX_STATE + bankId;
     localStorage.setItem(stateKey, JSON.stringify({ masteredIds: [], resetRev: 50 }));
 
     const notified: string[] = [];
     const unsubscribe = subscribeStorageWrite((key) => notified.push(key));
     try {
-      const result = await source.applyStateToBank(hash, stateStr);
+      const result = await source.applyStateToBank(bankId, stateStr);
       expect(result).toEqual({ ok: true });
       const written = JSON.parse(localStorage.getItem(stateKey) ?? "{}") as {
         resetRev?: number;
@@ -299,7 +299,7 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       throw new Error("expected imports to succeed");
     }
 
-    const exported = await source.exportBank(res1.hash, {
+    const exported = await source.exportBank(res1.id, {
       includeQuestions: false,
       includeProgress: true,
     });
@@ -307,14 +307,14 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
 
     // 同内容不同随机 ID：校验通过
     const okResult = await source.applyStateToBank(
-      res2.hash,
+      res2.id,
       exported!.content,
     );
     expect(okResult).toEqual({ ok: true });
 
     // 不同内容：内容哈希不匹配，拒绝导入
     const badResult = await source.applyStateToBank(
-      resOther.hash,
+      resOther.id,
       exported!.content,
     );
     expect(badResult.ok).toBe(false);

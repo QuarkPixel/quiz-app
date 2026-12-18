@@ -148,7 +148,7 @@ describe("记忆模式：旧题库兼容", () => {
     );
 
     const bank = {
-      hash,
+      id: hash,
       name: "旧记忆题库",
       mode: "memory",
       questions: legacyQuestions,

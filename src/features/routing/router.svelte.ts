@@ -74,8 +74,8 @@ export class Router {
     this.mountPath = options.mountPath ?? this.defaultMountPath();
     this.env = options.env ?? browserEnv();
 
-    const storedActive = source.getActiveBank()?.hash ?? null;
-    const banks = source.listBanks().map((bank) => bank.hash);
+    const storedActive = source.getActiveBank()?.id ?? null;
+    const banks = source.listBanks().map((bank) => bank.id);
     const wanted = resolveInitialRoute({
       route: this.currentRoute(),
       storedActive,
@@ -112,18 +112,18 @@ export class Router {
    * 与当前相同时**什么都不做**：`setActiveBank` 会让 `App.svelte`
    * 用 `{#key}` 重建会话，白重建一次就够把「答到一半」丢掉。
    */
-  setActiveBank(hash: string | null): void {
-    if (hash === this.activeBank) return;
+  setActiveBank(bankId: string | null): void {
+    if (bankId === this.activeBank) return;
     if (
-      hash !== null &&
+      bankId !== null &&
       this.source !== null &&
-      !this.source.listBanks().some((bank) => bank.hash === hash)
+      !this.source.listBanks().some((bank) => bank.id === bankId)
     ) {
       return;
     }
-    this.activeBank = hash;
+    this.activeBank = bankId;
     this.mode = "home";
-    this.applyActiveBank(hash);
+    this.applyActiveBank(bankId);
     this.write(this.route, { kind: "push" });
   }
 
@@ -143,7 +143,7 @@ export class Router {
   syncFromSource(): void {
     const source = this.source;
     if (source === null || !this.ready) return;
-    const next = source.getActiveBank()?.hash ?? null;
+    const next = source.getActiveBank()?.id ?? null;
     if (next === this.activeBank) return;
     this.activeBank = next;
     this.mode = "home";
@@ -172,8 +172,8 @@ export class Router {
     if (source === null) return route;
     return resolveInitialRoute({
       route,
-      storedActive: source.getActiveBank()?.hash ?? null,
-      banks: source.listBanks().map((bank) => bank.hash),
+      storedActive: source.getActiveBank()?.id ?? null,
+      banks: source.listBanks().map((bank) => bank.id),
     });
   }
 
@@ -185,11 +185,11 @@ export class Router {
    * 启动那一次也走这条判断——仓库的初始值本来就是从盘上读的，URL 指名了另一个
    * 题库时它才会真的写。
    */
-  private applyActiveBank(hash: string | null): void {
+  private applyActiveBank(bankId: string | null): void {
     const source = this.source;
-    if (source === null || hash === null) return;
-    if (source.getActiveBank()?.hash === hash) return;
-    source.setActiveBank(hash);
+    if (source === null || bankId === null) return;
+    if (source.getActiveBank()?.id === bankId) return;
+    source.setActiveBank(bankId);
   }
 
   private currentLocation(): RouteLocationLike {

@@ -330,7 +330,7 @@ describe("云同步设置面板", () => {
       phase: "conflict",
       conflicts: [
         {
-          hash: "aaaabbbbccccdddd",
+          bankId: "aaaabbbbccccdddd",
           name: "英语短语",
           detail: "两边都改过",
           localAt: 1,
@@ -363,7 +363,7 @@ describe("云同步设置面板", () => {
       phase: "conflict",
       conflicts: [
         {
-          hash: "aaaabbbbccccdddd",
+          bankId: "aaaabbbbccccdddd",
           name: "英语短语",
           detail: "两边都改过",
           // 本地 mtime 才是「刚刚」——它绝不能出现在那行小字里
@@ -410,7 +410,7 @@ describe("云同步设置面板", () => {
         phase: "conflict",
         conflicts: [
           {
-            hash: "aaaabbbbccccdddd",
+            bankId: "aaaabbbbccccdddd",
             name: "英语短语",
             detail: "两边都改过",
             localAt: detectedAt,

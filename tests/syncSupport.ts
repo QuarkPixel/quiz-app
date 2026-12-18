@@ -319,8 +319,8 @@ export class SyncHarness {
     }
     const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
     general.library = [
-      ...(general.library ?? []).filter((b: { hash: string }) => b.hash !== hash),
-      { hash, name, mode: "memory", count: 2, addedAt: Date.now() },
+      ...(general.library ?? []).filter((b: { id: string }) => b.id !== hash),
+      { id: hash, name, mode: "memory", count: 2, addedAt: Date.now() },
     ];
     localStorage.setItem("quiz_app_general", JSON.stringify(general));
     this.tick();
@@ -361,10 +361,10 @@ export class SyncHarness {
   /** 模拟侧边栏把某个题库置顶（只改列表顺序）。 */
   moveBankToTop(hash: string): void {
     const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
-    const library = (general.library ?? []) as Array<{ hash: string }>;
-    const entry = library.find((item) => item.hash === hash);
+    const library = (general.library ?? []) as Array<{ id: string }>;
+    const entry = library.find((item) => item.id === hash);
     if (!entry) throw new Error(`题库不在列表里：${hash}`);
-    general.library = [entry, ...library.filter((item) => item.hash !== hash)];
+    general.library = [entry, ...library.filter((item) => item.id !== hash)];
     localStorage.setItem("quiz_app_general", JSON.stringify(general));
     this.tick();
   }
@@ -375,13 +375,13 @@ export class SyncHarness {
     localStorage.removeItem(`quiz_app_state_${hash}`);
     const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
     general.library = (general.library ?? []).filter(
-      (b: { hash: string }) => b.hash !== hash,
+      (b: { id: string }) => b.id !== hash,
     );
     localStorage.setItem("quiz_app_general", JSON.stringify(general));
     this.tick();
   }
 
-  localLibrary(): Array<{ hash: string; name: string }> {
+  localLibrary(): Array<{ id: string; name: string }> {
     const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
     return general.library ?? [];
   }

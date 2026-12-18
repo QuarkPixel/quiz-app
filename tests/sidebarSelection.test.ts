@@ -18,14 +18,14 @@ describe("sidebar selection", () => {
     );
 
     expect(next).toEqual({
-      selectedHashes: ["b"],
-      anchorHash: "b",
+      selectedIds: ["b"],
+      anchorId: "b",
     });
   });
 
   it("meta click toggles items without changing the display order", () => {
     const selected = selectSidebarItem(
-      { selectedHashes: ["b"], anchorHash: "b" },
+      { selectedIds: ["b"], anchorId: "b" },
       ORDER,
       "d",
       { shiftKey: false, metaKey: true },
@@ -37,76 +37,76 @@ describe("sidebar selection", () => {
       { shiftKey: false, metaKey: true },
     );
 
-    expect(selected.selectedHashes).toEqual(["b", "d"]);
+    expect(selected.selectedIds).toEqual(["b", "d"]);
     expect(toggledOff).toEqual({
-      selectedHashes: ["d"],
-      anchorHash: "b",
+      selectedIds: ["d"],
+      anchorId: "b",
     });
   });
 
   it("shift click replaces the selection with the anchor range", () => {
     const next = selectSidebarItem(
-      { selectedHashes: ["b"], anchorHash: "b" },
+      { selectedIds: ["b"], anchorId: "b" },
       ORDER,
       "d",
       { shiftKey: true, metaKey: false },
     );
 
     expect(next).toEqual({
-      selectedHashes: ["b", "c", "d"],
-      anchorHash: "b",
+      selectedIds: ["b", "c", "d"],
+      anchorId: "b",
     });
   });
 
   it("meta+shift click unions the range into the current selection", () => {
     const next = selectSidebarItem(
-      { selectedHashes: ["a"], anchorHash: "b" },
+      { selectedIds: ["a"], anchorId: "b" },
       ORDER,
       "d",
       { shiftKey: true, metaKey: true },
     );
 
     expect(next).toEqual({
-      selectedHashes: ["a", "b", "c", "d"],
-      anchorHash: "b",
+      selectedIds: ["a", "b", "c", "d"],
+      anchorId: "b",
     });
   });
 
   it("context menu keeps an existing multi-selection", () => {
     const next = selectSidebarItemFromContextMenu(
-      { selectedHashes: ["b", "c"], anchorHash: "b" },
+      { selectedIds: ["b", "c"], anchorId: "b" },
       ORDER,
       "c",
     );
 
     expect(next).toEqual({
-      selectedHashes: ["b", "c"],
-      anchorHash: "b",
+      selectedIds: ["b", "c"],
+      anchorId: "b",
     });
   });
 
   it("context menu collapses to the clicked item when it was not selected", () => {
     const next = selectSidebarItemFromContextMenu(
-      { selectedHashes: ["b", "c"], anchorHash: "b" },
+      { selectedIds: ["b", "c"], anchorId: "b" },
       ORDER,
       "d",
     );
 
     expect(next).toEqual({
-      selectedHashes: ["d"],
-      anchorHash: "d",
+      selectedIds: ["d"],
+      anchorId: "d",
     });
   });
 
   it("reconcile drops removed hashes and invalid anchors", () => {
     const next = reconcileSidebarSelection(
-      { selectedHashes: ["b", "x", "d"], anchorHash: "x" },
+      { selectedIds: ["b", "x", "d"], anchorId: "x" },
       ["a", "b", "c"],
     );
 
     expect(next).toEqual({
-      selectedHashes: ["b"],
-      anchorHash: null,
+      selectedIds: ["b"],
+      anchorId: null,
     });
   });
 });

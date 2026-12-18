@@ -146,7 +146,7 @@
      * 只是现在这次重建是带着缩放 + 淡入淡出的（`SwapFade`），不再硬切。
      */
     const viewKey = $derived(
-        activeBank ? `${activeBank.mode}:${activeBank.hash}` : "empty",
+        activeBank ? `${activeBank.mode}:${activeBank.id}` : "empty",
     );
 </script>
 

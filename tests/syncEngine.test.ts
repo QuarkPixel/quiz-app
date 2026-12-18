@@ -230,7 +230,7 @@ describe("引擎（端到端，对着替身）", () => {
     expect(outcome.pulled).toBe(1);
     expect(h.localQuestionText(HASH_A)).toContain("make progress");
     // 题库列表是侧边栏的唯一入口，不进列表等于看不见
-    expect(h.localLibrary().map((x) => x.hash)).toContain(HASH_A);
+    expect(h.localLibrary().map((x) => x.id)).toContain(HASH_A);
     // 基准线按题库记
     expect(loadSyncMeta().rows[bankRowKey(HASH_A)]).toBeDefined();
   });
@@ -293,7 +293,7 @@ describe("引擎（端到端，对着替身）", () => {
       GIST_GENERAL_FILE,
       await encodePayload({
         ...general,
-        library: (general?.library ?? []).filter((entry) => entry.hash !== HASH_A),
+        library: (general?.library ?? []).filter((entry) => entry.id !== HASH_A),
       }),
     );
 
@@ -301,7 +301,7 @@ describe("引擎（端到端，对着替身）", () => {
     h.save("A");
 
     expect(h.localQuestionText(HASH_A)).toBeNull();
-    expect(h.localLibrary().map((x) => x.hash)).toEqual([HASH_B]);
+    expect(h.localLibrary().map((x) => x.id)).toEqual([HASH_B]);
   });
 
   test("「用本地覆盖云端」：云端换成和本地一模一样", async () => {
@@ -651,7 +651,7 @@ describe("引擎（端到端，对着替身）", () => {
     h.save("B");
 
     const first = b.status.conflicts[0];
-    expect(first.hash).toBe(HASH_A);
+    expect(first.bankId).toBe(HASH_A);
     // 两个时间点都得填上。云端那个直接来自 Gitee 的 `updated_at`（替身会给），
     // 不去和本地时钟比大小：替身跑在另一个上下文里，那口钟和这里的 `Date.now()`
     // 不一定对得上（这条用例里就差着一天），比了只会得到一个跟实现无关的红灯。

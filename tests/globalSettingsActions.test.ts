@@ -156,7 +156,7 @@ describe("音效音量", () => {
 
 describe("两个模式共用同一份实现", () => {
   const QUIZ_BANK: QuizBank = {
-    hash: "quiz_prefs",
+    id: "quiz_prefs",
     name: "刷题题库",
     mode: "quiz",
     questions: [
@@ -164,7 +164,7 @@ describe("两个模式共用同一份实现", () => {
     ],
   };
   const MEMORY_BANK: MemoryBank = {
-    hash: "memory_prefs",
+    id: "memory_prefs",
     name: "记忆题库",
     mode: "memory",
     questions: [{ id: "m1", type: "memory", question: "题", answer: "答" }],

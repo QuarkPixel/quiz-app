@@ -17,14 +17,14 @@ import type { MemoryBank, QuizBank } from "../src/source/types";
  */
 
 const QUIZ_BANK: QuizBank = {
-  hash: "sound_wiring_quiz",
+  id: "sound_wiring_quiz",
   name: "接线题库",
   mode: "quiz",
   questions: [{ id: "q1", type: "judgment", question: "判断题", answer: true }],
 };
 
 const MEMORY_BANK: MemoryBank = {
-  hash: "sound_wiring_memory",
+  id: "sound_wiring_memory",
   name: "接线记忆题库",
   mode: "memory",
   questions: [{ id: "m1", type: "memory", question: "题", answer: "答" }],

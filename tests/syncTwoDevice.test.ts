@@ -85,10 +85,10 @@ describe("双设备同步", () => {
 
     expect(bFirst.pulled).toBe(1);
     expect(h.localQuestionText(HASH_A)).toContain("make progress");
-    expect(h.localLibrary().map((x) => x.hash)).toContain(HASH_A);
+    expect(h.localLibrary().map((x) => x.id)).toContain(HASH_A);
 
     // 关键：云端的题库列表不能被新设备的空壳覆盖
-    expect((await h.cloudGeneral(gistId))?.library.map((x) => x.hash)).toContain(
+    expect((await h.cloudGeneral(gistId))?.library.map((x) => x.id)).toContain(
       HASH_A,
     );
 
@@ -108,7 +108,7 @@ describe("双设备同步", () => {
 
     expect(bSecond.conflicts).toEqual([]);
     expect(h.localQuestionText(HASH_B), "B 应该拿到题库二").toContain("second bank");
-    expect(h.localLibrary().map((x) => x.hash)).toEqual(
+    expect(h.localLibrary().map((x) => x.id)).toEqual(
       expect.arrayContaining([HASH_A, HASH_B]),
     );
     expect(a).toBeDefined();
@@ -202,7 +202,7 @@ describe("双设备同步", () => {
     expect(h.reloads, "没裁决之前绝不允许整页刷新").toBe(0);
     expect(h.engine("B").status.phase).toBe("conflict");
     expect(
-      h.engine("B").status.conflicts.map((c) => c.hash),
+      h.engine("B").status.conflicts.map((c) => c.bankId),
       "冲突提示必须留在面板上等用户",
     ).toEqual([HASH_A]);
     // 这一轮什么都不该动：新题库没拉下来，冲突题库两边各自保持原样
@@ -328,7 +328,7 @@ describe("双设备同步", () => {
     h.freshDevice("B");
     h.open("B", { gistId });
     await h.on("B", (engine) => engine.sync());
-    expect(h.localLibrary().map((x) => x.hash)).toContain(HASH_A);
+    expect(h.localLibrary().map((x) => x.id)).toContain(HASH_A);
 
     // A 删掉它
     h.engine("A");
@@ -340,7 +340,7 @@ describe("双设备同步", () => {
     await h.on("B", (engine) => engine.sync());
     h.engine("B");
     expect(h.localQuestionText(HASH_A)).toBeNull();
-    expect(h.localLibrary().map((x) => x.hash)).toEqual([]);
+    expect(h.localLibrary().map((x) => x.id)).toEqual([]);
   });
 
   /**
@@ -467,13 +467,13 @@ describe("双设备同步", () => {
     h.open("B", { gistId });
     await h.on("B", (engine) => engine.sync());
     h.engine("B");
-    expect(h.localLibrary().map((x) => x.hash)).toEqual([HASH_A, HASH_B]);
+    expect(h.localLibrary().map((x) => x.id)).toEqual([HASH_A, HASH_B]);
 
     // A 上把题库二拖到最前面（只动了顺序，条目内容没变）
     h.engine("A");
     h.moveBankToTop(HASH_B);
     await h.on("A", (engine) => engine.sync());
-    expect((await h.cloudGeneral(gistId))?.library.map((x) => x.hash)).toEqual([
+    expect((await h.cloudGeneral(gistId))?.library.map((x) => x.id)).toEqual([
       HASH_B,
       HASH_A,
     ]);
@@ -481,7 +481,7 @@ describe("双设备同步", () => {
     // B 同步之后顺序要跟着变（以前这里永远用本地顺序，改动传不过去）
     await h.on("B", (engine) => engine.sync());
     h.engine("B");
-    expect(h.localLibrary().map((x) => x.hash)).toEqual([HASH_B, HASH_A]);
+    expect(h.localLibrary().map((x) => x.id)).toEqual([HASH_B, HASH_A]);
   });
 
   test("换设备：B 上已有题库，接上 A 的云端 → 两边的题库取并集", async () => {
@@ -498,14 +498,14 @@ describe("双设备同步", () => {
     const outcome = await h.on("B", (engine) => engine.sync());
 
     expect(outcome.conflicts).toEqual([]);
-    expect(h.localLibrary().map((x) => x.hash)).toEqual(
+    expect(h.localLibrary().map((x) => x.id)).toEqual(
       expect.arrayContaining([HASH_A, HASH_B]),
     );
     expect(await h.cloudBanks(gistId)).toEqual(
       expect.arrayContaining([HASH_A, HASH_B]),
     );
     // 云端那份 general 也不能被 B 的覆盖成只剩题库二
-    expect((await h.cloudGeneral(gistId))?.library.map((x) => x.hash)).toEqual(
+    expect((await h.cloudGeneral(gistId))?.library.map((x) => x.id)).toEqual(
       expect.arrayContaining([HASH_A, HASH_B]),
     );
   });

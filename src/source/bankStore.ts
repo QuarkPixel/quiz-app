@@ -24,11 +24,11 @@ import type {
   UpdateBankQuestionsResult,
 } from "./types";
 
-function questionsKey(hash: string): string {
-  return STORAGE_PREFIX_QUESTIONS + hash;
+function questionsKey(bankId: string): string {
+  return STORAGE_PREFIX_QUESTIONS + bankId;
 }
-function stateKey(hash: string): string {
-  return STORAGE_PREFIX_STATE + hash;
+function stateKey(bankId: string): string {
+  return STORAGE_PREFIX_STATE + bankId;
 }
 
 function isQuotaError(e: unknown): boolean {
@@ -49,7 +49,7 @@ function isQuotaError(e: unknown): boolean {
  */
 export class BankStore implements QuizSource {
   private index: BankSummary[];
-  private activeHash: string | null;
+  private activeId: string | null;
   private listeners = new Set<() => void>();
   /** 存储总线的退订函数（见构造函数）。 */
   private readonly unsubscribeStorage: () => void;
@@ -64,7 +64,7 @@ export class BankStore implements QuizSource {
     // 初次读取 general 配置里的 library 索引与 activeBank。
     const config = loadGeneralConfig();
     this.index = config.library;
-    this.activeHash = config.activeBank;
+    this.activeId = config.activeBank;
 
     // 外部写入（同步）之后重读：题库列表 / 当前题库的题目都可能被另一端改过。
     // 以前这一步是靠整页刷新做的——那会把正在答题的会话一起打断。
@@ -82,9 +82,8 @@ export class BankStore implements QuizSource {
   reloadFromStorage(): void {
     const config = loadGeneralConfig();
     this.index = config.library;
-    this.activeHash = config.activeBank;
+    this.activeId = config.activeBank;
     // 题目内容可能被另一端替换过：缓存不清的话 `getActiveBank()` 还拿旧数组。
-    // （内容变了题库 hash 也会变，外层 `viewKey` 跟着换，会话自然重建。）
     this.questionsCache.clear();
     this.emit();
   }
@@ -108,13 +107,13 @@ export class BankStore implements QuizSource {
   }
 
   getActiveBank(): Bank | null {
-    if (this.activeHash === null) return null;
-    const summary = this.index.find((b) => b.hash === this.activeHash);
+    if (this.activeId === null) return null;
+    const summary = this.index.find((b) => b.id === this.activeId);
     if (!summary) return null;
 
-    let questions = this.questionsCache.get(this.activeHash);
+    let questions = this.questionsCache.get(this.activeId);
     if (!questions) {
-      const raw = localStorage.getItem(questionsKey(this.activeHash));
+      const raw = localStorage.getItem(questionsKey(this.activeId));
       if (!raw) return null;
       try {
         questions = JSON.parse(raw) as Question[] | MemoryQuestion[];
@@ -122,31 +121,31 @@ export class BankStore implements QuizSource {
         console.error("Failed to parse cached questions:", e);
         return null;
       }
-      this.questionsCache.set(this.activeHash, questions);
+      this.questionsCache.set(this.activeId, questions);
     }
 
     if (summary.mode === "memory") {
       return {
-        hash: summary.hash,
+        id: summary.id,
         name: summary.name,
         mode: "memory",
         questions: questions as MemoryQuestion[],
       };
     }
     return {
-      hash: summary.hash,
+      id: summary.id,
       name: summary.name,
       mode: "quiz",
       questions: questions as Question[],
     };
   }
 
-  setActiveBank(hash: string): void {
-    if (!this.index.some((b) => b.hash === hash)) return;
-    if (this.activeHash === hash) return;
-    this.activeHash = hash;
+  setActiveBank(bankId: string): void {
+    if (!this.index.some((b) => b.id === bankId)) return;
+    if (this.activeId === bankId) return;
+    this.activeId = bankId;
     try {
-      updateGeneralConfig({ activeBank: hash });
+      updateGeneralConfig({ activeBank: bankId });
     } catch (e) {
       console.warn("Failed to persist active bank:", e);
     }
@@ -156,7 +155,7 @@ export class BankStore implements QuizSource {
   /** 为新题库分配唯一随机 ID（16 位小写十六进制）。 */
   private allocateBankId(): string {
     let id = generateBankId();
-    while (this.index.some((b) => b.hash === id)) {
+    while (this.index.some((b) => b.id === id)) {
       id = generateBankId();
     }
     return id;
@@ -168,18 +167,18 @@ export class BankStore implements QuizSource {
 
     // 统一规范化（minified），为每次导入分配独立的随机 ID，允许重复题库与原地编辑。
     const canonical = JSON.stringify(parsed.questions);
-    const hash = this.allocateBankId();
+    const id = this.allocateBankId();
 
     // 写入顺序：先写大 blob，再写索引；前者失败直接返回 quota，后者失败回滚 blob。
     try {
-      localStorage.setItem(questionsKey(hash), canonical);
+      localStorage.setItem(questionsKey(id), canonical);
     } catch (e) {
       if (isQuotaError(e)) return { kind: "quota" };
       throw e;
     }
 
     const newSummary: BankSummary = {
-      hash,
+      id,
       // 优先用题库文件里的标题；没有才回退到调用方给的名称
       // （文件名 / 剪贴板题库 / 另存为新题库时传入的名称）。
       name: parsed.title ?? (name.trim() || "未命名题库"),
@@ -188,17 +187,17 @@ export class BankStore implements QuizSource {
       addedAt: Date.now(),
     };
     const nextIndex = [...this.index, newSummary];
-    const nextActiveHash = this.activeHash === null ? hash : this.activeHash;
+    const nextActiveId = this.activeId === null ? id : this.activeId;
     try {
       updateGeneralConfig(
-        this.activeHash === null
-          ? { library: nextIndex, activeBank: hash }
+        this.activeId === null
+          ? { library: nextIndex, activeBank: id }
           : { library: nextIndex },
       );
     } catch (e) {
       // 回滚 questions blob，保持原子性
       try {
-        localStorage.removeItem(questionsKey(hash));
+        localStorage.removeItem(questionsKey(id));
       } catch {
         /* ignore */
       }
@@ -207,21 +206,22 @@ export class BankStore implements QuizSource {
     }
 
     this.index = nextIndex;
-    this.activeHash = nextActiveHash;
-    this.questionsCache.set(hash, parsed.questions);
+    this.activeId = nextActiveId;
+    this.questionsCache.set(id, parsed.questions);
 
     // 还原进度（如有）。题库本身已经入库，state 失败用 stateError 让 UI 显式告知用户。
     let stateError: string | undefined;
     if (parsed.state !== undefined) {
       try {
         const { importProgress } = await import("../features/importExport");
+        const contentHash = await hashQuestionsJson(canonical);
         const decoded = await importProgress(
           parsed.state,
-          hash,
+          contentHash,
           parsed.questions,
         );
         try {
-          localStorage.setItem(stateKey(hash), JSON.stringify(decoded));
+          localStorage.setItem(stateKey(id), JSON.stringify(decoded));
           // 导入带进度的题库时清零调试时间偏移，避免旧偏移让到期日期错位
           devResetDays();
         } catch (e) {
@@ -234,8 +234,8 @@ export class BankStore implements QuizSource {
 
     this.emit();
     return stateError !== undefined
-      ? { kind: "ok", hash, stateError }
-      : { kind: "ok", hash };
+      ? { kind: "ok", id, stateError }
+      : { kind: "ok", id };
   }
 
   async findBanksByContentHash(
@@ -243,14 +243,14 @@ export class BankStore implements QuizSource {
   ): Promise<BankContentMatch[]> {
     const matches: BankContentMatch[] = [];
     for (const summary of this.index) {
-      const questions = this.readQuestions(summary.hash);
+      const questions = this.readQuestions(summary.id);
       if (!questions) continue;
-      const hash = await hashQuestionsJson(JSON.stringify(questions));
-      if (hash === contentHash) {
+      const actualHash = await hashQuestionsJson(JSON.stringify(questions));
+      if (actualHash === contentHash) {
         matches.push({
-          hash: summary.hash,
+          id: summary.id,
           name: summary.name,
-          hasProgress: !isUntouchedStoredState(loadStoredState(summary.hash)),
+          hasProgress: !isUntouchedStoredState(loadStoredState(summary.id)),
         });
       }
     }
@@ -258,15 +258,15 @@ export class BankStore implements QuizSource {
   }
 
   async duplicateBankWithState(
-    sourceHash: string,
+    sourceId: string,
     stateStr: string,
     name?: string,
   ): Promise<ImportBankResult> {
-    const summary = this.index.find((b) => b.hash === sourceHash);
+    const summary = this.index.find((b) => b.id === sourceId);
     if (!summary) {
       return { kind: "invalid", errors: ["找不到对应的源题库。"] };
     }
-    const questions = this.readQuestions(sourceHash);
+    const questions = this.readQuestions(sourceId);
     if (!questions) {
       return { kind: "invalid", errors: ["找不到对应的源题库内容。"] };
     }
@@ -282,13 +282,13 @@ export class BankStore implements QuizSource {
   }
 
   async applyStateToBank(
-    hash: string,
+    bankId: string,
     stateStr: string,
   ): Promise<ApplyStateResult> {
-    if (!this.index.some((b) => b.hash === hash)) {
+    if (!this.index.some((b) => b.id === bankId)) {
       return { ok: false, error: "题库不存在" };
     }
-    const questions = this.readQuestions(hash);
+    const questions = this.readQuestions(bankId);
     if (!questions) return { ok: false, error: "题库不存在" };
 
     let decoded;
@@ -302,12 +302,12 @@ export class BankStore implements QuizSource {
       return { ok: false, error: e instanceof Error ? e.message : "解码失败" };
     }
     // 覆盖导入等同于一次重置：盖上递增 resetRev 防止云同步把旧进度并回来
-    const previous = loadStoredState(hash);
+    const previous = loadStoredState(bankId);
     const stamped = {
       ...decoded,
       resetRev: nextRev(previous.resetRev ?? 0),
     };
-    const key = stateKey(hash);
+    const key = stateKey(bankId);
     try {
       localStorage.setItem(key, JSON.stringify(stamped));
       devResetDays();
@@ -320,13 +320,13 @@ export class BankStore implements QuizSource {
   }
 
   async exportBank(
-    hash: string,
+    bankId: string,
     options: ExportBankOptions = {},
   ): Promise<BankExportFile | null> {
-    const summary = this.index.find((b) => b.hash === hash);
+    const summary = this.index.find((b) => b.id === bankId);
     if (!summary) return null;
 
-    const questions = this.readQuestions(hash);
+    const questions = this.readQuestions(bankId);
     if (!questions) return null;
 
     const includeQuestions = options.includeQuestions ?? true;
@@ -338,7 +338,7 @@ export class BankStore implements QuizSource {
     let filename = `${summary.name}.json`;
 
     if (includeProgress) {
-      const storedState = loadStoredState(hash);
+      const storedState = loadStoredState(bankId);
       // 进度编码失败（比如盘上还留着题库里已不存在的题目 id）不该让整份题库导不出去：
       // 丢掉的只是进度备份，题目本身照常导出，并附一句说明。
       try {
@@ -387,10 +387,10 @@ export class BankStore implements QuizSource {
       : { filename, content: fileContent, warning };
   }
 
-  renameBank(hash: string, name: string): void {
+  renameBank(bankId: string, name: string): void {
     const trimmed = name.trim();
     if (!trimmed) return;
-    const idx = this.index.findIndex((b) => b.hash === hash);
+    const idx = this.index.findIndex((b) => b.id === bankId);
     if (idx === -1) return;
     const nextIndex = this.index.map((b, i) =>
       i === idx ? { ...b, name: trimmed } : b,
@@ -401,10 +401,10 @@ export class BankStore implements QuizSource {
   }
 
   updateBankQuestions(
-    hash: string,
+    bankId: string,
     questions: Question[] | MemoryQuestion[],
   ): UpdateBankQuestionsResult {
-    const idx = this.index.findIndex((b) => b.hash === hash);
+    const idx = this.index.findIndex((b) => b.id === bankId);
     if (idx === -1) return { ok: false, kind: "not-found" };
 
     const summary = this.index[idx];
@@ -413,7 +413,7 @@ export class BankStore implements QuizSource {
       return { ok: false, kind: "invalid", errors: validated.errors };
     }
 
-    const key = questionsKey(hash);
+    const key = questionsKey(bankId);
     const previousRaw = localStorage.getItem(key);
     const canonical = JSON.stringify(validated.questions);
     try {
@@ -441,30 +441,30 @@ export class BankStore implements QuizSource {
       this.index = nextIndex;
     }
 
-    this.questionsCache.set(hash, validated.questions);
+    this.questionsCache.set(bankId, validated.questions);
     this.emit();
     return { ok: true };
   }
 
-  moveBanksToTop(hashes: string[]): void {
-    if (hashes.length === 0) return;
+  moveBanksToTop(bankIds: string[]): void {
+    if (bankIds.length === 0) return;
 
     const seen = new Set<string>();
-    const orderedSelection = hashes.filter((hash) => {
-      if (seen.has(hash)) return false;
-      seen.add(hash);
-      return this.index.some((bank) => bank.hash === hash);
+    const orderedSelection = bankIds.filter((bankId) => {
+      if (seen.has(bankId)) return false;
+      seen.add(bankId);
+      return this.index.some((bank) => bank.id === bankId);
     });
     if (orderedSelection.length === 0) return;
 
     const selected = new Set(orderedSelection);
-    const selectedBanks = this.index.filter((bank) => selected.has(bank.hash));
+    const selectedBanks = this.index.filter((bank) => selected.has(bank.id));
     if (selectedBanks.length === 0) return;
 
-    const remainingBanks = this.index.filter((bank) => !selected.has(bank.hash));
+    const remainingBanks = this.index.filter((bank) => !selected.has(bank.id));
     const nextIndex = [...selectedBanks, ...remainingBanks];
     const isUnchanged = nextIndex.every(
-      (bank, index) => bank.hash === this.index[index]?.hash,
+      (bank, index) => bank.id === this.index[index]?.id,
     );
     if (isUnchanged) return;
 
@@ -475,17 +475,17 @@ export class BankStore implements QuizSource {
     this.emit();
   }
 
-  removeBank(hash: string): void {
-    const idx = this.index.findIndex((b) => b.hash === hash);
+  removeBank(bankId: string): void {
+    const idx = this.index.findIndex((b) => b.id === bankId);
     if (idx === -1) return;
 
-    const nextIndex = this.index.filter((b) => b.hash !== hash);
-    const nextActiveHash =
-      this.activeHash === hash ? (nextIndex[0]?.hash ?? null) : this.activeHash;
+    const nextIndex = this.index.filter((b) => b.id !== bankId);
+    const nextActiveId =
+      this.activeId === bankId ? (nextIndex[0]?.id ?? null) : this.activeId;
     try {
       updateGeneralConfig(
-        this.activeHash === hash
-          ? { library: nextIndex, activeBank: nextActiveHash }
+        this.activeId === bankId
+          ? { library: nextIndex, activeBank: nextActiveId }
           : { library: nextIndex },
       );
     } catch (e) {
@@ -495,19 +495,19 @@ export class BankStore implements QuizSource {
 
     // 索引更新成功后，清掉 questions/state（这些失败不影响逻辑正确性）
     try {
-      localStorage.removeItem(questionsKey(hash));
+      localStorage.removeItem(questionsKey(bankId));
     } catch {
       /* ignore */
     }
     try {
-      localStorage.removeItem(stateKey(hash));
+      localStorage.removeItem(stateKey(bankId));
     } catch {
       /* ignore */
     }
 
     this.index = nextIndex;
-    this.activeHash = nextActiveHash;
-    this.questionsCache.delete(hash);
+    this.activeId = nextActiveId;
+    this.questionsCache.delete(bankId);
     this.emit();
   }
 
@@ -524,16 +524,16 @@ export class BankStore implements QuizSource {
 
   /** 读取并缓存某个题库的题目数组。 */
   private readQuestions(
-    hash: string,
+    bankId: string,
   ): Question[] | MemoryQuestion[] | null {
-    const cached = this.questionsCache.get(hash);
+    const cached = this.questionsCache.get(bankId);
     if (cached) return cached;
 
-    const raw = localStorage.getItem(questionsKey(hash));
+    const raw = localStorage.getItem(questionsKey(bankId));
     if (!raw) return null;
     try {
       const questions = JSON.parse(raw) as Question[] | MemoryQuestion[];
-      this.questionsCache.set(hash, questions);
+      this.questionsCache.set(bankId, questions);
       return questions;
     } catch (e) {
       console.error("Failed to parse questions:", e);

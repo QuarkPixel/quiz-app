@@ -42,7 +42,7 @@ function q(
 
 function makeBank(questions?: Question[]): QuizBank {
   return {
-    hash: HASH,
+    id: HASH,
     name: "test bank",
     mode: "quiz",
     questions:

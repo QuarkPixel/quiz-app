@@ -83,11 +83,11 @@
         {conflicts.length} 个题库两边都改过，请选择保留哪一边：
     </p>
     <ul class="text-muted-foreground flex flex-col gap-0.5">
-        {#each conflicts.slice(0, 5) as conflict (conflict.hash)}
+        {#each conflicts.slice(0, 5) as conflict (conflict.bankId)}
             <li class="truncate text-[11px]">
                 {conflict.name}
                 <span class="font-mono opacity-60"
-                    >{conflict.hash.slice(0, 8)}</span
+                    >{conflict.bankId.slice(0, 8)}</span
                 >
                 {#if conflict.detail}
                     <span class="opacity-70">· {conflict.detail}</span>

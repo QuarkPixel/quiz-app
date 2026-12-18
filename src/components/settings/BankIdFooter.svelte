@@ -38,7 +38,7 @@
         <span
             class="text-muted-foreground/75 select-all font-mono text-[10px] tracking-[0.08em] uppercase"
         >
-            {bank.hash}
+            {bank.id}
         </span>
     </span>
     {#if contentHash !== null}

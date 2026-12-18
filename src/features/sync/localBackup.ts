@@ -38,7 +38,8 @@ import {
 } from "./types";
 
 export const LOCAL_BACKUP_KIND = "quiz-app-backup";
-export const LOCAL_BACKUP_VERSION = 1;
+export const LOCAL_BACKUP_VERSION = 2;
+const MIN_SUPPORTED_LOCAL_BACKUP_VERSION = 1;
 
 export interface LocalBackupData {
   kind: typeof LOCAL_BACKUP_KIND;
@@ -80,8 +81,8 @@ export function createLocalBackup(now = new Date()): {
 } {
   const local = collectLocalState(mtimeOf);
   const banks: Record<string, BankSnapshot> = {};
-  for (const [hash, record] of local.banks) {
-    banks[hash] = record.snapshot;
+  for (const [bankId, record] of local.banks) {
+    banks[bankId] = record.snapshot;
   }
 
   const payload: LocalBackupData = {
@@ -117,7 +118,12 @@ export function parseLocalBackup(raw: string): ParseLocalBackupResult {
     };
   }
 
-  if (parsed.version !== LOCAL_BACKUP_VERSION) {
+  if (
+    typeof parsed.version !== "number" ||
+    !Number.isInteger(parsed.version) ||
+    parsed.version < MIN_SUPPORTED_LOCAL_BACKUP_VERSION ||
+    parsed.version > LOCAL_BACKUP_VERSION
+  ) {
     return {
       ok: false,
       error: `不支持的备份版本（v${String(parsed.version)}）。`,
@@ -129,9 +135,9 @@ export function parseLocalBackup(raw: string): ParseLocalBackupResult {
   }
 
   const banks: Record<string, BankSnapshot> = {};
-  for (const [hash, entry] of Object.entries(parsed.banks)) {
+  for (const [bankId, entry] of Object.entries(parsed.banks)) {
     if (!isRecord(entry) || !Array.isArray(entry.questions)) {
-      return { ok: false, error: `题库「${hash}」的数据结构无效。` };
+      return { ok: false, error: `题库「${bankId}」的数据结构无效。` };
     }
     const mode =
       entry.mode === "memory"
@@ -140,7 +146,7 @@ export function parseLocalBackup(raw: string): ParseLocalBackupResult {
           ? "quiz"
           : null;
     if (mode === null) {
-      return { ok: false, error: `题库「${hash}」的模式无效。` };
+      return { ok: false, error: `题库「${bankId}」的模式无效。` };
     }
     const validated =
       mode === "memory"
@@ -148,13 +154,13 @@ export function parseLocalBackup(raw: string): ParseLocalBackupResult {
         : quizModeDef.validateQuestions(entry.questions);
     if (!validated.ok) {
       const detail = validated.errors.slice(0, 2).join("；");
-      return { ok: false, error: `题库「${hash}」题目无效：${detail}` };
+      return { ok: false, error: `题库「${bankId}」题目无效：${detail}` };
     }
     const name =
       typeof entry.name === "string" && entry.name.trim().length > 0
         ? entry.name
-        : hash;
-    banks[hash] = {
+        : bankId;
+    banks[bankId] = {
       mode,
       name,
       questions: validated.questions,
@@ -202,11 +208,11 @@ function removeAndNotify(key: string): void {
 }
 
 function writeBankStatePreservingLocal(
-  hash: string,
+  bankId: string,
   syncable: unknown,
   stampResetRev = false,
 ): void {
-  const stateKey = STORAGE_PREFIX_STATE + hash;
+  const stateKey = STORAGE_PREFIX_STATE + bankId;
   const existing = readLocalJson(stateKey);
   let payload = syncable;
   if (stampResetRev && isRecord(syncable)) {
@@ -230,13 +236,13 @@ function writeBankStatePreservingLocal(
 }
 
 function buildLibraryEntry(
-  hash: string,
+  bankId: string,
   bank: BankSnapshot,
   fromGeneral: readonly LibraryEntry[],
 ): LibraryEntry {
-  const existing = fromGeneral.find((entry) => entry.hash === hash);
+  const existing = fromGeneral.find((entry) => entry.id === bankId);
   return {
-    hash,
+    id: bankId,
     name: existing?.name || bank.name,
     mode: bank.mode,
     count: bank.questions.length,
@@ -263,41 +269,41 @@ export function restoreLocalBackup(
   let removedBanks = 0;
 
   if (strategy === "overwrite") {
-    for (const hash of local.banks.keys()) {
-      if (!(hash in backup.banks)) {
-        removeAndNotify(STORAGE_PREFIX_QUESTIONS + hash);
-        removeAndNotify(STORAGE_PREFIX_STATE + hash);
+    for (const bankId of local.banks.keys()) {
+      if (!(bankId in backup.banks)) {
+        removeAndNotify(STORAGE_PREFIX_QUESTIONS + bankId);
+        removeAndNotify(STORAGE_PREFIX_STATE + bankId);
         removedBanks += 1;
       }
     }
 
-    for (const [hash, bank] of Object.entries(backup.banks)) {
-      if (!local.banks.has(hash)) addedBanks += 1;
+    for (const [bankId, bank] of Object.entries(backup.banks)) {
+      if (!local.banks.has(bankId)) addedBanks += 1;
       writeAndNotify(
-        STORAGE_PREFIX_QUESTIONS + hash,
+        STORAGE_PREFIX_QUESTIONS + bankId,
         JSON.stringify(bank.questions),
       );
-      writeBankStatePreservingLocal(hash, bank.state, true);
+      writeBankStatePreservingLocal(bankId, bank.state, true);
     }
 
     const library: LibraryEntry[] = [];
     const seen = new Set<string>();
     for (const entry of backup.general.library) {
-      const bank = backup.banks[entry.hash];
-      if (!bank || seen.has(entry.hash)) continue;
-      seen.add(entry.hash);
-      library.push(buildLibraryEntry(entry.hash, bank, backup.general.library));
+      const bank = backup.banks[entry.id];
+      if (!bank || seen.has(entry.id)) continue;
+      seen.add(entry.id);
+      library.push(buildLibraryEntry(entry.id, bank, backup.general.library));
     }
-    for (const [hash, bank] of Object.entries(backup.banks)) {
-      if (seen.has(hash)) continue;
-      seen.add(hash);
-      library.push(buildLibraryEntry(hash, bank, backup.general.library));
+    for (const [bankId, bank] of Object.entries(backup.banks)) {
+      if (seen.has(bankId)) continue;
+      seen.add(bankId);
+      library.push(buildLibraryEntry(bankId, bank, backup.general.library));
     }
 
     const activeBank =
       currentGeneral.activeBank && currentGeneral.activeBank in backup.banks
         ? currentGeneral.activeBank
-        : library[0]?.hash ?? null;
+        : library[0]?.id ?? null;
 
     const nextGeneral: GeneralSnapshot = {
       activeBank,
@@ -318,22 +324,22 @@ export function restoreLocalBackup(
 
   // ── merge（智能合并） ────────────────────────────────────────────────────
   const nextLibrary: LibraryEntry[] = [...currentGeneral.library];
-  const localHashes = new Set(nextLibrary.map((entry) => entry.hash));
+  const localIds = new Set(nextLibrary.map((entry) => entry.id));
 
-  for (const [hash, bank] of Object.entries(backup.banks)) {
-    const localRecord = local.banks.get(hash);
+  for (const [bankId, bank] of Object.entries(backup.banks)) {
+    const localRecord = local.banks.get(bankId);
     if (!localRecord) {
       addedBanks += 1;
       writeAndNotify(
-        STORAGE_PREFIX_QUESTIONS + hash,
+        STORAGE_PREFIX_QUESTIONS + bankId,
         JSON.stringify(bank.questions),
       );
-      writeBankStatePreservingLocal(hash, bank.state, true);
-      if (!localHashes.has(hash)) {
+      writeBankStatePreservingLocal(bankId, bank.state, true);
+      if (!localIds.has(bankId)) {
         nextLibrary.push(
-          buildLibraryEntry(hash, bank, backup.general.library),
+          buildLibraryEntry(bankId, bank, backup.general.library),
         );
-        localHashes.add(hash);
+        localIds.add(bankId);
       }
       continue;
     }
@@ -344,14 +350,14 @@ export function restoreLocalBackup(
       remote: bank.state,
       mode: bank.mode,
     });
-    writeBankStatePreservingLocal(hash, mergedState);
+    writeBankStatePreservingLocal(bankId, mergedState);
   }
 
   const activeBank =
     currentGeneral.activeBank &&
-    nextLibrary.some((entry) => entry.hash === currentGeneral.activeBank)
+    nextLibrary.some((entry) => entry.id === currentGeneral.activeBank)
       ? currentGeneral.activeBank
-      : nextLibrary[0]?.hash ?? null;
+      : nextLibrary[0]?.id ?? null;
 
   const hasLocalSettings =
     isRecord(currentGeneral.globalSettings) &&

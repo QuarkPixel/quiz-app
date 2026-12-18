@@ -76,7 +76,7 @@ export type ImportResolveRequest =
 
 export type ImportResolveChoice =
   | { kind: "cancel" }
-  | { kind: "overwrite"; targetHash: string }
+  | { kind: "overwrite"; targetId: string }
   | { kind: "create-new" };
 
 export type FileImportStep =
@@ -171,7 +171,7 @@ function mapImportResult(
   switch (result.kind) {
     case "ok": {
       const importedName =
-        source.listBanks().find((b) => b.hash === result.hash)?.name ??
+        source.listBanks().find((b) => b.id === result.id)?.name ??
         fileName;
       return result.stateError === undefined
         ? success(importedName)
@@ -198,7 +198,7 @@ async function applyDirectlyToMatch(
   stateStr: string,
   fileName: string,
 ): Promise<FileImportStep> {
-  const applied = await source.applyStateToBank(match.hash, stateStr);
+  const applied = await source.applyStateToBank(match.id, stateStr);
   return {
     kind: "done",
     outcome: applied.ok
@@ -376,10 +376,10 @@ async function resolveImportChoice(
       return { kind: "cancelled", fileName: request.fileName };
 
     case "overwrite": {
-      const matched = request.matches.find((m) => m.hash === choice.targetHash);
+      const matched = request.matches.find((m) => m.id === choice.targetId);
       try {
         const result = await source.applyStateToBank(
-          choice.targetHash,
+          choice.targetId,
           request.stateStr,
         );
         return result.ok
@@ -404,7 +404,7 @@ async function resolveImportChoice(
           request.kind === "bank-with-progress"
             ? await source.importBank(request.bankName, request.rawJson)
             : await source.duplicateBankWithState(
-                request.matches[0].hash,
+                request.matches[0].id,
                 request.stateStr,
               );
         return mapImportResult(source, request.fileName, result);
@@ -537,11 +537,11 @@ export function downloadTextFile(filename: string, content: string): void {
 
 export async function exportBank(
   source: QuizSource,
-  hash: string,
+  bankId: string,
   options?: ExportBankOptions,
 ): Promise<BankExportResult> {
   try {
-    const result = await source.exportBank(hash, options);
+    const result = await source.exportBank(bankId, options);
     if (result === null) {
       return {
         ok: false,
@@ -569,16 +569,16 @@ export async function exportBank(
 
 export async function exportBanks(
   source: QuizSource,
-  hashes: readonly string[],
+  bankIds: readonly string[],
   options?: ExportBankOptions,
 ): Promise<BankExportResult> {
-  if (hashes.length === 1) {
-    return exportBank(source, hashes[0], options);
+  if (bankIds.length === 1) {
+    return exportBank(source, bankIds[0], options);
   }
   const warnings: string[] = [];
   let exported = 0;
-  for (const hash of hashes) {
-    const result = await exportBank(source, hash, options);
+  for (const bankId of bankIds) {
+    const result = await exportBank(source, bankId, options);
     if (result.ok) {
       exported += 1;
       if (result.warning) warnings.push(result.warning);

@@ -1,6 +1,6 @@
 export type SidebarSelectionState = {
-  selectedHashes: string[];
-  anchorHash: string | null;
+  selectedIds: string[];
+  anchorId: string | null;
 };
 
 export type SidebarSelectionModifiers = {
@@ -9,93 +9,87 @@ export type SidebarSelectionModifiers = {
 };
 
 export function createEmptySidebarSelection(): SidebarSelectionState {
-  return { selectedHashes: [], anchorHash: null };
+  return { selectedIds: [], anchorId: null };
 }
 
-function filterKnownHashes(
-  hashes: Iterable<string>,
-  orderedHashes: readonly string[],
+function filterKnownIds(
+  ids: Iterable<string>,
+  orderedIds: readonly string[],
 ): string[] {
-  const allowed = new Set(orderedHashes);
+  const allowed = new Set(orderedIds);
   const picked = new Set<string>();
 
-  for (const hash of hashes) {
-    if (!allowed.has(hash) || picked.has(hash)) continue;
-    picked.add(hash);
+  for (const id of ids) {
+    if (!allowed.has(id) || picked.has(id)) continue;
+    picked.add(id);
   }
 
-  return orderedHashes.filter((hash) => picked.has(hash));
+  return orderedIds.filter((id) => picked.has(id));
 }
 
 function findRange(
-  orderedHashes: readonly string[],
-  startHash: string,
-  endHash: string,
+  orderedIds: readonly string[],
+  startId: string,
+  endId: string,
 ): string[] {
-  const startIndex = orderedHashes.indexOf(startHash);
-  const endIndex = orderedHashes.indexOf(endHash);
-  if (startIndex === -1 || endIndex === -1) return [endHash];
+  const startIndex = orderedIds.indexOf(startId);
+  const endIndex = orderedIds.indexOf(endId);
+  if (startIndex === -1 || endIndex === -1) return [endId];
 
   const from = Math.min(startIndex, endIndex);
   const to = Math.max(startIndex, endIndex);
-  return orderedHashes.slice(from, to + 1);
+  return orderedIds.slice(from, to + 1);
 }
 
 export function reconcileSidebarSelection(
   selection: SidebarSelectionState,
-  orderedHashes: readonly string[],
+  orderedIds: readonly string[],
 ): SidebarSelectionState {
-  const selectedHashes = filterKnownHashes(
-    selection.selectedHashes,
-    orderedHashes,
-  );
-  const anchorHash =
-    selection.anchorHash !== null && orderedHashes.includes(selection.anchorHash)
-      ? selection.anchorHash
+  const selectedIds = filterKnownIds(selection.selectedIds, orderedIds);
+  const anchorId =
+    selection.anchorId !== null && orderedIds.includes(selection.anchorId)
+      ? selection.anchorId
       : null;
 
-  return { selectedHashes, anchorHash };
+  return { selectedIds, anchorId };
 }
 
 export function selectSidebarItem(
   selection: SidebarSelectionState,
-  orderedHashes: readonly string[],
-  hash: string,
+  orderedIds: readonly string[],
+  bankId: string,
   modifiers: SidebarSelectionModifiers,
 ): SidebarSelectionState {
-  if (!orderedHashes.includes(hash)) return selection;
+  if (!orderedIds.includes(bankId)) return selection;
 
   if (modifiers.shiftKey) {
-    const anchorHash = selection.anchorHash ?? hash;
-    const range = findRange(orderedHashes, anchorHash, hash);
-    const selectedHashes = modifiers.metaKey
-      ? filterKnownHashes(
-          [...selection.selectedHashes, ...range],
-          orderedHashes,
-        )
+    const anchorId = selection.anchorId ?? bankId;
+    const range = findRange(orderedIds, anchorId, bankId);
+    const selectedIds = modifiers.metaKey
+      ? filterKnownIds([...selection.selectedIds, ...range], orderedIds)
       : range;
 
-    return { selectedHashes, anchorHash };
+    return { selectedIds, anchorId };
   }
 
   if (modifiers.metaKey) {
-    const hasHash = selection.selectedHashes.includes(hash);
-    const selectedHashes = hasHash
-      ? selection.selectedHashes.filter((selectedHash) => selectedHash !== hash)
-      : filterKnownHashes([...selection.selectedHashes, hash], orderedHashes);
+    const hasId = selection.selectedIds.includes(bankId);
+    const selectedIds = hasId
+      ? selection.selectedIds.filter((selectedId) => selectedId !== bankId)
+      : filterKnownIds([...selection.selectedIds, bankId], orderedIds);
 
-    return { selectedHashes, anchorHash: hash };
+    return { selectedIds, anchorId: bankId };
   }
 
-  return { selectedHashes: [hash], anchorHash: hash };
+  return { selectedIds: [bankId], anchorId: bankId };
 }
 
 export function selectSidebarItemFromContextMenu(
   selection: SidebarSelectionState,
-  orderedHashes: readonly string[],
-  hash: string,
+  orderedIds: readonly string[],
+  bankId: string,
 ): SidebarSelectionState {
-  if (!orderedHashes.includes(hash)) return selection;
-  if (selection.selectedHashes.includes(hash)) return selection;
-  return { selectedHashes: [hash], anchorHash: hash };
+  if (!orderedIds.includes(bankId)) return selection;
+  if (selection.selectedIds.includes(bankId)) return selection;
+  return { selectedIds: [bankId], anchorId: bankId };
 }

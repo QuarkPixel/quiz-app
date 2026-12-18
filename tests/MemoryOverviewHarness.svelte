@@ -65,7 +65,7 @@
     >
         {#snippet headerExtra()}
             <span class="text-foreground/40 font-mono text-xs">
-                {session.bank.hash}
+                {session.bank.id}
             </span>
         {/snippet}
         {#snippet children(Overview)}

@@ -41,9 +41,9 @@ describe("本地完整备份与恢复（localBackup）", () => {
     expect(res.kind).toBe("ok");
     if (res.kind !== "ok") return;
 
-    const state = loadStoredState(res.hash);
+    const state = loadStoredState(res.id);
     state.masteredIds = ["q1"];
-    writeState(res.hash, state);
+    writeState(res.id, state);
 
     const exported = createLocalBackup(new Date("2026-12-05T08:30:00"));
     expect(exported.filename).toBe("quiz-backup-20261205-0830.json");
@@ -55,7 +55,47 @@ describe("本地完整备份与恢复（localBackup）", () => {
     expect(parsed.data.kind).toBe(LOCAL_BACKUP_KIND);
     expect(parsed.data.version).toBe(LOCAL_BACKUP_VERSION);
     expect(parsed.bankCount).toBe(1);
-    expect(parsed.data.banks[res.hash]?.name).toBe("测试题库A");
+    expect(parsed.data.banks[res.id]?.name).toBe("测试题库A");
+  });
+
+  it("兼容导入 v1 旧版备份（library 使用 hash 字段）并归一化为 id", () => {
+    const legacyV1 = JSON.stringify({
+      kind: LOCAL_BACKUP_KIND,
+      version: 1,
+      exportedAt: 1700000000000,
+      general: {
+        activeBank: "0123456789abcdef",
+        library: [
+          {
+            hash: "0123456789abcdef",
+            name: "旧版题库",
+            mode: "quiz",
+            count: 2,
+            addedAt: 100,
+          },
+        ],
+        defaultSettings: {},
+        globalSettings: {},
+      },
+      banks: {
+        "0123456789abcdef": {
+          mode: "quiz",
+          name: "旧版题库",
+          questions: QUIZ_QUESTIONS_A,
+        },
+      },
+    });
+
+    const parsed = parseLocalBackup(legacyV1);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.data.general.library[0]?.id).toBe("0123456789abcdef");
+    expect("hash" in (parsed.data.general.library[0] ?? {})).toBe(false);
+
+    const summary = restoreLocalBackup(parsed.data, "overwrite");
+    expect(summary.totalBanks).toBe(1);
+    const store = new BankStore();
+    expect(store.listBanks().map((b) => b.id)).toEqual(["0123456789abcdef"]);
   });
 
   it("拒绝单题库 JSON 或非法格式", () => {
@@ -87,9 +127,9 @@ describe("本地完整备份与恢复（localBackup）", () => {
     if (resA.kind !== "ok" || resB.kind !== "ok") return;
 
     // 备份快照里：A 掌握了 q1，且包含 B
-    const stateA = loadStoredState(resA.hash);
+    const stateA = loadStoredState(resA.id);
     stateA.masteredIds = ["q1"];
-    writeState(resA.hash, stateA);
+    writeState(resA.id, stateA);
     const backup = createLocalBackup();
     const parsed = parseLocalBackup(backup.content);
     expect(parsed.ok).toBe(true);
@@ -99,21 +139,21 @@ describe("本地完整备份与恢复（localBackup）", () => {
     localStorage.clear();
     restoreLocalBackup(parsed.data, "overwrite");
     const localStore = new BankStore();
-    localStore.removeBank(resB.hash);
-    const localStateA = loadStoredState(resA.hash);
+    localStore.removeBank(resB.id);
+    const localStateA = loadStoredState(resA.id);
     localStateA.masteredIds = ["q2"];
     delete localStateA.resetRev;
-    writeState(resA.hash, localStateA);
+    writeState(resA.id, localStateA);
 
     const summary = restoreLocalBackup(parsed.data, "merge");
     expect(summary.addedBanks).toBe(1);
     expect(summary.mergedBanks).toBe(1);
     expect(summary.removedBanks).toBe(0);
 
-    const mergedA = loadStoredState(resA.hash);
+    const mergedA = loadStoredState(resA.id);
     expect(mergedA.masteredIds.sort()).toEqual(["q1", "q2"]);
-    expect(localStore.listBanks().map((b) => b.hash).sort()).toEqual(
-      [resA.hash, resB.hash].sort(),
+    expect(localStore.listBanks().map((b) => b.id).sort()).toEqual(
+      [resA.id, resB.id].sort(),
     );
   });
 
@@ -141,7 +181,7 @@ describe("本地完整备份与恢复（localBackup）", () => {
     const summary = restoreLocalBackup(parsed.data, "overwrite");
     expect(summary.removedBanks).toBe(1);
     expect(summary.totalBanks).toBe(1);
-    expect(store.listBanks().map((b) => b.hash)).toEqual([resA.hash]);
+    expect(store.listBanks().map((b) => b.id)).toEqual([resA.id]);
   });
 });
 
@@ -159,17 +199,17 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     expect(res.kind).toBe("ok");
     if (res.kind !== "ok") return;
 
-    const state = loadStoredState(res.hash);
+    const state = loadStoredState(res.id);
     state.masteredIds = ["q1"];
-    writeState(res.hash, state);
+    writeState(res.id, state);
 
-    const pure = await store.exportBank(res.hash, { includeProgress: false });
+    const pure = await store.exportBank(res.id, { includeProgress: false });
     expect(pure).not.toBeNull();
     expect(pure!.filename).toBe("分享题库.json");
     const pureJson = JSON.parse(pure!.content) as Record<string, unknown>;
     expect(pureJson.state).toBeUndefined();
 
-    const withProgress = await store.exportBank(res.hash, {
+    const withProgress = await store.exportBank(res.id, {
       includeProgress: true,
     });
     expect(withProgress).not.toBeNull();
@@ -190,11 +230,11 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     expect(res.kind).toBe("ok");
     if (res.kind !== "ok") return;
 
-    const existing = loadStoredState(res.hash);
+    const existing = loadStoredState(res.id);
     existing.masteredIds = ["q2"];
-    writeState(res.hash, existing);
+    writeState(res.id, existing);
 
-    const incoming = loadStoredState(res.hash);
+    const incoming = loadStoredState(res.id);
     incoming.masteredIds = ["q1"];
     const contentHash = await hashQuestionsJson(
       JSON.stringify(QUIZ_QUESTIONS_A),
@@ -210,15 +250,15 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     if (prompt.kind !== "overwrite") return;
     expect(prompt.request.kind).toBe("progress-only");
     expect(prompt.request.matches).toEqual([
-      { hash: res.hash, name: "旧进度测试", hasProgress: true },
+      { id: res.id, name: "旧进度测试", hasProgress: true },
     ]);
 
     const done = await session.resolveOverwrite({
       kind: "overwrite",
-      targetHash: res.hash,
+      targetId: res.id,
     });
     expect(done.kind).toBe("summary");
-    expect(loadStoredState(res.hash).masteredIds).toEqual(["q1"]);
+    expect(loadStoredState(res.id).masteredIds).toEqual(["q1"]);
   });
 
   it("剪贴板进度码对应的题库未导入时给出清晰提示", async () => {
@@ -260,10 +300,10 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     expect(res.kind).toBe("ok");
     if (res.kind !== "ok") return;
 
-    const state = loadStoredState(res.hash);
+    const state = loadStoredState(res.id);
     state.masteredIds = ["q1"];
     state.resetRev = 3;
-    writeState(res.hash, state);
+    writeState(res.id, state);
 
     const exported = createLocalBackup();
     const parsed = parseLocalBackup(exported.content);
@@ -271,6 +311,6 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     if (!parsed.ok) return;
 
     restoreLocalBackup(parsed.data, "overwrite");
-    expect(loadStoredState(res.hash).resetRev).toBeGreaterThan(3);
+    expect(loadStoredState(res.id).resetRev).toBeGreaterThan(3);
   });
 });

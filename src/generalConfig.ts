@@ -3,7 +3,7 @@
  *
  * 结构：
  *   {
- *     activeBank: string | null,       当前激活题库的 hash
+ *     activeBank: string | null,       当前激活题库的 ID
  *     defaultSettings: BankSettings,   新题库的按库设置默认模板
  *     library: BankSummary[],          题库列表索引
  *     globalSettings: GlobalSettings,  跨题库共享的全局偏好
@@ -52,14 +52,21 @@ function isFiniteNumber(value: unknown): value is number {
 
 function normalizeBankSummary(value: unknown): BankSummary | null {
   if (!isRecord(value)) return null;
-  if (typeof value.hash !== "string" || value.hash.length === 0) return null;
+  // 兼容旧版存储里沿用 `hash` 作为题库 ID 的条目，读入后统一归一化为 `id`。
+  const rawId =
+    typeof value.id === "string" && value.id.length > 0
+      ? value.id
+      : typeof value.hash === "string" && value.hash.length > 0
+        ? value.hash
+        : null;
+  if (rawId === null) return null;
   if (typeof value.name !== "string") return null;
   if (!isFiniteNumber(value.count)) return null;
   if (!isFiniteNumber(value.addedAt)) return null;
 
   const mode: BankMode = value.mode === "memory" ? "memory" : "quiz";
   return {
-    hash: value.hash,
+    id: rawId,
     name: value.name,
     mode,
     count: value.count,
@@ -79,8 +86,8 @@ function normalizeLibrary(raw: unknown): BankSummary[] {
   const seen = new Set<string>();
   for (const item of raw) {
     const summary = normalizeBankSummary(item);
-    if (!summary || seen.has(summary.hash)) continue;
-    seen.add(summary.hash);
+    if (!summary || seen.has(summary.id)) continue;
+    seen.add(summary.id);
     result.push(summary);
   }
 
@@ -98,9 +105,9 @@ function normalizeGeneralConfig(raw: unknown): GeneralConfig {
   const savedActive = raw.activeBank;
   const activeBank =
     typeof savedActive === "string" &&
-    library.some((bank) => bank.hash === savedActive)
+    library.some((bank) => bank.id === savedActive)
       ? savedActive
-      : (library[0]?.hash ?? null);
+      : (library[0]?.id ?? null);
 
   return {
     activeBank,
@@ -196,9 +203,9 @@ function readLegacyConfig(): GeneralConfig | null {
 
   const activeBank =
     legacyActiveRaw !== null &&
-    library.some((bank) => bank.hash === legacyActiveRaw)
+    library.some((bank) => bank.id === legacyActiveRaw)
       ? legacyActiveRaw
-      : (library[0]?.hash ?? null);
+      : (library[0]?.id ?? null);
 
   return { activeBank, library, defaultSettings, globalSettings };
 }

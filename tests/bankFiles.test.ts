@@ -34,7 +34,7 @@ function createSource(
 } {
   const summaries: BankSummary[] = [
     {
-      hash: "0123456789abcdef",
+      id: "0123456789abcdef",
       name: "既有题库",
       mode: "quiz",
       count: 1,
@@ -59,7 +59,7 @@ function createSource(
     }),
     findBanksByContentHash: vi.fn(async () => options.matches ?? []),
     duplicateBankWithState: vi.fn(
-      async () => options.duplicateResult ?? { kind: "ok", hash: "cloned" },
+      async () => options.duplicateResult ?? { kind: "ok", id: "cloned" },
     ),
     applyStateToBank: vi.fn(async () => options.applyResult ?? { ok: true }),
     exportBank: vi.fn(async () => null),
@@ -69,7 +69,7 @@ function createSource(
 describe("bank file import session", () => {
   it("summarizes multiple imports and lists each ordinary failure", async () => {
     const source = createSource([
-      { kind: "ok", hash: "ok" },
+      { kind: "ok", id: "ok" },
       { kind: "quota" },
     ]);
 
@@ -106,7 +106,7 @@ describe("bank file import session", () => {
 
   it("progress-only with 1 untouched match applies directly without asking", async () => {
     const source = createSource([], {
-      matches: [{ hash: "bank-1", name: "既有题库", hasProgress: false }],
+      matches: [{ id: "bank-1", name: "既有题库", hasProgress: false }],
     });
     const code = "0123456789abcdef.eJxL";
 
@@ -126,7 +126,7 @@ describe("bank file import session", () => {
 
   it("cancelling a single prompt dismisses silently without showing an error dialog", async () => {
     const source = createSource([], {
-      matches: [{ hash: "bank-1", name: "既有题库", hasProgress: true }],
+      matches: [{ id: "bank-1", name: "既有题库", hasProgress: true }],
     });
     const code = "0123456789abcdef.eJxL";
 
@@ -142,7 +142,7 @@ describe("bank file import session", () => {
 
   it("progress-only with 1 touched match prompts and supports overwrite or create-new copy", async () => {
     const source = createSource([], {
-      matches: [{ hash: "bank-1", name: "既有题库", hasProgress: true }],
+      matches: [{ id: "bank-1", name: "既有题库", hasProgress: true }],
     });
     const code = "0123456789abcdef.eJxL";
 
@@ -163,8 +163,8 @@ describe("bank file import session", () => {
   it("progress-only with multiple matches always prompts even if all are untouched", async () => {
     const source = createSource([], {
       matches: [
-        { hash: "bank-1", name: "题库 A", hasProgress: false },
-        { hash: "bank-2", name: "题库 B", hasProgress: false },
+        { id: "bank-1", name: "题库 A", hasProgress: false },
+        { id: "bank-2", name: "题库 B", hasProgress: false },
       ],
     });
     const code = "0123456789abcdef.eJxL";
@@ -180,7 +180,7 @@ describe("bank file import session", () => {
 
     prompt = await session.resolveOverwrite({
       kind: "overwrite",
-      targetHash: "bank-2",
+      targetId: "bank-2",
     });
     expect(source.applyStateToBank).toHaveBeenCalledWith("bank-2", code);
     expect(prompt.kind).toBe("summary");
@@ -189,7 +189,7 @@ describe("bank file import session", () => {
   });
 
   it("uses concise copy for a single successful file", async () => {
-    const source = createSource([{ kind: "ok", hash: "ok" }]);
+    const source = createSource([{ kind: "ok", id: "ok" }]);
 
     const session = await BankImportSession.create(source, [
       jsonFile("single.json"),
@@ -205,7 +205,7 @@ describe("bank file import session", () => {
   });
 
   it("imports clipboard text with a stable fallback bank name", async () => {
-    const source = createSource([{ kind: "ok", hash: "ok" }]);
+    const source = createSource([{ kind: "ok", id: "ok" }]);
     const readText = vi.fn(async () => VALID_BANK_JSON);
 
     const session = await BankImportSession.createFromClipboard(

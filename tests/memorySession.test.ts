@@ -62,8 +62,8 @@ function mq(id: string): MemoryQuestion {
   return { id, type: "memory", question: `题-${id}`, answer: `答-${id}` };
 }
 
-function makeBank(ids: string[], hash = "memory_test_hash"): MemoryBank {
-  return { hash, name: "记忆题库", mode: "memory", questions: ids.map(mq) };
+function makeBank(ids: string[], id = "memory_test_hash"): MemoryBank {
+  return { id, name: "记忆题库", mode: "memory", questions: ids.map(mq) };
 }
 
 function emptyState(): StoredState {

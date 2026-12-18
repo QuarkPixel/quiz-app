@@ -113,9 +113,9 @@ function seed(state: StoredState): void {
       activeBank: HASH,
       defaultSettings: createDefaultSettings(),
       library: [
-        { hash: HASH, name: "记忆题库", mode: "memory", count: 3, addedAt: 1 },
+        { id: HASH, name: "记忆题库", mode: "memory", count: 3, addedAt: 1 },
         {
-          hash: OTHER_HASH,
+          id: OTHER_HASH,
           name: "另一个题库",
           mode: "memory",
           count: 3,

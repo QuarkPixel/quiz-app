@@ -59,8 +59,8 @@ function seedQuizBank(hash: string, name: string): void {
   );
   const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
   general.library = [
-    ...(general.library ?? []).filter((b: { hash: string }) => b.hash !== hash),
-    { hash, name, mode: "quiz", count: 2, addedAt: Date.now() },
+    ...(general.library ?? []).filter((b: { id: string }) => b.id !== hash),
+    { id: hash, name, mode: "quiz", count: 2, addedAt: Date.now() },
   ];
   localStorage.setItem("quiz_app_general", JSON.stringify(general));
   h.tick();

@@ -76,16 +76,16 @@ export function isLegacyBankFileName(name: string): boolean {
  * 用字符串自带的稳定哈希（djb2 变体）：只需要「同一题库永远落同一片」，
  * 不要求密码学强度。`% SHARD_COUNT` 保证落在合法范围内。
  */
-export function shardIndexOf(hash: string): number {
+export function shardIndexOf(bankId: string): number {
   let h = 5381;
-  for (let i = 0; i < hash.length; i += 1) {
-    h = ((h << 5) + h + hash.charCodeAt(i)) | 0;
+  for (let i = 0; i < bankId.length; i += 1) {
+    h = ((h << 5) + h + bankId.charCodeAt(i)) | 0;
   }
   return Math.abs(h) % SHARD_COUNT;
 }
 
 /** 每个同步文件的内容格式版本。改结构时 +1，解码端保留旧分支。 */
-export const SYNC_PAYLOAD_VERSION = 1;
+export const SYNC_PAYLOAD_VERSION = 2;
 
 /** 压缩后的文件内容。`d` = deflateRaw + base64url。 */
 export interface SyncFilePayload {
@@ -101,9 +101,9 @@ export interface GeneralSnapshot {
   globalSettings: unknown;
 }
 
-/** 题库列表里的一条。`hash` 是必有的，其余字段随版本演进。 */
+/** 题库列表里的一条。`id` 是必有的，其余字段随版本演进。 */
 export interface LibraryEntry {
-  hash: string;
+  id: string;
   name?: string;
   mode?: string;
   count?: number;
@@ -244,13 +244,13 @@ export interface SyncRowMeta {
   snapshot?: unknown;
 }
 
-/** 题库行的键：`bank:<hash>`。 */
-export function bankRowKey(hash: string): string {
-  return `bank:${hash}`;
+/** 题库行的键：`bank:<bankId>`。 */
+export function bankRowKey(bankId: string): string {
+  return `bank:${bankId}`;
 }
 
-/** `bank:<hash>` → hash；不是题库行时返回 null。 */
-export function bankHashFromRowKey(key: string): string | null {
+/** `bank:<bankId>` → bankId；不是题库行时返回 null。 */
+export function bankIdFromRowKey(key: string): string | null {
   return key.startsWith("bank:") ? key.slice("bank:".length) : null;
 }
 
@@ -306,8 +306,8 @@ export type ConflictResolution = "keepLocal" | "keepRemote";
 
 /** 一条冲突：同一个题库两边都改过。 */
 export interface SyncConflict {
-  /** 题库 hash */
-  hash: string;
+  /** 题库 ID */
+  bankId: string;
   /** 给人看的题库名 */
   name: string;
   /** 更细的说明（哪一边改了什么） */
@@ -354,7 +354,7 @@ export type SyncPromptState =
     }
   | {
       kind: "remote-write";
-      hash: string;
+      bankId: string;
       name: string;
       /** 这次写本地会做什么（决定文案） */
       operation: "replace" | "merge" | "remove";
@@ -437,8 +437,16 @@ export function normalizeGeneralSnapshot(value: unknown): GeneralSnapshot {
     for (const item of record.library) {
       if (item === null || typeof item !== "object") continue;
       const entry = item as Record<string, unknown>;
-      if (typeof entry.hash !== "string" || entry.hash.length === 0) continue;
-      library.push({ ...entry, hash: entry.hash });
+      // 兼容 v1 payload / 旧版 localStorage 中以 `hash` 存储的题库 ID
+      const rawId =
+        typeof entry.id === "string" && entry.id.length > 0
+          ? entry.id
+          : typeof entry.hash === "string" && entry.hash.length > 0
+            ? entry.hash
+            : null;
+      if (rawId === null) continue;
+      const { hash: _legacyHash, ...rest } = entry;
+      library.push({ ...rest, id: rawId });
     }
   }
 
@@ -464,7 +472,7 @@ export function normalizeGeneralOrNull(value: unknown): GeneralSnapshot | null {
 // ── 计划与云端形状（从旧 `merge.ts` 收拢进类型模块）────────────────────────
 
 export interface RemoteBank {
-  hash: string;
+  bankId: string;
   /** 它落在哪个分片 */
   shard: number;
   /** **内容**哈希（题目 + 模式，与 `BankRecord.contentHash` 同一套口径） */
@@ -514,7 +522,7 @@ export type BankSyncKind =
   | "remove-remote";
 
 export interface BankAction {
-  hash: string;
+  bankId: string;
   /** 给人看的题库名 */
   name: string;
   /** **这一轮对这个题库做什么**（唯一的决定）。 */

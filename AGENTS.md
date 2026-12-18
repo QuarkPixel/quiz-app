@@ -96,14 +96,14 @@ pnpm verify                    # check + test + build
 ## 架构总览与核心目录
 
 ```text
-用户导入题库 → BankStore.importBank → parseBankFileJson 解析校验 → 计算 hash → 写 localStorage → 订阅刷新
+用户导入题库 → BankStore.importBank → parseBankFileJson 解析校验 → 分配随机 id → 写 localStorage → 订阅刷新
 ```
 
 | 路径 | 职责总览 |
 |---|---|
 | `src/types.ts` | 核心领域类型（`BankMode`、题型、设置、`StoredState`、`MemoryProgress`、`RuntimeState` 等） |
 | `src/config/` | 跨模块全局调参集中地，统一从 `config/index.ts` 导出 |
-| `src/store.ts` / `src/*Settings.ts` / `src/generalConfig.ts` | 按题库 `hash` 的状态读写、配置净化、`stageOf` 与外部写入广播转发 |
+| `src/store.ts` / `src/*Settings.ts` / `src/generalConfig.ts` | 按题库 `id` 的状态读写、配置净化、`stageOf` 与外部写入广播转发 |
 | `src/algorithm.ts` | 刷题模式核心算法（补池、加权随机选题、答对/答错转移） |
 | `src/source/` | 题库仓库 `BankStore`（`QuizSource` 唯一实现）与 `Bank` 判别联合 |
 | `src/lib/` | 通用基础设施（题库文件编解码、压缩、哈希、`rev`、`storageBus`、懒加载器、过渡动画、shadcn 原语） |
@@ -133,8 +133,8 @@ pnpm verify                    # check + test + build
 
 ## 常用速查
 
-- **核心存储键**：`quiz_app_general`、`quiz_app_questions_<hash>`、`quiz_app_state_<hash>`；同步本地键（不上传）为 `quiz_app_sync_config`、`quiz_app_sync_meta`、`quiz_app_sync_mtime:<key>`。
-- **题库 JSON 顶层结构**：必须为对象 `{ "mode"?: "quiz" | "memory", "title"?: string, "state"?: string, "questions": [...] }`（拒绝裸数组）；哈希仅基于 canonical 化的 `questions` 数组。
+- **核心存储键**：`quiz_app_general`、`quiz_app_questions_<id>`、`quiz_app_state_<id>`；同步本地键（不上传）为 `quiz_app_sync_config`、`quiz_app_sync_meta`、`quiz_app_sync_mtime:<key>`。
+- **题库 JSON 顶层结构**：必须为对象 `{ "mode"?: "quiz" | "memory", "title"?: string, "state"?: string, "questions": [...] }`（拒绝裸数组）；题库身份为独立随机 16 位 `id`，内容哈希仅基于 canonical 化的 `questions` 数组。
 - **测试高频避坑**：
   - bits-ui 2.22+ 关闭对话框会先排一帧 `requestAnimationFrame`，断言关闭需等一帧 rAF + `tick()`。
   - 断言 `SwapFade` 当前屏内容须先剔除 `[data-swap-leaving]`。

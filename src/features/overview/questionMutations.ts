@@ -27,17 +27,17 @@ function formatPersistError(
  */
 export function saveOverviewQuestion<T extends Question>(params: {
     source: QuizSource;
-    bankHash: string;
+    bankId: string;
     questions: readonly T[];
     originalId: string | null;
     next: T;
     noun: "题目" | "卡片";
 }): string | null {
-    const { source, bankHash, questions, originalId, next, noun } = params;
+    const { source, bankId, questions, originalId, next, noun } = params;
     const mutated = applyQuestionSave(questions, originalId, next);
     if (!mutated.ok) return mutated.error;
 
-    const persisted = source.updateBankQuestions(bankHash, mutated.questions);
+    const persisted = source.updateBankQuestions(bankId, mutated.questions);
     if (!persisted.ok) return formatPersistError(persisted, "保存");
 
     appSound.play("bank-renamed");
@@ -55,16 +55,16 @@ export function saveOverviewQuestion<T extends Question>(params: {
  */
 export function deleteOverviewQuestion<T extends Question>(params: {
     source: QuizSource;
-    bankHash: string;
+    bankId: string;
     questions: readonly T[];
     id: string;
     noun: "题目" | "卡片";
 }): string | null {
-    const { source, bankHash, questions, id, noun } = params;
+    const { source, bankId, questions, id, noun } = params;
     const mutated = applyQuestionDelete(questions, id);
     if (!mutated.ok) return mutated.error;
 
-    const persisted = source.updateBankQuestions(bankHash, mutated.questions);
+    const persisted = source.updateBankQuestions(bankId, mutated.questions);
     if (!persisted.ok) return formatPersistError(persisted, "删除");
 
     appSound.play("bank-deleted");

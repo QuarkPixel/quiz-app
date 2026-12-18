@@ -31,13 +31,13 @@ class FakeSource implements QuizSource {
   }
 
   listBanks(): BankSummary[] {
-    return this.banks.map((hash) => ({ hash, name: hash, mode: "memory", count: 1 }));
+    return this.banks.map((id) => ({ id, name: id, mode: "memory", count: 1, addedAt: 0 }));
   }
 
   getActiveBank(): Bank | null {
     if (this.active === null) return null;
     return {
-      hash: this.active,
+      id: this.active,
       name: this.active,
       mode: "memory",
       questions: [],
@@ -285,7 +285,7 @@ describe("前进 / 后退", () => {
     env.popstate();
 
     expect(router.route).toEqual({ bank: HASH_A, mode: "home" });
-    expect(source.getActiveBank()?.hash).toBe(HASH_A);
+    expect(source.getActiveBank()?.id).toBe(HASH_A);
     expect(env.writes).toEqual([]);
   });
 

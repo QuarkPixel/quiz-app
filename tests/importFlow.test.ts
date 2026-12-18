@@ -13,7 +13,7 @@ function request(fileName: string): ImportResolveRequest {
     kind: "progress-only",
     fileName,
     stateStr: "0123456789abcdef.eJxL",
-    matches: [{ hash: `hash-${fileName}`, name: fileName, hasProgress: true }],
+    matches: [{ id: `id-${fileName}`, name: fileName, hasProgress: true }],
   };
 }
 

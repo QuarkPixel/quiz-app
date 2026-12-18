@@ -32,7 +32,7 @@ function q(
 
 function makeBank(): QuizBank {
   return {
-    hash: HASH,
+    id: HASH,
     name: "resume bank",
     mode: "quiz",
     questions: [
@@ -205,7 +205,7 @@ describe("刷题模式：会话失效时正常出题", () => {
   });
 
   it("空题库：不留下指向不存在的会话", () => {
-    const bank: QuizBank = { hash: HASH, name: "empty", mode: "quiz", questions: [] };
+    const bank: QuizBank = { id: HASH, name: "empty", mode: "quiz", questions: [] };
     const session = new QuizSession(bank, makeDeps());
     session.initialize();
     expect(session.currentQuestion).toBeNull();
