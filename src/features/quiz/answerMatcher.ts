@@ -1,41 +1,28 @@
 /**
  * answerMatcher.ts
  *
- * 轻量递归下降匹配器，用于判断用户输入是否符合带歧义语法的答案串。
+ * 填空题答案解析、完整回溯匹配与候选展开模块（判分与 diff 的单一真相来源）。
  *
  * 支持的答案语法：
- *   - 普通文本          原样匹配（忽略大小写、空格、标点）
+ *   - 普通文本          原样匹配（忽略大小写、空格、标点、全角/半角差异）
  *   - A=B              等号分支，完整答案级选一即可，优先级高于斜杠
- *   - A/B/C            外层斜杠：整句级分支，选一即可
- *   - (A/B/C)          括号内斜杠：词/短语级分支，选一即可
+ *   - A/B/C            外层斜杠：支持整句选一及分支间共享前缀/后缀
+ *   - (A/B/C)          括号内斜杠：词/短语级选一，支持完整回溯
  *   - (xxx)            括号内容可选（整体可省略）
- *   - 全角括号/斜杠/等号 自动转半角
+ *   - 常见英语占位词    sb / sth / sp / sb's / one's / oneself / doing / to do 自动可选
+ *   - 全角符号/字母数字 自动转半角
  *
- * 匹配语义：
- *   等号分支 → 每一侧作为完整答案独立匹配，任意一侧正确即可
- *   外层斜杠 → 不回溯已消耗的输入（整句选一）
- *   括号内斜杠 → 回溯到括号起点再试下一选项（词级选一）
- *   括号整体 → 可跳过（相当于隐含一个空分支）
- *
- * 示例：
- *   "fall ill/sick"       匹配 "fall ill" ✓  "fall sick" ✓  "sick" ✓
- *   "on (an/the) average" 匹配 "on an average" ✓  "on the average" ✓  "on average" ✓
- *   "on (an) average"     匹配 "on an average" ✓  "on average" ✓
- *   "(be/get) used to"    匹配 "be used to" ✓  "get used to" ✓
+ * 外层斜杠共享语义（严格防止越界跳过必选词）：
+ *   - 未走完当前分支 B_i 就跳转（共享前缀，如 "the attitude to/towards sth." 选 towards）：
+ *     必须从后续分支 B_j 的第 0 个 token 切入。
+ *   - 走完当前分支 B_i 后跳转（共享后缀，如 "draw/reach/come to a conclusion" 选 draw）：
+ *     可从后续分支 B_j 的第 1..len-1 个 token 切入。
+ *   - 任意跳转到的后续分支必须实际消耗至少 1 个字符，防止空转跳过可选占位词误判通过。
  */
 
 /**
- * 英语习题中常见的占位词（规范化为纯字母序列）。
- * 这些词用户不输入也算正确（视为可选 Group 节点）。
- *
- * 原始形式 → 规范化：
- *   sb       → sb
- *   sth      → sth
- *   sb's     → sbs
- *   one's / ones → ones
- *   oneself  → oneself
- *   doing    → doing
- *   to do    → todo
+ * 单词级英语占位词（规范化为纯小写字母序列）。
+ * 这些词用户不输入也算正确（解析为可选 Group 节点）。
  */
 const PLACEHOLDER_WORDS: readonly string[] = [
   "sb",
@@ -45,43 +32,61 @@ const PLACEHOLDER_WORDS: readonly string[] = [
   "ones", // one's / ones
   "oneself",
   "doing",
-  "todo", // to do（连在一起的字母序列）
 ];
+
+/**
+ * 多词英语占位短语（连续出现的规范化词序列），整体作为单个可选 Group。
+ * 例如 "to do"：不能让单个 "to" 或 "do" 各自可选，仅相邻出现 "to" + "do" 时整体可选。
+ */
+const PLACEHOLDER_PHRASES: readonly (readonly string[])[] = [["to", "do"]];
+
+/** 候选展开默认上限，防止含大量可选节点的长句发生组合爆炸 */
+const DEFAULT_MAX_CANDIDATES = 128;
 
 // ---------------------------------------------------------------------------
 // 规范化
 // ---------------------------------------------------------------------------
 
-function normalizeSymbols(s: string): string {
-  // apostrophe 直接删除：让 one's → ones、sb's → sbs，使 parseWord 能将其识别为
-  // 单个占位词（见 PLACEHOLDER_WORDS）。否则 ' 会把一个词切成两个 Literal token。
-  return s
-    .replace(/（/g, "(")
-    .replace(/）/g, ")")
-    .replace(/／/g, "/")
-    .replace(/＝/g, "=")
-    .replace(/['‘’]/g, "");
+/** 将全角 ASCII（！..～）与全角空格转为半角，其余字符保持不变 */
+function toHalfWidthChar(ch: string): string {
+  const code = ch.charCodeAt(0);
+  if (code === 0x3000) return " ";
+  if (code >= 0xff01 && code <= 0xff5e) {
+    return String.fromCharCode(code - 0xfee0);
+  }
+  return ch;
 }
 
-const LITERAL_CHAR = /[a-zA-Z0-9\u4e00-\u9fff]/;
-/** \u89c4\u8303\u5316\u540e\u7528\u4e8e\u5207\u8bcd\u7684\u8fde\u7eed\u5b57\u6bcd\u5e8f\u5217\uff08\u5168\u5c40\uff0c\u914d\u5408 String.match\uff09 */
-const LITERAL_WORD = /[a-z0-9\u4e00-\u9fff]+/g;
+export function isApostrophe(ch: string): boolean {
+  return ch === "'" || ch === "‘" || ch === "’" || ch === "\u02bc";
+}
+
+function hasSyntaxSymbol(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const ch = toHalfWidthChar(s[i]);
+    if (ch === "(" || ch === ")" || ch === "/" || ch === "=") return true;
+  }
+  return false;
+}
+
+const LITERAL_CHAR = /[a-z0-9\u4e00-\u9fff]/;
+const CJK_CHAR = /[\u4e00-\u9fff]/;
 
 /** 规范化后的一个字母及其在原串中的下标 */
 export interface LetterPos {
-  norm: string; // 小写字母 / 数字
+  norm: string; // 小写半角字母 / 数字 / 中文
   index: number; // 在原始字符串中的下标
 }
 
 /**
  * 抽取「字母序列」并保留每个字母在原串中的位置。规范化口径与 matchAnswer 一致：
- * 小写、仅保留字母/数字/中文，其余（空格/标点/括号/斜杠/apostrophe）视为分隔符跳过。
+ * 全角转半角、小写、仅保留字母/数字/中文，其余（空格/标点/括号/斜杠/撇号）视为分隔符跳过。
  * diff 用它把归一化比较的结果映射回用户的原始输入（从而保留大小写/空格/标点）。
  */
 export function extractLetters(s: string): LetterPos[] {
   const out: LetterPos[] = [];
   for (let i = 0; i < s.length; i++) {
-    const norm = s[i].toLowerCase();
+    const norm = toHalfWidthChar(s[i]).toLowerCase();
     if (norm.length === 1 && LITERAL_CHAR.test(norm)) {
       out.push({ norm, index: i });
     }
@@ -97,39 +102,39 @@ function toLetters(s: string): string {
 }
 
 /**
- * 判断答案是否「无特殊语法」——不含括号 ()、斜杠 /、等号 =，也不含占位词
- * (sb / sth / one's …)。这类答案展开后是唯一确定的字符串，适合做逐字符
- * diff 展示。全角符号与 apostrophe 先按 matcher 规则归一，故 （）／ 与 ' 等价处理。
+ * 判断答案是否「无特殊语法」——不含括号 ()、斜杠 /、等号 =，也不含占位词/短语
+ * (sb / sth / one's / to do …)。这类答案展开后是唯一确定的字符串。
  */
 export function isPlainAnswer(answer: string): boolean {
-  const s = normalizeSymbols(answer);
-  if (/[()/=]/.test(s)) return false;
-  const words = s.toLowerCase().match(LITERAL_WORD) ?? [];
-  return !words.some((w) => PLACEHOLDER_WORDS.includes(w));
+  if (hasSyntaxSymbol(answer)) return false;
+  const pattern = parseAnswer(answer);
+  return pattern.branches.every((branch) =>
+    branch.every((token) => token.kind === "literal"),
+  );
 }
 
 // ---------------------------------------------------------------------------
 // AST 节点类型
 // ---------------------------------------------------------------------------
 
-/** 字面量：一段纯字母序列 */
+/** 字面量词：同时保存规范化字母序列与保留大小写/撇号的原文词形 */
 interface Literal {
   kind: "literal";
-  letters: string; // 已规范化（纯小写字母）
+  letters: string;
+  raw: string;
 }
 
-/** 括号组：内部是若干分支，整体可选 */
+/** 括号组 / 占位词组：内部是若干分支，整体可选 */
 interface Group {
   kind: "group";
-  branches: Branch[]; // 至少一个分支
-  optional: boolean; // 括号是否可省略（目前所有括号都视为可选）
+  branches: Branch[];
+  optional: boolean;
 }
 
-/** 一个分支由若干 Token 组成 */
 type Token = Literal | Group;
 type Branch = Token[];
 
-/** 顶层：外层斜杠分隔的若干分支 */
+/** 顶层（单个 '=' 侧）：外层斜杠分隔的若干非空分支 */
 interface AnswerPattern {
   branches: Branch[];
 }
@@ -138,68 +143,114 @@ interface AnswerPattern {
 // 解析器
 // ---------------------------------------------------------------------------
 
+function collapsePlaceholderPhrases(tokens: Token[]): Token[] {
+  const result: Token[] = [];
+  let i = 0;
+  while (i < tokens.length) {
+    let matchedPhrase: readonly string[] | null = null;
+    for (const phrase of PLACEHOLDER_PHRASES) {
+      if (i + phrase.length > tokens.length) continue;
+      let ok = true;
+      for (let k = 0; k < phrase.length; k++) {
+        const tok = tokens[i + k];
+        if (tok.kind !== "literal" || tok.letters !== phrase[k]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        matchedPhrase = phrase;
+        break;
+      }
+    }
+    if (matchedPhrase) {
+      const slice = tokens.slice(i, i + matchedPhrase.length);
+      result.push({ kind: "group", branches: [slice], optional: true });
+      i += matchedPhrase.length;
+    } else {
+      result.push(tokens[i]);
+      i++;
+    }
+  }
+  return result;
+}
+
 /**
- * 把答案字符串解析成 AnswerPattern。
- * 解析过程不做规范化（保留空格/标点用于定位），但 Literal 节点存储规范化后的字母序列。
+ * 把单个 '=' 侧的答案字符串解析成 AnswerPattern。
+ * 解析时保留原词大小写与撇号（存入 Literal.raw），以便展开候选时还原自然文本。
  */
 function parseAnswer(raw: string): AnswerPattern {
-  const s = normalizeSymbols(raw);
   let pos = 0;
+
+  function peekHalf(offset = 0): string {
+    const idx = pos + offset;
+    return idx < raw.length ? toHalfWidthChar(raw[idx]) : "";
+  }
 
   function parseTopLevel(): AnswerPattern {
     const branches: Branch[] = [];
-    branches.push(parseBranch(false));
-    while (pos < s.length && s[pos] === "/") {
+    const first = parseBranch(false);
+    if (first.length > 0) branches.push(first);
+    while (pos < raw.length && peekHalf() === "/") {
       pos++; // 跳过 /
-      branches.push(parseBranch(false));
+      const next = parseBranch(false);
+      if (next.length > 0) branches.push(next);
     }
     return { branches };
   }
 
-  /**
-   * 解析一个分支（Token 序列），直到遇到同层的 / 或 ) 或字符串末尾。
-   * insideGroup: 是否在括号内（影响遇到 ) 时停止）
-   */
   function parseBranch(insideGroup: boolean): Branch {
     const tokens: Token[] = [];
-    while (pos < s.length) {
-      const ch = s[pos];
-      if (ch === "(") {
-        tokens.push(parseGroup());
-      } else if (ch === "/" || (insideGroup && ch === ")")) {
+    while (pos < raw.length) {
+      const half = peekHalf();
+      if (half === "(") {
+        const group = parseGroup();
+        if (group.branches.length > 0) tokens.push(group);
+      } else if (half === "/" || (insideGroup && half === ")")) {
         break;
-      } else if (LITERAL_CHAR.test(ch)) {
-        // 每个连续字母序列（一个词）作为独立 Literal token
+      } else if (LITERAL_CHAR.test(half.toLowerCase())) {
         tokens.push(parseWord(insideGroup));
       } else {
-        pos++; // 跳过空格/标点
+        pos++; // 跳过空格/标点/孤立撇号/多余右括号
       }
     }
-    return tokens;
+    return collapsePlaceholderPhrases(tokens);
   }
 
   function parseGroup(): Group {
     pos++; // 跳过 (
     const branches: Branch[] = [];
-    branches.push(parseBranch(true));
-    while (pos < s.length && s[pos] === "/") {
+    const first = parseBranch(true);
+    if (first.length > 0) branches.push(first);
+    while (pos < raw.length && peekHalf() === "/") {
       pos++; // 跳过 /
-      branches.push(parseBranch(true));
+      const next = parseBranch(true);
+      if (next.length > 0) branches.push(next);
     }
-    if (pos < s.length && s[pos] === ")") pos++; // 跳过 )
+    if (pos < raw.length && peekHalf() === ")") pos++; // 跳过 )
     return { kind: "group", branches, optional: true };
   }
 
-  /** 解析一个连续的字母词（遇到非字母、括号、斜杠停止）。
-   * sb 和 sth 被解析为可选的 Group 节点，用户可以不输入它们。 */
+  /**
+   * 解析一个连续的词（遇到空格、标点、括号、斜杠停止；词内撇号归入 raw 但不进 letters）。
+   * 单词级占位词（sb / sth / one's 等）转为可选 Group。
+   */
   function parseWord(insideGroup: boolean): Literal | Group {
     let letters = "";
-    while (pos < s.length) {
-      const ch = s[pos];
-      if (ch === "(" || ch === "/") break;
-      if (insideGroup && ch === ")") break;
-      if (LITERAL_CHAR.test(ch)) {
-        letters += ch.toLowerCase();
+    let wordRaw = "";
+    while (pos < raw.length) {
+      const orig = raw[pos];
+      const half = toHalfWidthChar(orig);
+      if (half === "(" || half === "/") break;
+      if (insideGroup && half === ")") break;
+      const lower = half.toLowerCase();
+      if (LITERAL_CHAR.test(lower)) {
+        letters += lower;
+        wordRaw += half;
+        pos++;
+      } else if (isApostrophe(half)) {
+        // 撇号不切断单词（让 one's → ones、sb's → sbs、can't → cant）
+        wordRaw += orig;
         pos++;
       } else {
         // 空格/标点：结束当前词
@@ -207,180 +258,349 @@ function parseAnswer(raw: string): AnswerPattern {
         break;
       }
     }
-    // 占位词视为可选
+    // 去掉词尾残留的孤立撇号（保留词内撇号如 one's / can't）
+    let rawEnd = wordRaw.length;
+    while (rawEnd > 0 && isApostrophe(wordRaw[rawEnd - 1])) rawEnd--;
+    const cleanedRaw = wordRaw.slice(0, rawEnd);
+    const literal: Literal = {
+      kind: "literal",
+      letters,
+      raw: cleanedRaw.length > 0 ? cleanedRaw : letters,
+    };
     if (PLACEHOLDER_WORDS.includes(letters)) {
-      const literal: Literal = { kind: "literal", letters };
       return { kind: "group", branches: [[literal]], optional: true };
     }
-    return { kind: "literal", letters };
+    return literal;
   }
 
   return parseTopLevel();
 }
 
-// ---------------------------------------------------------------------------
-// 匹配器
-// ---------------------------------------------------------------------------
-
-/**
- * 在输入字符串 input（纯字母序列）的位置 pos 开始，
- * 尝试匹配一个 Branch（Token 序列）。
- * 返回匹配成功后的新 pos，失败返回 -1。
- */
-function matchBranch(branch: Branch, input: string, pos: number): number {
-  for (const token of branch) {
-    pos = matchToken(token, input, pos);
-    if (pos === -1) return -1;
+/** 按顶层 '=' 拆分答案（同时兼容全角 '＝'，不破坏原串大小写） */
+function splitByEquals(answer: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 0; i < answer.length; i++) {
+    if (toHalfWidthChar(answer[i]) === "=") {
+      parts.push(answer.slice(start, i));
+      start = i + 1;
+    }
   }
-  return pos;
+  parts.push(answer.slice(start));
+  return parts;
 }
 
-function matchToken(token: Token, input: string, pos: number): number {
+// ---------------------------------------------------------------------------
+// 完整回溯匹配器
+// ---------------------------------------------------------------------------
+
+/** 返回从 pos 开始匹配单个 Token 后所有可达的新位置（去重） */
+function matchTokenPositions(
+  token: Token,
+  input: string,
+  pos: number,
+): number[] {
   if (token.kind === "literal") {
-    return matchLiteral(token, input, pos);
-  } else {
-    return matchGroup(token, input, pos);
+    if (token.letters.length === 0) return [pos];
+    return input.startsWith(token.letters, pos)
+      ? [pos + token.letters.length]
+      : [];
   }
-}
-
-function matchLiteral(token: Literal, input: string, pos: number): number {
-  const { letters } = token;
-  if (letters.length === 0) return pos; // 空 literal（如纯标点）直接跳过
-  if (input.startsWith(letters, pos)) return pos + letters.length;
-  return -1;
-}
-
-function matchGroup(group: Group, input: string, pos: number): number {
-  // 括号内：每个分支都从同一个 pos 开始尝试（回溯到括号起点）
-  for (const branch of group.branches) {
-    const next = matchBranch(branch, input, pos);
-    if (next !== -1) return next;
-  }
-  // 所有分支都失败：如果括号是可选的，则跳过整个括号
-  if (group.optional) return pos;
-  return -1;
-}
-
-/**
- * 顶层匹配：外层斜杠分支不回溯，每个分支独立从 pos=0 开始匹配。
- * 某个分支匹配后输入必须恰好耗尽（不允许多余字符）。
- *
- * 注意外层斜杠语义：
- *   "fall ill/sick" 的两个分支是 "fall ill" 和 "sick"
- *   但用户输入 "fall sick" 时，"fall " 已被第一分支部分消耗后失败，
- *   第二分支 "sick" 从头开始匹配剩余 "sick" ← 这里需要特殊处理。
- *
- * 实现方式：对外层每个分支，允许"共享前缀"——
- *   先找所有分支与输入的最长公共前缀，然后在该前缀之后，
- *   尝试用剩余分支内容匹配剩余输入。
- */
-function matchPattern(pattern: AnswerPattern, input: string): boolean {
-  return matchOuterBranches(pattern.branches, input, 0);
-}
-
-/**
- * 外层分支匹配。
- *
- * 每个分支从 startPos 开始尝试匹配。匹配失败或匹配完但输入未耗尽时，
- * 把“已消耗到的位置”传递给后续分支。
- *
- * 关键点：后续分支不是从自身第一个 token 开始，
- * 而是通过 continueInBranch 在分支内部跳过已被前一分支覆盖的部分。
- */
-function matchOuterBranches(
-  branches: Branch[],
-  input: string,
-  startPos: number,
-): boolean {
-  for (let i = 0; i < branches.length; i++) {
-    const branch = branches[i];
-    const result = matchBranchPartial(branch, input, startPos, 0);
-
-    if (result.kind === "full" && result.pos === input.length) return true;
-
-    // 取已消耗到的位置：full/exhausted 用 pos，failed 用 consumedPos
-    // failed.consumedPos 是失败前最后一个成功匹配的位置，
-    // 如果它 > startPos 说明已有部分匹配，可以作为前缀传递
-    const consumedPos =
-      result.kind === "failed" ? result.consumedPos : result.pos;
-    if (consumedPos > startPos && i + 1 < branches.length) {
-      if (
-        continueWithRemainingBranches(
-          branches,
-          i + 1,
-          input,
-          startPos,
-          consumedPos,
-        )
-      )
-        return true;
+  const results = new Set<number>();
+  for (const branch of token.branches) {
+    for (const nextPos of matchBranchPositions(branch, input, pos)) {
+      results.add(nextPos);
     }
   }
-  return false;
-}
-
-/**
- * 尝试用 branches[fromIdx..] 中的分支接续输入。
- *
- * 对每个候选分支，枚举所有可能的切入点 tokenIdx（即跳过分支前 tokenIdx 个 token），
- * 从 tokenIdx 处开始匹配 [consumedPos, input.length)。
- * tokenIdx 表示前面多少个 token 的内容已被之前分支覆盖。
- */
-function continueWithRemainingBranches(
-  branches: Branch[],
-  fromIdx: number,
-  input: string,
-  _startPos: number,
-  consumedPos: number,
-): boolean {
-  for (let i = fromIdx; i < branches.length; i++) {
-    const branch = branches[i];
-    // 枚举所有切入点 0..branch.length-1：
-    // tokenIdx 表示跳过分支前 tokenIdx 个 token，直接从 consumedPos 接续。
-    // 宽松原则：不要求跳过的 token 内容与已消耗内容匹配。
-    for (let tokenIdx = 0; tokenIdx < branch.length; tokenIdx++) {
-      const result = matchBranchPartial(branch, input, consumedPos, tokenIdx);
-      if (result.kind === "full" && result.pos === input.length) return true;
-      const nextConsumed =
-        result.kind === "failed" ? result.consumedPos : result.pos;
-      if (nextConsumed > consumedPos && i + 1 < branches.length) {
-        if (
-          continueWithRemainingBranches(
-            branches,
-            i + 1,
-            input,
-            consumedPos,
-            nextConsumed,
-          )
-        )
-          return true;
-      }
-    }
+  if (token.optional) {
+    results.add(pos);
   }
-  return false;
+  return Array.from(results);
 }
 
-type PartialResult =
-  | { kind: "full"; pos: number } // 分支全部匹配，且输入恰好耗尽
-  | { kind: "exhausted"; pos: number } // 分支全部匹配，但输入还有剩余
-  | { kind: "failed"; consumedPos: number }; // 匹配失败，consumedPos 是失败前成功消耗到的位置
-
-function matchBranchPartial(
+/** 返回从 pos 开始完整匹配一个 Branch 后所有可达的新位置（去重） */
+function matchBranchPositions(
   branch: Branch,
   input: string,
   pos: number,
-  startTokenIdx: number = 0,
-): PartialResult {
-  let consumedPos = pos; // 记录上一个 token 成功后的位置
-  for (let i = startTokenIdx; i < branch.length; i++) {
-    const next = matchToken(branch[i], input, consumedPos);
-    if (next === -1) {
-      return { kind: "failed", consumedPos };
+): number[] {
+  let positions = new Set<number>([pos]);
+  for (const token of branch) {
+    const next = new Set<number>();
+    for (const p of positions) {
+      for (const np of matchTokenPositions(token, input, p)) {
+        next.add(np);
+      }
     }
-    consumedPos = next;
+    positions = next;
+    if (positions.size === 0) return [];
   }
-  if (consumedPos === input.length) return { kind: "full", pos: consumedPos };
-  return { kind: "exhausted", pos: consumedPos };
+  return Array.from(positions);
+}
+
+/**
+ * 顶层外层分支匹配（支持完整回溯与前后缀共享）。
+ *
+ * 规则：
+ *   1. 可从任意分支 i 的 tokenIdx = 0 开始。
+ *   2. 在分支 i 尚未走完（t < branch.length - 1）时，若已有字符消耗（p > entryPos），
+ *      可跳转到后续分支 j > i 的 tokenIdx = 0（共享前缀，如 "the attitude" + "towards"）。
+ *   3. 走完分支 i 后，若已消耗输入：
+ *      - 恰好耗尽（p === input.length）→ 成功；
+ *      - 尚有剩余（p < input.length）→ 可跳转到后续分支 j > i 的 tokenIdx = 1..len-1
+ *        （共享后缀，如 "draw" + "a conclusion"、"the attitude to" + "sth"）。
+ *   4. 跳转进入的分支必须实际消耗至少 1 个字符（p > entryPos）才能算成功或继续跳转。
+ */
+function matchPattern(pattern: AnswerPattern, input: string): boolean {
+  const { branches } = pattern;
+  if (branches.length === 0) return false;
+
+  const failedMemo = new Set<string>();
+
+  function search(
+    branchIdx: number,
+    startTokenIdx: number,
+    entryPos: number,
+    mustConsume: boolean,
+  ): boolean {
+    const memoKey = `${branchIdx}:${startTokenIdx}:${entryPos}:${mustConsume ? 1 : 0}`;
+    if (failedMemo.has(memoKey)) return false;
+
+    const branch = branches[branchIdx];
+    let positions = new Set<number>([entryPos]);
+
+    for (let t = startTokenIdx; t < branch.length; t++) {
+      const next = new Set<number>();
+      for (const p of positions) {
+        for (const np of matchTokenPositions(branch[t], input, p)) {
+          next.add(np);
+        }
+      }
+      positions = next;
+      if (positions.size === 0) break;
+
+      // 尚未走完当前分支：允许在已消耗的 token 边界处，跳到后续分支的 tokenIdx = 0（共享前缀）
+      if (t < branch.length - 1 && branchIdx + 1 < branches.length) {
+        for (const p of positions) {
+          if (p <= entryPos) continue;
+          for (let j = branchIdx + 1; j < branches.length; j++) {
+            if (search(j, 0, p, true)) return true;
+          }
+        }
+      }
+    }
+
+    // 走完当前分支：检查是否成功耗尽或借用后续分支后缀
+    for (const p of positions) {
+      if (mustConsume && p <= entryPos) continue;
+      if (p === input.length) return true;
+      if (p > entryPos && branchIdx + 1 < branches.length) {
+        for (let j = branchIdx + 1; j < branches.length; j++) {
+          for (let tokIdx = 1; tokIdx < branches[j].length; tokIdx++) {
+            if (search(j, tokIdx, p, true)) return true;
+          }
+        }
+      }
+    }
+
+    failedMemo.add(memoKey);
+    return false;
+  }
+
+  for (let i = 0; i < branches.length; i++) {
+    if (search(i, 0, 0, false)) return true;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// 候选答案展开（供 diff 高亮选出最贴近用户输入的合法写法）
+// ---------------------------------------------------------------------------
+
+/** 将词列表拼成自然可读字符串：英文/数字词间补空格，相邻中文之间不插空格 */
+function joinRawWords(words: string[]): string {
+  if (words.length === 0) return "";
+  let out = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const prev = out[out.length - 1];
+    const next = words[i][0];
+    if (CJK_CHAR.test(prev) && CJK_CHAR.test(next)) {
+      out += words[i];
+    } else {
+      out += " " + words[i];
+    }
+  }
+  return out;
+}
+
+/** 仅展开一条不含可选跳过的代表路径（preferOptional=false 表示全部跳过可选组） */
+function expandBranchRepresentative(
+  branch: Branch,
+  preferOptional: boolean,
+): string[] {
+  const words: string[] = [];
+  for (const token of branch) {
+    if (token.kind === "literal") {
+      if (token.letters.length > 0) words.push(token.raw);
+    } else {
+      if (token.optional && !preferOptional) continue;
+      if (token.branches.length > 0) {
+        words.push(
+          ...expandBranchRepresentative(token.branches[0], preferOptional),
+        );
+      }
+    }
+  }
+  return words;
+}
+
+/** 展开单个 Token 序列为所有词列表组合（带上限保护） */
+function expandTokenSequence(tokens: Token[], limit: number): string[][] {
+  let acc: string[][] = [[]];
+  for (const token of tokens) {
+    if (token.kind === "literal") {
+      if (token.letters.length === 0) continue;
+      for (const seq of acc) seq.push(token.raw);
+      continue;
+    }
+
+    // Group：先收集该组自身的所有展开选项（可选空选项放前面，优先保留简洁写法）
+    const options: string[][] = [];
+    if (token.optional) options.push([]);
+    for (const subBranch of token.branches) {
+      const subExpanded = expandTokenSequence(subBranch, limit);
+      for (const sub of subExpanded) {
+        options.push(sub);
+        if (options.length >= limit) break;
+      }
+      if (options.length >= limit) break;
+    }
+
+    const next: string[][] = [];
+    for (const prefix of acc) {
+      for (const opt of options) {
+        next.push(opt.length === 0 ? prefix.slice() : prefix.concat(opt));
+        if (next.length >= limit) break;
+      }
+      if (next.length >= limit) break;
+    }
+    acc = next;
+  }
+  return acc;
+}
+
+/**
+ * 按与 matchPattern 完全同构的外层斜杠规则，枚举所有合法 Token 路径。
+ * 同样遵守「未走完跳 B_j[0]，走完跳 B_j[1..]」以及「跳转片段必须非空」的不变量。
+ */
+function collectOuterTokenPaths(
+  branches: Branch[],
+  maxPaths: number,
+): Token[][] {
+  const paths: Token[][] = [];
+
+  function walk(
+    branchIdx: number,
+    startTokenIdx: number,
+    prefix: Token[],
+  ): void {
+    if (paths.length >= maxPaths) return;
+    const branch = branches[branchIdx];
+
+    // 1. 完整走完当前分支
+    const fullPath = prefix.concat(branch.slice(startTokenIdx));
+    paths.push(fullPath);
+
+    // 2. 未走完当前分支即跳转（共享前缀 → 跳后续分支 tokenIdx = 0）
+    if (branchIdx + 1 < branches.length) {
+      for (let t = startTokenIdx; t < branch.length - 1; t++) {
+        const partial = prefix.concat(branch.slice(startTokenIdx, t + 1));
+        for (let j = branchIdx + 1; j < branches.length; j++) {
+          walk(j, 0, partial);
+          if (paths.length >= maxPaths) return;
+        }
+      }
+    }
+
+    // 3. 走完当前分支后借用后续分支后缀（共享后缀 → 跳后续分支 tokenIdx = 1..len-1）
+    if (branchIdx + 1 < branches.length) {
+      for (let j = branchIdx + 1; j < branches.length; j++) {
+        for (let tokIdx = 1; tokIdx < branches[j].length; tokIdx++) {
+          walk(j, tokIdx, fullPath);
+          if (paths.length >= maxPaths) return;
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < branches.length; i++) {
+    walk(i, 0, []);
+    if (paths.length >= maxPaths) break;
+  }
+
+  return paths;
+}
+
+/**
+ * 将答案模式展开为去重后的可读合法候选列表（用于 diff 高亮选出最贴近用户输入的写法）。
+ *
+ * - 纯文本答案直接返回 `[answer]`（保留原始空格与标点）。
+ * - 带特殊语法（`/`、`()`、`=`、占位词）的答案按与 `matchAnswer` 相同的语义展开，
+ *   并经 `matchPattern` 校验合法性（保证每个候选都能通过判分），同时通过 `maxCandidates`
+ *   防止长句组合爆炸，保底包含「全省可选 / 全留可选」代表候选。
+ */
+export function expandAnswerCandidates(
+  answer: string,
+  maxCandidates: number = DEFAULT_MAX_CANDIDATES,
+): string[] {
+  if (isPlainAnswer(answer)) {
+    return extractLetters(answer).length > 0 ? [answer] : [];
+  }
+
+  const seenNorm = new Set<string>();
+  const candidates: string[] = [];
+
+  const addCandidate = (text: string, pattern: AnswerPattern): void => {
+    if (candidates.length >= maxCandidates) return;
+    const norm = toLetters(text);
+    if (norm.length === 0 || seenNorm.has(norm)) return;
+    if (!matchPattern(pattern, norm)) return;
+    seenNorm.add(norm);
+    candidates.push(text);
+  };
+
+  const parts = splitByEquals(answer);
+  const patterns = parts.map((p) => parseAnswer(p));
+
+  // 先收集每条外层路径的保底代表候选（全省略可选 / 全保留可选），防止截断丢失极端写法
+  const allEntries: Array<{ pattern: AnswerPattern; tokens: Token[] }> = [];
+  for (const pattern of patterns) {
+    const tokenPaths = collectOuterTokenPaths(pattern.branches, maxCandidates);
+    for (const tokens of tokenPaths) {
+      allEntries.push({ pattern, tokens });
+      addCandidate(
+        joinRawWords(expandBranchRepresentative(tokens, false)),
+        pattern,
+      );
+      addCandidate(
+        joinRawWords(expandBranchRepresentative(tokens, true)),
+        pattern,
+      );
+    }
+  }
+
+  // 再完整展开每条路径的所有组合直到上限
+  for (const { pattern, tokens } of allEntries) {
+    if (candidates.length >= maxCandidates) break;
+    const remaining = maxCandidates - candidates.length + 16;
+    const expanded = expandTokenSequence(tokens, remaining);
+    for (const words of expanded) {
+      addCandidate(joinRawWords(words), pattern);
+      if (candidates.length >= maxCandidates) break;
+    }
+  }
+
+  return candidates;
 }
 
 // ---------------------------------------------------------------------------
@@ -390,13 +610,13 @@ function matchBranchPartial(
 /**
  * 判断用户输入是否匹配答案模式。
  *
- * @param answer 答案字符串，支持 (xxx) 可选、A/B 分支、全角符号
+ * @param answer 答案字符串，支持 `=` 分支、`/` 分支、`(xxx)` 可选、常见占位词、全角符号
  * @param userInput 用户原始输入
  */
 export function matchAnswer(answer: string, userInput: string): boolean {
   const input = toLetters(userInput);
   if (input.length === 0) return false;
-  return normalizeSymbols(answer)
-    .split("=")
-    .some((answerBranch) => matchPattern(parseAnswer(answerBranch), input));
+  return splitByEquals(answer).some((answerBranch) =>
+    matchPattern(parseAnswer(answerBranch), input),
+  );
 }

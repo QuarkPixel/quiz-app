@@ -13,27 +13,55 @@ export interface DiffOp {
   text: string;
 }
 
+export interface DiffCharsOptions {
+  /** 与 `from` 等长的词首标记：LCS 长度相同时优先对齐同为词首/非词首的字符，避免跨词错位吸附 */
+  fromWordStarts?: readonly boolean[];
+  /** 与 `to` 等长的词首标记 */
+  toWordStarts?: readonly boolean[];
+}
+
 /**
  * 把 `from` 对齐到 `to` 的逐字符 diff（基于 LCS）。
  *   equal  —— 两边都有的字符
  *   delete —— 仅 `from` 有（相对 `to` 多出来的）
  *   insert —— 仅 `to` 有（相对 `from` 缺失的）
  * 连续同类字符合并成一个 DiffOp。
+ *
+ * 传入 `fromWordStarts` / `toWordStarts` 时，在保证 LCS 长度严格最大的前提下，
+ * 优先选择词边界对齐更多的路径（避免如 "toward sth" vs "towards sth" 把 "sth" 的 s 吸到 "towards" 词尾）。
  */
-export function diffChars(from: string, to: string): DiffOp[] {
+export function diffChars(
+  from: string,
+  to: string,
+  options?: DiffCharsOptions,
+): DiffOp[] {
   const n = from.length;
   const m = to.length;
+  const fromWS = options?.fromWordStarts;
+  const toWS = options?.toWordStarts;
+  const useWordBoundary =
+    fromWS !== undefined &&
+    toWS !== undefined &&
+    fromWS.length === n &&
+    toWS.length === m;
 
-  // dp[i][j] = LCS(from[i..], to[j..])，多留一行一列哨兵 0。
+  // SCALE 严格大于任意可能的词边界奖励总和，保证 LCS 长度永远是第一目标
+  const scale = useWordBoundary ? n + m + 1 : 1;
+
+  // dp[i][j] = 最优对齐分数，多留一行一列哨兵 0。
   const dp: number[][] = Array.from({ length: n + 1 }, () =>
     new Array<number>(m + 1).fill(0),
   );
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] =
-        from[i] === to[j]
-          ? dp[i + 1][j + 1] + 1
-          : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      if (from[i] === to[j]) {
+        const bonus = useWordBoundary && fromWS[i] === toWS[j] ? 1 : 0;
+        const take = dp[i + 1][j + 1] + scale + bonus;
+        const skip = Math.max(dp[i + 1][j], dp[i][j + 1]);
+        dp[i][j] = Math.max(take, skip);
+      } else {
+        dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+      }
     }
   }
 
@@ -48,10 +76,16 @@ export function diffChars(from: string, to: string): DiffOp[] {
   let j = 0;
   while (i < n && j < m) {
     if (from[i] === to[j]) {
-      push("equal", from[i]);
-      i++;
-      j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      const bonus = useWordBoundary && fromWS[i] === toWS[j] ? 1 : 0;
+      const take = dp[i + 1][j + 1] + scale + bonus;
+      if (take >= dp[i + 1][j] && take >= dp[i][j + 1]) {
+        push("equal", from[i]);
+        i++;
+        j++;
+        continue;
+      }
+    }
+    if (dp[i + 1][j] >= dp[i][j + 1]) {
       push("delete", from[i]);
       i++;
     } else {

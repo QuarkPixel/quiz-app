@@ -59,6 +59,42 @@ describe("diffChars", () => {
   it("毫不相关也能还原两端", () => {
     assertReconstructs("abc", "xyz");
   });
+
+  it("词边界偏好：LCS 相同时优先对齐同为词首的字符，避免跨词吸附", () => {
+    // "toward sth" vs "towards sth"（去空格后为 towardsth vs towardssth）
+    const ops = diffChars("towardsth", "towardssth", {
+      fromWordStarts: [true, false, false, false, false, false, true, false, false],
+      toWordStarts: [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+      ],
+    });
+    expect(ops).toEqual<DiffOp[]>([
+      { type: "equal", text: "toward" },
+      { type: "insert", text: "s" },
+      { type: "equal", text: "sth" },
+    ]);
+  });
+
+  it("词边界数组长度不匹配时安全回退到标准 LCS，不抛错且保持还原不变量", () => {
+    const ops = diffChars("accomodate", "accommodate", {
+      fromWordStarts: [true],
+      toWordStarts: [true],
+    });
+    expect(ops).toEqual<DiffOp[]>([
+      { type: "equal", text: "accom" },
+      { type: "insert", text: "m" },
+      { type: "equal", text: "odate" },
+    ]);
+  });
 });
 
 describe("similarityRatio", () => {

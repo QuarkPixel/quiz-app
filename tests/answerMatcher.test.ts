@@ -3,6 +3,7 @@ import {
   matchAnswer,
   isPlainAnswer,
   extractLetters,
+  expandAnswerCandidates,
 } from "../src/features/quiz/answerMatcher";
 
 describe("括号可选 (xxx)", () => {
@@ -239,5 +240,126 @@ describe("extractLetters", () => {
       { norm: "e", index: 2 },
       { norm: "s", index: 4 },
     ]);
+  });
+  it("全角字母与数字归一为半角小写，下标仍指原串", () => {
+    expect(extractLetters("Ａｂ１２")).toEqual([
+      { norm: "a", index: 0 },
+      { norm: "b", index: 1 },
+      { norm: "1", index: 2 },
+      { norm: "2", index: 3 },
+    ]);
+  });
+});
+
+describe("前缀吞噬回溯（外层与括号内斜杠）", () => {
+  it("the attitude to/towards sth. — 完整覆盖各合法与非法输入", () => {
+    const ans = "the attitude to/towards sth.";
+    expect(matchAnswer(ans, "the attitude to")).toBe(true);
+    expect(matchAnswer(ans, "the attitude to sth")).toBe(true);
+    expect(matchAnswer(ans, "the attitude to sth.")).toBe(true);
+    expect(matchAnswer(ans, "the attitude towards")).toBe(true);
+    expect(matchAnswer(ans, "the attitude towards sth")).toBe(true);
+    expect(matchAnswer(ans, "towards")).toBe(true);
+    expect(matchAnswer(ans, "towards sth")).toBe(true);
+
+    // 漏掉介词不能误判通过（即使写了 sth 也不行）
+    expect(matchAnswer(ans, "the attitude")).toBe(false);
+    expect(matchAnswer(ans, "the attitude sth")).toBe(false);
+    expect(matchAnswer(ans, "the")).toBe(false);
+    expect(matchAnswer(ans, "the sth")).toBe(false);
+  });
+
+  it("其他常见前缀包含对：in/into、on/onto、up/upon、a/an、be/become", () => {
+    expect(matchAnswer("turn in/into sth.", "turn into")).toBe(true);
+    expect(matchAnswer("turn in/into sth.", "turn in")).toBe(true);
+    expect(matchAnswer("jump on/onto the stage", "jump onto the stage")).toBe(true);
+    expect(matchAnswer("depend up/upon sth.", "depend upon")).toBe(true);
+    expect(matchAnswer("a/an hour", "an hour")).toBe(true);
+    expect(matchAnswer("a/an hour", "a hour")).toBe(true);
+    expect(matchAnswer("be/become aware of", "become aware of")).toBe(true);
+    expect(matchAnswer("be/become aware of", "be aware of")).toBe(true);
+  });
+
+  it("括号内前缀包含：(to/towards)、(a/an) 以及可选括号与后续词前缀重叠", () => {
+    expect(
+      matchAnswer("the attitude (to/towards) sth.", "the attitude towards"),
+    ).toBe(true);
+    expect(
+      matchAnswer("the attitude (to/towards) sth.", "the attitude to"),
+    ).toBe(true);
+    expect(matchAnswer("(a/an) apple", "an apple")).toBe(true);
+    expect(matchAnswer("(a/an) apple", "a apple")).toBe(true);
+    expect(matchAnswer("(be) before", "before")).toBe(true);
+    expect(matchAnswer("(be) before", "be before")).toBe(true);
+  });
+
+  it("三路共享前缀与共享后缀：the key/answer/solution to sth.", () => {
+    const ans = "the key/answer/solution to sth.";
+    expect(matchAnswer(ans, "the key to")).toBe(true);
+    expect(matchAnswer(ans, "the answer to")).toBe(true);
+    expect(matchAnswer(ans, "the solution to")).toBe(true);
+    expect(matchAnswer(ans, "the answer to sth")).toBe(true);
+    expect(matchAnswer(ans, "the")).toBe(false);
+    expect(matchAnswer(ans, "the to")).toBe(false);
+  });
+});
+
+describe("占位短语 to do 与语法边界", () => {
+  it("to do 作为整体可选，但不影响单独的 to 或 do", () => {
+    expect(matchAnswer("want to do sth", "want")).toBe(true);
+    expect(matchAnswer("want to do sth", "want to do")).toBe(true);
+    expect(matchAnswer("want to do sth", "want to do sth")).toBe(true);
+    expect(matchAnswer("want to do sth", "want to")).toBe(false);
+
+    expect(matchAnswer("be used to", "be used")).toBe(false);
+    expect(matchAnswer("do homework", "homework")).toBe(false);
+    expect(isPlainAnswer("want to do")).toBe(false);
+    expect(isPlainAnswer("be used to")).toBe(true);
+  });
+
+  it("全角字母、数字与畸形语法安全兜底", () => {
+    expect(matchAnswer("hello 123", "ｈｅｌｌｏ　１２３")).toBe(true);
+    expect(matchAnswer("(unclosed", "unclosed")).toBe(true);
+    expect(matchAnswer("extra)", "extra")).toBe(true);
+    expect(matchAnswer("a//b", "a")).toBe(true);
+    expect(matchAnswer("a//b", "b")).toBe(true);
+    expect(matchAnswer("/a/", "a")).toBe(true);
+    expect(matchAnswer("=a=", "a")).toBe(true);
+    expect(matchAnswer("()", "a")).toBe(false);
+  });
+});
+
+describe("expandAnswerCandidates", () => {
+  it("纯文本原样返回", () => {
+    expect(expandAnswerCandidates("Make progress!")).toEqual(["Make progress!"]);
+  });
+
+  it("展开的每个候选都严格满足 matchAnswer 为 true", () => {
+    const answers = [
+      "the attitude to/towards sth.",
+      "on (an/the) average",
+      "remind sb of sth",
+      "do one's homework",
+      "want to do sth",
+      "draw/reach/come to a conclusion",
+      "alpha = beta / gamma",
+      "the key/answer/solution to sth.",
+    ];
+    for (const ans of answers) {
+      const cands = expandAnswerCandidates(ans);
+      expect(cands.length).toBeGreaterThan(0);
+      for (const c of cands) {
+        expect(matchAnswer(ans, c)).toBe(true);
+      }
+    }
+  });
+
+  it("大量可选节点时受上限保护，不会组合爆炸", () => {
+    const huge =
+      "(a) (b) (c) (d) (e) (f) (g) (h) (i) (j) core";
+    const cands = expandAnswerCandidates(huge, 32);
+    expect(cands.length).toBeLessThanOrEqual(32);
+    expect(cands).toContain("core");
+    expect(cands).toContain("a b c d e f g h i j core");
   });
 });
