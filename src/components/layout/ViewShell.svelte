@@ -278,7 +278,7 @@
                          `overflow-hidden` 把溢出裁掉，看起来「不能滚」；现在不裁了，
                          更得靠这条把高度收在列里。 -->
                     <div
-                        class="pool-edge-mask ml-auto flex min-h-0 w-[280px] flex-1 flex-col pl-8"
+                        class="pool-edge-mask ml-auto flex min-h-0 w-[280px] flex-1 flex-col pl-8 pr-6"
                     >
                         {@render aside?.()}
                     </div>
