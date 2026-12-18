@@ -36,6 +36,7 @@
     import ViewShell from "../layout/ViewShell.svelte";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
     import LazyDialog from "../shared/LazyDialog.svelte";
+    import BankIdFooter from "../settings/BankIdFooter.svelte";
 
     import IconBook2 from "@tabler/icons-svelte/icons/book-2";
     import IconStack2 from "@tabler/icons-svelte/icons/stack-2";
@@ -291,6 +292,9 @@
 >
     {#snippet children(Settings)}
         <Settings hash={bank.hash} bankName={bank.name} />
+    {/snippet}
+    {#snippet footer()}
+        <BankIdFooter {bank} />
     {/snippet}
 </LazyDialog>
 

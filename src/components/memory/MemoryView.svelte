@@ -38,6 +38,7 @@
     import ViewShell from "../layout/ViewShell.svelte";
     import SwapFade from "../shared/SwapFade.svelte";
     import LazyDialog from "../shared/LazyDialog.svelte";
+    import BankIdFooter from "../settings/BankIdFooter.svelte";
     import { swapIn } from "@/lib/transitions/swap";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
     import { SWAP_MS } from "@/config";
@@ -347,6 +348,9 @@
 >
     {#snippet children(MemorySettings)}
         <MemorySettings hash={bank.hash} bankName={bank.name} />
+    {/snippet}
+    {#snippet footer()}
+        <BankIdFooter {bank} />
     {/snippet}
 </LazyDialog>
 

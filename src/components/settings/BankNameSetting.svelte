@@ -9,7 +9,7 @@
     // 名称来源是 App 的 activeBank（重命名后会自动更新），所以这里只接
     // hash + name 两个 prop，不依赖具体是哪种 session。
     interface Props {
-        /** 当前题库 hash */
+        /** 当前题库 ID（字段名沿用历史 hash） */
         hash: string;
         /** 当前题库名称 */
         name: string;
@@ -53,9 +53,6 @@
             placeholder="题库名称"
             class="h-7 w-44"
         />
-    </div>
-    <div class="flex items-center text-xs opacity-60 -mt-2">
-        Hash ID：<span class="font-mono">{hash}</span>
     </div>
 </SettingsSection>
 

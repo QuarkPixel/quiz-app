@@ -30,6 +30,8 @@
         title: string;
         /** 标题栏紧跟主标题后的附加内容（如总览的题库 hash） */
         headerExtra?: Snippet;
+        /** 钉在弹窗最底部的固定底栏（如题库设置窗口的 ID / Hash 铭牌栏） */
+        footer?: Snippet;
         /** 仅 `compact` 形态使用，显示在标题下方 */
         description?: string;
         /**
@@ -54,6 +56,7 @@
         loader,
         title,
         headerExtra,
+        footer,
         description,
         variant = "panel",
         skipOpenSound,
@@ -183,6 +186,12 @@
             {/if}
         {:else}
             {@render statusBody()}
+        {/if}
+
+        {#if footer}
+            <div class="bg-muted/60 border-t px-5 py-2.5">
+                {@render footer()}
+            </div>
         {/if}
     </Dialog.Content>
 </Dialog.Root>
