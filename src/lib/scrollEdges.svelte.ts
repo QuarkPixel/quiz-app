@@ -42,7 +42,15 @@ export class ScrollEdges {
     /** 还能滚动的总距离 */
     readonly max = $derived(Math.max(0, this.content - this.viewport));
 
-    /** 超出阈值才算「能滚」 */
+    /**
+     * 物理上是否真的可滚动（过滤 `edgeSlackPx` 以内的亚像素舍入残差）。
+     * 与 `overflowing`（亮边缘遮罩的视觉阈值）不同：即使只多出几像素也能滚，
+     * 需要保留原生触边回弹；反之完全不可滚时应切到 `overscroll-*-none`，
+     * 避免触控板在静止内容上拖出空回弹。
+     */
+    readonly scrollable: boolean;
+
+    /** 超出阈值才算「能滚」（决定是否显示边缘渐变遮罩） */
     readonly overflowing: boolean;
 
     /** 起点那一侧还有被切掉的内容（横向 = 左边，纵向 = 上方） */
@@ -56,6 +64,7 @@ export class ScrollEdges {
         this.minOverflowPx =
             options.minOverflowPx ?? SCROLL_EDGE_MIN_OVERFLOW_PX;
         this.edgeSlackPx = options.edgeSlackPx ?? 1;
+        this.scrollable = $derived(this.max > this.edgeSlackPx);
         this.overflowing = $derived(this.max > this.minOverflowPx);
         this.canScrollStart = $derived(
             this.overflowing && this.pos > this.edgeSlackPx,

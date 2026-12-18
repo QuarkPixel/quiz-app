@@ -182,8 +182,77 @@ describe("ScrollFade", () => {
       flushSync();
 
       expect(el.style.getPropertyValue("--scroll-fade-end")).toBe("0px");
+      const viewport = el.firstElementChild as HTMLElement;
+      expect(viewport.className).toContain("overscroll-y-none");
+      expect(viewport.className).not.toContain("overscroll-y-contain");
     } finally {
       spies.forEach((spy) => spy.mockRestore());
+    }
+  });
+
+  it("纵向容器始终锁定 overflow-x-hidden，并按是否可滚动切换 overscroll-y", () => {
+    const restoreIdle = stubScrollMetrics({
+      scrollTop: 0,
+      clientHeight: 300,
+      scrollHeight: 300,
+    });
+    try {
+      const el = renderScrollFade({ axis: "y" });
+      const viewport = el.firstElementChild as HTMLElement;
+      expect(viewport.className).toContain("overflow-y-auto");
+      expect(viewport.className).toContain("overflow-x-hidden");
+      expect(viewport.className).toContain("overscroll-y-none");
+      expect(viewport.className).not.toContain("overscroll-y-contain");
+    } finally {
+      restoreIdle();
+    }
+
+    const restoreScrollable = stubScrollMetrics({
+      scrollTop: 0,
+      clientHeight: 300,
+      scrollHeight: 500,
+    });
+    try {
+      const el = renderScrollFade({ axis: "y" });
+      const viewport = el.firstElementChild as HTMLElement;
+      expect(viewport.className).toContain("overflow-x-hidden");
+      expect(viewport.className).toContain("overscroll-y-contain");
+      expect(viewport.className).not.toContain("overscroll-y-none");
+    } finally {
+      restoreScrollable();
+    }
+  });
+
+  it("横向容器始终锁定 overflow-y-hidden，并按是否可滚动切换 overscroll-x", () => {
+    const restoreIdle = stubScrollMetrics({
+      scrollLeft: 0,
+      clientWidth: 300,
+      scrollWidth: 300,
+    });
+    try {
+      const el = renderScrollFade({ axis: "x" });
+      const viewport = el.firstElementChild as HTMLElement;
+      expect(viewport.className).toContain("overflow-x-auto");
+      expect(viewport.className).toContain("overflow-y-hidden");
+      expect(viewport.className).toContain("overscroll-x-none");
+      expect(viewport.className).not.toContain("overscroll-x-contain");
+    } finally {
+      restoreIdle();
+    }
+
+    const restoreScrollable = stubScrollMetrics({
+      scrollLeft: 0,
+      clientWidth: 300,
+      scrollWidth: 500,
+    });
+    try {
+      const el = renderScrollFade({ axis: "x" });
+      const viewport = el.firstElementChild as HTMLElement;
+      expect(viewport.className).toContain("overflow-y-hidden");
+      expect(viewport.className).toContain("overscroll-x-contain");
+      expect(viewport.className).not.toContain("overscroll-x-none");
+    } finally {
+      restoreScrollable();
     }
   });
 });

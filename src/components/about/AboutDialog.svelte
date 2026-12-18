@@ -56,7 +56,7 @@
         </blockquote>
     {:else if block.kind === "code"}
         <pre
-            class="bg-muted/70 text-foreground overflow-x-auto rounded-lg px-3.5 py-2.5 font-mono text-xs leading-relaxed"
+            class="bg-muted/70 text-foreground overflow-x-auto overflow-y-hidden rounded-lg px-3.5 py-2.5 font-mono text-xs leading-relaxed"
         ><code>{block.text}</code></pre>
     {:else if block.kind === "list"}
         {#if block.ordered}
@@ -74,7 +74,7 @@
             </ul>
         {/if}
     {:else if block.kind === "table"}
-        <div class="overflow-x-auto rounded-lg border">
+        <div class="overflow-x-auto overflow-y-hidden rounded-lg border">
             <table class="w-full border-collapse text-left text-xs">
                 <thead class="bg-muted/60 text-foreground">
                     <tr>

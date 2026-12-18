@@ -797,7 +797,7 @@
     <ScrollFade
         class="min-h-0 flex-1"
         hideScrollbar
-        viewportClass="flex flex-col gap-0 overflow-x-hidden select-none"
+        viewportClass="flex flex-col gap-0 select-none"
         viewportProps={{
             "data-slot": "sidebar-content",
             "data-sidebar": "content",

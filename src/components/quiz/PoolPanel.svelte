@@ -168,7 +168,7 @@
     fadeSize={20}
     hideScrollbar
     class="min-h-0 flex-1"
-    viewportClass="overflow-visible lg:overflow-y-auto"
+    viewportClass="overflow-visible lg:overflow-x-hidden lg:overflow-y-auto"
     contentClass="lg:flex lg:min-h-full lg:flex-col lg:justify-center"
     viewportProps={{ "aria-label": "活动题目池" }}
 >

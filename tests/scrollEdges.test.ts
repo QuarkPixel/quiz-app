@@ -74,12 +74,24 @@ describe("ScrollEdges", () => {
         expect(atBottom.canScrollEnd).toBe(false);
     });
 
-    it("放得下（max = 0）时两头都不亮", () => {
+    it("放得下（max = 0）时两头都不亮且不可滚动", () => {
         const edges = edgesOf("y", { pos: 0, viewport: 400, content: 300 });
         expect(edges.max).toBe(0);
+        expect(edges.scrollable).toBe(false);
         expect(edges.overflowing).toBe(false);
         expect(edges.canScrollStart).toBe(false);
         expect(edges.canScrollEnd).toBe(false);
+    });
+
+    it("亚像素残差（<= edgeSlackPx）不算物理可滚动，超出才算", () => {
+        const slack = edgesOf("y", { pos: 0, viewport: 400, content: 401 });
+        expect(slack.max).toBe(1);
+        expect(slack.scrollable).toBe(false);
+
+        const scrollable = edgesOf("y", { pos: 0, viewport: 400, content: 402 });
+        expect(scrollable.max).toBe(2);
+        expect(scrollable.scrollable).toBe(true);
+        expect(scrollable.overflowing).toBe(false);
     });
 
     it("差几像素不算能滚（阈值内的溢出不该亮遮罩）", () => {

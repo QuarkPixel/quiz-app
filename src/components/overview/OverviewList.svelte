@@ -90,7 +90,7 @@
         fadeStart={!withHeaders}
         bind:viewport={vs.listEl}
         class="min-h-0 flex-1"
-        viewportClass="relative overflow-x-hidden px-3"
+        viewportClass="relative px-3"
         contentClass="pb-6"
     >
         {#if withHeaders}

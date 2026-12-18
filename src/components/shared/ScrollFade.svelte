@@ -103,8 +103,18 @@
         class={cn(
             "min-h-0 flex-1",
             axis === "x"
-                ? "overflow-x-auto overflow-y-hidden overscroll-x-contain"
-                : "overflow-y-auto overscroll-contain",
+                ? [
+                      "overflow-x-auto overflow-y-hidden",
+                      edges.scrollable
+                          ? "overscroll-x-contain"
+                          : "overscroll-x-none",
+                  ]
+                : [
+                      "overflow-y-auto overflow-x-hidden",
+                      edges.scrollable
+                          ? "overscroll-y-contain"
+                          : "overscroll-y-none",
+                  ],
             hideScrollbar &&
                 "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
             viewportClass,
