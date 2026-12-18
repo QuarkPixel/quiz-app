@@ -676,6 +676,12 @@ describe("记忆模式：每轮限定题数", () => {
     // 走真实路径：导出写进假剪贴板（mock 的 writeText 会存下来），再导入回来
     const ids = ["a", "b", "c", "d", "e", "f"];
     await session.exportProgress();
+    // 导出前缀应为题目内容哈希，而非随机题库 ID
+    const { hashQuestionsJson } = await import("../src/lib/hash");
+    const expectedContentHash = await hashQuestionsJson(
+      JSON.stringify(ids.map(mq)),
+    );
+    expect(clipboard.text.startsWith(`${expectedContentHash}.`)).toBe(true);
     await session.startImport();
     await session.commitImport();
 

@@ -13,8 +13,8 @@
  * （见 `@/features/globalSettingsActions` 的注释）。所以这里把它们收进一个基类，
  * 子类只回答「状态从哪来、存到哪去」这几个问题。
  *
- * 抽象成员只有四个，都是为了把「子类才知道的事」外置：
- *   - `sessionHash` / `sessionQuestions` / `sessionState`：导出、导入、复制要用的数据
+ * 抽象成员只有三个，都是为了把「子类才知道的事」外置：
+ *   - `sessionQuestions` / `sessionState`：导出、导入、复制要用的数据
  *   - `applyImportedState`：把解析出来的 `StoredState` 变成自己的运行时状态
  *
  * 落盘仍然各写各的（`save()` 在子类里）：两个模式的 `save` 不只是字段不同，
@@ -38,6 +38,7 @@ import {
   readProgressFromClipboard,
 } from "@/features/quiz/progressActions";
 import { COPY_STATUS_RESET_MS } from "@/config";
+import { hashQuestionsJson } from "@/lib/hash";
 import { appSound } from "@/sound";
 import {
   applySoundEnabledPreference,
@@ -93,11 +94,9 @@ export abstract class ProgressSessionBase {
     protected readonly globalSettingsRef: GlobalSettingsStore = globalSettingsStore,
   ) {}
 
-  // ── 子类必须回答的四件事 ────────────────────────────────────────────
+  // ── 子类必须回答的三件事 ────────────────────────────────────────────
 
-  /** 当前题库的 ID。 */
-  protected abstract get sessionBankId(): string;
-  /** 当前题库的题目（备份里要带上题号顺序）。 */
+  /** 当前题库的题目（备份里要带上题号顺序并据此计算内容哈希）。 */
   protected abstract get sessionQuestions(): readonly Question[];
   /** 要导出的运行时状态。 */
   protected abstract get sessionState(): RuntimeState;
@@ -132,9 +131,12 @@ export abstract class ProgressSessionBase {
 
   async exportProgress(): Promise<void> {
     if (this.exportStatus !== "idle") return;
+    const contentHash = await hashQuestionsJson(
+      JSON.stringify(this.sessionQuestions),
+    );
     const result = await copyProgressToClipboard(
       this.sessionState,
-      this.sessionBankId,
+      contentHash,
       this.sessionQuestions,
     );
     if (result.ok) {
@@ -180,9 +182,12 @@ export abstract class ProgressSessionBase {
     if (!text) return;
     this.importConfirmText = null;
 
+    const contentHash = await hashQuestionsJson(
+      JSON.stringify(this.sessionQuestions),
+    );
     const parsed = await parseImportedProgress(
       text,
-      this.sessionBankId,
+      contentHash,
       this.sessionQuestions,
     );
     if (!parsed.ok) {

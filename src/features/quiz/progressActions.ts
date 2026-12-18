@@ -5,7 +5,7 @@ export type CopyResult = { ok: true } | { ok: false; error: string };
 
 export async function copyProgressToClipboard(
   state: RuntimeState,
-  hash: string,
+  contentHash: string,
   questions: readonly ProgressQuestion[],
 ): Promise<CopyResult> {
   try {
@@ -13,7 +13,7 @@ export async function copyProgressToClipboard(
       import("../importExport"),
       import("clipboard-polyfill"),
     ]);
-    const encoded = await exportProgress(state, hash, questions);
+    const encoded = await exportProgress(state, contentHash, questions);
     await writeText(encoded);
     return { ok: true };
   } catch (e) {
@@ -46,12 +46,12 @@ export type ParseResult =
 
 export async function parseImportedProgress(
   text: string,
-  hash: string,
+  contentHash: string,
   questions: readonly ProgressQuestion[],
 ): Promise<ParseResult> {
   try {
     const { importProgress } = await import("../importExport");
-    const state = await importProgress(text, hash, questions);
+    const state = await importProgress(text, contentHash, questions);
     return { ok: true, state };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "未知错误" };

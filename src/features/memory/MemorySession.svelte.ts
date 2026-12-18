@@ -622,11 +622,7 @@ export class MemorySession extends ProgressSessionBase {
     this.mountReviewRun(session, stored, sameDay, { playStartSound: false });
   }
 
-  // ── ProgressSessionBase 的四个挂钩 ──────────────────────────────────
-
-  protected get sessionBankId(): string {
-    return this.bankId;
-  }
+  // ── ProgressSessionBase 的三个挂钩 ──────────────────────────────────
 
   protected get sessionQuestions(): readonly Question[] {
     return this.questions;
