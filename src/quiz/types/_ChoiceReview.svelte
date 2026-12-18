@@ -32,7 +32,7 @@
                     text={opt.text}
                     inline
                     class={cn(
-                        "flex-1 text-sm leading-snug",
+                        "flex-1 text-sm",
                         isCorrect
                             ? "text-success font-semibold"
                             : "text-muted-foreground",

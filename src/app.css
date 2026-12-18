@@ -419,11 +419,11 @@
 }
 
 ::selection {
-    background-color: oklch(from var(--foreground) l c h / 30%);
+    background-color: oklch(from var(--foreground) l c h / 24%);
 }
 
 ::-moz-selection {
-    background-color: oklch(from var(--foreground) l c h / 30%);
+    background-color: oklch(from var(--foreground) l c h / 24%);
 }
 
 #app > [data-slot="sidebar-wrapper"] {

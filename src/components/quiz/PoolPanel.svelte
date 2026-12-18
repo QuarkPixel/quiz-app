@@ -240,7 +240,7 @@
                     </div>
 
                     <p
-                        class="text-foreground/90 line-clamp-2 text-[13px] leading-snug"
+                        class="text-foreground/90 line-clamp-2 text-[13px]"
                     >
                         <RichText text={entry.question.question} inline />
                     </p>
@@ -249,7 +249,7 @@
                         <p
                             class={cn(
                                 "pool-answer",
-                                "text-success/90 text-[12px] leading-snug transition-opacity duration-300 ease-spring",
+                                "text-success/90 text-[12px] transition-opacity duration-300 ease-spring",
                                 entry.isLatest
                                     ? "opacity-100"
                                     : revealedAnswerKeys[entry.item.id] !==
