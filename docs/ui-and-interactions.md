@@ -5,7 +5,7 @@
 ## 1. 键盘快捷键
 
 - **注册表**：`src/config/shortcuts.ts` 定义所有应用级快捷键（`APP_SHORTCUTS`），菜单 Tooltip（`ToolbarIconButton`）、帮助表（`ShortcutHelp`）与分发器同源。
-- **共用分发（`src/features/appShortcuts.ts`）**：刷题与记忆共用 `createAppKeyboardHandler(session, uiActions)`；输入框 / 对话框 / IME 组词期间不介入，`Space` / `Enter` 在按钮等交互目标上让给原生点击；模式独有能力声明为可选成员（如刷题模式判错后的 `⌘ + Enter` / `⌘ + Space`「视作正确」）。
+- **共用分发（`src/features/appShortcuts.ts`）**：刷题与记忆共用 `createAppKeyboardHandler(session, uiActions)`；输入框 / 对话框 / IME 组词期间不介入，`Space` / `Enter` 在按钮等交互目标上让给原生点击；模式独有能力声明为可选成员（如刷题模式判错后的 `⌘ + Enter` / `⌘ + Space`「视作正确」）。三个面板快捷键（`⌘O` 总览、`⌘I` 当前题库设置、`⌘⇧I` 全局设置）经 `LazyDialog` 的 `shortcutId` 标记为 `data-dialog-shortcut`，在对应面板内可同键关闭或互相切换（确认框 / 嵌套抽屉等无此标记的对话框仍不穿透）。
 - **独立挂载的全局快捷键**：`⌘⇧I`（全局设置，`Sidebar.svelte` + `globalSettingsShortcut.ts`）与 `⌘Y`（立即同步，`AppShell.svelte` + `sync/shortcut.ts`，云同步关闭时自动失效），在无题库空态也可用，须在共用分发器里放行避免落入题目选项。
 - **记忆模式题型键位（`src/quiz/types/memory/logic.ts`）**：`Space` / `Enter` = 知道 / 下一题，`'` = 模糊，`；` / `;` = 忘记 / 记错了，`Esc` = 退出本轮。
 

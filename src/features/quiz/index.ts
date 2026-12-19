@@ -13,6 +13,7 @@ export {
   hasSelectedText,
   isEditingTarget,
   isInsideDialog,
+  isInsideSwitchableDialog,
   isInteractiveTarget,
   isMultilineEditingTarget,
 } from "./keyboard";

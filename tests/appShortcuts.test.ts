@@ -679,4 +679,80 @@ describe("模式能力分发", () => {
     handler(mkEvent({ code: "Enter", key: "Enter", target: textarea }));
     expect(textareaBlur).not.toHaveBeenCalled();
   });
+
+  it("可切换面板（带 data-dialog-shortcut）内按 ⌘O / ⌘I 仍可关闭或切换，⌘C / ⌘P 不穿透", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("data-dialog-shortcut", "toggleReview");
+    const input = document.createElement("input");
+    dialog.appendChild(input);
+
+    const session = makeSessionStub();
+    const ui = makeUiStub();
+    const handler = createAppKeyboardHandler(session, ui);
+
+    const reviewEv = mkEvent({
+      metaKey: true,
+      key: SHORTCUTS.toggleReview,
+      target: input,
+    });
+    handler(reviewEv);
+    expect(ui.toggleReview).toHaveBeenCalledOnce();
+    expect(reviewEv.preventDefault).toHaveBeenCalledOnce();
+
+    const settingsEv = mkEvent({
+      metaKey: true,
+      key: SHORTCUTS.toggleSettings,
+      target: input,
+    });
+    handler(settingsEv);
+    expect(ui.toggleSettings).toHaveBeenCalledOnce();
+    expect(settingsEv.preventDefault).toHaveBeenCalledOnce();
+
+    const poolEv = mkEvent({
+      metaKey: true,
+      key: SHORTCUTS.togglePool,
+      target: input,
+    });
+    handler(poolEv);
+    expect(session.togglePool).not.toHaveBeenCalled();
+    expect(poolEv.preventDefault).not.toHaveBeenCalled();
+
+    const copyEv = mkEvent({
+      metaKey: true,
+      key: SHORTCUTS.copyQuestion,
+      target: input,
+    });
+    handler(copyEv);
+    expect(session.copyCurrentQuestion).not.toHaveBeenCalled();
+    expect(copyEv.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("不可切换对话框（无 data-dialog-shortcut）内 ⌘O / ⌘I 不穿透", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const input = document.createElement("input");
+    dialog.appendChild(input);
+
+    const ui = makeUiStub();
+    const handler = createAppKeyboardHandler(makeSessionStub(), ui);
+
+    const reviewEv = mkEvent({
+      metaKey: true,
+      key: SHORTCUTS.toggleReview,
+      target: input,
+    });
+    const settingsEv = mkEvent({
+      metaKey: true,
+      key: SHORTCUTS.toggleSettings,
+      target: input,
+    });
+    handler(reviewEv);
+    handler(settingsEv);
+
+    expect(ui.toggleReview).not.toHaveBeenCalled();
+    expect(ui.toggleSettings).not.toHaveBeenCalled();
+    expect(reviewEv.preventDefault).not.toHaveBeenCalled();
+    expect(settingsEv.preventDefault).not.toHaveBeenCalled();
+  });
 });

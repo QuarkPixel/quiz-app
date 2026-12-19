@@ -78,6 +78,21 @@ export function isInsideDialog(event: KeyboardEvent): boolean {
   return target.closest('[role="dialog"]') !== null;
 }
 
+/**
+ * 焦点所在的最近一层对话框是否是可被快捷键直接切换 / 关闭的面板
+ * （总览、当前题库设置、全局设置）。
+ *
+ * 嵌套在它们之上的抽屉（如云同步说明）或无快捷键的确认框不带 `data-dialog-shortcut`，
+ * 因此不会被 `⌘O` / `⌘I` / `⌘⇧I` 穿透。
+ */
+export function isInsideSwitchableDialog(event: KeyboardEvent): boolean {
+  const target = eventTargetElement(event);
+  if (!target) return false;
+
+  const dialog = target.closest('[role="dialog"]');
+  return dialog?.hasAttribute("data-dialog-shortcut") === true;
+}
+
 export function hasSelectedText(): boolean {
   if (typeof window === "undefined" || !window.getSelection) return false;
   return (window.getSelection()?.toString().length ?? 0) > 0;

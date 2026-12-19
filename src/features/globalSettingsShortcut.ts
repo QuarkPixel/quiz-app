@@ -15,7 +15,7 @@
  */
 
 import { SHORTCUTS } from "@/config";
-import { isInsideDialog } from "@/features/quiz";
+import { isInsideDialog, isInsideSwitchableDialog } from "@/features/quiz";
 import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
 
 /** 键位本身是否匹配（不含输入框 / 对话框这类上下文判定）。 */
@@ -31,20 +31,20 @@ export function isGlobalSettingsShortcut(event: KeyboardEvent): boolean {
 }
 
 /**
- * 应用级处理：窗口收到 ⌘⇧I 就打开全局设置，返回这次按键是否被吃掉。
+ * 应用级处理：窗口收到 ⌘⇧I 就切换全局设置（已打开则关闭），返回这次按键是否被吃掉。
  *
  * 三种情况不介入：
  *   - 输入法组词中 / 已经被别人处理过
- *   - 焦点在某个对话框里——模态框里的按键归模态框（与 ⌘I / ⌘O 一致），
- *     否则会在题库设置上面再叠一个全局设置
+ *   - 焦点在**不可切换**的对话框里（确认框 / 嵌套抽屉等）；总览 / 题库设置 /
+ *     全局设置自身带 `data-dialog-shortcut`，允许用 ⌘⇧I 直接关闭或切换过去
  *   - 按的不是这个键位
  */
 export function handleGlobalSettingsShortcut(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing) return false;
   if (!isGlobalSettingsShortcut(event)) return false;
-  if (isInsideDialog(event)) return false;
+  if (isInsideDialog(event) && !isInsideSwitchableDialog(event)) return false;
 
   event.preventDefault();
-  globalSettingsDialog.show();
+  globalSettingsDialog.toggle();
   return true;
 }

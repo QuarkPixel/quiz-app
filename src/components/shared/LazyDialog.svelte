@@ -7,6 +7,7 @@
     import * as Dialog from "$lib/components/ui/dialog";
     import { Button } from "$lib/components/ui/button";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
+    import type { ShortcutId } from "@/config";
     import type { LazyComponent } from "@/lib/lazyComponent.svelte";
     import { attachOverlaySound } from "@/sound";
     import IconLoader2 from "@tabler/icons-svelte/icons/loader-2";
@@ -46,6 +47,8 @@
         skipOpenSound?: () => boolean;
         /** 本次关闭紧跟结果音，不再叠加 `dialog-close` */
         skipCloseSound?: () => boolean;
+        /** 绑定该弹窗的开关快捷键；传入后允许在焦点位于此弹窗内时用面板快捷键关闭或切换。 */
+        shortcutId?: ShortcutId;
         /** 模块加载就绪后，由调用方渲染具体内容组件 */
         children: Snippet<[Component<P>]>;
     }
@@ -61,6 +64,7 @@
         variant = "panel",
         skipOpenSound,
         skipCloseSound,
+        shortcutId,
         children,
     }: Props = $props();
 
@@ -136,6 +140,7 @@
 <Dialog.Root bind:open {onOpenChange}>
     <Dialog.Content
         mobileFullscreen={isFullscreenOnMobile}
+        data-dialog-shortcut={shortcutId}
         onOpenAutoFocus={(e) => {
             // 设置与总览均不把焦点自动丢给第一个可聚焦元素（如修改名称输入框或关闭按钮）；
             // 总览的搜索框聚焦由内容挂载后按设备指针类型自行处理。

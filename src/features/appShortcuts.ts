@@ -20,6 +20,7 @@ import {
   hasSelectedText,
   isEditingTarget,
   isInsideDialog,
+  isInsideSwitchableDialog,
   isInteractiveTarget,
   isMultilineEditingTarget,
 } from "@/features/quiz";
@@ -153,6 +154,12 @@ const MOD_KEY_TO_ID = new Map<string, ShortcutId>(
   ).map((id) => [SHORTCUTS[id], id]),
 );
 
+/** 可在彼此之间直接关闭或互相切换的面板快捷键（焦点在面板内也允许触发）。 */
+const SWITCHABLE_DIALOG_SHORTCUTS: ReadonlySet<ShortcutId> = new Set([
+  "toggleReview",
+  "toggleSettings",
+]);
+
 export function createAppKeyboardHandler(
   session: KeyboardSession,
   ui: KeyboardUiActions,
@@ -172,8 +179,17 @@ export function createAppKeyboardHandler(
 
     // Cmd/Ctrl + 单键：应用级快捷键 & 题目级修饰键快捷键（⇧ / ⌥ 组合不在此列）
     if (isMod && !event.altKey && !event.shiftKey) {
-      if (inDialog) return;
       const id = MOD_KEY_TO_ID.get(event.key.toLowerCase());
+      if (inDialog) {
+        if (
+          id &&
+          SWITCHABLE_DIALOG_SHORTCUTS.has(id) &&
+          isInsideSwitchableDialog(event)
+        ) {
+          if (modHandlers[id]?.(event)) event.preventDefault();
+        }
+        return;
+      }
       if (id) {
         if (modHandlers[id]?.(event)) event.preventDefault();
         return;

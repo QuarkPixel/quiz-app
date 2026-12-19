@@ -36,6 +36,7 @@
     import ViewShell from "../layout/ViewShell.svelte";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
     import LazyDialog from "../shared/LazyDialog.svelte";
+    import IdLabel from "../shared/IdLabel.svelte";
     import BankIdFooter from "../settings/BankIdFooter.svelte";
 
     import IconBook2 from "@tabler/icons-svelte/icons/book-2";
@@ -47,6 +48,7 @@
     import { provideQuizSession } from "@/quiz/session/context";
     import { provideQuizUiActions } from "@/quiz/session/uiContext";
     import { createAppKeyboardHandler } from "@/features/appShortcuts";
+    import { ViewModalController } from "@/features/viewModal.svelte";
     import { onMount, untrack } from "svelte";
     import { subscribeStoredStateWrite } from "@/store";
     import { activeWork } from "@/features/sync/activeWork.svelte";
@@ -102,45 +104,18 @@
         activeWork.setBusy(bank.id, session.hasWorkInProgress);
     });
 
-    type OverviewModalState =
-        | { kind: "closed" }
-        | { kind: "open" }
-        | { kind: "jump"; focusId: string | null };
+    const modal = new ViewModalController();
 
-    // dialog 开关：纯 UI 状态，留在容器局部
-    let overviewModal = $state<OverviewModalState>({ kind: "closed" });
-    let showSettings = $state(false);
-    const showReview = $derived(overviewModal.kind !== "closed");
-    const reviewFocusId = $derived(
-        overviewModal.kind === "jump" ? overviewModal.focusId : null,
-    );
-    const reviewOpenedByJump = $derived(overviewModal.kind === "jump");
-
-    function setReviewOpen(next: boolean): void {
-        if (!next) {
-            overviewModal = { kind: "closed" };
-        } else if (overviewModal.kind === "closed") {
-            overviewModal = { kind: "open" };
-        }
-    }
-
-    function openReviewAt(id: string): void {
-        overviewModal = { kind: "jump", focusId: id };
-    }
-
-    function clearReviewFocus(): void {
-        if (overviewModal.kind === "jump") {
-            overviewModal = { kind: "jump", focusId: null };
-        }
-    }
+    // 全局设置打开时收起视图内面板，避免两层弹窗叠在一起
+    $effect(() => {
+        modal.syncWithGlobalSettings();
+    });
 
     const uiActions = {
-        openReview: () => setReviewOpen(true),
-        openReviewAt,
-        toggleReview: () => setReviewOpen(!showReview),
-        toggleSettings: () => {
-            showSettings = !showSettings;
-        },
+        openReview: () => modal.setOverviewOpen(true),
+        openReviewAt: (id: string) => modal.openOverviewAt(id),
+        toggleReview: () => modal.toggleOverview(),
+        toggleSettings: () => modal.toggleSettings(),
     };
 
     provideQuizUiActions(uiActions);
@@ -193,7 +168,7 @@
             label="当前题库设置"
             shortcut="toggleSettings"
             rotateClass="hover:rotate-[30deg]"
-            expanded={showSettings}
+            expanded={modal.showSettings}
             onclick={uiActions.toggleSettings}
             onPrefetch={() => void quizSettingsLoader.load()}
         />
@@ -203,7 +178,7 @@
             label="总览"
             shortcut="toggleReview"
             rotateClass="hover:rotate-[10deg]"
-            expanded={showReview}
+            expanded={modal.showOverview}
             onclick={uiActions.toggleReview}
             onPrefetch={() => void quizOverviewLoader.load()}
         />
@@ -286,9 +261,12 @@
 {/if}
 
 <LazyDialog
-    bind:open={showSettings}
+    open={modal.showSettings}
+    onOpenChange={(next) => modal.setSettingsOpen(next)}
     loader={quizSettingsLoader}
+    shortcutId="toggleSettings"
     title="当前题库设置"
+    skipCloseSound={modal.skipSettingsCloseSound}
 >
     {#snippet children(Settings)}
         <Settings bankId={bank.id} bankName={bank.name} />
@@ -299,22 +277,22 @@
 </LazyDialog>
 
 <LazyDialog
-    open={showReview}
-    onOpenChange={setReviewOpen}
+    open={modal.showOverview}
+    onOpenChange={(next) => modal.setOverviewOpen(next)}
     loader={quizOverviewLoader}
+    shortcutId="toggleReview"
     variant="wide"
     title="总览"
-    skipOpenSound={() => reviewOpenedByJump}
+    skipOpenSound={() => modal.overviewOpenedByJump}
+    skipCloseSound={modal.skipOverviewCloseSound}
 >
     {#snippet headerExtra()}
-        <span class="text-foreground/40 font-mono text-xs">
-            {bank.id}
-        </span>
+        <IdLabel label="ID" value={bank.id} />
     {/snippet}
     {#snippet children(QuizOverview)}
         <QuizOverview
-            focusId={reviewFocusId}
-            onFocusHandled={clearReviewFocus}
+            focusId={modal.overviewFocusId}
+            onFocusHandled={() => modal.clearOverviewFocus()}
         />
     {/snippet}
 </LazyDialog>

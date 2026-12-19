@@ -38,6 +38,7 @@
     import ViewShell from "../layout/ViewShell.svelte";
     import SwapFade from "../shared/SwapFade.svelte";
     import LazyDialog from "../shared/LazyDialog.svelte";
+    import IdLabel from "../shared/IdLabel.svelte";
     import BankIdFooter from "../settings/BankIdFooter.svelte";
     import { swapIn } from "@/lib/transitions/swap";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
@@ -46,6 +47,7 @@
     import IconSettings from "@tabler/icons-svelte/icons/settings";
     import IconBook2 from "@tabler/icons-svelte/icons/book-2";
     import { createAppKeyboardHandler } from "@/features/appShortcuts";
+    import { ViewModalController } from "@/features/viewModal.svelte";
     import { useRouter } from "@/features/routing/context";
 
     /**
@@ -125,38 +127,12 @@
      */
     const router = useRouter();
 
-    type OverviewModalState =
-        | { kind: "closed" }
-        | { kind: "open" }
-        | { kind: "jump"; focusId: string | null };
+    const modal = new ViewModalController();
 
-    let showSettings = $state(false);
-    let overviewModal = $state<OverviewModalState>({ kind: "closed" });
-    const showOverview = $derived(overviewModal.kind !== "closed");
-    const overviewFocusId = $derived(
-        overviewModal.kind === "jump" ? overviewModal.focusId : null,
-    );
-    const overviewOpenedByJump = $derived(overviewModal.kind === "jump");
-
-    /** 首页热力图：打开总览，并把对应卡片滚到眼前。 */
-    function openOverviewAt(id: string): void {
-        overviewModal = { kind: "jump", focusId: id };
-    }
-
-    /** 总览开关的唯一入口：关闭时顺手丢掉未处理的跳转目标。 */
-    function setOverviewOpen(next: boolean): void {
-        if (!next) {
-            overviewModal = { kind: "closed" };
-        } else if (overviewModal.kind === "closed") {
-            overviewModal = { kind: "open" };
-        }
-    }
-
-    function clearOverviewFocus(): void {
-        if (overviewModal.kind === "jump") {
-            overviewModal = { kind: "jump", focusId: null };
-        }
-    }
+    // 全局设置打开时收起视图内面板，避免两层弹窗叠在一起
+    $effect(() => {
+        modal.syncWithGlobalSettings();
+    });
 
     /**
      * 窗口级快捷键：**与刷题模式共用同一份分发**（`@/features/appShortcuts`）。
@@ -167,8 +143,8 @@
      * Esc = 退出本轮由 session 的 `isSessionActive` + `exitSession` 表达。
      */
     const handleKeydown = createAppKeyboardHandler(session, {
-        toggleReview: () => setOverviewOpen(!showOverview),
-        toggleSettings: () => (showSettings = !showSettings),
+        toggleReview: () => modal.toggleOverview(),
+        toggleSettings: () => modal.toggleSettings(),
     });
 
     // ── 子路径 ←→ 会话 ─────────────────────────────────────────────────
@@ -244,8 +220,8 @@
             label="当前题库设置"
             shortcut="toggleSettings"
             rotateClass="hover:rotate-[30deg]"
-            expanded={showSettings}
-            onclick={() => (showSettings = !showSettings)}
+            expanded={modal.showSettings}
+            onclick={() => modal.toggleSettings()}
             onPrefetch={() => void memorySettingsLoader.load()}
         />
 
@@ -254,8 +230,8 @@
             label="总览"
             shortcut="toggleReview"
             rotateClass="hover:rotate-[10deg]"
-            expanded={showOverview}
-            onclick={() => setOverviewOpen(!showOverview)}
+            expanded={modal.showOverview}
+            onclick={() => modal.toggleOverview()}
             onPrefetch={() => void memoryOverviewLoader.load()}
         />
     </div>
@@ -335,16 +311,22 @@
             <MemoryQuestionBody />
         {:else}
             <div class="my-auto w-full">
-                <MemoryHome name={bank.name} onJump={openOverviewAt} />
+                <MemoryHome
+                    name={bank.name}
+                    onJump={(id) => modal.openOverviewAt(id)}
+                />
             </div>
         {/if}
     </SwapFade>
 </ViewShell>
 
 <LazyDialog
-    bind:open={showSettings}
+    open={modal.showSettings}
+    onOpenChange={(next) => modal.setSettingsOpen(next)}
     loader={memorySettingsLoader}
+    shortcutId="toggleSettings"
     title="当前题库设置"
+    skipCloseSound={modal.skipSettingsCloseSound}
 >
     {#snippet children(MemorySettings)}
         <MemorySettings bankId={bank.id} bankName={bank.name} />
@@ -355,22 +337,22 @@
 </LazyDialog>
 
 <LazyDialog
-    open={showOverview}
-    onOpenChange={setOverviewOpen}
+    open={modal.showOverview}
+    onOpenChange={(next) => modal.setOverviewOpen(next)}
     loader={memoryOverviewLoader}
+    shortcutId="toggleReview"
     variant="wide"
     title="总览"
-    skipOpenSound={() => overviewOpenedByJump}
+    skipOpenSound={() => modal.overviewOpenedByJump}
+    skipCloseSound={modal.skipOverviewCloseSound}
 >
     {#snippet headerExtra()}
-        <span class="text-foreground/40 font-mono text-xs">
-            {bank.id}
-        </span>
+        <IdLabel label="ID" value={bank.id} />
     {/snippet}
     {#snippet children(MemoryOverview)}
         <MemoryOverview
-            focusId={overviewFocusId}
-            onFocusHandled={clearOverviewFocus}
+            focusId={modal.overviewFocusId}
+            onFocusHandled={() => modal.clearOverviewFocus()}
         />
     {/snippet}
 </LazyDialog>

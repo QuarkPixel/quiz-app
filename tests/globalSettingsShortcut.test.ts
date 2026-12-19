@@ -109,11 +109,12 @@ describe("全局设置快捷键：打开对话框", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
-  it("已经打开时不重复开（只认「打开」这一个动作）", () => {
+  it("已经打开时再按 ⌘⇧I → 关闭全局设置", () => {
     globalSettingsDialog.show();
     const event = keydownOn(document.body, COMBO);
     expect(handleGlobalSettingsShortcut(event)).toBe(true);
-    expect(globalSettingsDialog.open).toBe(true);
+    expect(globalSettingsDialog.open).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it("不是这个键位就完全不碰", () => {
@@ -123,7 +124,7 @@ describe("全局设置快捷键：打开对话框", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it("对话框里的按键不穿透（别在题库设置上再叠一个全局设置）", () => {
+  it("不可切换对话框里的按键不穿透", () => {
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
     const input = document.createElement("input");
@@ -132,6 +133,24 @@ describe("全局设置快捷键：打开对话框", () => {
     const event = keydownOn(input, COMBO);
     expect(handleGlobalSettingsShortcut(event)).toBe(false);
     expect(globalSettingsDialog.open).toBe(false);
+  });
+
+  it("可切换面板（如总览 / 题库设置 / 全局设置自身）内按 ⌘⇧I → 可打开或关闭全局设置", () => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("data-dialog-shortcut", "toggleReview");
+    const input = document.createElement("input");
+    dialog.appendChild(input);
+
+    const openEvent = keydownOn(input, COMBO);
+    expect(handleGlobalSettingsShortcut(openEvent)).toBe(true);
+    expect(globalSettingsDialog.open).toBe(true);
+    expect(openEvent.defaultPrevented).toBe(true);
+
+    const closeEvent = keydownOn(input, COMBO);
+    expect(handleGlobalSettingsShortcut(closeEvent)).toBe(true);
+    expect(globalSettingsDialog.open).toBe(false);
+    expect(closeEvent.defaultPrevented).toBe(true);
   });
 
   it("输入法组词中 / 已被别人处理的按键不碰", () => {

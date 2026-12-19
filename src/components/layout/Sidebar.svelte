@@ -38,6 +38,7 @@
     import { Label } from "$lib/components/ui/label";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import { formatAppShortcut } from "$lib/platform";
+    import IdLabel from "../shared/IdLabel.svelte";
     import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
     import logoRaw from "/assets/icons/logo.svg?raw";
     import { cn } from "$lib/utils";
@@ -99,6 +100,7 @@
     } from "@/features/sidebarSelection";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import LazyDialog from "@/components/shared/LazyDialog.svelte";
+    import DotPattern from "@/components/shared/DotPattern.svelte";
     import type { QuizSource } from "@/source/types";
     import { useRouter } from "@/features/routing/context";
 
@@ -652,24 +654,12 @@
             <IconEdit size={14} stroke={1.75} />
             <span>重命名</span>
         </Menu.Item>
-        <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.id))}>
-            <IconExport size={14} stroke={1.75} />
-            <span>{exportActionLabel(bank.id)}</span>
-        </Menu.Item>
-        <Menu.Separator />
-        <Menu.Label
-            class="text-muted-foreground/60 font-mono text-[11px] font-normal"
-        >
-            {bank.id}
-        </Menu.Label>
-        <Menu.Separator />
-    {:else}
-        <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.id))}>
-            <IconExport size={14} stroke={1.75} />
-            <span>{exportActionLabel(bank.id)}</span>
-        </Menu.Item>
-        <Menu.Separator />
     {/if}
+    <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.id))}>
+        <IconExport size={14} stroke={1.75} />
+        <span>{exportActionLabel(bank.id)}</span>
+    </Menu.Item>
+    <Menu.Separator />
 
     <Menu.Item onSelect={() => moveSelectionToTop(bank.id)}>
         <IconArrowUp size={14} stroke={1.75} />
@@ -682,6 +672,13 @@
         <IconTrash size={14} stroke={1.75} />
         <span>{deleteActionLabel(bank.id)}</span>
     </Menu.Item>
+
+    {#if shouldShowSingleBankDetails(bank.id)}
+        <Menu.Separator />
+        <Menu.Label class="py-1.5 leading-none">
+            <IdLabel label="ID" value={bank.id} />
+        </Menu.Label>
+    {/if}
 {/snippet}
 
 {#snippet importMenuContent()}
@@ -751,6 +748,11 @@
 {/if}
 
 <Sidebar.Root collapsible="icon">
+    <DotPattern
+        variant="corner"
+        corner="bottom-left"
+        class="text-muted -z-1 transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0"
+    />
     {#if activeMenu !== null || menuDismissGuard}
         <button
             type="button"
@@ -990,7 +992,9 @@
 <LazyDialog
     bind:open={globalSettingsDialog.open}
     loader={globalSettingsLoader}
+    shortcutId="toggleGlobalSettings"
     title="全局设置"
+    skipCloseSound={() => globalSettingsDialog.consumeSkipCloseSound()}
 >
     {#snippet children(GlobalSettings)}
         <GlobalSettings onClose={() => globalSettingsDialog.close()} />

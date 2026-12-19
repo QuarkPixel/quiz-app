@@ -14,13 +14,17 @@ class GlobalSettingsDialogStore {
     open: boolean = $state(false);
     /** 为真时请求全局设置弹窗内容挂载后滚动定位到云同步区域。 */
     focusSyncPending: boolean = $state(false);
+    /** 因直接切换到其他面板而关闭时压制一次 `dialog-close`，避免与新面板 `dialog-open` 叠音。 */
+    #skipNextCloseSound: boolean = false;
 
     show(): void {
+        this.#skipNextCloseSound = false;
         this.open = true;
     }
 
     /** 打开全局设置并定位到云同步配置区。 */
     showSync(): void {
+        this.#skipNextCloseSound = false;
         this.focusSyncPending = true;
         this.open = true;
     }
@@ -31,8 +35,29 @@ class GlobalSettingsDialogStore {
     }
 
     close(): void {
+        this.#skipNextCloseSound = false;
         this.open = false;
         this.focusSyncPending = false;
+    }
+
+    /** 直接切换到总览 / 当前题库设置时关闭，静音本次 `dialog-close`。 */
+    closeForSwitch(): void {
+        if (!this.open) return;
+        this.#skipNextCloseSound = true;
+        this.open = false;
+        this.focusSyncPending = false;
+    }
+
+    /** 供 `LazyDialog` 的 `skipCloseSound` 消费一次。 */
+    consumeSkipCloseSound(): boolean {
+        const skip = this.#skipNextCloseSound;
+        this.#skipNextCloseSound = false;
+        return skip;
+    }
+
+    toggle(): void {
+        if (this.open) this.close();
+        else this.show();
     }
 }
 
