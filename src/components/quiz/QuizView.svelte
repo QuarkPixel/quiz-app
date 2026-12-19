@@ -24,6 +24,21 @@
     }>(() => import("@/components/overview/QuizOverview.svelte"), {
         onError: notifyPanelError,
     });
+
+    const questionEditorLoader = new LazyComponent<{
+        open: boolean;
+        onOpenChange: (open: boolean) => void;
+        mode: import("@/types").BankMode;
+        question: import("@/types").Question | null;
+        existingQuestions: readonly { id: string }[];
+        canDelete: boolean;
+        onSave: (
+            originalId: string | null,
+            next: import("@/types").Question,
+        ) => string | null;
+    }>(() => import("@/components/overview/QuestionEditorDialog.svelte"), {
+        onError: notifyPanelError,
+    });
 </script>
 
 <script lang="ts">
@@ -33,6 +48,7 @@
     import QuestionBody from "./QuestionBody.svelte";
     import QuestionMeta from "./QuestionMeta.svelte";
     import QuestionActions from "./QuestionActions.svelte";
+    import BlankSynonymDialog from "./BlankSynonymDialog.svelte";
     import ViewShell from "../layout/ViewShell.svelte";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
     import LazyDialog from "../shared/LazyDialog.svelte";
@@ -44,6 +60,13 @@
     import IconSettings from "@tabler/icons-svelte/icons/settings";
 
     import type { QuizBank } from "@/source/types";
+    import type { Question } from "@/types";
+    import {
+        isBlankQuestion,
+        type BlankQuestion,
+    } from "@/features/quiz/blankSynonym";
+    import { useQuizSource } from "@/source/context";
+    import { saveOverviewQuestion } from "@/features/overview/questionMutations";
     import { QuizSession } from "@/quiz/session/QuizSession.svelte";
     import { provideQuizSession } from "@/quiz/session/context";
     import { provideQuizUiActions } from "@/quiz/session/uiContext";
@@ -111,6 +134,8 @@
         modal.syncWithGlobalSettings();
     });
 
+    const source = useQuizSource();
+
     const uiActions = {
         openReview: () => modal.setOverviewOpen(true),
         openReviewAt: (id: string) => modal.openOverviewAt(id),
@@ -119,6 +144,59 @@
     };
 
     provideQuizUiActions(uiActions);
+
+    type BlankSynonymModalState =
+        | { kind: "closed" }
+        | { kind: "confirm"; question: BlankQuestion; userInputs: string[] }
+        | { kind: "edit"; draft: BlankQuestion };
+
+    let synonymModal = $state<BlankSynonymModalState>({ kind: "closed" });
+
+    function openBlankSynonym(): void {
+        if (!isBlankQuestion(session.currentQuestion)) return;
+        synonymModal = {
+            kind: "confirm",
+            question: session.currentQuestion,
+            userInputs: [...session.blankAnswerInputs],
+        };
+    }
+
+    function confirmBlankSynonym(nextQuestion: BlankQuestion): string | null {
+        const willTreatCorrect = session.canTreatAsCorrect;
+        const err = saveOverviewQuestion({
+            source,
+            bankId: bank.id,
+            questions: session.questions,
+            originalId: nextQuestion.id,
+            next: nextQuestion,
+            noun: "题目",
+            silentSound: willTreatCorrect,
+        });
+        if (err !== null) return err;
+        if (willTreatCorrect) {
+            session.treatLastAnswerAsCorrect();
+        }
+        return null;
+    }
+
+    function continueEditBlankSynonym(draftQuestion: BlankQuestion): void {
+        synonymModal = { kind: "edit", draft: draftQuestion };
+        void questionEditorLoader.load();
+    }
+
+    function saveEditedBlankQuestion(
+        originalId: string | null,
+        next: Question,
+    ): string | null {
+        return saveOverviewQuestion({
+            source,
+            bankId: bank.id,
+            questions: session.questions,
+            originalId,
+            next,
+            noun: "题目",
+        });
+    }
 
     // ── 活动池的两种摆法（宽屏持久化偏好，窄屏瞬态抽屉） ──────────────────
     //
@@ -218,7 +296,7 @@
 {/snippet}
 
 {#snippet actions()}
-    <QuestionActions />
+    <QuestionActions onOpenBlankSynonym={openBlankSynonym} />
 {/snippet}
 
 {#snippet progress()}
@@ -296,3 +374,33 @@
         />
     {/snippet}
 </LazyDialog>
+
+<BlankSynonymDialog
+    open={synonymModal.kind === "confirm"}
+    onOpenChange={(next) => {
+        if (!next && synonymModal.kind === "confirm") {
+            synonymModal = { kind: "closed" };
+        }
+    }}
+    question={synonymModal.kind === "confirm" ? synonymModal.question : null}
+    userInputs={synonymModal.kind === "confirm" ? synonymModal.userInputs : []}
+    onConfirm={confirmBlankSynonym}
+    onContinueEdit={continueEditBlankSynonym}
+/>
+
+{#if questionEditorLoader.current}
+    {@const QuestionEditorDialog = questionEditorLoader.current}
+    <QuestionEditorDialog
+        open={synonymModal.kind === "edit"}
+        onOpenChange={(nextOpen) => {
+            if (!nextOpen && synonymModal.kind === "edit") {
+                synonymModal = { kind: "closed" };
+            }
+        }}
+        mode="quiz"
+        question={synonymModal.kind === "edit" ? synonymModal.draft : null}
+        existingQuestions={session.questions}
+        canDelete={false}
+        onSave={saveEditedBlankQuestion}
+    />
+{/if}

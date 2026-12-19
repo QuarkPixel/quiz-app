@@ -1,9 +1,14 @@
 <script lang="ts">
     import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
+    import * as Tooltip from "$lib/components/ui/tooltip";
     import ToneSurface from "@/components/shared/ToneSurface.svelte";
     import { cn, prefersReducedMotion } from "$lib/utils";
     import { getCorrectChoiceLetters } from "@/features/quiz";
+    import {
+        buildBlankSynonymUpdate,
+        isBlankQuestion,
+    } from "@/features/quiz/blankSynonym";
     import { appSound } from "@/sound";
     import { useQuizSession } from "@/quiz/session/context";
     import { slide } from "svelte/transition";
@@ -13,6 +18,7 @@
     import IconCircleDashedCheck from "@tabler/icons-svelte/icons/circle-dashed-check";
     import IconCircleDashedX from "@tabler/icons-svelte/icons/circle-dashed-x";
     import IconDiscountCheck from "@tabler/icons-svelte/icons/rosette-discount-check";
+    import IconPlus from "@tabler/icons-svelte/icons/plus";
 
     /**
      * 底部固定区的第一行：对错反馈条 + 操作按钮。
@@ -23,10 +29,25 @@
      * 换题时它跟着卸载（`showResult` 归位），所以不需要 `out` 过渡：
      * 两道题之间不该出现「上一条反馈滑走」的画面。
      */
+    let { onOpenBlankSynonym }: { onOpenBlankSynonym?: () => void } = $props();
+
     const session = useQuizSession();
 
     const previewing = $derived(session.isPreviewingNewQuestion);
     const showFeedback = $derived(!previewing && session.showResult);
+    const blankSynonymPreview = $derived(
+        showFeedback &&
+            !session.isCorrect &&
+            isBlankQuestion(session.currentQuestion)
+            ? buildBlankSynonymUpdate(
+                  session.currentQuestion,
+                  session.blankAnswerInputs,
+              )
+            : null,
+    );
+    const canAddBlankSynonym = $derived(
+        Boolean(onOpenBlankSynonym && blankSynonymPreview?.changed),
+    );
     /**
      * 屏上根本没有题（空状态 / 全部掌握）时整块不渲染。
      * 否则「提交答案」会孤零零地挂在空状态下面——它没有可提交的东西。
@@ -134,6 +155,27 @@
                 我知道了
             </PointerBlurButton>
         {:else if session.showResult}
+            {#if canAddBlankSynonym}
+                <Tooltip.Root delayDuration={200}>
+                    <Tooltip.Trigger>
+                        {#snippet child({ props })}
+                            <PointerBlurButton
+                                {...props}
+                                variant="outline"
+                                size="icon-lg"
+                                aria-label="将我的作答加为等价答案"
+                                title="将我的作答加为等价答案"
+                                onclick={() => onOpenBlankSynonym?.()}
+                            >
+                                <IconPlus stroke={1.75} />
+                            </PointerBlurButton>
+                        {/snippet}
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>
+                        <span>将我的作答加为等价答案</span>
+                    </Tooltip.Content>
+                </Tooltip.Root>
+            {/if}
             {#if !session.isCorrect && session.canTreatAsCorrect}
                 <ConfirmActionButton
                     variant="outline"
