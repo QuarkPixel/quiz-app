@@ -22,6 +22,7 @@
     import IconPlus from "@tabler/icons-svelte/icons/plus";
     import IconInfoCircle from "@tabler/icons-svelte/icons/info-circle";
     import { debugOn } from "@/lib/debug";
+    import { prefersReducedMotion } from "$lib/utils";
     import { playSettingStep, playSettingToggle } from "@/sound";
     import SettingsSection from "./SettingsSection.svelte";
     import SettingNumberRow from "./SettingNumberRow.svelte";
@@ -94,14 +95,7 @@
     });
 
     function pillTransitionDuration(): number {
-        if (
-            typeof window !== "undefined" &&
-            typeof window.matchMedia === "function" &&
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ) {
-            return 0;
-        }
-        return 200;
+        return prefersReducedMotion ? 0 : 200;
     }
 
     /**

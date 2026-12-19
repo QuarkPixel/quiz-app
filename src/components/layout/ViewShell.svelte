@@ -303,7 +303,7 @@
                     <PointerBlurButton
                         variant="outline"
                         class={cn(
-                            "transition-all duration-300 min-w-26 rounded-full backdrop-blur-lg",
+                            "transition-[opacity,translate,scale] duration-300 min-w-26 rounded-full backdrop-blur-lg",
                             scrollTopAble
                                 ? "translate-y-0 opacity-100"
                                 : "translate-y-4 opacity-0 pointer-events-none",

@@ -25,6 +25,8 @@ export const COMPACT_LAYOUT_QUERY = `(width < ${DESKTOP_BREAKPOINT})`;
 export const Z_LAYER = {
   /** 答题反馈的背景氛围光晕：垫在题目内容之下 */
   flash: "--z-flash",
+  /** 组件隔离上下文内的局部层叠（进度条 / 内描边 / 吸顶标题） */
+  local: "--z-local",
   /** 视图内固定在顶部 / 底部的渐变遮罩与工具条 */
   contentChrome: "--z-content-chrome",
   /** shadcn Dialog（设置 / 总览） */

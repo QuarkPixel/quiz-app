@@ -302,4 +302,16 @@
             filter: brightness(1.45) saturate(1.3);
         }
     }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mastered-segment,
+        .learning-track,
+        .pending-segment,
+        .learning-segment {
+            transition-duration: 0ms;
+        }
+        .mastered-segment.celebrate {
+            animation-duration: 0ms;
+        }
+    }
 </style>

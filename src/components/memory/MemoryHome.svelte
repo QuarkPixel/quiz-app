@@ -183,7 +183,7 @@
         <span
             aria-hidden="true"
             class={[
-                "bg-foreground/15 pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-1.25 backdrop-blur",
+                "bg-foreground/15 pointer-events-none absolute inset-x-0 bottom-0 z-(--z-local) flex h-1.25 backdrop-blur",
                 inverted && "surface-inverted",
             ]}
         >
@@ -222,7 +222,7 @@
     <!--
         颜色全部来自主题变量：今天还没学 / 有待复习 → 加重色（default）；
         其余状态统一保留 outline 实体背景，不可点击时仅禁用交互而不退回透明 ghost。
-        加重色（default）按钮用独立内描边层叠在进度条之上（避免被 z-10 进度条或 Button 自带的 outline-none 吞掉）。
+        加重色（default）按钮用独立内描边层叠在进度条之上（避免被 z-(--z-local) 进度条或 Button 自带的 outline-none 吞掉）。
     -->
     <Button
         {variant}
@@ -241,7 +241,7 @@
             <!-- Button 自带 1px border，padding-box 裁切圆角为 radius-lg - 1px，需与之一致才不漏绿边 -->
             <span
                 aria-hidden="true"
-                class="inset-ring-primary/20 pointer-events-none absolute inset-0 z-10 rounded-[calc(var(--radius-lg)-1px)] inset-ring"
+                class="inset-ring-primary/20 pointer-events-none absolute inset-0 z-(--z-local) rounded-[calc(var(--radius-lg)-1px)] inset-ring"
             ></span>
         {/if}
     </Button>

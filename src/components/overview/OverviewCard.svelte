@@ -98,7 +98,7 @@
              交叉轴——后者各家实现细节多，这层包装是最稳的写法。 -->
         <div class="flex">
             <div
-                class="sticky left-[calc(var(--rail-px,1.25rem)+0.75rem)] z-1 flex w-max items-center gap-2"
+                class="sticky left-[calc(var(--rail-px,1.25rem)+0.75rem)] z-(--z-local) flex w-max items-center gap-2"
             >
                 <span class="text-muted-foreground text-xs whitespace-nowrap">
                     {title}

@@ -27,11 +27,11 @@
 
 <div
     class={cn(
-        "pointer-events-none z-(--z-toast) transition-all will-change-transform",
+        "pointer-events-none z-(--z-toast) transition-[opacity,translate,scale] will-change-transform motion-reduce:transition-none",
         POSITION_CLASS,
         toastStore.visible
             ? "opacity-100 translate-y-0 duration-500 ease-spring"
-            : "opacity-0 -translate-y-3 scale-[0.97] duration-200 ease-spring-out",
+            : "opacity-0 -translate-y-3 scale-[0.97] duration-200 ease-emphasized",
     )}
     role="status"
     aria-live="polite"

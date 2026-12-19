@@ -280,6 +280,12 @@
         }
     }
 
+    @media (prefers-reduced-motion: reduce) {
+        .pool-answer.pointer-reveal {
+            animation-duration: 0ms;
+        }
+    }
+
     @media (hover: hover) and (pointer: fine) {
         .pool-item:hover .pool-answer {
             opacity: 1;

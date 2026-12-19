@@ -90,6 +90,7 @@
      * 数值与 `@/config/layout` 的 `Z_LAYER` 一一对应。
      */
     --z-flash: 0; /* 答题反馈的背景氛围光晕：垫在题目内容之下 */
+    --z-local: 10; /* 组件隔离上下文内的局部层叠（进度条 / 内描边 / 吸顶标题） */
     --z-content-chrome: 20; /* 视图内固定在底部的工具栏与渐变遮罩 */
     --z-dialog: 60; /* shadcn Dialog（设置 / 总览） */
     --z-drawer: 70; /* 说明抽屉：盖住 Dialog，低于 Toast */
@@ -360,7 +361,7 @@
 .filter-collapsible {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 0.2s ease;
+    transition: grid-template-rows 0.2s var(--ease-emphasized);
 }
 .filter-collapsible.expanded {
     grid-template-rows: 1fr;
@@ -587,11 +588,11 @@
 }
 
 [data-slot="dialog-overlay"][data-state="open"] {
-    animation: overlay-fade-in 160ms ease both;
+    animation: overlay-fade-in 160ms var(--ease-emphasized) both;
 }
 
 [data-slot="dialog-overlay"][data-state="closed"] {
-    animation: overlay-fade-out 120ms ease both;
+    animation: overlay-fade-out 120ms var(--ease-emphasized) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

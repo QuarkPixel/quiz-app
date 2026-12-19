@@ -123,18 +123,18 @@
         switch (syncPrompt.operation) {
             case "merge":
                 return {
-                    title: "云端也有新进度",
-                    description: `「${syncPrompt.name}」在云端也有你这边没有的进度。现在合并会把合并结果写回本地，屏幕上这一轮会重新载入。`,
+                    title: "云端存在新进度",
+                    description: `「${syncPrompt.name}」在云端存在本机缺失的新进度。合并会将结果写回本地，当前轮次将重新载入。`,
                 };
             case "remove":
                 return {
-                    title: "这个题库已在云端删除",
-                    description: `「${syncPrompt.name}」在另一台设备上被删除了。现在同步会把本地这份也删掉（进度会一起消失）。`,
+                    title: "题库已在云端删除",
+                    description: `「${syncPrompt.name}」已在其他设备删除。继续同步将同时删除本地副本及其进度。`,
                 };
-            default:
+            case "replace":
                 return {
-                    title: "云端有更新的内容",
-                    description: `「${syncPrompt.name}」在云端有比本机更新的进度。现在更新会覆盖本地，屏幕上这一轮会重新载入。`,
+                    title: "云端存在更新内容",
+                    description: `「${syncPrompt.name}」在云端存在比本机更新的进度。更新将覆盖本地数据，当前轮次将重新载入。`,
                 };
         }
     });

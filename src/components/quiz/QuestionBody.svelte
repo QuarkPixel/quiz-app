@@ -124,7 +124,7 @@
             <span class="text-base">当前筛选条件下没有题目</span>
         {:else if session.stats.mastered === session.stats.total}
             {#if session.allMastered}
-                <IconConfetti size={64} class="text-foreground opacity-30" />
+                <IconConfetti size={64} class="text-foreground/30" />
                 <span class="text-foreground text-lg font-bold">
                     所有题目已掌握
                 </span>
@@ -148,7 +148,7 @@
                     {/snippet}
                 </ConfirmActionButton>
             {:else}
-                <IconInputCheck size={64} class="text-foreground opacity-30" />
+                <IconInputCheck size={64} class="text-foreground/30" />
                 <span class="text-foreground text-lg font-bold mb-3">
                     当前题型筛选下所有题目已掌握
                 </span>
