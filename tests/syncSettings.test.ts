@@ -299,10 +299,12 @@ describe("云同步设置面板", () => {
 
       expect(rows[0].textContent).toContain("新建");
       expect(rows[0].textContent).toContain("新建代码片段");
-      // 主信息是 id（等宽），第二行是更新时间；文件数那种低信息量的东西不再展示
+      // 主信息是更新时间（弱化展示装饰字体 id）；文件数那种低信息量的东西不再展示
       const idLine = rows[1].querySelector('[data-slot="gist-option-id"]');
       expect(idLine?.textContent?.trim()).toBe(gistId);
-      expect(idLine?.className, "id 用等宽字体").toContain("font-mono");
+      expect(idLine?.className, "id 用装饰字体").toContain(
+        "font-display-accent",
+      );
       expect(rows[1].textContent).toContain("更新于");
       expect(rows[1].textContent).not.toContain("个文件");
 
@@ -532,9 +534,10 @@ describe("云同步设置面板", () => {
 
     // 卡片那行仍然是「上次同步 …」，不掺错误说明
     expect(note().textContent).not.toContain("令牌");
-    expect(note().className, "它不再因为报错而变红").toContain(
-      "text-muted-foreground",
+    expect(note().className, "它不再因为报错而变红").not.toContain(
+      "text-destructive",
     );
+    expect(note().className).toContain("text-foreground");
   });
 
   test("「立即同步」是主按钮；覆盖按钮与自动同步收进「更多设置」", () => {

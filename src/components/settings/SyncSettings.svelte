@@ -578,19 +578,27 @@
                 <!-- 每条代码片段一张 identicon：seed 用 id，换条目就换一张脸 -->
                 <Identicon seed={value} size={ICON_SIZE} />
             {/if}
-            <!-- 主信息是 id（代码片段的名字就是这串 id，别的都是次要的） -->
+            <!-- 已有片段把「更新时间 / 题库数」放主行，ID 弱化为次要装饰编号；「新建」保持标题在上 -->
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span
-                    class={cn(
-                        "truncate text-xs font-medium",
-                        value !== NEW_GIST && "font-mono",
-                    )}
-                    data-slot="gist-option-id">{primary}</span
-                >
-                <span
-                    class="text-muted-foreground truncate text-[11px]"
-                    data-slot="gist-option-meta">{secondary}</span
-                >
+                {#if value === NEW_GIST}
+                    <span
+                        class="truncate text-xs font-medium"
+                        data-slot="gist-option-id">{primary}</span
+                    >
+                    <span
+                        class="text-muted-foreground truncate text-[11px]"
+                        data-slot="gist-option-meta">{secondary}</span
+                    >
+                {:else}
+                    <span
+                        class="text-foreground truncate text-xs font-medium"
+                        data-slot="gist-option-meta">{secondary}</span
+                    >
+                    <span
+                        class="font-display-accent text-muted-foreground/60 truncate text-[10px] tracking-[0.06em] uppercase"
+                        data-slot="gist-option-id">{primary}</span
+                    >
+                {/if}
             </span>
         </label>
         {#if verifiedDraft?.pickedId === value}
@@ -861,10 +869,32 @@
 
                         <div class="flex min-w-0 flex-col gap-0.5">
                             {#if savedGistId}
+                                <span
+                                    data-slot="sync-card-note"
+                                    title={cardNoteTitle}
+                                    class="text-foreground text-xs font-medium leading-snug"
+                                >
+                                    {cardNote}
+                                </span>
+                                <span
+                                    data-slot="sync-card-stats"
+                                    class="text-muted-foreground text-[11px]"
+                                >
+                                    <!-- 整句写在一行里：中间换行会让 textContent 里多出空白 -->
+                                    {#if syncEngine.targetMissing}
+                                        {formatBytes(localBytes)} · 本地 {localBankCount}
+                                        个题库
+                                    {:else if localBankCount === remoteBankCount}
+                                        {formatBytes(localBytes)} · {localBankCount} 个题库
+                                    {:else}
+                                        {formatBytes(localBytes)} · 本地 {localBankCount}
+                                        个题库 · 云端 {remoteBankCount} 个题库
+                                    {/if}
+                                </span>
                                 <Button
                                     variant="link"
                                     class={cn(
-                                        "text-foreground min-w-0 truncate font-mono text-sm underline-offset-2 hover:underline group p-0 gap-0 h-4",
+                                        "font-display-accent text-muted-foreground/60 hover:text-muted-foreground h-auto w-fit max-w-full justify-start gap-0.5 truncate p-0 text-[10px] tracking-[0.06em] uppercase underline-offset-2 hover:underline group",
                                         syncEngine.targetMissing &&
                                             "no-underline!",
                                     )}
@@ -878,46 +908,47 @@
                                 >
                                     <span
                                         class={cn(
+                                            "truncate",
                                             syncEngine.targetMissing &&
                                                 "line-through",
                                         )}>{savedGistId}</span
                                     >
                                     {#if syncEngine.targetMissing}
                                         <span
-                                            class="text-destructive shrink-0 text-[11px]"
+                                            class="text-destructive shrink-0 font-sans text-[10px] tracking-normal normal-case"
                                             >（已被删除）</span
                                         >
                                     {:else}
                                         <IconArrowUpRight
-                                            class="group-hover:block hidden"
+                                            size={12}
+                                            class="group-hover:inline-block hidden shrink-0"
                                         />
                                     {/if}
                                 </Button>
                             {:else}
                                 <span class="text-sm">第一次同步时新建</span>
+                                <span
+                                    data-slot="sync-card-note"
+                                    title={cardNoteTitle}
+                                    class="text-muted-foreground text-[11px] leading-relaxed"
+                                >
+                                    {cardNote}
+                                </span>
+                                <span
+                                    data-slot="sync-card-stats"
+                                    class="text-muted-foreground text-[11px]"
+                                >
+                                    {#if syncEngine.targetMissing}
+                                        {formatBytes(localBytes)} · 本地 {localBankCount}
+                                        个题库
+                                    {:else if localBankCount === remoteBankCount}
+                                        {formatBytes(localBytes)} · {localBankCount} 个题库
+                                    {:else}
+                                        {formatBytes(localBytes)} · 本地 {localBankCount}
+                                        个题库 · 云端 {remoteBankCount} 个题库
+                                    {/if}
+                                </span>
                             {/if}
-                            <span
-                                data-slot="sync-card-note"
-                                title={cardNoteTitle}
-                                class="text-muted-foreground text-[11px] leading-relaxed"
-                            >
-                                {cardNote}
-                            </span>
-                            <span
-                                data-slot="sync-card-stats"
-                                class="text-muted-foreground text-[11px]"
-                            >
-                                <!-- 整句写在一行里：中间换行会让 textContent 里多出空白 -->
-                                {#if syncEngine.targetMissing}
-                                    {formatBytes(localBytes)} · 本地 {localBankCount}
-                                    个题库
-                                {:else if localBankCount === remoteBankCount}
-                                    {formatBytes(localBytes)} · {localBankCount} 个题库
-                                {:else}
-                                    {formatBytes(localBytes)} · 本地 {localBankCount}
-                                    个题库 · 云端 {remoteBankCount} 个题库
-                                {/if}
-                            </span>
                         </div>
                     </div>
                 </div>
