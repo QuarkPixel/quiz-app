@@ -2768,6 +2768,36 @@ describe("记忆模式：总览里「标熟」", () => {
     expect(saved?.sessions?.learning).toBeUndefined();
     expect(saved?.learnedDay).toBe(dayKeyOf(BASE_TIME));
   });
+
+  it("unmasterQuestion 将已掌握卡片重置为未学习并从 masteredIds 移除", () => {
+    const hash = "memory_unmaster_single_hash";
+    const session = makeSession(["a", "b"], { hash });
+    session.masterQuestion("a");
+    expect(session.progress["a"]?.state).toBe("mastered");
+    expect(session.appState.masteredIds).toEqual(["a"]);
+
+    session.unmasterQuestion("a");
+    expect(session.progress["a"]).toBeUndefined();
+    expect(session.appState.masteredIds).toEqual([]);
+    expect(loadStoredState(hash).memory?.progress["a"]).toBeUndefined();
+    expect(session.newCount).toBe(2);
+  });
+
+  it("masterQuestions / unmasterQuestions 批量掌握与批量重学", () => {
+    const hash = "memory_batch_master_unmaster_hash";
+    const session = makeSession(["a", "b", "c"], { hash });
+
+    session.masterQuestions(["a", "b"]);
+    expect(session.progress["a"]?.state).toBe("mastered");
+    expect(session.progress["b"]?.state).toBe("mastered");
+    expect(session.progress["c"]).toBeUndefined();
+    expect(session.appState.masteredIds.sort()).toEqual(["a", "b"]);
+
+    session.unmasterQuestions(["a", "b"]);
+    expect(session.progress["a"]).toBeUndefined();
+    expect(session.progress["b"]).toBeUndefined();
+    expect(session.appState.masteredIds).toEqual([]);
+  });
 });
 
 describe("记忆模式：结束本轮（本轮作废并退出到首页）", () => {

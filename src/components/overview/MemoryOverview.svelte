@@ -21,6 +21,7 @@
     import { exportFilteredAsNewBank } from "@/features/overview/exportBank";
     import {
         deleteOverviewQuestion,
+        deleteOverviewQuestions,
         saveOverviewQuestion,
     } from "@/features/overview/questionMutations";
     import { OverviewSelection } from "@/features/overview/useOverviewSelection.svelte";
@@ -246,6 +247,38 @@
         });
     }
 
+    function batchMasterCards(): void {
+        const ids = selectedVisibleQuestions.map((q) => q.id);
+        if (ids.length === 0) return;
+        session.masterQuestions(ids);
+        selection.clear();
+    }
+
+    function batchUnmasterCards(): void {
+        const ids = selectedVisibleQuestions.map((q) => q.id);
+        if (ids.length === 0) return;
+        session.unmasterQuestions(ids);
+        selection.clear();
+    }
+
+    function batchDeleteCards(): void {
+        const ids = selectedVisibleQuestions.map((q) => q.id);
+        if (ids.length === 0) return;
+        const error = deleteOverviewQuestions({
+            source,
+            bankId: session.bank.id,
+            questions: session.questions,
+            ids,
+            noun: "卡片",
+        });
+        if (error === null) {
+            if (highlightedId && ids.includes(highlightedId)) {
+                highlightedId = null;
+            }
+            selection.clear();
+        }
+    }
+
     function saveCard(originalId: string | null, next: Question): string | null {
         return saveOverviewQuestion({
             source,
@@ -290,6 +323,9 @@
         onCreate: () => (editorModal = { kind: "create" }),
         createLabel: "添加卡片",
         onExport: exportAsNewBank,
+        onBatchMaster: batchMasterCards,
+        onBatchUnmaster: batchUnmasterCards,
+        onBatchDelete: batchDeleteCards,
         resultCount: filteredRows.length,
     }}
     list={{
@@ -323,11 +359,12 @@
             )}
         >
             {#snippet status()}
-                <!-- 状态文字本身就是「标熟」按钮：点两下确认 -->
+                <!-- 状态文字本身就是「标熟 / 重学」按钮：点两下确认 -->
                 <MemoryMasteryButton
                     {item}
                     {today}
                     onMaster={() => session.masterQuestion(question.id)}
+                    onUnmaster={() => session.unmasterQuestion(question.id)}
                 />
             {/snippet}
             {#snippet actions()}

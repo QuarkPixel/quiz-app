@@ -249,8 +249,10 @@ export function saveOverviewQuestion<T extends Question>(params: {
     originalId: string | null;
     next: T;
     noun: "题目" | "卡片";
+    /** 静默成功音效（当调用方紧接着会播结果音时使用，避免叠音） */
+    silentSound?: boolean;
 }): string | null {
-    const { source, bankId, questions, originalId, next, noun } = params;
+    const { source, bankId, questions, originalId, next, noun, silentSound } = params;
     const mutated = applyQuestionSave(questions, originalId, next);
     if (!mutated.ok) return mutated.error;
 
@@ -270,7 +272,7 @@ export function saveOverviewQuestion<T extends Question>(params: {
         }
     }
 
-    appSound.play("bank-renamed");
+    if (!silentSound) appSound.play("bank-renamed");
     toastStore.show(
         originalId === null ? `已添加${noun}` : "已保存修改",
         `${noun} ${next.id} 已更新。`,
@@ -299,5 +301,52 @@ export function deleteOverviewQuestion<T extends Question>(params: {
 
     appSound.play("bank-deleted");
     toastStore.show(`已删除${noun}`, `${noun} ${id} 已从题库移除。`, "success");
+    return null;
+}
+
+/**
+ * 在总览中批量删除题目/卡片（至少保留 1 道），并统一处理持久化、音效与 Toast 提示。
+ * 成功返回 `null`，失败返回错误信息字符串。
+ */
+export function deleteOverviewQuestions<T extends Question>(params: {
+    source: QuizSource;
+    bankId: string;
+    questions: readonly T[];
+    ids: readonly string[];
+    noun: "题目" | "卡片";
+}): string | null {
+    const { source, bankId, questions, ids, noun } = params;
+    const targetIds = new Set(ids);
+    if (targetIds.size === 0) return null;
+
+    const remaining = questions.filter((q) => !targetIds.has(q.id));
+    const deletedCount = questions.length - remaining.length;
+    if (deletedCount === 0) {
+        const message = `未找到要删除的${noun}。`;
+        appSound.play("action-failed");
+        toastStore.show(`无法删除${noun}`, message, "destructive");
+        return message;
+    }
+
+    if (remaining.length < 1) {
+        const message = `题库至少需要保留一道${noun}。`;
+        appSound.play("action-failed");
+        toastStore.show(`无法删除${noun}`, message, "destructive");
+        return message;
+    }
+
+    const persisted = source.updateBankQuestions(bankId, remaining);
+    if (!persisted.ok) {
+        const message = formatPersistError(persisted, "删除");
+        toastStore.show(`无法删除${noun}`, message, "destructive");
+        return message;
+    }
+
+    appSound.play("bank-deleted");
+    toastStore.show(
+        `已删除 ${deletedCount} 道${noun}`,
+        `已从题库移除选中的${noun}。`,
+        "success",
+    );
     return null;
 }

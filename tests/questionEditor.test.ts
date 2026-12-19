@@ -10,6 +10,7 @@ import {
   generateNextQuestionId,
 } from "@/features/overview/questionEditor";
 import {
+  deleteOverviewQuestions,
   migrateQuestionIdInState,
   saveOverviewQuestion,
 } from "@/features/overview/questionMutations";
@@ -361,5 +362,70 @@ describe("migrateQuestionIdInState & saveOverviewQuestion", () => {
     } finally {
       unsub();
     }
+  });
+});
+
+describe("deleteOverviewQuestions", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("removes multiple selected questions atomically when at least one remains", async () => {
+    const store = new BankStore();
+    const raw = JSON.stringify({
+      mode: "quiz",
+      title: "批量删除测试",
+      questions: [
+        { id: "q1", type: "judgment", question: "题 1", answer: true },
+        { id: "q2", type: "judgment", question: "题 2", answer: false },
+        { id: "q3", type: "judgment", question: "题 3", answer: true },
+      ],
+    });
+    const imported = await store.importBank("批量删除测试", raw);
+    expect(imported.kind).toBe("ok");
+    if (imported.kind !== "ok") return;
+
+    const bank = store.getActiveBank()!;
+    const err = deleteOverviewQuestions({
+      source: store,
+      bankId: imported.id,
+      questions: bank.questions,
+      ids: ["q1", "q3"],
+      noun: "题目",
+    });
+
+    expect(err).toBeNull();
+    expect(store.getActiveBank()?.questions.map((q) => q.id)).toEqual(["q2"]);
+    expect(store.listBanks()[0]?.count).toBe(1);
+  });
+
+  it("rejects batch delete that would leave fewer than 1 question", async () => {
+    const store = new BankStore();
+    const raw = JSON.stringify({
+      mode: "memory",
+      title: "至少保留一题测试",
+      questions: [
+        { id: "m1", type: "memory", question: "正 1", answer: "背 1" },
+        { id: "m2", type: "memory", question: "正 2", answer: "背 2" },
+      ],
+    });
+    const imported = await store.importBank("至少保留一题测试", raw);
+    expect(imported.kind).toBe("ok");
+    if (imported.kind !== "ok") return;
+
+    const bank = store.getActiveBank()!;
+    const err = deleteOverviewQuestions({
+      source: store,
+      bankId: imported.id,
+      questions: bank.questions,
+      ids: ["m1", "m2"],
+      noun: "卡片",
+    });
+
+    expect(err).toBe("题库至少需要保留一道卡片。");
+    expect(store.getActiveBank()?.questions.map((q) => q.id)).toEqual([
+      "m1",
+      "m2",
+    ]);
   });
 });

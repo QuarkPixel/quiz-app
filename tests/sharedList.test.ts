@@ -75,7 +75,9 @@ describe("筛选栏外壳", () => {
       groups: makeGroups(() => {}),
       showActions: true,
     });
-    const button = host.querySelector<HTMLElement>('button[aria-label="筛选"]')!;
+    const button = host.querySelector<HTMLElement>(
+      'button[aria-label="筛选与管理"]',
+    )!;
     const panel = host.querySelector<HTMLElement>(".filter-collapsible")!;
 
     expect(button.getAttribute("aria-pressed")).toBe("false");
@@ -100,7 +102,9 @@ describe("筛选栏外壳", () => {
     const onChange = vi.fn();
     const host = render({ kind: "filter", groups: makeGroups(onChange) });
 
-    host.querySelector<HTMLElement>('button[aria-label="筛选"]')!.click();
+    host
+      .querySelector<HTMLElement>('button[aria-label="筛选与管理"]')!
+      .click();
     flushSync();
     host.querySelector<HTMLElement>('button[aria-label="已掌握"]')!.click();
     flushSync();
@@ -123,10 +127,10 @@ describe("筛选栏外壳", () => {
     );
   });
 
-  it("scopeApplied 时按钮变绿并换成「已筛选」图标", () => {
+  it("scopeApplied 时按钮高亮为绿色", () => {
     const plain = render({ kind: "filter", groups: makeGroups(() => {}) });
     const filterButton = plain.querySelector<HTMLElement>(
-      'button[aria-label="筛选"]',
+      'button[aria-label="筛选与管理"]',
     )!;
     expect(filterButton.className).not.toContain("text-success");
 
@@ -136,14 +140,9 @@ describe("筛选栏外壳", () => {
       scopeApplied: true,
     });
     const appliedButton = applied.querySelector<HTMLElement>(
-      'button[aria-label="筛选"]',
+      'button[aria-label="筛选与管理"]',
     )!;
     expect(appliedButton.className).toContain("text-success");
-    // 图标也要换（filter-2 → filter-2-spark）：比对两个 svg 的实际内容，
-    // 只要还是同一个图标就说明条件写错了
-    expect(appliedButton.querySelector("svg")!.innerHTML).not.toBe(
-      filterButton.querySelector("svg")!.innerHTML,
-    );
   });
 });
 

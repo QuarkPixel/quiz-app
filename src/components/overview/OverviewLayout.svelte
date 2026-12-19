@@ -37,6 +37,9 @@
         onCreate?: () => void;
         createLabel?: string;
         onExport: () => void;
+        onBatchMaster?: () => void;
+        onBatchUnmaster?: () => void;
+        onBatchDelete?: () => void;
         resultCount: number;
     }
 
@@ -96,6 +99,9 @@
         onCreate={filter.onCreate}
         createLabel={filter.createLabel}
         onExport={filter.onExport}
+        onBatchMaster={filter.onBatchMaster}
+        onBatchUnmaster={filter.onBatchUnmaster}
+        onBatchDelete={filter.onBatchDelete}
         resultCount={filter.resultCount}
         bind:inputRef={searchInputRef}
     />

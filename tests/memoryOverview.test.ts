@@ -226,7 +226,7 @@ function setSearch(value: string): void {
 
 function openFilterPanel(): void {
   const button = document.querySelector<HTMLButtonElement>(
-    'button[aria-label="筛选与排序"]',
+    'button[aria-label="筛选、排序与管理"]',
   );
   if (!button) throw new Error("总览里找不到筛选按钮");
   button.click();
@@ -441,12 +441,13 @@ describe("记忆模式：总览里点两下「标熟」", () => {
     expect(
       loadStoredState(mounted.bank.id).memory?.progress.m6?.state,
     ).toBe("mastered");
-    // 这一行换回一句绿色的「已掌握」，按钮不再存在
-    expect(masteryButton()).toBeNull();
+    // 这一行换回「已掌握」按钮，点两下可取消掌握并重新学习
     expect(rowText("m6")).toContain("已掌握");
+    const unmasterBtn = mustMasteryButton();
+    expect(unmasterBtn.getAttribute("title")).toBe("取消掌握并重新学习");
   });
 
-  it("已掌握的卡没有这个入口（终态没有什么可点的）", async () => {
+  it("已掌握的卡点两下「重学」可取消掌握并重置为未学习", async () => {
     const mounted = await mountOverview(PROGRESS);
     view = mounted;
 
@@ -454,7 +455,22 @@ describe("记忆模式：总览里点两下「标熟」", () => {
     await vi.waitFor(() => expect(renderedRowIds()).toEqual(["m1"]));
 
     expect(rowText("m1")).toContain("已掌握");
-    expect(masteryButton()).toBeNull();
+    const button = mustMasteryButton();
+    expect(button.getAttribute("title")).toBe("取消掌握并重新学习");
+
+    // 第一下：进入确认态「重学」，尚未修改进度
+    button.click();
+    flushSync();
+    expect(mounted.session.progress.m1?.state).toBe("mastered");
+    const confirming = mustMasteryButton();
+    expect(confirming.textContent).toContain("重学");
+
+    // 第二下：取消掌握并回到未学习
+    confirming.click();
+    flushSync();
+    expect(mounted.session.progress.m1).toBeUndefined();
+    expect(loadStoredState(mounted.bank.id).memory?.progress.m1).toBeUndefined();
+    expect(rowText("m1")).toContain("未学习");
   });
 });
 

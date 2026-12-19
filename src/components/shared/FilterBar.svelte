@@ -39,8 +39,7 @@
     import { Input } from "$lib/components/ui/input";
     import IconAlignBoxLeftStretch from "@tabler/icons-svelte/icons/align-box-left-stretch";
     import IconSearch from "@tabler/icons-svelte/icons/search";
-    import IconFilter from "@tabler/icons-svelte/icons/filter-2";
-    import IconFilterSpark from "@tabler/icons-svelte/icons/filter-2-spark";
+    import IconAdjustmentsHorizontal from "@tabler/icons-svelte/icons/adjustments-horizontal";
     import IconSortAscending from "@tabler/icons-svelte/icons/sort-ascending";
     import IconSortDescending from "@tabler/icons-svelte/icons/sort-descending";
     import {
@@ -157,23 +156,19 @@
                             : undefined}
                         size="icon-sm"
                         aria-pressed={expanded}
-                        aria-label={sort ? "筛选与排序" : "筛选"}
+                        aria-label={sort ? "筛选、排序与管理" : "筛选与管理"}
                         onclick={() => {
                             expanded = !expanded;
                             // 展开 / 收起是一组二值状态：与设置里的 switch 同一档
                             playSettingToggle(expanded);
                         }}
                     >
-                        {#if scopeApplied}
-                            <IconFilterSpark size={16} stroke={2} />
-                        {:else}
-                            <IconFilter size={16} stroke={2} />
-                        {/if}
+                        <IconAdjustmentsHorizontal size={16} stroke={2} />
                     </Button>
                 {/snippet}
             </Tooltip.Trigger>
             <Tooltip.Content side="top">
-                <span>{sort ? "筛选与排序" : "筛选"}</span>
+                <span>{sort ? "筛选、排序与管理" : "筛选与管理"}</span>
             </Tooltip.Content>
         </Tooltip.Root>
     </div>

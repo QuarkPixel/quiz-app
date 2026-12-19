@@ -552,6 +552,112 @@ export class QuizSession extends ProgressSessionBase {
     }
   }
 
+  /**
+   * 批量把多道题标为已掌握（总览批量标熟）。
+   * 仅在至少新增一道已掌握题目时播放一次完成音，且若当前题也在其中则自动推进。
+   */
+  masterQuestions(ids: readonly string[]): void {
+    const validIds = new Set(this.questions.map((q) => q.id));
+    const uniqueTargets = [...new Set(ids)].filter((id) => validIds.has(id));
+    if (uniqueTargets.length === 0) return;
+
+    const masteredSet = new Set(this.appState.masteredIds);
+    const newlyMastered = uniqueTargets.filter((id) => !masteredSet.has(id));
+    if (newlyMastered.length === 0) return;
+
+    const targetSet = new Set(newlyMastered);
+    const poolIdsBeforeMastery = this.activePoolIdSet();
+    const activeById = new Map(
+      this.appState.activePool.map((item) => [item.id, item]),
+    );
+    const masteredMistakes = { ...this.appState.masteredMistakes };
+    for (const id of newlyMastered) {
+      masteredMistakes[id] =
+        activeById.get(id)?.hasEverMistaken ??
+        this.appState.masteredMistakes[id] ??
+        false;
+    }
+
+    const nextState: RuntimeState = {
+      ...this.appState,
+      activePool: this.appState.activePool.filter(
+        (item) => !targetSet.has(item.id),
+      ),
+      masteredIds: [...this.appState.masteredIds, ...newlyMastered],
+      masteredMistakes,
+      pendingIds: this.appState.pendingIds.filter((id) => !targetSet.has(id)),
+    };
+    this.appState = fillActivePool(nextState);
+    this.enqueueNewlyPooled(poolIdsBeforeMastery);
+    this.save();
+    appSound.play("question-mastered");
+
+    if (
+      this.flow.kind !== "preview" &&
+      this.currentQuestion &&
+      targetSet.has(this.currentQuestion.id)
+    ) {
+      this.advanceToNext();
+    }
+  }
+
+  /**
+   * 取消单道题的已掌握状态，让其重新回到待学队列。
+   */
+  unmasterQuestion(questionId: string): void {
+    this.unmasterQuestions([questionId]);
+  }
+
+  /**
+   * 批量取消多道题的已掌握状态（总览批量重学）。
+   * 同步清理 `masteredIds` 与 `masteredMistakes`（以及池内已学进度），
+   * 并补齐活动池；若此前停留在全部掌握页面则自动切到下一题。
+   */
+  unmasterQuestions(ids: readonly string[]): void {
+    const validIds = new Set(this.questions.map((q) => q.id));
+    const targetSet = new Set(ids.filter((id) => validIds.has(id)));
+    if (targetSet.size === 0) return;
+
+    const hadMastered = this.appState.masteredIds.some((id) =>
+      targetSet.has(id),
+    );
+    const hadMistakes = [...targetSet].some((id) =>
+      Object.prototype.hasOwnProperty.call(this.appState.masteredMistakes, id),
+    );
+    const hadActive = this.appState.activePool.some((item) =>
+      targetSet.has(item.id),
+    );
+    if (!hadMastered && !hadMistakes && !hadActive) return;
+
+    const wasEmpty = this.flow.kind === "empty";
+    const affectsCurrent =
+      this.flow.kind !== "preview" &&
+      this.currentQuestion !== null &&
+      targetSet.has(this.currentQuestion.id);
+    const masteredMistakes = { ...this.appState.masteredMistakes };
+    for (const id of targetSet) {
+      delete masteredMistakes[id];
+    }
+
+    const nextState: RuntimeState = {
+      ...this.appState,
+      masteredIds: this.appState.masteredIds.filter((id) => !targetSet.has(id)),
+      masteredMistakes,
+      activePool: this.appState.activePool.filter(
+        (item) => !targetSet.has(item.id),
+      ),
+      pendingIds: this.appState.pendingIds.filter((id) => !targetSet.has(id)),
+    };
+    this.appState = fillActivePool(
+      rebuildRuntimeState(this.questions, nextState, this.appState.filterType),
+    );
+    if (affectsCurrent || (wasEmpty && this.appState.activePool.length > 0)) {
+      this.selectNext({ silentCompletion: true });
+      return;
+    }
+    this.save();
+  }
+
   /** 顶部 indicator 双击：掌握当前题 */
   markCurrentAsMastered(): void {
     if (!this.currentQuestion) return;

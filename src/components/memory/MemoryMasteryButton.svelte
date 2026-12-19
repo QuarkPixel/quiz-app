@@ -23,9 +23,11 @@
         /** 「今天」的学习日锚点（调用方传 `studyDay(session.now)`，带调试时间偏移） */
         today: number;
         onMaster: () => void;
+        /** 已掌握卡片取消掌握并重置为未学习（可选） */
+        onUnmaster?: () => void;
     }
 
-    let { item, today, onMaster }: Props = $props();
+    let { item, today, onMaster, onUnmaster }: Props = $props();
 
     /**
      * 每道卡片只显示一句话的状态：
@@ -56,15 +58,40 @@
 </script>
 
 {#if mastered}
-    <!-- 已掌握是终态：没有可点的动作，只是一句话（内边距与下面的按钮对齐） -->
-    <span
-        class={cn(
-            "inline-flex items-center px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
-            stateClass(item),
-        )}
-    >
-        {label}
-    </span>
+    {#if onUnmaster}
+        <ConfirmActionButton
+            unstyled
+            class={cn(
+                "relative inline-flex items-center justify-center rounded-md px-1.5 py-0.5",
+                "text-xs font-medium whitespace-nowrap transition-colors hover:bg-foreground/10",
+                stateClass(item),
+            )}
+            confirmClass="bg-destructive text-destructive-foreground hover:bg-destructive"
+            idleTitle="取消掌握并重新学习"
+            confirmTitle="再次点击确认重学"
+            idleAriaLabel="取消掌握并重新学习：{label}"
+            confirmAriaLabel="再次点击确认重学"
+            onConfirm={() => onUnmaster()}
+        >
+            {#snippet children({ confirming })}
+                <span class={cn(confirming && "invisible")}>{label}</span>
+                {#if confirming}
+                    <span class="absolute inset-0 flex items-center justify-center">
+                        重学
+                    </span>
+                {/if}
+            {/snippet}
+        </ConfirmActionButton>
+    {:else}
+        <span
+            class={cn(
+                "inline-flex items-center px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
+                stateClass(item),
+            )}
+        >
+            {label}
+        </span>
+    {/if}
 {:else}
     <ConfirmActionButton
         unstyled

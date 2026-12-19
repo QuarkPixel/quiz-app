@@ -1022,3 +1022,68 @@ describe("isSubmitCoolingDown", () => {
     }
   });
 });
+
+describe("unmasterQuestion 与批量掌握 / 重学", () => {
+  it("unmasterQuestion 移除已掌握记录与错误标记，并让题库从全部掌握态恢复出题", () => {
+    const { deps } = makeDeps();
+    const bank = makeBank([
+      q("q1", "judgment", true),
+      q("q2", "judgment", false),
+    ]);
+    const session = new QuizSession(bank, deps);
+    session.initialize();
+
+    session.masterQuestions(["q1", "q2"]);
+    expect(session.allMastered).toBe(true);
+    expect(session.currentQuestion).toBeNull();
+
+    session.unmasterQuestion("q1");
+    expect(session.appState.masteredIds).toEqual(["q2"]);
+    expect(session.appState.masteredMistakes["q1"]).toBeUndefined();
+    expect(session.allMastered).toBe(false);
+    expect(session.currentQuestion?.id).toBe("q1");
+    expect(session.appState.activePool.map((item) => item.id)).toContain("q1");
+  });
+
+  it("unmasterQuestions 批量清理多题的掌握状态", () => {
+    const { deps } = makeDeps();
+    const bank = makeBank([
+      q("q1", "judgment", true),
+      q("q2", "judgment", false),
+      q("q3", "judgment", true),
+    ]);
+    const session = new QuizSession(bank, deps);
+    session.initialize();
+
+    session.masterQuestions(["q1", "q2", "q3"]);
+    expect(session.appState.masteredIds).toHaveLength(3);
+
+    session.unmasterQuestions(["q1", "q3"]);
+    expect(session.appState.masteredIds).toEqual(["q2"]);
+    expect(session.allMastered).toBe(false);
+  });
+
+  it("unmasterQuestions 命中当前屏上正在判分的题目时会刷新出题状态", () => {
+    const { deps } = makeDeps();
+    const bank = makeBank([
+      q("q1", "judgment", true),
+      q("q2", "judgment", false),
+    ]);
+    const session = new QuizSession(bank, deps);
+    session.initialize();
+
+    const currentId = session.currentQuestion!.id;
+    session.selectedAnswers = ["true"];
+    session.submit();
+    expect(session.showResult).toBe(true);
+
+    session.unmasterQuestions([currentId]);
+    expect(session.showResult).toBe(false);
+    expect(session.currentQuestion).not.toBeNull();
+    expect(
+      session.appState.activePool.some(
+        (item) => item.id === session.currentQuestion!.id,
+      ),
+    ).toBe(true);
+  });
+});

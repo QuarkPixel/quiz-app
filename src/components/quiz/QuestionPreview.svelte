@@ -34,12 +34,24 @@
     }: Props = $props();
 
     const ReviewComponent = $derived(QUESTION_TYPES[question.type].Review);
+
+    function handleCardClick(e: MouseEvent): void {
+        if (!selectable) return;
+        const target = e.target as Element | null;
+        if (target?.closest("button, a, input, [role='button']")) return;
+        onToggleSelect?.();
+    }
 </script>
 
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+    onclick={handleCardClick}
     class={cn(
         "border-border/60 bg-muted/40 relative isolate flex flex-col gap-2.5 overflow-hidden rounded-lg border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300",
+        selectable && "cursor-pointer select-none",
         selectable && checked && "border-primary/40 bg-primary/5",
+        selectable && !checked && "hover:border-foreground/25",
         className,
     )}
     {...rest}
@@ -90,7 +102,7 @@
             </div>
         </div>
 
-        {#if actions}
+        {#if actions && !selectable}
             <div
                 class="text-muted-foreground flex shrink-0 items-center gap-0.5"
             >

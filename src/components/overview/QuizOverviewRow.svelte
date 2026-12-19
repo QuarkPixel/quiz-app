@@ -3,6 +3,7 @@
     import { cn } from "$lib/utils";
     import { Button } from "$lib/components/ui/button";
     import * as Tooltip from "$lib/components/ui/tooltip";
+    import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import IconPencil from "@tabler/icons-svelte/icons/pencil";
     import StreakIndicator from "../quiz/StreakIndicator.svelte";
     import CopyQuestionButton from "../quiz/CopyQuestionButton.svelte";
@@ -20,10 +21,13 @@
     interface Props {
         question: Question;
         indicator: ReviewIndicator | null;
+        mastered?: boolean;
         selected: boolean;
         copyStatus: CopyQuestionStatus;
         onCopy: (event: MouseEvent, question: Question) => void;
         onEdit?: (question: Question) => void;
+        onMaster?: (id: string) => void;
+        onUnmaster?: (id: string) => void;
         selectable?: boolean;
         checked?: boolean;
         onToggleSelect?: () => void;
@@ -34,10 +38,13 @@
     let {
         question,
         indicator,
+        mastered = false,
         selected,
         copyStatus,
         onCopy,
         onEdit,
+        onMaster,
+        onUnmaster,
         selectable = false,
         checked = false,
         onToggleSelect,
@@ -59,13 +66,49 @@
 >
     {#snippet status()}
         {#if indicator}
-            <StreakIndicator
-                item={indicator.item}
-                requiredStreak={indicator.requiredStreak}
-                maxLevel={indicator.maxLevel}
-                size="compact"
-                readonly
-            />
+            {#if mastered && onUnmaster}
+                <ConfirmActionButton
+                    unstyled
+                    class={cn(
+                        "relative inline-flex items-center justify-center rounded-full",
+                        "transition-colors hover:bg-foreground/10",
+                    )}
+                    confirmClass="bg-destructive text-destructive-foreground hover:bg-destructive px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap"
+                    idleTitle="取消掌握并重新学习"
+                    confirmTitle="再次点击确认重学"
+                    idleAriaLabel="取消掌握并重新学习"
+                    confirmAriaLabel="再次点击确认重学"
+                    onConfirm={() => onUnmaster(question.id)}
+                >
+                    {#snippet children({ confirming })}
+                        <span class={cn(confirming && "invisible")}>
+                            <StreakIndicator
+                                item={indicator.item}
+                                requiredStreak={indicator.requiredStreak}
+                                maxLevel={indicator.maxLevel}
+                                size="compact"
+                                readonly
+                            />
+                        </span>
+                        {#if confirming}
+                            <span
+                                class="absolute inset-0 flex items-center justify-center"
+                            >
+                                重学
+                            </span>
+                        {/if}
+                    {/snippet}
+                </ConfirmActionButton>
+            {:else}
+                <StreakIndicator
+                    item={indicator.item}
+                    requiredStreak={indicator.requiredStreak}
+                    maxLevel={indicator.maxLevel}
+                    size="compact"
+                    readonly={!onMaster}
+                    onMaster={onMaster ? () => onMaster(question.id) : undefined}
+                />
+            {/if}
         {/if}
     {/snippet}
     {#snippet actions()}

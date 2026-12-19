@@ -5,9 +5,13 @@
     } from "@/components/shared/FilterBar.svelte";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import { Button } from "$lib/components/ui/button";
+    import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
+    import IconCheck from "@tabler/icons-svelte/icons/check";
     import IconChecks from "@tabler/icons-svelte/icons/checks";
     import IconDatabaseExport from "@tabler/icons-svelte/icons/database-export";
     import IconPlus from "@tabler/icons-svelte/icons/plus";
+    import IconRotateClockwise from "@tabler/icons-svelte/icons/rotate-clockwise";
+    import IconTrash from "@tabler/icons-svelte/icons/trash";
 
     /**
      * 总览下半部分的那条「标题」——`展示题目` / `展示卡片`。
@@ -38,6 +42,9 @@
         onCreate?: () => void;
         createLabel?: string;
         onExport: () => void;
+        onBatchMaster?: () => void;
+        onBatchUnmaster?: () => void;
+        onBatchDelete?: () => void;
         /** 当前筛选结果数（不是分组数） */
         resultCount: number;
         /** 打开总览时把焦点放到搜索框 */
@@ -60,6 +67,9 @@
         onCreate,
         createLabel = "添加题目",
         onExport,
+        onBatchMaster,
+        onBatchUnmaster,
+        onBatchDelete,
         resultCount,
         inputRef = $bindable<HTMLInputElement | null>(null),
     }: Props = $props();
@@ -98,9 +108,57 @@
                 </span>
             </div>
 
-            <!-- 另存为新题库放在添加按钮左侧：动态显隐时不会让最右侧的添加按钮发生位移 -->
-            <div class="flex items-center gap-2">
+            <!-- 批量操作与另存为新题库放在添加按钮左侧：动态显隐时不会让最右侧的添加按钮发生位移 -->
+            <div class="flex flex-wrap items-center gap-2">
                 {#if selectedCount > 0}
+                    {#if onBatchMaster}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            onclick={onBatchMaster}
+                            class="rounded-full tracking-normal"
+                        >
+                            <IconCheck size={14} stroke={1.75} />
+                            标熟
+                        </Button>
+                    {/if}
+                    {#if onBatchUnmaster}
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            onclick={onBatchUnmaster}
+                            class="rounded-full tracking-normal"
+                        >
+                            <IconRotateClockwise size={14} stroke={1.75} />
+                            重学
+                        </Button>
+                    {/if}
+                    {#if onBatchDelete}
+                        <ConfirmActionButton
+                            variant="outline"
+                            size="xs"
+                            class="rounded-full tracking-normal text-destructive hover:text-destructive"
+                            confirmClass="border-destructive bg-destructive text-destructive-foreground hover:bg-destructive hover:text-destructive-foreground"
+                            idleTitle="删除已选项目"
+                            confirmTitle="再次点击确认删除"
+                            idleAriaLabel="删除已选的 {selectedCount} 道"
+                            confirmAriaLabel="再次点击确认删除已选的 {selectedCount} 道"
+                            onConfirm={onBatchDelete}
+                        >
+                            {#snippet children({ confirming })}
+                                <IconTrash size={14} stroke={1.75} />
+                                {confirming ? "确认删除" : "删除"}
+                            {/snippet}
+                        </ConfirmActionButton>
+                    {/if}
+                    {#if onBatchMaster || onBatchUnmaster || onBatchDelete}
+                        <span
+                            aria-hidden="true"
+                            class="bg-border mx-0.5 h-3.5 w-px shrink-0"
+                        ></span>
+                    {/if}
                     <Tooltip.Root>
                         <Tooltip.Trigger>
                             {#snippet child({ props })}

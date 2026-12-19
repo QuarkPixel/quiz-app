@@ -25,6 +25,7 @@
     import { exportFilteredAsNewBank } from "@/features/overview/exportBank";
     import {
         deleteOverviewQuestion,
+        deleteOverviewQuestions,
         saveOverviewQuestion,
     } from "@/features/overview/questionMutations";
     import { OverviewSelection } from "@/features/overview/useOverviewSelection.svelte";
@@ -253,6 +254,38 @@
         });
     }
 
+    function batchMasterQuestions(): void {
+        const ids = selectedVisibleQuestions.map((q) => q.id);
+        if (ids.length === 0) return;
+        session.masterQuestions(ids);
+        selection.clear();
+    }
+
+    function batchUnmasterQuestions(): void {
+        const ids = selectedVisibleQuestions.map((q) => q.id);
+        if (ids.length === 0) return;
+        session.unmasterQuestions(ids);
+        selection.clear();
+    }
+
+    function batchDeleteQuestions(): void {
+        const ids = selectedVisibleQuestions.map((q) => q.id);
+        if (ids.length === 0) return;
+        const error = deleteOverviewQuestions({
+            source,
+            bankId: session.bank.id,
+            questions: session.questions,
+            ids,
+            noun: "题目",
+        });
+        if (error === null) {
+            if (selectedQuestionId && ids.includes(selectedQuestionId)) {
+                selectedQuestionId = null;
+            }
+            selection.clear();
+        }
+    }
+
     function saveQuestion(originalId: string | null, next: Question): string | null {
         return saveOverviewQuestion({
             source,
@@ -296,6 +329,9 @@
         onCreate: () => (editorModal = { kind: "create" }),
         createLabel: "添加题目",
         onExport: exportAsNewBank,
+        onBatchMaster: batchMasterQuestions,
+        onBatchUnmaster: batchUnmasterQuestions,
+        onBatchDelete: batchDeleteQuestions,
         resultCount: filteredQuestions.length,
     }}
     list={{
@@ -316,10 +352,13 @@
         <QuizOverviewRow
             {question}
             indicator={getQuestionIndicator(question)}
+            mastered={masteredSet.has(question.id)}
             selected={selectedQuestionId === question.id}
             copyStatus={copy.get(question.id)}
             onCopy={(e, q) => copy.copy(e, q)}
             onEdit={(q) => (editorModal = { kind: "edit", question: q })}
+            onMaster={(id) => session.markAsMastered(id)}
+            onUnmaster={(id) => session.unmasterQuestion(id)}
             selectable={filterOpen}
             checked={selection.has(question.id)}
             onToggleSelect={() => toggleSelectQuestion(question.id)}
