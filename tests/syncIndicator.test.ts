@@ -464,7 +464,7 @@ describe("头部的云同步指示点", () => {
     }
   });
 
-  test("同步报错时也变红，点一下打开全局设置（而不是盲目重试）", () => {
+  test("同步报错时变红，点一下先重试同步；仍失败才打开全局设置", async () => {
     syncConfigStore.update({ enabled: true, token: "tok", gistId: "g1" });
     syncEngine.status = {
       ...syncEngine.status,
@@ -477,10 +477,47 @@ describe("头部的云同步指示点", () => {
     expect(indicator()?.getAttribute("aria-label")).toContain("Gist 不见了");
     expect(indicator()?.getAttribute("aria-disabled")).toBe("false");
 
-    const spy = vi.spyOn(syncEngine, "sync");
+    const spy = vi.spyOn(syncEngine, "sync").mockImplementation(async () => {
+      syncEngine.status = {
+        ...syncEngine.status,
+        phase: "error",
+        message: "云端那条 Gist 不见了（被删了，或令牌换了账号）。",
+      };
+      return { pushed: 0, pulled: 0, conflicts: 0 };
+    });
     indicator()?.click();
-    expect(globalSettingsDialog.open, "红色时点击是去设置里处理").toBe(true);
-    expect(spy, "报错时不该只是再同步一遍").not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(spy, "报错时应先尝试重新同步").toHaveBeenCalledTimes(1);
+      expect(globalSettingsDialog.open, "重试仍失败才打开全局设置").toBe(true);
+    });
+  });
+
+  test("同步报错时点一下重试成功：变绿且不打开全局设置", async () => {
+    syncConfigStore.update({ enabled: true, token: "tok", gistId: "g1" });
+    syncEngine.status = {
+      ...syncEngine.status,
+      phase: "error",
+      message: "网络请求失败",
+    };
+    render();
+    expect(toneColorVar()).toBe("--destructive");
+
+    const spy = vi.spyOn(syncEngine, "sync").mockImplementation(async () => {
+      syncEngine.pendingChanges = false;
+      syncEngine.status = {
+        ...syncEngine.status,
+        phase: "idle",
+        message: "已同步",
+      };
+      return { pushed: 0, pulled: 0, conflicts: 0 };
+    });
+    indicator()?.click();
+    await vi.waitFor(() => {
+      expect(spy).toHaveBeenCalledTimes(1);
+      flushSync();
+      expect(toneColorVar()).toBe("--success");
+    });
+    expect(globalSettingsDialog.open, "重试成功不应打开全局设置").toBe(false);
   });
 
   test("离线仍然是黄的（联网后自己会好，不该标红吓人）", () => {
@@ -492,6 +529,28 @@ describe("头部的云同步指示点", () => {
     };
     render();
 
+    expect(toneColorVar()).toBe("--warning");
+    expect(indicator()?.getAttribute("aria-label")).toContain("离线");
+  });
+
+  test("navigator.onLine 为 true 但 fetch 网络失败 → 归为离线（黄点，不标红）", async () => {
+    syncConfigStore.update({
+      enabled: true,
+      token: "tok",
+      gistId: "g1",
+      autoSync: false,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    );
+
+    render();
+    await syncEngine.sync();
+    flushSync();
+
+    expect(syncEngine.status.phase).toBe("offline");
+    expect(syncEngine.status.message).toBe("连接 Gitee 失败");
     expect(toneColorVar()).toBe("--warning");
     expect(indicator()?.getAttribute("aria-label")).toContain("离线");
   });
@@ -587,6 +646,10 @@ describe("头部的云同步指示点", () => {
 
       // 亮一下：圆点挂上 `animate-wink`（关键帧在同一色上加 brightness + 放大）
       expect(dot()?.className, "手动点完要亮一下").toContain("animate-wink");
+      expect(
+        indicator()?.querySelector(".animate-wink-ring"),
+        "同步成功要挂扩散波纹环",
+      ).not.toBeNull();
       // 颜色只有一份：不再有「更亮的同色」那种第二变量
       expect(indicator()?.getAttribute("style")).not.toContain(
         "tone-flash-color",
@@ -770,6 +833,10 @@ describe("头部的云同步指示点", () => {
       expect(dot()?.className, "失败也是「点过了」的回执").toContain(
         "animate-wink",
       );
+      expect(
+        indicator()?.querySelector(".animate-wink-ring"),
+        "失败不挂成功的扩散波纹环",
+      ).toBeNull();
       expect(audio.played()).toEqual([]);
     } finally {
       await h.stop();

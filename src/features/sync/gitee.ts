@@ -24,12 +24,16 @@ import { formatErrorMessage } from "@/lib/utils";
 
 import { GIST_DESCRIPTION, type SyncTarget } from "./types";
 
-/** 同步过程中的错误。`status` 为 0 表示请求根本没发出去（网络层失败）。 */
+/** 错误类别：区分网络层失败、HTTP 响应错误与协议/参数异常。 */
+export type GiteeErrorKind = "network" | "http" | "invalid";
+
+/** 同步过程中的错误。`status` 为 0 表示请求根本没发出去或未取得有效 HTTP 响应。 */
 export class GiteeError extends Error {
   constructor(
     message: string,
     readonly status: number,
     readonly detail?: string,
+    readonly kind: GiteeErrorKind = status === 0 ? "invalid" : "http",
   ) {
     super(message);
     this.name = "GiteeError";
@@ -139,6 +143,7 @@ export class GiteeClient {
         "连接 Gitee 失败",
         0,
         formatErrorMessage(error),
+        "network",
       );
     }
   }

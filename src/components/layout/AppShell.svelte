@@ -61,7 +61,7 @@
     type IndicatorAnimState =
         | { kind: "idle" }
         | { kind: "running"; trigger: "auto" | "manual"; tone: Tone }
-        | { kind: "winking"; tone: Tone };
+        | { kind: "winking"; tone: Tone; succeeded: boolean };
 
     let anim = $state<IndicatorAnimState>({ kind: "idle" });
     let lastSettledTone: Tone = untrack(() => settledTone);
@@ -76,6 +76,7 @@
               : settledTone,
     );
     const winking = $derived(anim.kind === "winking");
+    const winkSucceeded = $derived(anim.kind === "winking" && anim.succeeded);
 
     /**
      * 三种状态都能点：黄 / 绿点一下是手动同步一次，红点一下去设置里处理冲突或报错。
@@ -142,7 +143,7 @@
     });
 
     function playClickFlash(succeeded: boolean): void {
-        anim = { kind: "winking", tone: settledTone };
+        anim = { kind: "winking", tone: settledTone, succeeded };
         if (succeeded) {
             appSound.play("sync-succeeded");
         }
@@ -153,14 +154,20 @@
         }, CLICK_FLASH_MS + 60);
     }
 
-    function onClick(): void {
+    async function onClick(): Promise<void> {
         if (!clickable) return;
-        if (settledTone === "danger") {
+        const indicator = syncEngine.indicator;
+        // 冲突 / 本地存储不可写无法靠重试恢复，直接打开设置。
+        if (indicator.kind === "conflict" || indicator.kind === "blocked") {
             globalSettingsDialog.show();
             return;
         }
+        const wasDanger = settledTone === "danger";
         pendingManualTrigger = true;
-        void syncEngine.sync();
+        await syncEngine.sync();
+        if (wasDanger && toneOf(syncEngine.indicator) === "danger") {
+            globalSettingsDialog.show();
+        }
     }
 
     /**
@@ -232,8 +239,8 @@
                                     style={toneStyle}
                                     class={cn(
                                         // 命中区域（size-8）和圆点（size-1.5）分开：点起来够大，
-                                        // 看起来仍然是小圆点
-                                        "focus-visible:ring-ring/50 flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2",
+                                        // 看起来仍然是小圆点；relative 承接成功波纹环的居中定位
+                                        "focus-visible:ring-ring/50 relative flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2",
                                         clickable
                                             ? "group cursor-pointer"
                                             : "cursor-default",
@@ -272,6 +279,12 @@
                                                 "group-hover:brightness-125 group-hover:scale-[1.333]",
                                         )}
                                     ></span>
+                                    {#if winkSucceeded}
+                                        <span
+                                            aria-hidden="true"
+                                            class="animate-wink-ring pointer-events-none absolute size-1.5 rounded-full border-[1.5px] border-(--tone-color)"
+                                        ></span>
+                                    {/if}
                                 </PointerBlurButton>
                             {/snippet}
                         </Tooltip.Trigger>
@@ -294,9 +307,13 @@
                                         class="*:bg-muted! *:text-muted-foreground!"
                                     >
                                         <Kbd.Root>{formatAppShortcut(APP_SHORTCUTS.syncNow.kbd)}</Kbd.Root>
-                                    </Kbd.Group>{settledTone === "danger"
+                                    </Kbd.Group>{syncEngine.indicator.kind ===
+                                        "conflict" ||
+                                    syncEngine.indicator.kind === "blocked"
                                         ? "单击打开设置"
-                                        : "单击以立即同步"}
+                                        : settledTone === "danger"
+                                          ? "单击重试同步"
+                                          : "单击以立即同步"}
                                 </div>
                             {/if}
                         </Tooltip.Content>

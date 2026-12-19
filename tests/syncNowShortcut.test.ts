@@ -208,7 +208,7 @@ describe("接线：窗口监听挂在页头上", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it("红色（有冲突 / 报错）时按 ⌘Y → 打开全局设置，而不是又同步一遍", () => {
+  it("红色（报错）时按 ⌘Y → 先尝试重试同步，仍失败才打开全局设置", async () => {
     enableSync();
     syncEngine.status = {
       ...syncEngine.status,
@@ -216,13 +216,46 @@ describe("接线：窗口监听挂在页头上", () => {
       message: "Gitee 令牌无效或过期",
     };
     render();
-    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(undefined);
+    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue({
+      pushed: 0,
+      pulled: 0,
+      conflicts: 0,
+    });
+
+    keydownOn(window);
+    await vi.waitFor(() => {
+      expect(spy, "报错时先重试同步").toHaveBeenCalledOnce();
+      expect(globalSettingsDialog.open, "仍失败再打开全局设置").toBe(true);
+    });
+  });
+
+  it("红色（有冲突）时按 ⌘Y → 直接打开全局设置，不再同步", () => {
+    enableSync();
+    syncEngine.status = {
+      ...syncEngine.status,
+      phase: "conflict",
+      conflicts: [
+        {
+          bankHash: "h1",
+          title: "题库一",
+          localMtime: 1,
+          remoteMtime: 2,
+          reason: "both-modified",
+        },
+      ],
+    };
+    render();
+    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue({
+      pushed: 0,
+      pulled: 0,
+      conflicts: 0,
+    });
 
     keydownOn(window);
     flushSync();
 
-    expect(globalSettingsDialog.open, "红色是去设置里处理").toBe(true);
-    expect(spy, "报错时不该只是再同步一遍").not.toHaveBeenCalled();
+    expect(globalSettingsDialog.open, "有冲突直接去设置里处理").toBe(true);
+    expect(spy, "有冲突时不该再同步一次").not.toHaveBeenCalled();
   });
 
   it("正在同步中按 ⌘Y → 空操作（跟不可点的指示点一致），按键仍然吃掉", () => {

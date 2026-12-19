@@ -1601,8 +1601,11 @@ export class SyncEngine {
   }
 
   private fail(error: unknown): SyncOutcome {
-    const offline =
+    const navigatorOffline =
       typeof navigator !== "undefined" && navigator.onLine === false;
+    const isNetworkError =
+      error instanceof GiteeError && error.kind === "network";
+    const offline = navigatorOffline || isNetworkError;
     const message =
       error instanceof GiteeError
         ? error.message
@@ -1613,7 +1616,7 @@ export class SyncEngine {
     this.status = {
       ...this.status,
       phase: offline ? "offline" : "error",
-      message: offline ? "当前离线" : message,
+      message: navigatorOffline ? "当前离线" : message,
       at: Date.now(),
     };
     if (!offline && message !== this.lastErrorSignature) {
