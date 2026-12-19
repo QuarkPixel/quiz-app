@@ -851,6 +851,24 @@
                         目标仓库
                     </p>
 
+                    {#snippet syncCardStats()}
+                        <span
+                            data-slot="sync-card-stats"
+                            class="text-muted-foreground text-[11px]"
+                        >
+                            <!-- 整句写在一行里：中间换行会让 textContent 里多出空白 -->
+                            {#if syncEngine.targetMissing}
+                                {formatBytes(localBytes)} · 本地 {localBankCount}
+                                个题库
+                            {:else if localBankCount === remoteBankCount}
+                                {formatBytes(localBytes)} · {localBankCount} 个题库
+                            {:else}
+                                {formatBytes(localBytes)} · 本地 {localBankCount}
+                                个题库 · 云端 {remoteBankCount} 个题库
+                            {/if}
+                        </span>
+                    {/snippet}
+
                     <div class="flex items-center gap-3">
                         {#if savedGistId}
                             <!-- 每条云端片段一张 identicon（seed 用 id） -->
@@ -876,21 +894,7 @@
                                 >
                                     {cardNote}
                                 </span>
-                                <span
-                                    data-slot="sync-card-stats"
-                                    class="text-muted-foreground text-[11px]"
-                                >
-                                    <!-- 整句写在一行里：中间换行会让 textContent 里多出空白 -->
-                                    {#if syncEngine.targetMissing}
-                                        {formatBytes(localBytes)} · 本地 {localBankCount}
-                                        个题库
-                                    {:else if localBankCount === remoteBankCount}
-                                        {formatBytes(localBytes)} · {localBankCount} 个题库
-                                    {:else}
-                                        {formatBytes(localBytes)} · 本地 {localBankCount}
-                                        个题库 · 云端 {remoteBankCount} 个题库
-                                    {/if}
-                                </span>
+                                {@render syncCardStats()}
                                 <Button
                                     variant="link"
                                     class={cn(
@@ -934,20 +938,7 @@
                                 >
                                     {cardNote}
                                 </span>
-                                <span
-                                    data-slot="sync-card-stats"
-                                    class="text-muted-foreground text-[11px]"
-                                >
-                                    {#if syncEngine.targetMissing}
-                                        {formatBytes(localBytes)} · 本地 {localBankCount}
-                                        个题库
-                                    {:else if localBankCount === remoteBankCount}
-                                        {formatBytes(localBytes)} · {localBankCount} 个题库
-                                    {:else}
-                                        {formatBytes(localBytes)} · 本地 {localBankCount}
-                                        个题库 · 云端 {remoteBankCount} 个题库
-                                    {/if}
-                                </span>
+                                {@render syncCardStats()}
                             {/if}
                         </div>
                     </div>
