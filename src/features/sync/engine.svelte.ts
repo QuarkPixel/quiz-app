@@ -69,11 +69,8 @@
 
 import {
   STORAGE_KEY_GENERAL,
-  STORAGE_PREFIX_QUESTIONS,
-  STORAGE_PREFIX_STATE,
 } from "@/config";
 import {
-  bankFullHash,
   buildShardSnapshot,
   collectLocalState,
   filesOfState,
@@ -82,6 +79,7 @@ import {
   type CollectedState,
   type LocalFile,
 } from "./collect";
+import { hasPendingLocalChanges, sha1Hex } from "./pending";
 import { syncConfigStore, type SyncConfigStore } from "./config.svelte";
 import { GiteeClient, GiteeError, type GistSummary } from "./gitee";
 import { buildRemoteState, remoteReadDamage } from "./remote";
@@ -91,9 +89,26 @@ import {
   forcePullPlan,
   forcePushPlan,
 } from "./planner";
-import type { RemoteState, SyncPlan } from "./types";
 import {
-  applyRemoteState,
+  GIST_GENERAL_FILE,
+  actionWritesLocal,
+  normalizeGeneralSnapshot,
+  shardFileName,
+  type BankAction,
+  type ConflictResolution,
+  type RemoteFile,
+  type RemoteState,
+  type SyncConfig,
+  type SyncMeta,
+  type SyncPlan,
+  type SyncPromptState,
+  type SyncStatus,
+  type SyncTarget,
+  type SyncTransferResult,
+} from "./types";
+import { activeWork } from "./activeWork.svelte";
+import { debugLog } from "@/lib/debug";
+import {
   baselineMeta,
   ensureLibraryEntry,
   nextMeta,
@@ -124,7 +139,6 @@ import { decodePayload, encodePayload } from "./payload";
 import { describeSyncResult, type SyncTransferSummary } from "./summary";
 import {
   applyRemoteValue,
-  clearMtime,
   isSyncableKey,
   clearSyncMeta,
   installStorageHook,
@@ -133,6 +147,7 @@ import {
   onLocalChange,
   probeStorageHealth,
   pruneStaleMtimes,
+  readLocal,
   saveSyncMeta,
 } from "./storage";
 import { resolveSyncTarget } from "./target";
@@ -159,23 +174,6 @@ const SYNC_LOCAL_POLL_MS = 5000;
 
 /** 窗口重新获得焦点时，两次检查之间至少间隔这么久（毫秒）。 */
 const SYNC_FOCUS_THROTTLE_MS = 30 * 1000;
-import {
-  GIST_GENERAL_FILE,
-  actionWritesLocal,
-  bankRowKey,
-  shardFileName,
-  type BankAction,
-  type ConflictResolution,
-  type RemoteFile,
-  type SyncMeta,
-  type SyncConfig,
-  type SyncPromptState,
-  type SyncStatus,
-  type SyncTarget,
-  type SyncTransferResult,
-} from "./types";
-import { activeWork } from "./activeWork.svelte";
-import { debugLog } from "@/lib/debug";
 
 export type SyncMode = "merge" | "push" | "pull";
 
@@ -194,8 +192,6 @@ export interface SyncOutcome extends SyncTransferSummary {
    * 和 `conflicts` 分开：冲突要选"留哪边"，这里只是"现在写还是等会儿"。
    */
   awaiting: string[];
-  /** 有几份题库是「题目一样、进度两边都动过」自动合起来的 */
-  progressMerged: number;
 }
 
 const IDLE_OUTCOME: SyncOutcome = {
@@ -209,22 +205,6 @@ const IDLE_OUTCOME: SyncOutcome = {
   conflicts: [],
   awaiting: [],
 };
-
-/**
- * SHA-1 十六进制。
- *
- * 只用于「不是我们格式的文件」那种兜底哈希——正常路径统一用 `stableHash`
- * （比的是**内容**，不受对象键序影响）。
- */
-function sha1Hex(text: string): Promise<string> {
-  return crypto.subtle
-    .digest("SHA-1", new TextEncoder().encode(text))
-    .then((buf) =>
-      [...new Uint8Array(buf)]
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join(""),
-    );
-}
 
 export class SyncEngine {
   status: SyncStatus = $state({
@@ -445,9 +425,16 @@ export class SyncEngine {
         if (key === STORAGE_KEY_GENERAL && this.delta === "clean") {
           const baseline = loadSyncMeta().generalBaseline;
           if (baseline !== null) {
-            const current = collectLocalState(mtimeOf).general;
-            if (syncableGeneralHash(current) === syncableGeneralHash(baseline)) {
-              return;
+            const raw = readLocal(STORAGE_KEY_GENERAL);
+            if (raw !== null) {
+              try {
+                const current = normalizeGeneralSnapshot(JSON.parse(raw));
+                if (syncableGeneralHash(current) === syncableGeneralHash(baseline)) {
+                  return;
+                }
+              } catch {
+                // 解析失败时保守标记为 dirty
+              }
             }
           }
         }
@@ -1109,7 +1096,7 @@ export class SyncEngine {
         } else {
           // 账本没记上就不能报「已同步」：下一轮会以为"还是第一次同步"，
           // 轻则白建一条 Gist，重则两边的题库列表对不上。
-          const message = "本地存储写不进去，同步记账失败";
+          const message = "本地存储不可写，同步记账失败";
           this.setStatus("error", message);
           this.emit({ kind: "error", message });
         }
@@ -1154,10 +1141,10 @@ export class SyncEngine {
           damage.general ? GIST_GENERAL_FILE : null,
           ...damage.shards,
         ].filter((name): name is string => name !== null);
-        this.setStatus("error", "云端有文件读不出来，已停手");
+        this.setStatus("error", "云端文件无法解析，已中止同步");
         this.emit({
           kind: "error",
-          message: `云端有文件读不出来，已停手（${what.join("、")}）`,
+          message: `云端文件无法解析，已中止同步（${what.join("、")}）`,
         });
         return IDLE_OUTCOME;
       }
@@ -1227,7 +1214,7 @@ export class SyncEngine {
           this.status = {
             ...this.status,
             phase: "awaiting",
-            message: "云端有更新，等你确认",
+            message: "云端有更新待确认",
             at: Date.now(),
             remoteCount: gist.files.size,
             remoteBanks: remote.banks.size,
@@ -1319,17 +1306,8 @@ export class SyncEngine {
         // 两边都做过这同一个题库、题目却一样：合并出来的那一份**先落到本地**，
         // 后面第 ③ 步再从本地重建分片推上去——于是两台设备的进度都在，
         // 不需要用户去「保留本地 / 保留云端」里二选一。
-        const bankId = action.bankId;
-        const questionsKey = STORAGE_PREFIX_QUESTIONS + bankId;
-        const stateKey = STORAGE_PREFIX_STATE + bankId;
         const merged = action.merged as { questions: unknown[]; state?: unknown };
-        applyRemoteValue(
-          questionsKey,
-          JSON.stringify(merged.questions),
-        );
-        applyRemoteState(bankId, merged.state);
-        clearMtime(questionsKey);
-        clearMtime(stateKey);
+        writeBankLocally({ bankId: action.bankId, snapshot: merged });
         outcome.progressMerged += action.progressMerged === true ? 1 : 0;
       } else if (action.kind === "download") {
         const bank = remote.banks.get(action.bankId);
@@ -1389,10 +1367,10 @@ export class SyncEngine {
     );
     if (!metaSaved) {
       metaWritten = false;
-      this.setStatus("error", "本地存储写不进去，同步记账失败");
+      this.setStatus("error", "本地存储不可写，同步记账失败");
       this.emit({
         kind: "error",
-        message: "本地存储写不进去，同步记账失败（可能是空间已满）",
+        message: "本地存储不可写，同步记账失败（可能空间已满）",
       });
     }
 
@@ -1418,7 +1396,9 @@ export class SyncEngine {
         case "remove-remote":
           outcome.removed += 1;
           break;
-        default:
+        case "in-sync":
+        case "reconcile":
+        case "conflict":
           break;
       }
     }
@@ -1618,6 +1598,7 @@ export class SyncEngine {
       phase: offline ? "offline" : "error",
       message: navigatorOffline ? "当前离线" : message,
       at: Date.now(),
+      ...(offline ? { conflicts: [] } : {}),
     };
     if (!offline && message !== this.lastErrorSignature) {
       this.lastErrorSignature = message;
@@ -1635,35 +1616,7 @@ export class SyncEngine {
    * 只在同步收尾时调用（要遍历一遍本地题库，不适合每次写入都跑）。
    */
   private computePendingChanges(): boolean {
-    const meta = loadSyncMeta();
-    const local = collectLocalState(mtimeOf);
-
-    // 从来没同步成功过 → 当然还没同步
-    if (meta.generalBaseline === null) return true;
-    if (
-      syncableGeneralHash(local.general) !==
-      syncableGeneralHash(meta.generalBaseline)
-    ) {
-      return true;
-    }
-
-    const seen = new Set<string>();
-    for (const bank of local.banks.values()) {
-      const key = bankRowKey(bank.bankId);
-      seen.add(key);
-      const row = meta.rows[key];
-      // 没有基准 = 这个题库还没上去过；内容不一样 = 同步之后又改了
-      // 比的是**完整**哈希（题目 + 进度）：这个函数回答的是「还有没有没推上去的
-      // 东西」，进度改了当然也算。冲突判定才只认内容哈希，两者别混。
-      if (row === undefined || row.remoteHash !== bankFullHash(bank.snapshot)) return true;
-    }
-
-    // 记账里还有、本地已经没有的题库 = 删除还没推到云端
-    for (const key of Object.keys(meta.rows)) {
-      if (key.startsWith("bank:") && !seen.has(key)) return true;
-    }
-
-    return false;
+    return hasPendingLocalChanges(loadSyncMeta(), collectLocalState(mtimeOf));
   }
 }
 

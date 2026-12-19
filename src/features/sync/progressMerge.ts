@@ -8,6 +8,7 @@
  */
 
 import { mergeBankState, mergeProgressMap, sameProgress } from "./model/merge";
+import { asRecord } from "./model/operators";
 import { same } from "./model/same";
 import { debugLog, diffSummary, sessionSummary } from "@/lib/debug";
 
@@ -18,12 +19,6 @@ export type ProgressMergePlan =
   /** 云端那份**已经够了**（本地没有它没有的东西）→ 照常下载 */
   | { kind: "pull" }
   | { kind: "merge"; snapshot: unknown };
-
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 function modeOf(snapshot: unknown): "quiz" | "memory" {
   return asRecord(snapshot)?.mode === "memory" ? "memory" : "quiz";

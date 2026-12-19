@@ -76,7 +76,10 @@ export function settledThisRound(plan: SyncPlan, action: BankAction): boolean {
     case "upload":
     case "remove-remote":
       return plan.pushShards.includes(shardIndexOf(action.bankId));
-    default:
+    case "in-sync":
+    case "download":
+    case "reconcile":
+    case "remove-local":
       return true;
   }
 }
@@ -353,12 +356,12 @@ export function nextMeta(params: {
       delete rows[key];
       continue;
     }
-    if (!key.startsWith("bank:")) {
+    const bankId = bankIdFromRowKey(key);
+    if (bankId === null) {
       // 老格式（banks-N.json）的行：新格式写完之后就没用了
       delete rows[key];
       continue;
     }
-    const bankId = key.slice("bank:".length);
     if (!state.banks.has(bankId) && !plan.conflicts.some((c) => c.bankId === bankId)) {
       delete rows[key];
     }

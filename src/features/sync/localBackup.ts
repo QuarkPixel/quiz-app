@@ -4,7 +4,7 @@
  * 格式（`LocalBackupFile`）：
  *   {
  *     "kind": "quiz-app-backup",
- *     "version": 1,
+ *     "version": 2,
  *     "exportedAt": 1700000000000,
  *     "general": GeneralSnapshot,
  *     "banks": Record<hash, BankSnapshot>

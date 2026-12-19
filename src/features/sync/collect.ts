@@ -26,8 +26,6 @@ import { readLocal } from "./storage";
 // 这里 re-export 是为了不动老的调用点；新代码请直接 import "./hash"。
 import { canonicalJson, stableHash } from "./hash";
 import { stripDeviceLocal, stripDeviceLocalGeneral } from "./model/policy";
-
-export { canonicalJson, stableHash };
 import {
   GIST_GENERAL_FILE,
   SHARD_COUNT,
@@ -38,6 +36,8 @@ import {
   type GeneralSnapshot,
   type ShardSnapshot,
 } from "./types";
+
+export { canonicalJson, stableHash };
 
 export interface LocalFile {
   /** Gist 里的文件名 */

@@ -174,7 +174,8 @@ export function beginTest(draft: TokenDraft): TokenDraft {
       return { kind: "testing", text: draft.text, pick: "" };
     case "verified":
       return { kind: "testing", text: draft.text, pick: draft.pickedId };
-    default:
+    case "idle":
+    case "testing":
       return draft;
   }
 }

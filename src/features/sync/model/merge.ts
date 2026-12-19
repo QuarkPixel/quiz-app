@@ -13,19 +13,13 @@ import type {
   MemorySessionsState,
 } from "@/types";
 import { mergeCard } from "./card";
-import { num, pickScalar, strArray } from "./operators";
+import { asRecord, num, pickScalar, strArray } from "./operators";
 import { stripDeviceLocal, SYNCED_BANK_FIELDS } from "./policy";
 import { same } from "./same";
 import { mergeSessionsWithBase } from "@/features/memory/session";
 import { revOf } from "@/lib/rev";
 
 type Json = Record<string, unknown>;
-
-function asRecord(value: unknown): Json | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Json)
-    : undefined;
-}
 
 function asCardMap(value: unknown): Record<string, MemoryProgress> | undefined {
   const record = asRecord(value);

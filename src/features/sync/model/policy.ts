@@ -121,13 +121,9 @@ export function stripDeviceLocalGeneral(
   };
 }
 
-type Json = Record<string, unknown>;
+import { asRecord } from "./operators";
 
-function asRecord(value: unknown): Json | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Json)
-    : undefined;
-}
+type Json = Record<string, unknown>;
 
 /**
  * 从一份完整状态里**摘出可同步的部分**（收集 / 上传时用）。

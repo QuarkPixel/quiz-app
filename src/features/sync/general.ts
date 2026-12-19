@@ -8,6 +8,7 @@
  */
 
 import { stableHash, type BankRecord } from "./collect";
+import { canonicalMax, pickScalar } from "./model/operators";
 import { same } from "./model/same";
 import type {
   BankAction,
@@ -122,7 +123,7 @@ export function mergeGeneral(params: {
   const remoteGeneral = remote ?? EMPTY_GENERAL;
   const alive = summarize(actions, localBanks, remoteBanks);
 
-  const pick = <K extends "activeBank" | "defaultSettings" | "globalSettings">(
+  const pick = <K extends "defaultSettings" | "globalSettings">(
     key: K,
   ): GeneralSnapshot[K] => {
     if (base === null) {
@@ -130,12 +131,11 @@ export function mergeGeneral(params: {
       // （换设备 / 清过缓存的新设备走这条，绝不能让空壳覆盖云端）
       return (localHasEdits ? local[key] : remoteGeneral[key]) as GeneralSnapshot[K];
     }
-    const localChanged = !same(local[key], base[key]);
-    const remoteChanged = !same(remoteGeneral[key], base[key]);
-    if (localChanged && !remoteChanged) return local[key] as GeneralSnapshot[K];
-    if (!localChanged && remoteChanged) return remoteGeneral[key] as GeneralSnapshot[K];
-    // 两边都改过 / 都没改：本地优先（都没改时两边本来就一样）
-    return local[key] as GeneralSnapshot[K];
+    return pickScalar(
+      base[key],
+      local[key],
+      remoteGeneral[key],
+    ) as GeneralSnapshot[K];
   };
 
   const library = mergeLibrary({
@@ -146,7 +146,7 @@ export function mergeGeneral(params: {
     localHasEdits,
   });
 
-  // 激活题库：本地那个还在就用本地的，否则退到云端那个，都没有就置空
+  // 激活题库：本地那个还在就保留，否则退到云端那个，都没有就置空
   const activeBank =
     local.activeBank !== null && alive.has(local.activeBank)
       ? local.activeBank
@@ -186,12 +186,13 @@ function mergeLibrary(params: {
     const r = remoteMap.get(bankId);
     if (l && r) {
       if (baseMap === null) {
-        chosen.set(bankId, l);
+        chosen.set(
+          bankId,
+          same(l, r) ? l : (canonicalMax(l, r) as LibraryEntry),
+        );
       } else {
         const b = baseMap.get(bankId);
-        const localChanged = !same(l, b);
-        const remoteChanged = !same(r, b);
-        chosen.set(bankId, !localChanged && remoteChanged ? r : l);
+        chosen.set(bankId, pickScalar(b, l, r) as LibraryEntry);
       }
     } else if (l) {
       chosen.set(bankId, l);
@@ -203,7 +204,7 @@ function mergeLibrary(params: {
         name: summary.name,
         mode: summary.mode,
         count: summary.count,
-        addedAt: Date.now(),
+        addedAt: 0,
       });
     }
   }
@@ -224,8 +225,18 @@ function mergeLibrary(params: {
   } else {
     const localReordered = !sameList(localOrder, baseOrder);
     const remoteReordered = !sameList(remoteOrder, baseOrder);
-    // 只有云端动过顺序就跟着云端；两边都动过 / 都没动 → 本地优先
-    order = [...(!localReordered && remoteReordered ? remoteOrder : localOrder)];
+    // 只有一边动过顺序就跟着那一边；两边都动过 → 用规范化 JSON 确定性取大（保证交换律）
+    if (localReordered && !remoteReordered) {
+      order = [...localOrder];
+    } else if (!localReordered && remoteReordered) {
+      order = [...remoteOrder];
+    } else {
+      order = [
+        ...(sameList(localOrder, remoteOrder)
+          ? localOrder
+          : (canonicalMax(localOrder, remoteOrder) as string[])),
+      ];
+    }
   }
 
   // 顺序里还没提到的（新合成的条目等）接在后面，按 bankId 排
@@ -257,5 +268,3 @@ function orderOf(
 function sameList(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
-
-/** 计划里有没有任何要做的事。 */

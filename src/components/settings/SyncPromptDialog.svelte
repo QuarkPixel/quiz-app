@@ -19,7 +19,7 @@
                 return "现在合并";
             case "remove":
                 return "现在删除";
-            default:
+            case "replace":
                 return "现在更新";
         }
     });

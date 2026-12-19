@@ -44,7 +44,7 @@ export function pickScalar(base: unknown, local: unknown, remote: unknown): unkn
  * 用 `canonicalJson` 而不是 `JSON.stringify`：后者比的是**插入顺序**，
  * 会让「同一个设置」在不同设备上判成不同值，那正是老 bug 的成因。
  */
-function canonicalMax(a: unknown, b: unknown): unknown {
+export function canonicalMax(a: unknown, b: unknown): unknown {
   return canonicalJson(a ?? null) >= canonicalJson(b ?? null) ? a : b;
 }
 

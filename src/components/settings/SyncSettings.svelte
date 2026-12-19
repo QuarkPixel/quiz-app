@@ -28,15 +28,10 @@
     import IconChevronDown from "@tabler/icons-svelte/icons/chevron-down";
     import IconCheck from "@tabler/icons-svelte/icons/check";
     import { toastStore } from "@/features/toast.svelte";
-
-    /**
-     * 「测试连接」成功后，绿勾在展示页停留多久（毫秒）。
-     * 编辑态不受它影响（那边一直留着，直到改令牌 / 保存 / 取消）。
-     */
-    const SYNC_VERIFIED_FLASH_MS = 2000;
     import { playSettingChoice, playSettingToggle } from "@/sound";
     import { syncConfigStore } from "@/features/sync/config.svelte";
     import { syncEngine } from "@/features/sync/engine.svelte";
+    import { toneOf } from "@/features/sync/indicator";
     import { collectLocalState, filesOfState } from "@/features/sync/collect";
     import { maskToken } from "@/features/sync/target";
     import { describeSyncResult } from "@/features/sync/summary";
@@ -66,6 +61,12 @@
     import IconArrowUpRight from "@tabler/icons-svelte/icons/arrow-up-right";
     import IconHelp from "@tabler/icons-svelte/icons/help";
     import IconRosetteDiscountCheckFilled from "@tabler/icons-svelte/icons/rosette-discount-check-filled";
+
+    /**
+     * 「测试连接」成功后，绿勾在展示页停留多久（毫秒）。
+     * 编辑态不受它影响（那边一直留着，直到改令牌 / 保存 / 取消）。
+     */
+    const SYNC_VERIFIED_FLASH_MS = 2000;
 
     /** 总开关：直接派生自 store，避免本地副本漂移。 */
     const enabled = $derived(syncConfigStore.value.enabled);
@@ -184,9 +185,7 @@
      * 只看引擎状态，**不掺编辑态的自检结果**——两条信息各自一个 DOM，
      * 否则「令牌有效 · 账号里共 2 条…」会跟着退出编辑态一起漏到卡片上来。
      */
-    const statusOk = $derived(
-        status.phase !== "error" && status.phase !== "offline",
-    );
+    const statusOk = $derived(toneOf(syncEngine.indicator) !== "danger");
 
     /**
      * 卡片第二行：**只有**「上次同步 …」。
@@ -333,17 +332,23 @@
         const picked = panel.gists.find((g) => g.id === selectedId);
         const changedGist = selectedId !== savedGistId;
 
-        syncConfigStore.update({
-            token: panel.text,
-            enabled: true,
-            gistId: selectedId,
-            gistUrl:
-                picked?.htmlUrl ??
-                (changedGist ? "" : syncConfigStore.value.gistUrl),
-        });
+        const nextUrl =
+            picked?.htmlUrl ??
+            (changedGist ? "" : syncConfigStore.value.gistUrl);
         // 换了云端 = 换了基准，旧记账对新云端没有意义（留着会把整包判成冲突）
         if (changedGist) {
-            syncEngine.selectGist(selectedId, picked?.htmlUrl ?? "");
+            syncConfigStore.update({
+                token: panel.text,
+                enabled: true,
+            });
+            syncEngine.selectGist(selectedId, nextUrl);
+        } else {
+            syncConfigStore.update({
+                token: panel.text,
+                enabled: true,
+                gistId: selectedId,
+                gistUrl: nextUrl,
+            });
         }
 
         // 自检结果只属于编辑态：带着它退出，常规态那颗按钮会一直亮着绿勾
@@ -495,6 +500,13 @@
             }
             // 「云端有更新、但你正在做这个题库」：弹窗已经问了，不再叠一条 toast
             if (outcome.awaiting.length > 0) return;
+            // 失败时引擎已切换为 error / offline 并发出错误提示，不再弹成功 Toast
+            if (
+                syncEngine.status.phase === "error" ||
+                syncEngine.status.phase === "offline"
+            ) {
+                return;
+            }
             toastStore.show("同步完成", describeSyncResult(outcome), "success");
         });
     }
@@ -502,6 +514,12 @@
     function forceUpload(): void {
         void withBusy("push", async () => {
             const outcome = await syncEngine.pushLocal();
+            if (
+                syncEngine.status.phase === "error" ||
+                syncEngine.status.phase === "offline"
+            ) {
+                return;
+            }
             toastStore.show(
                 "已用本地覆盖云端",
                 describeSyncResult(outcome),

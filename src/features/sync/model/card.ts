@@ -35,16 +35,13 @@ import { revOf } from "@/lib/rev";
 import { effectiveStability } from "@/features/memory/algorithm";
 import type { MemoryProgress } from "@/types";
 import { canonicalJson } from "../hash";
+import { num } from "./operators";
 
 const STATE_PRIORITY: Record<string, number> = {
   learning: 0,
   reviewing: 1,
   mastered: 2,
 };
-
-function num(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
 
 /**
  * 排序键里**不含 `lapses`** 的那部分（见文件头 ⑥ 的说明）。
