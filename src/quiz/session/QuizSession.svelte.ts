@@ -116,6 +116,14 @@ const EMPTY_COPY_CONTEXT: QuestionCopyContext = {
   blankAnswerInputs: [],
 };
 
+function emptyBlankInputs(question: Question | null): string[] {
+  const answerCount =
+    question?.type === "blank" && Array.isArray(question.answer)
+      ? question.answer.length
+      : 1;
+  return Array(answerCount).fill("");
+}
+
 export class QuizSession extends ProgressSessionBase {
   bank: QuizBank = $state.raw(null as unknown as QuizBank);
   questions: Question[] = $state.raw([]);
@@ -332,10 +340,7 @@ export class QuizSession extends ProgressSessionBase {
       this.flow = ask(updated);
       this.shuffledOptions = this.buildShuffledOptions(updated);
       this.selectedAnswers = [];
-      const answerCount = Array.isArray(updated.answer)
-        ? (updated.answer as string[]).length
-        : 1;
-      this.blankAnswerInputs = Array(answerCount).fill("");
+      this.blankAnswerInputs = emptyBlankInputs(updated);
       this.persistQuizSession({ phase: "asking" });
     }
     this.save();
@@ -423,14 +428,11 @@ export class QuizSession extends ProgressSessionBase {
     this.flow = next ? ask(next) : resetFlow();
     this.lastAskedId = next?.id ?? null;
     this.presentationSeq += 1;
-    this.markCurrentQuestionAsShown();
+    this.markCurrentQuestionAsShown({ persist: false });
 
     this.shuffledOptions = next ? this.buildShuffledOptions(next) : [];
     this.selectedAnswers = [];
-    const answerCount = Array.isArray(next?.answer)
-      ? (next.answer as string[]).length
-      : 1;
-    this.blankAnswerInputs = Array(answerCount).fill("");
+    this.blankAnswerInputs = emptyBlankInputs(next);
 
     this.resetCopyQuestionStatus();
     // 屏上停的是哪一道、答到哪一步，也是会话的一部分：刷新 / 换设备要能恢复。
@@ -674,10 +676,7 @@ export class QuizSession extends ProgressSessionBase {
     const next = retry(this.flow);
     if (next.kind !== "retrying") return;
     this.flow = next;
-    const answerCount = Array.isArray(next.question.answer)
-      ? (next.question.answer as string[]).length
-      : 1;
-    this.blankAnswerInputs = Array(answerCount).fill("");
+    this.blankAnswerInputs = emptyBlankInputs(next.question);
     this.resetCopyQuestionStatus();
     this.persistQuizSession({ phase: "retrying" });
     this.save();
@@ -915,9 +914,10 @@ export class QuizSession extends ProgressSessionBase {
       this.restoreShuffledOptions(question, session.optionOrder) ??
       this.buildShuffledOptions(question);
     this.selectedAnswers = [...session.selectedAnswers];
-    const answerCount = Array.isArray(question.answer)
-      ? (question.answer as string[]).length
-      : 1;
+    const answerCount =
+      question.type === "blank" && Array.isArray(question.answer)
+        ? question.answer.length
+        : 1;
     this.blankAnswerInputs = Array.from(
       { length: Math.max(answerCount, session.blankAnswerInputs.length) },
       (_, idx) => session.blankAnswerInputs[idx] ?? "",
@@ -999,7 +999,7 @@ export class QuizSession extends ProgressSessionBase {
       : QuestionCopyPattern.QuestionWithMyAnswerAndAnswer;
   }
 
-  private markCurrentQuestionAsShown(): void {
+  private markCurrentQuestionAsShown(options: { persist?: boolean } = {}): void {
     if (!this.currentQuestion) return;
 
     const itemIndex = this.appState.activePool.findIndex(
@@ -1015,7 +1015,7 @@ export class QuizSession extends ProgressSessionBase {
       rev: nextRev(item.rev ?? 0),
     };
     this.appState = { ...this.appState, activePool };
-    this.save();
+    if (options.persist !== false) this.save();
   }
 
   /** 活动池里当前的题目 id 集合，用于 diff 出新入池的题。 */

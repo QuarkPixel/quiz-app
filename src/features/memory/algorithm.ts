@@ -79,6 +79,13 @@ export function legacyGraduateLevelToReviews(level: number): number {
   );
 }
 
+function computeGraduateDays(finalStability: number): number {
+  return Math.min(
+    MEMORY_MAX_INTERVAL_DAYS,
+    Math.max(1, Math.floor(finalStability * 0.95)),
+  );
+}
+
 /**
  * 由「掌握阈值次数 + 目标留存率」推导实际毕业所需的记忆稳定性阈值（天）。
  *
@@ -90,15 +97,7 @@ export function graduateDaysForSettings(
   graduateReviews: number,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): number {
-  const { finalStability } = simulateFsrsGoodSteps(
-    graduateReviews,
-    desiredRetention,
-    MEMORY_MAX_INTERVAL_DAYS,
-  );
-  return Math.min(
-    MEMORY_MAX_INTERVAL_DAYS,
-    Math.max(1, Math.floor(finalStability * 0.95)),
-  );
+  return previewMemoryPlan(graduateReviews, desiredRetention).graduateDays;
 }
 
 export interface MemoryPlanPreview {
@@ -117,11 +116,11 @@ export function previewMemoryPlan(
     desiredRetention,
     MEMORY_MAX_INTERVAL_DAYS,
   );
-  const graduateDays = Math.min(
-    MEMORY_MAX_INTERVAL_DAYS,
-    Math.max(1, Math.floor(finalStability * 0.95)),
-  );
-  return { intervals, totalDays, graduateDays };
+  return {
+    intervals,
+    totalDays,
+    graduateDays: computeGraduateDays(finalStability),
+  };
 }
 
 /** 读取一条进度的有效稳定性 S（天）；老数据自动由 `level` 无损推导。 */
@@ -255,6 +254,16 @@ export function createLearningProgress(
   };
 }
 
+function reviewContextOf(progress: MemoryProgress, now: number) {
+  const today = studyDay(now);
+  const s = effectiveStability(progress);
+  const d = effectiveDifficulty(progress);
+  const last = effectiveLastReview(progress, now);
+  const elapsed = Math.max(1, diffDays(last, today));
+  const r = fsrsRetrievability(elapsed, s);
+  return { today, s, d, r };
+}
+
 /**
  * 复习中答对（「知道」→ FSRS Good=3）：按实际经过天数与幂律遗忘曲线推进稳定性；
  * 稳定性达到 `graduateDays` 后进入已掌握终态。
@@ -265,12 +274,7 @@ export function advanceReview(
   now: number,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): MemoryProgress {
-  const today = studyDay(now);
-  const s = effectiveStability(progress);
-  const d = effectiveDifficulty(progress);
-  const last = effectiveLastReview(progress, now);
-  const elapsed = Math.max(1, diffDays(last, today));
-  const r = fsrsRetrievability(elapsed, s);
+  const { today, s, d, r } = reviewContextOf(progress, now);
 
   const nextD = fsrsNextDifficulty(d, 3);
   const nextS = fsrsNextRecallStability(nextD, s, r, 3);
@@ -315,12 +319,7 @@ export function resetReview(
   lapsesDelta = 1,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): MemoryProgress {
-  const today = studyDay(now);
-  const s = effectiveStability(progress);
-  const d = effectiveDifficulty(progress);
-  const last = effectiveLastReview(progress, now);
-  const elapsed = Math.max(1, diffDays(last, today));
-  const r = fsrsRetrievability(elapsed, s);
+  const { today, s, d, r } = reviewContextOf(progress, now);
 
   const nextD = fsrsNextDifficulty(d, 1);
   const nextS = fsrsNextForgetStability(nextD, s, r);
@@ -353,12 +352,7 @@ export function fuzzyReview(
   now: number,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): MemoryProgress {
-  const today = studyDay(now);
-  const s = effectiveStability(progress);
-  const d = effectiveDifficulty(progress);
-  const last = effectiveLastReview(progress, now);
-  const elapsed = Math.max(1, diffDays(last, today));
-  const r = fsrsRetrievability(elapsed, s);
+  const { today, s, d, r } = reviewContextOf(progress, now);
 
   const nextD = fsrsNextDifficulty(d, 2);
   const nextS = fsrsNextRecallStability(nextD, s, r, 2);

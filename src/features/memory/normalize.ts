@@ -34,6 +34,9 @@ function toInt(value: unknown, fallback: number, min: number): number {
   return Math.max(min, Math.round(numberValue));
 }
 
+/** FSRS 记忆稳定性上限（天），防止异常值污染同步哈希与间隔计算。 */
+const MAX_STABILITY = 10000;
+
 /**
  * `nextDue` 的合法上界：`Date` 能表示的最大毫秒时间戳。
  * 超出这个范围（例如被篡改成 `1e30`）会让 `startOfDay` 变成 Invalid Date，
@@ -77,7 +80,7 @@ export function normalizeMemoryProgress(
     value.stability !== null &&
     Number.isFinite(rawStability) &&
     rawStability > 0
-      ? roundFsrsNumber(Math.min(10000, rawStability))
+      ? roundFsrsNumber(Math.min(MAX_STABILITY, rawStability))
       : undefined;
 
   const rawDifficulty =

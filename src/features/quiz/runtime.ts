@@ -19,7 +19,7 @@ import {
   saveState,
   shouldRequeueActivePoolItem,
 } from "@/store";
-import type { Question, QuestionType, RuntimeState } from "@/types";
+import type { Question, QuestionType, RuntimeState, StoredState } from "@/types";
 import { normalizeFilterType } from "./filters";
 import { sanitizeBankSettings } from "@/bankSettings";
 
@@ -65,22 +65,34 @@ export function loadRuntimeState(
   return buildRuntimeState(questions, storedState);
 }
 
+/** 将 RuntimeState 投影为完整的 StoredState，带编译期字段完整性护栏。 */
+export function toStoredStateLike(runtimeState: RuntimeState): StoredState {
+  return {
+    masteredIds: runtimeState.masteredIds,
+    masteredMistakes: runtimeState.masteredMistakes,
+    activePool: runtimeState.activePool,
+    currentRound: runtimeState.currentRound,
+    filterType: runtimeState.filterType,
+    settings: runtimeState.settings,
+    ui: runtimeState.ui,
+    // 屏上会话、重置墓碑与记忆状态都要原样保留：
+    // 漏掉 `quizSession` 会让改设置后刷新变成换题；
+    // 漏掉 `resetRev` 会让重置在下次同步时被旧进度复活；
+    // 漏掉 `memory` 会丢失记忆模式进度。
+    quizSession: runtimeState.quizSession,
+    resetRev: runtimeState.resetRev,
+    memory: runtimeState.memory,
+  };
+}
+
 export function rebuildRuntimeState(
   questions: Question[],
   state: RuntimeState,
   filterType: QuestionType | "all",
 ): RuntimeState {
   return buildRuntimeState(questions, {
-    masteredIds: state.masteredIds,
-    masteredMistakes: state.masteredMistakes,
-    activePool: state.activePool,
-    currentRound: state.currentRound,
-    settings: state.settings,
+    ...toStoredStateLike(state),
     filterType,
-    ui: state.ui,
-    // 重置的墓碑戳是「进度的一部分」，重建状态时不能丢：
-    // 丢了就等于把这次重置忘掉，另一台设备的旧进度下次同步会原样回来
-    resetRev: state.resetRev,
   });
 }
 
@@ -96,14 +108,9 @@ export function rebuildRuntimeStateForFilterChange(
       : state.activePool.filter((item) => !shouldRequeueActivePoolItem(item));
 
   return buildRuntimeState(questions, {
-    masteredIds: state.masteredIds,
-    masteredMistakes: state.masteredMistakes,
+    ...toStoredStateLike(state),
     activePool,
-    currentRound: state.currentRound,
-    settings: state.settings,
     filterType,
-    ui: state.ui,
-    resetRev: state.resetRev,
   });
 }
 

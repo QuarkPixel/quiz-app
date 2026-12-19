@@ -111,18 +111,8 @@ export class BankStore implements QuizSource {
     const summary = this.index.find((b) => b.id === this.activeId);
     if (!summary) return null;
 
-    let questions = this.questionsCache.get(this.activeId);
-    if (!questions) {
-      const raw = localStorage.getItem(questionsKey(this.activeId));
-      if (!raw) return null;
-      try {
-        questions = JSON.parse(raw) as Question[] | MemoryQuestion[];
-      } catch (e) {
-        console.error("Failed to parse cached questions:", e);
-        return null;
-      }
-      this.questionsCache.set(this.activeId, questions);
-    }
+    const questions = this.readQuestions(this.activeId);
+    if (!questions) return null;
 
     if (summary.mode === "memory") {
       return {

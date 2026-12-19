@@ -112,10 +112,13 @@ import {
   buildSessions,
   loadMemoryState,
   memorySectionOf,
+  planLearningQueueFromDisk,
+  planReviewSessionFromDisk,
   withProgress,
   withSyncedMasteredIds,
 } from "@/features/memory/sessionStore";
 import {
+  EMPTY_IDS,
   bankLearningProgressOf,
   dueCountOf,
   hasOngoingRoundOf,
@@ -143,10 +146,10 @@ import {
   type ReviewForecastDay,
 } from "@/features/memory/sessionQueries";
 import { nextRev } from "@/lib/rev";
+import { notifyStorageWrite } from "@/lib/storageBus";
 import { debugLog, sessionSummary } from "@/lib/debug";
 import {
   createLearningSession,
-  createReviewSession,
   createSessionId,
 } from "@/features/memory/session";
 import {
@@ -439,21 +442,13 @@ export class MemorySession extends ProgressSessionBase {
     round: MemoryRoundState,
     resumable: boolean,
   ): string[] {
-    const remaining = new Set(this.appState.activePool.map((item) => item.id));
-    let queue: string[];
-    if (resumable && stored) {
-      queue = stored.queue.filter((id) => remaining.has(id));
-      // 补上这一轮还没学、但队列里没有的卡（老数据 / 被剪枝过）
-      for (const id of memoryRoundRemaining(round)) {
-        if (remaining.has(id) && !queue.includes(id)) queue.push(id);
-      }
-    } else {
-      queue = shuffle(this.appState.activePool.map((item) => item.id));
-    }
-    if (resumable && stored?.currentId) {
-      queue = promoteToHead(queue, stored.currentId);
-    }
-    return queue;
+    return planLearningQueueFromDisk({
+      activePoolIds: this.appState.activePool.map((item) => item.id),
+      stored,
+      round,
+      resumable,
+      shuffle,
+    });
   }
 
   /** 挂载学习轮并展示首卡（供 `startLearning` 与 `reloadFromStorage` 共用）。 */
@@ -523,38 +518,13 @@ export class MemorySession extends ProgressSessionBase {
     sameDay: boolean;
     session: MemoryReviewSession;
   } {
-    const today = dayKeyOf(this.now);
-    const todayIds = this.reviewQueueToday().map((q) => q.id);
-    const sameDay = stored !== undefined && stored.day === today;
-
-    // 盘上的顺序（仅同一天有意义）→ 补上今天新到期的（新的一天打散）→ 当前题回队头
-    const allowed = new Set(todayIds);
-    const prevQueue = sameDay ? (stored.queue ?? []) : [];
-    const prevCurrentId = sameDay ? (stored.currentId ?? null) : null;
-    const queue = prevQueue.filter((id) => allowed.has(id));
-    const fresh = todayIds.filter((id) => !queue.includes(id));
-    queue.push(...(sameDay ? fresh : shuffle(fresh)));
-    const orderedQueue = promoteToHead(queue, prevCurrentId);
-
-    const session = createReviewSession({
-      day: today,
-      queue: orderedQueue,
-      currentId: prevCurrentId,
-      // 跨天：计数归零，卡片按常规到期重来
-      answered: sameDay ? stored.answered : false,
-      doneIds: sameDay ? stored.doneIds : [],
-      touchedIds: sameDay ? stored.touchedIds : [],
-      targets: sameDay ? stored.targets : {},
-      failed: sameDay ? stored.failed : [],
-      streaks: sameDay ? stored.streaks : {},
-      rev: sameDay
-        ? stored.rev
-        : options.bumpRevOnNewDay
-          ? nextRev(stored?.rev ?? 0)
-          : 0,
+    return planReviewSessionFromDisk({
+      today: dayKeyOf(this.now),
+      todayIds: this.reviewQueueToday().map((q) => q.id),
+      stored,
+      bumpRevOnNewDay: options.bumpRevOnNewDay,
+      shuffle,
     });
-
-    return { todayIds, sameDay, session };
   }
 
   /** 挂载复习轮并展示首卡（供 `startReview` 与 `reloadFromStorage` 共用）。 */
@@ -973,17 +943,16 @@ export class MemorySession extends ProgressSessionBase {
       ...q,
       type: "memory" as const,
     }));
-    // 原地改，保持 this.questions 的引用不变（它是 readonly）
-    this.questions.splice(0, this.questions.length, ...normalized);
+    // 替换引用（`questions` 为 `$state.raw`，不可原地 splice）
+    this.questions = normalized;
     this.questionsById = new Map(normalized.map((q) => [q.id, q]));
     this.appState = buildRuntimeState(this.questions, this.appState);
+    const key = STORAGE_PREFIX_QUESTIONS + this.bankId;
     try {
-      localStorage.setItem(
-        STORAGE_PREFIX_QUESTIONS + this.bankId,
-        JSON.stringify(normalized),
-      );
-    } catch {
-      /* 写不进去就算了，内存里已经修好 */
+      localStorage.setItem(key, JSON.stringify(normalized));
+      notifyStorageWrite(key);
+    } catch (error) {
+      console.warn("Failed to persist normalized memory question types:", error);
     }
   }
 
@@ -2096,14 +2065,7 @@ export class MemorySession extends ProgressSessionBase {
 }
 
 /** 空复习记账的共享常量（避免每次读 getter 都新建对象）。 */
-const EMPTY_IDS: readonly string[] = [];
 const EMPTY_REVIEW_TARGET: Readonly<Record<string, number>> = {};
-
-/** 把某张卡放回队头（恢复「上次停在答案页」时用）；不在队列里就原样返回。 */
-function promoteToHead(queue: readonly string[], id: string | null): string[] {
-  if (!id || !queue.includes(id)) return [...queue];
-  return [id, ...queue.filter((other) => other !== id)];
-}
 
 function createEmptyState(): StoredState {
   return createEmptyStoredState(createDefaultBankSettings());

@@ -38,6 +38,7 @@ import {
 } from "./flow";
 import {
   createLearningSession,
+  createReviewSession,
   createSessionId,
   normalizeSessions,
 } from "./session";
@@ -246,4 +247,87 @@ export function loadMemoryState(params: {
       memory,
     }),
   );
+}
+
+/** 把某张卡放回队头（恢复「上次停在答案页」时用）；不在队列里就原样返回。 */
+export function promoteToHead(
+  queue: readonly string[],
+  id: string | null,
+): string[] {
+  if (!id || !queue.includes(id)) return [...queue];
+  return [id, ...queue.filter((other) => other !== id)];
+}
+
+/** 按盘上学习会话组装当前轮队列（供 `startLearning` 与 `reloadFromStorage` 共用）。 */
+export function planLearningQueueFromDisk(params: {
+  activePoolIds: readonly string[];
+  stored: MemoryLearningSession | undefined;
+  round: MemoryRoundState;
+  resumable: boolean;
+  shuffle: (ids: string[]) => string[];
+}): string[] {
+  const { activePoolIds, stored, round, resumable, shuffle } = params;
+  const remaining = new Set(activePoolIds);
+  let queue: string[];
+  if (resumable && stored) {
+    queue = stored.queue.filter((id) => remaining.has(id));
+    // 补上这一轮还没学、但队列里没有的卡（老数据 / 被剪枝过）
+    for (const id of memoryRoundRemaining(round)) {
+      if (remaining.has(id) && !queue.includes(id)) queue.push(id);
+    }
+  } else {
+    queue = shuffle([...activePoolIds]);
+  }
+  if (resumable && stored?.currentId) {
+    queue = promoteToHead(queue, stored.currentId);
+  }
+  return queue;
+}
+
+/**
+ * 按今天到期队列与盘上复习会话构建当前复习计划
+ * （供 `startReview` 与 `reloadFromStorage` 共用）。
+ */
+export function planReviewSessionFromDisk(params: {
+  today: number;
+  todayIds: readonly string[];
+  stored: MemoryReviewSession | undefined;
+  bumpRevOnNewDay: boolean;
+  shuffle: (ids: string[]) => string[];
+}): {
+  todayIds: string[];
+  sameDay: boolean;
+  session: MemoryReviewSession;
+} {
+  const { today, todayIds, stored, bumpRevOnNewDay, shuffle } = params;
+  const sameDay = stored !== undefined && stored.day === today;
+
+  // 盘上的顺序（仅同一天有意义）→ 补上今天新到期的（新的一天打散）→ 当前题回队头
+  const allowed = new Set(todayIds);
+  const prevQueue = sameDay ? (stored.queue ?? []) : [];
+  const prevCurrentId = sameDay ? (stored.currentId ?? null) : null;
+  const queue = prevQueue.filter((id) => allowed.has(id));
+  const fresh = todayIds.filter((id) => !queue.includes(id));
+  queue.push(...(sameDay ? fresh : shuffle(fresh)));
+  const orderedQueue = promoteToHead(queue, prevCurrentId);
+
+  const session = createReviewSession({
+    day: today,
+    queue: orderedQueue,
+    currentId: prevCurrentId,
+    // 跨天：计数归零，卡片按常规到期重来
+    answered: sameDay ? stored.answered : false,
+    doneIds: sameDay ? stored.doneIds : [],
+    touchedIds: sameDay ? stored.touchedIds : [],
+    targets: sameDay ? stored.targets : {},
+    failed: sameDay ? stored.failed : [],
+    streaks: sameDay ? stored.streaks : {},
+    rev: sameDay
+      ? stored.rev
+      : bumpRevOnNewDay
+        ? nextRev(stored?.rev ?? 0)
+        : 0,
+  });
+
+  return { todayIds: [...todayIds], sameDay, session };
 }

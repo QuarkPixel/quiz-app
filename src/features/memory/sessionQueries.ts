@@ -44,7 +44,7 @@ export interface MemoryQueryInput {
   savedSessions: MemorySessionsState | undefined;
 }
 
-const EMPTY_IDS: readonly string[] = [];
+export const EMPTY_IDS: readonly string[] = [];
 
 /** 每道题的复习阶梯。 */
 function progressOf(input: MemoryQueryInput) {

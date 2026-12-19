@@ -1,13 +1,13 @@
 import { fillActivePool } from "@/algorithm";
 import { buildRuntimeState, shouldRequeueActivePoolItem } from "@/store";
 import { sanitizeBankSettings } from "@/bankSettings";
+import { toStoredStateLike } from "./runtime";
 import type {
   ActivePoolItem,
   Question,
   QuestionType,
   QuizQuestionType,
   RuntimeState,
-  StoredState,
   BankSettings,
 } from "@/types";
 
@@ -87,23 +87,6 @@ export function getVisibleQuizBehaviorSettings(
 interface ReconcileSettingsResult {
   state: RuntimeState;
   shouldSelectNext: boolean;
-}
-
-function toStoredStateLike(runtimeState: RuntimeState): StoredState {
-  return {
-    masteredIds: runtimeState.masteredIds,
-    masteredMistakes: runtimeState.masteredMistakes,
-    activePool: runtimeState.activePool,
-    currentRound: runtimeState.currentRound,
-    filterType: runtimeState.filterType,
-    settings: runtimeState.settings,
-    ui: runtimeState.ui,
-    // 改设置不是「换一道题」：屏上会话与重置墓碑都要原样带着。
-    // 漏掉 `quizSession` 会让「调一下连对门槛 → 刷新」变成换一道题；
-    // 漏掉 `resetRev` 会让这次重置在下次同步时被旧进度复活。
-    quizSession: runtimeState.quizSession,
-    resetRev: runtimeState.resetRev,
-  };
 }
 
 function trimActivePool(
