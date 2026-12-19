@@ -40,7 +40,7 @@ export function createDefaultBankSettings(): BankSettings {
 
 /**
  * 把任意来源（localStorage、导入、旧版本）的设置净化为合法的 BankSettings。
- * 显式挑选字段，避免旧版残留的全局字段（autoNextOnCorrect 等）混进来。
+ * 显式挑选字段，避免未知或过期字段混入 `BankSettings`。
  *
  * @param fallback 缺失 / 非法字段的回退值。默认是代码内置默认；
  *                 读取某个题库的 state 时传入 general 配置里的默认模板，

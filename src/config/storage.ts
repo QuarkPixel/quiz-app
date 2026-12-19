@@ -3,8 +3,8 @@
  *
  *   {STORAGE_KEY_GENERAL}            唯一的 general 配置
  *                                    { activeBank, defaultSettings, library, globalSettings }
- *   {STORAGE_PREFIX_QUESTIONS}{hash} 每个题库的题目数组 JSON
- *   {STORAGE_PREFIX_STATE}{hash}     每个题库的 StoredState 序列化（进度 + 按库设置 + UI 偏好）
+ *   {STORAGE_PREFIX_QUESTIONS}{id}   每个题库的题目数组 JSON
+ *   {STORAGE_PREFIX_STATE}{id}       每个题库的 StoredState 序列化（进度 + 按库设置 + UI 偏好）
  *   {STORAGE_KEY_SYNC_CONFIG}        云同步的令牌 + 目标 Gist（**不上传**）
  *   {STORAGE_KEY_SYNC_META}          同步元数据（基准线，**不上传**）
  *   {SYNC_STORAGE_PREFIX}*           同步过程中落盘的辅助键，一律不进云端

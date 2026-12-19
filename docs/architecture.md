@@ -5,7 +5,7 @@
 ## 1. 数据流与核心链路
 
 ```text
-用户导入题库 → BankStore.importBank → parseBankFileJson 解析校验 → 计算 hash → 写 localStorage → 订阅刷新
+用户导入题库 → BankStore.importBank → parseBankFileJson 解析校验 → 分配随机 id → 写 localStorage → 订阅刷新
 ```
 
 ```text
@@ -22,7 +22,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 - **`src/types.ts`** — 核心领域类型：`BankMode`、`Question`、`MemoryQuestion`、`BankSettings`、`MemoryBankSettings`、`GlobalSettings`、`StoredState`、`MemoryStoredState`、`MemoryProgress`、`QuizSessionState`、`RuntimeState`。
 - **`src/config/`** — 应用级跨模块契约常量集中地：`layout.ts`、`motion.ts`、`shortcuts.ts`、`sound.ts`、`storage.ts`、`ui.ts`，统一从 `config/index.ts` 导出；只服务单一模块或子目录的常量就近放在消费它的模块旁边（如 `components/overview/constants.ts`）。
 - **`src/generalConfig.ts` / `src/bankSettings.ts` / `src/globalSettings.ts`** — `general` 配置与两层设置默认值及净化。
-- **`src/store.ts`** — 按题库 `hash` 的状态读写、重置、未动存档判定（`isUntouchedStoredState` / `removeStoredState`）、阶段判据（`stageOf`）、`buildRuntimeState`（读盘收敛已删题目 ID）及外部写入订阅转发（`subscribeStoredStateWrite`）。
+- **`src/store.ts`** — 按题库 `id` 的状态读写、重置、未动存档判定（`isUntouchedStoredState` / `removeStoredState`）、阶段判据（`stageOf`）、`buildRuntimeState`（读盘收敛已删题目 ID）及外部写入订阅转发（`subscribeStoredStateWrite`）。
 - **`src/algorithm.ts`** — 刷题模式核心算法：`fillActivePool`、`selectNextFromPool`、`processAnswer`、`applyAnswer`。
 - **`src/source/`** — 题库仓库：`bankStore.ts`（import / export / rename / remove / moveToTop / 导出降级 warning）、`types.ts`（`Bank` 判别联合、`BankSummary`、`QuizSource`）、`context.ts`。
 - **`src/lib/`** — 通用基础设施：
@@ -37,7 +37,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 - **`src/features/`** — 业务特性层：
   - 跨模式共享：`appShortcuts.ts`（双模式共用窗口级快捷键分发 `createAppKeyboardHandler`；与会话无关的 `⌘⇧I` 与 `⌘Y` 独立挂载）、`bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` 按需懒加载 / `BANK_PROMPT_META`）、`importExport.ts`（进度编解码 v4–v10，按需懒加载）。
   - 全局设置与提示：`globalSettings.svelte.ts`、`globalSettingsActions.ts`、`globalSettingsDialog.svelte.ts`、`globalSettingsShortcut.ts`、`sidebarSelection.ts`（侧边栏多选逻辑）、`toast.svelte.ts`（唯一全局提示单例 `toastStore`，显式三态 `idle | showing | fading`）。
-  - `routing/`：`route.ts`（纯路径解析，支持 `?bank=<hash>`、`?bank=<hash>&mode=learn|review` 与旧版 `/<hash>` / `#/...` 兼容读取）、`router.svelte.ts`（`Router`）、`context.ts`。
+  - `routing/`：`route.ts`（纯路径解析，支持 `?bank=<id>`、`?bank=<id>&mode=learn|review` 与旧版 `/<id>` / `#/...` 兼容读取）、`router.svelte.ts`（`Router`）、`context.ts`。
   - `quiz/`：`runtime.ts`、`answer.ts`、`answerMatcher.ts`、`filters.ts`、`reviewFilters.ts`、`questionClassification.ts`、`learningProgress.ts`、`overview.ts`、`progressActions.ts`、`settings.ts`、`keyboard.ts`。
   - `memory/`：`fsrs.ts`（FSRS-5 纯数学核心）、`algorithm.ts`、`answer.ts`（纯自评状态转移）、`day.ts`、`devClock.ts`、`round.ts`、`flow.ts`、`session.ts`、`sessionStore.ts`、`sessionQueries.ts`、`MemorySession.svelte.ts`、`normalize.ts`、`settings.ts`、`filters.ts`、`overview.ts`、`status.ts`、`context.ts`。
   - `overview/`：`types.ts`（热力图 `HeatmapCell` / `HeatmapInk` / `HeatmapMark` 数据契约）、`exportBank.ts`（`exportFilteredAsNewBank`，双模式总览共享筛选导出）。
@@ -61,8 +61,8 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 
 ```text
 quiz_app_general              { activeBank, defaultSettings, library, globalSettings }
-quiz_app_questions_<hash>     某份题库的 canonical minified JSON 数组
-quiz_app_state_<hash>         某份题库的 StoredState（含刷题字段 + memory? 段）
+quiz_app_questions_<id>       某份题库的 canonical minified JSON 数组
+quiz_app_state_<id>           某份题库的 StoredState（含刷题字段 + memory? 段）
 quiz_app_sync_config          { enabled, token, gistId, gistUrl, autoSync }（不上传）
 quiz_app_sync_meta            { lastSyncedAt, bootstrapped, rows, generalBaseline, conflicts }（不上传）
 quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
@@ -70,9 +70,9 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 - 旧版拆分的 `quiz_app_library` / `quiz_app_active_bank` / `quiz_app_default_settings` 在 `loadGeneralConfig()` 首次加载时一次性迁移并清理。
 
-### 题库哈希与文件格式
+### 题库身份、内容哈希与文件格式
 
-- **题库哈希**（`hashQuestionsJson`）：SHA-1 hex 前 16 字符，**只覆盖 canonical 化的 `questions` 数组**（不含 `mode`/`title`/`state`），确保历史进度可继承。
+- **题库身份与内容哈希**：题库身份为独立生成的随机 16 位小写十六进制 `id`；内容哈希（`hashQuestionsJson`）为 SHA-1 hex 前 16 字符，**只覆盖 canonical 化的 `questions` 数组**（不含 `mode`/`title`/`state`），用于进度备份匹配与内容一致性校验。
 - **题库文件格式**（`src/lib/bankFile.ts`）：
   - 最外层必须为对象 `{ "mode"?: "quiz" | "memory", "title"?: string, "state"?: string, "questions": [...] }`，裸数组会被拒绝。
   - `mode` 缺省按 `"quiz"` 解析，因此记忆题库必须显式声明 `"mode": "memory"`，单题可省略 `type`（校验时补为 `"memory"`）。
@@ -95,10 +95,10 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 ## 4. 路由与静态托管部署
 
 - **`src/features/routing/`**：
-  - URL 查询参数（`?bank=<hash>`、`?bank=<hash>&mode=learn|review`）为当前题库 + 记忆子模式的第二真相（第一真相为 `general.activeBank`）。
+  - URL 查询参数（`?bank=<id>`、`?bank=<id>&mode=learn|review`）为当前题库 + 记忆子模式的第二真相（第一真相为 `general.activeBank`）。
   - `Router.start(source)` 必须在 `App.svelte` 读取初始 `activeBank` 之前执行。
   - 侧边栏切题库走 `router.setActiveBank`（`pushState`）；`setMode` 使用 `replaceState`。
-  - 不改写 `pathname`，同时只读兼容旧版 `/<hash>(/mode)` 与 `#/<hash>(/mode)` 书签并自动规整。
+  - 不改写 `pathname`，同时只读兼容旧版 `/<id>(/mode)` 与 `#/<id>(/mode)` 书签并自动规整。
 - **静态托管部署**：
   - 查询参数模式不依赖服务端 SPA 回退，无需 `vercel.json` 重写规则。
   - `vite.config.ts` 未设子路径 `base`，PWA manifest 的 `start_url` / `scope` 均为 `/`。

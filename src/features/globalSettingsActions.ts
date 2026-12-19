@@ -27,7 +27,7 @@ export function applySoundEnabledPreference(
   toast(next ? "音效已开启" : "音效已关闭");
 }
 
-/** ⌘S：翻转音效开关。 */
+/** 翻转音效开关。 */
 export function toggleSoundPreference(
   store: GlobalSettingsStore,
   toast: Toast,

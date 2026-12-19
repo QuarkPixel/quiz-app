@@ -72,7 +72,7 @@ mergeCard(a, b) = { ...max_by_order(a, b), lapses: max(a.lapses, b.lapses) }
 
 远端为无中转的哑 blob 存储（浏览器直连 Gitee Gists API，单条私有 Gist，描述为 `quiz-app sync`，硬限制最多 10 个文件），无服务端合并与文件级版本号：
 
-- **分片与压缩**：`_general.json`（题库列表、顺序、默认与全局设置）+ `banks-0.json`..`banks-8.json`（按 `shardIndexOf(hash)` 归类的 9 个分片，空分片自动回收）。每个文件经 `deflateRaw` + base64url 压缩为 `{ "v": 1, "d": "..." }`。
+- **分片与压缩**：`_general.json`（题库列表、顺序、默认与全局设置）+ `banks-0.json`..`banks-8.json`（按 `shardIndexOf(id)` 归类的 9 个分片，空分片自动回收）。每个文件经 `deflateRaw` + base64url 压缩为 `{ "v": 1, "d": "..." }`。
 - **不上传的本地键**：`quiz_app_sync_config`（令牌与 Gist ID）、`quiz_app_sync_meta`（本地同步基准账本）、`quiz_app_sync_mtime:*`（本地修改时间戳）。
 - **并发写竞态恢复**：并发写同一分片的读-改-写竞态靠本地基准账本 `quiz_app_sync_meta` 检测；当 `local.fullHash === row.remoteHash && remote.fullHash !== row.remoteHash` 时不误判覆盖，而是合并补回。
 - **鉴权与识别**：请求同时携带 `Authorization: Bearer <token>` 与 `?access_token=<token>`（兼容官方 OpenAPI spec）；识别同步 Gist 的判据是 `description === "quiz-app sync"` 且包含 `_general.json`（`looksLikeSyncGist`）。
@@ -81,7 +81,7 @@ mergeCard(a, b) = { ...max_by_order(a, b), lapses: max(a.lapses, b.lapses) }
 ## 4. 执行、交互与调试取证
 
 - **打断控制与并发约束（`engine.svelte.ts` + `activeWork.svelte.ts`）**：
-  - 只有两种情况弹 `SyncPromptDialog`：`conflict`（题目分叉）与 `remote-write`（要写本地且 `activeWork.isBusy(hash)` 为真，即刷题有已判分/草稿或记忆不在首页）。
+  - 只有两种情况弹 `SyncPromptDialog`：`conflict`（题目分叉）与 `remote-write`（要写本地且 `activeWork.isBusy(id)` 为真，即刷题有已判分/草稿或记忆不在首页）。
   - 存在未裁决冲突时整轮中止；含冲突分片整片冻结。云同步关闭时不启动轮询定时器，也不在启动时扫描全部本地题库。
   - 写本地唯一入口为 `localwrite.ts` 的 `applyRemoteState`（不写 mtime，用 `attachDeviceLocal` 贴回本机设备本地字段，并通过 `storageBus` 广播键名供会话重载，不做整页刷新）。上传前须在落盘完成后重新 `collectLocalState()`；文件编解码通过 `Promise.all` 并发执行。
 - **存储健康探针（`probeStorageHealth`）**：启动探测 `localStorage` 钩子状态（`ok` / `hook-silent` 装 5s 内容哈希兜底轮询 / `blocked` 标红提示）。
