@@ -17,7 +17,7 @@
  *     按旧版 `2^(level-1)` 与 `lapses` 无损推导，原有 `nextDue` 保持不变。
  */
 
-import type { MemoryProgress } from "@/types";
+import type { MemoryBankSettings, MemoryProgress } from "@/types";
 import { dayAnchor, dayKeyOf } from "./day";
 import {
   FSRS_DEFAULT_RETENTION,
@@ -392,4 +392,47 @@ export function reviewProgress(
   const target = Math.max(2, graduateDays);
   const s = Math.max(1, effectiveStability(progress));
   return Math.min(1, Math.max(0, Math.log(s) / Math.log(target)));
+}
+
+export interface MemoryReviewIntervalPreviews {
+  forget: string;
+  fuzzy: string;
+  know: string;
+}
+
+function formatPreviewInterval(next: MemoryProgress, today: number): string {
+  if (next.state === "mastered") return "毕业";
+  const days = Math.max(1, diffDays(today, next.nextDue));
+  return `${days} 天`;
+}
+
+/**
+ * 预览复习模式下三档自评（「忘记 / 模糊 / 知道」）各自产生的下次间隔文案。
+ * 直接复用 `resetReview` / `fuzzyReview` / `advanceReview`，保证与实际调度结果单一真相来源。
+ */
+export function previewReviewIntervals(
+  progress: MemoryProgress,
+  settings: Pick<MemoryBankSettings, "graduateReviews" | "targetRetention">,
+  now: number,
+): MemoryReviewIntervalPreviews {
+  const today = studyDay(now);
+  const retention = settings.targetRetention;
+  const graduateDays = graduateDaysForSettings(
+    settings.graduateReviews,
+    retention,
+  );
+  return {
+    forget: formatPreviewInterval(
+      resetReview(progress, now, 1, retention),
+      today,
+    ),
+    fuzzy: formatPreviewInterval(
+      fuzzyReview(progress, now, retention),
+      today,
+    ),
+    know: formatPreviewInterval(
+      advanceReview(progress, graduateDays, now, retention),
+      today,
+    ),
+  };
 }

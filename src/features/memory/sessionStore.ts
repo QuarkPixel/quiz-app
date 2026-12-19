@@ -27,7 +27,13 @@ import type {
 } from "@/types";
 import { nextRev } from "@/lib/rev";
 import { buildRuntimeState } from "@/store";
-import { dayKeyOf } from "./day";
+import { dayAnchor, dayKeyOf } from "./day";
+import {
+  diffDays,
+  effectiveLastReview,
+  effectiveStability,
+} from "./algorithm";
+import { fsrsRetrievability } from "./fsrs";
 import { memoryRoundRemaining } from "./round";
 import {
   cardIdOf,
@@ -284,6 +290,42 @@ export function planLearningQueueFromDisk(params: {
   return queue;
 }
 
+/** 计算复习卡当前的可提取性 R（越小越危急/逾期越久，应越早复习）。 */
+function cardRetrievability(
+  item: MemoryProgress | undefined,
+  todayAnchor: number,
+  now: number,
+): number {
+  if (!item || item.state !== "reviewing") return 1;
+  const s = effectiveStability(item);
+  const last = effectiveLastReview(item, now);
+  const elapsed = Math.max(0, diffDays(last, todayAnchor));
+  return fsrsRetrievability(elapsed, s);
+}
+
+/**
+ * 将新队列按可提取性升序排列（最危急/逾期最久优先）；
+ * 可提取性相同的卡先经过 `shuffle` 随机打散，避免每天固定顺序。
+ */
+function sortFreshByRetrievability(
+  fresh: string[],
+  progress: Readonly<Record<string, MemoryProgress>>,
+  now: number,
+  today: number,
+  shuffle: (ids: string[]) => string[],
+): string[] {
+  const shuffled = shuffle(fresh);
+  const todayAnchor = dayAnchor(today);
+  const scores = new Map<string, number>();
+  for (const id of shuffled) {
+    scores.set(id, cardRetrievability(progress[id], todayAnchor, now));
+  }
+  return shuffled.sort((a, b) => {
+    const diff = (scores.get(a) ?? 1) - (scores.get(b) ?? 1);
+    return Math.abs(diff) < 1e-9 ? 0 : diff;
+  });
+}
+
 /**
  * 按今天到期队列与盘上复习会话构建当前复习计划
  * （供 `startReview` 与 `reloadFromStorage` 共用）。
@@ -294,21 +336,30 @@ export function planReviewSessionFromDisk(params: {
   stored: MemoryReviewSession | undefined;
   bumpRevOnNewDay: boolean;
   shuffle: (ids: string[]) => string[];
+  /** 可选：卡片进度与当前时间，用于新队列按可提取性升序排列。 */
+  progress?: Readonly<Record<string, MemoryProgress>>;
+  now?: number;
 }): {
   todayIds: string[];
   sameDay: boolean;
   session: MemoryReviewSession;
 } {
-  const { today, todayIds, stored, bumpRevOnNewDay, shuffle } = params;
+  const { today, todayIds, stored, bumpRevOnNewDay, shuffle, progress, now } =
+    params;
   const sameDay = stored !== undefined && stored.day === today;
 
-  // 盘上的顺序（仅同一天有意义）→ 补上今天新到期的（新的一天打散）→ 当前题回队头
+  // 盘上的顺序（仅同一天有意义）→ 补上今天新到期的（新的一天按可提取性升序 + 同分随机）→ 当前题回队头
   const allowed = new Set(todayIds);
   const prevQueue = sameDay ? (stored.queue ?? []) : [];
   const prevCurrentId = sameDay ? (stored.currentId ?? null) : null;
   const queue = prevQueue.filter((id) => allowed.has(id));
   const fresh = todayIds.filter((id) => !queue.includes(id));
-  queue.push(...(sameDay ? fresh : shuffle(fresh)));
+  const orderedFresh = sameDay
+    ? fresh
+    : progress && now !== undefined
+      ? sortFreshByRetrievability(fresh, progress, now, today, shuffle)
+      : shuffle(fresh);
+  queue.push(...orderedFresh);
   const orderedQueue = promoteToHead(queue, prevCurrentId);
 
   const session = createReviewSession({

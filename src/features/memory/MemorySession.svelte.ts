@@ -524,6 +524,8 @@ export class MemorySession extends ProgressSessionBase {
       stored,
       bumpRevOnNewDay: options.bumpRevOnNewDay,
       shuffle,
+      progress: this.progress,
+      now: this.now,
     });
   }
 
@@ -1192,22 +1194,44 @@ export class MemorySession extends ProgressSessionBase {
     }
     this.save();
 
-    // 标熟也可能正好把这一轮凑满（在总览里连点几下）：照常收尾。
-    // 凑满时只响「完成」，不再叠一声 checkpoint——那是同一件事的两个阶段，
-    // 不是两次操作。
-    const completesRound =
-      this.run === "learning" &&
-      this.round !== null &&
-      isMemoryRoundComplete(this.round);
-    if (!completesRound) appSound.play("question-mastered");
+    // 标熟也可能正好把这一轮凑满（在总览里连点几下）：
+    //   - 正在学习中 → 照常走 finishLearningRound（弹完成提示 + 完成音）；
+    //   - 暂停在首页（idle）→ 静默收尾（记 learnedDay、清 sessions.learning），
+    //     避免留下「已完成却未关闭」的僵尸轮次。
+    const roundCompleted =
+      this.round !== null && isMemoryRoundComplete(this.round);
+    const completesActiveRound = this.run === "learning" && roundCompleted;
+    if (!completesActiveRound) appSound.play("question-mastered");
 
-    if (completesRound) {
+    if (completesActiveRound) {
       this.finishLearningRound();
+      return;
+    }
+
+    if (this.run === "idle" && roundCompleted) {
+      this.closePausedLearningRound();
       return;
     }
 
     // 标熟的正好是当前这一题：别把它留在屏幕上，照常走「下一题」
     if (wasCurrent) this.selectNext();
+  }
+
+  /**
+   * 静默关闭一个在首页暂停时（`run === "idle"`）因标熟而恰好凑满的学习轮。
+   * 记下 `learnedDay` 并清除已落盘的 `sessions.learning`，不触发进行中动画、提示或完成音。
+   */
+  private closePausedLearningRound(): void {
+    this.round = null;
+    this.clearLearningSession();
+    this.appState = {
+      ...this.appState,
+      memory: this.memorySection(this.appState, {
+        learnedDay: dayKeyOf(this.now),
+      }),
+      activePool: [],
+    };
+    this.save();
   }
 
   /**

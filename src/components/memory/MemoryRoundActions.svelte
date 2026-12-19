@@ -121,13 +121,7 @@
                         class="gap-0"
                         aria-label="退出本轮"
                         onmouseenter={() => (triggerHovered = true)}
-                        onclick={() => {
-                            // 「hover 上之后才可被点击」：这一块同时是悬停
-                            // 触发区，不能靠 `pointer-events: none` 拦（拦了
-                            // 指针就落不到这里、这一行也就 hover 不开），
-                            // 所以在点击时判一次
-                            if (revealed) session.exitSession();
-                        }}
+                        onclick={() => session.exitSession()}
                     >
                         <IconArrowLeft size={16} stroke={1.75} class="size-4" />
                         {#if revealed}

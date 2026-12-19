@@ -249,4 +249,58 @@ describe("记忆模式：三选自评（知道 / 模糊 / 忘记）", () => {
     expect(key({ key: ";", code: "Semicolon" })).toEqual({ kind: "mark-wrong" });
     expect(key({ key: "m", code: "KeyM" })).toBeNull();
   });
+
+  it("中文输入法下仍可通过物理键位 code 或全角标点触发模糊 / 忘记", () => {
+    const baseContext = {
+      question: { id: "m1", type: "memory" as const, question: "q", answer: "a" },
+      showResult: false,
+      autoSubmitOnSelection: false,
+      shuffledOptions: [],
+      selectedAnswers: [],
+      blankAnswerInputs: [],
+    };
+    const key = (showResult: boolean, init: { key: string; code: string }) =>
+      memoryLogic.getKeyboardAction(
+        { ...baseContext, showResult },
+        { ...init, scope: "global" },
+      );
+
+    // 物理键位 Quote / Semicolon（如中文 IME 下 key 为 "Process" 或中文标点）
+    expect(key(false, { key: "Process", code: "Quote" })).toEqual({
+      kind: "set-selected-answers",
+      value: [MEMORY_ANSWER_CODE.fuzzy],
+      autoSubmit: true,
+    });
+    expect(key(false, { key: "Process", code: "Semicolon" })).toEqual({
+      kind: "set-selected-answers",
+      value: [MEMORY_ANSWER_CODE.forget],
+      autoSubmit: true,
+    });
+    expect(key(true, { key: "‘", code: "Quote" })).toEqual({
+      kind: "mark-fuzzy",
+    });
+    expect(key(true, { key: "；", code: "Semicolon" })).toEqual({
+      kind: "mark-wrong",
+    });
+
+    // 合成事件缺少 code 时仍能识别全角中文标点
+    expect(key(false, { key: "‘", code: "" })).toEqual({
+      kind: "set-selected-answers",
+      value: [MEMORY_ANSWER_CODE.fuzzy],
+      autoSubmit: true,
+    });
+    expect(key(false, { key: "’", code: "" })).toEqual({
+      kind: "set-selected-answers",
+      value: [MEMORY_ANSWER_CODE.fuzzy],
+      autoSubmit: true,
+    });
+    expect(key(false, { key: "；", code: "" })).toEqual({
+      kind: "set-selected-answers",
+      value: [MEMORY_ANSWER_CODE.forget],
+      autoSubmit: true,
+    });
+    expect(key(true, { key: "；", code: "" })).toEqual({
+      kind: "mark-wrong",
+    });
+  });
 });

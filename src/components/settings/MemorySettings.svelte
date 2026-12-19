@@ -421,6 +421,7 @@
             { label: "知道 / 下一题", keys: ["Space", "Enter"] },
             { label: "模糊", keys: ["'"] },
             { label: "忘记 / 记错了", keys: [";"] },
+            { label: "退出本轮", keys: ["Esc"] },
         ]}
     />
 

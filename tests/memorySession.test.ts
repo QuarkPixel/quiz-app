@@ -2741,6 +2741,33 @@ describe("记忆模式：总览里「标熟」", () => {
       loadStoredState(hash).memory?.sessions?.review?.targets,
     ).toEqual({});
   });
+
+  it("首页暂停（idle）时通过标熟凑满学习轮：静默收尾，记 learnedDay 并清掉 learning 会话", () => {
+    const hash = "memory_master_paused_round_hash";
+    const session = makeSession(["a", "b"], { hash });
+    session.updateBankSettings({ selectionMode: "sequential" });
+    session.updateMemorySettings({ roundTarget: 2 });
+    session.startLearning();
+
+    // 至少提交一次自评，确保 exitSession 会保留本轮（不被 dropUntouchedRound 清掉）
+    session.pick("know");
+    session.advanceQuestionFlow();
+    session.exitSession();
+    expect(session.run).toBe("idle");
+    expect(session.round).not.toBeNull();
+    expect(loadStoredState(hash).memory?.sessions?.learning).toBeDefined();
+
+    // 在首页总览标熟本轮所有剩余卡片
+    session.masterQuestion("a");
+    session.masterQuestion("b");
+
+    expect(session.round).toBeNull();
+    expect(session.run).toBe("idle");
+    expect(session.appState.activePool).toEqual([]);
+    const saved = loadStoredState(hash).memory;
+    expect(saved?.sessions?.learning).toBeUndefined();
+    expect(saved?.learnedDay).toBe(dayKeyOf(BASE_TIME));
+  });
 });
 
 describe("记忆模式：结束本轮（本轮作废并退出到首页）", () => {

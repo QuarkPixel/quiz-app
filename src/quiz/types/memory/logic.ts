@@ -59,6 +59,34 @@ export function memoryAnswerDowngrades(kind: MemoryAnswerKind): {
 } {
   return { fuzzy: kind === "know", wrong: kind !== "forget" };
 }
+/**
+ * 判断是否命中「模糊」快捷键（`'`）。
+ * 中文输入法下 `event.key` 会变成 `'‘'` / `'’'` / `'Process'`，
+ * 因此优先同时匹配物理键位 `event.code === "Quote"`；
+ * 合成事件可能不带 `code`，故一并兼容全角中文引号。
+ */
+function isFuzzyShortcut(event: { key: string; code: string }): boolean {
+  return (
+    event.code === "Quote" ||
+    event.key === MEMORY_KEY_FUZZY ||
+    event.key === "‘" ||
+    event.key === "’"
+  );
+}
+
+/**
+ * 判断是否命中「忘记 / 记错了」快捷键（`;`）。
+ * 中文输入法下 `event.key` 会变成 `'；'` / `'Process'`，
+ * 同时匹配物理键位 `event.code === "Semicolon"` 与全角分号。
+ */
+function isWrongShortcut(event: { key: string; code: string }): boolean {
+  return (
+    event.code === "Semicolon" ||
+    event.key === MEMORY_KEY_WRONG ||
+    event.key === "；"
+  );
+}
+
 export const memoryLogic: QuestionTypeLogic = {
   id: "memory",
   name: "记忆卡片",
@@ -107,10 +135,10 @@ export const memoryLogic: QuestionTypeLogic = {
       if (event.code === "Space" || event.code === "Enter") {
         return { kind: "next" };
       }
-      if (event.key === MEMORY_KEY_FUZZY) {
+      if (isFuzzyShortcut(event)) {
         return { kind: "mark-fuzzy" };
       }
-      if (event.key === MEMORY_KEY_WRONG) {
+      if (isWrongShortcut(event)) {
         return { kind: "mark-wrong" };
       }
       return null;
@@ -124,14 +152,14 @@ export const memoryLogic: QuestionTypeLogic = {
         autoSubmit: true,
       };
     }
-    if (event.key === MEMORY_KEY_FUZZY) {
+    if (isFuzzyShortcut(event)) {
       return {
         kind: "set-selected-answers",
         value: [MEMORY_ANSWER_CODE.fuzzy],
         autoSubmit: true,
       };
     }
-    if (event.key === MEMORY_KEY_WRONG) {
+    if (isWrongShortcut(event)) {
       return {
         kind: "set-selected-answers",
         value: [MEMORY_ANSWER_CODE.forget],
