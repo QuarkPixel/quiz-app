@@ -203,10 +203,15 @@ export function diffDays(from: number, to: number): number {
   );
 }
 
+/** 已知当日锚点 `today`（由 `studyDay(now)` 算出）时的到期判定，避免循环内重复计算。 */
+export function isDueOnDay(progress: MemoryProgress, today: number): boolean {
+  if (progress.state !== "reviewing") return false;
+  return startOfDay(progress.nextDue) <= today;
+}
+
 /** 该条目是否到期（nextDue 那个学习日已经到了）。 */
 export function isDue(progress: MemoryProgress, now: number): boolean {
-  if (progress.state !== "reviewing") return false;
-  return startOfDay(progress.nextDue) <= studyDay(now);
+  return isDueOnDay(progress, studyDay(now));
 }
 
 /** 已逾期多少天（未到期返回 0）。 */

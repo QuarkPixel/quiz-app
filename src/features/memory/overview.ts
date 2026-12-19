@@ -5,8 +5,9 @@ import { getLearningLevelColor } from "@/features/quiz/learningProgress";
 import {
     effectiveStability,
     graduateDaysForSettings,
-    isDue,
+    isDueOnDay,
     reviewProgress,
+    studyDay,
 } from "./algorithm";
 import { memoryStatusLabel } from "./status";
 
@@ -58,7 +59,7 @@ export function memoryHeatmapCells(session: MemorySession): HeatmapCell[] {
         1,
         session.appState.settings.correctStreakToMaster,
     );
-    const now = session.now;
+    const today = studyDay(session.now);
 
     return session.questions.map((question) => {
         const item = session.progress[question.id];
@@ -97,7 +98,7 @@ export function memoryHeatmapCells(session: MemorySession): HeatmapCell[] {
         const stabilityDays = Math.max(1, Math.round(effectiveStability(item)));
         const label = `复习中 · 稳定 ${stabilityDays}/${graduateDays} 天`;
         const paint = { color: reviewColor(item, graduateDays) };
-        if (!isDue(item, now)) {
+        if (!isDueOnDay(item, today)) {
             return { id: question.id, status: label, paint };
         }
         return {

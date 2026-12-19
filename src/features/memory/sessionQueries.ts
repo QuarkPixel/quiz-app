@@ -21,7 +21,7 @@ import type {
 import {
   diffDays,
   graduateDaysForSettings,
-  isDue,
+  isDueOnDay,
   reviewProgress,
   studyDay,
 } from "./algorithm";
@@ -140,28 +140,37 @@ export function retryTargetsTodayOf(
 export function reviewQueueTodayOf(
   input: MemoryQueryInput,
 ): MemoryQuestion[] {
-  const due = input.questions.filter((q) => {
-    const item = progressOf(input)[q.id];
-    return item ? isDue(item, input.now) : false;
-  });
-
+  const progress = progressOf(input);
+  const today = studyDay(input.now);
   // 答错后还没补完连对的卡：它们已经不在「到期」里了（`nextDue` 被推到明天），
   // 但仍留在本轮（今天），否则「答错后必须连对 N 次」一出会话就没了
   const retryTargets = retryTargetsTodayOf(input);
-  const dueIds = new Set(due.map((q) => q.id));
-  const retryQuestions = input.questions.filter(
-    (q) => retryTargets[q.id] !== undefined && !dueIds.has(q.id),
-  );
+  const due: MemoryQuestion[] = [];
+  const retryQuestions: MemoryQuestion[] = [];
 
-  return [...due, ...retryQuestions];
+  for (let i = 0; i < input.questions.length; i += 1) {
+    const q = input.questions[i];
+    const item = progress[q.id];
+    if (item && isDueOnDay(item, today)) {
+      due.push(q);
+    } else if (retryTargets[q.id] !== undefined) {
+      retryQuestions.push(q);
+    }
+  }
+
+  return retryQuestions.length > 0 ? due.concat(retryQuestions) : due;
 }
 
 /** 今日到期待复习数量。 */
 export function dueCountOf(input: MemoryQueryInput): number {
-  return input.questions.filter((q) => {
-    const item = progressOf(input)[q.id];
-    return item ? isDue(item, input.now) : false;
-  }).length;
+  const progress = progressOf(input);
+  const today = studyDay(input.now);
+  let count = 0;
+  for (let i = 0; i < input.questions.length; i += 1) {
+    const item = progress[input.questions[i].id];
+    if (item && isDueOnDay(item, today)) count += 1;
+  }
+  return count;
 }
 
 /** 今天还没补完的「答错后重新连对」数量。 */
@@ -251,31 +260,41 @@ export function reviewForecastOf(
   });
 }
 
+function countProgressByState(
+  input: MemoryQueryInput,
+  state: "reviewing" | "learning" | "mastered",
+): number {
+  const progress = progressOf(input);
+  let count = 0;
+  for (const id in progress) {
+    if (progress[id].state === state) count += 1;
+  }
+  return count;
+}
+
 /** 没学过的卡有几道。 */
 export function newCountOf(input: MemoryQueryInput): number {
-  return input.questions.filter((q) => progressOf(input)[q.id] === undefined)
-    .length;
+  const progress = progressOf(input);
+  let count = 0;
+  for (let i = 0; i < input.questions.length; i += 1) {
+    if (progress[input.questions[i].id] === undefined) count += 1;
+  }
+  return count;
 }
 
 /** 复习中的卡有几道。 */
 export function reviewingCountOf(input: MemoryQueryInput): number {
-  return Object.values(progressOf(input)).filter(
-    (item) => item.state === "reviewing",
-  ).length;
+  return countProgressByState(input, "reviewing");
 }
 
 /** 学到一半（连对还没够）的卡有几道。 */
 export function learningCountOf(input: MemoryQueryInput): number {
-  return Object.values(progressOf(input)).filter(
-    (item) => item.state === "learning",
-  ).length;
+  return countProgressByState(input, "learning");
 }
 
 /** 已掌握的卡有几道。 */
 export function masteredCountOf(input: MemoryQueryInput): number {
-  return Object.values(progressOf(input)).filter(
-    (item) => item.state === "mastered",
-  ).length;
+  return countProgressByState(input, "mastered");
 }
 
 /** 「学习新的题目」还能学几道：没学过的 + 学到一半的。 */
@@ -377,20 +396,23 @@ function buildSegmentsFromLevels(
 ): LearningSegment[] {
   if (levels.length === 0) return [];
   const normalizedMax = Math.max(1, maxLevel);
-  const counts = new Map<number, number>();
-  for (const level of levels) {
-    const clamped = Math.min(normalizedMax, Math.max(1, level));
-    counts.set(clamped, (counts.get(clamped) ?? 0) + 1);
+  const counts = new Array<number>(normalizedMax).fill(0);
+  for (let i = 0; i < levels.length; i += 1) {
+    const level = levels[i];
+    const clamped = level < 1 ? 1 : level > normalizedMax ? normalizedMax : level;
+    counts[clamped - 1] += 1;
   }
   const total = levels.length;
-  return Array.from({ length: normalizedMax }, (_, index) => {
+  const segments = new Array<LearningSegment>(normalizedMax);
+  for (let index = 0; index < normalizedMax; index += 1) {
     const level = index + 1;
-    return {
+    segments[index] = {
       level,
       color: getLearningLevelColor(level, normalizedMax),
-      widthPercent: ((counts.get(level) ?? 0) / total) * 100,
+      widthPercent: (counts[index] / total) * 100,
     };
-  });
+  }
+  return segments;
 }
 
 /**

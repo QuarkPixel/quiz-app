@@ -38,6 +38,7 @@ export const FSRS_DEFAULT_WEIGHTS = [
 
 const DECAY = -0.5;
 const FACTOR = 19 / 81;
+const EXP_W8 = Math.exp(FSRS_DEFAULT_WEIGHTS[8]);
 
 export const FSRS_MIN_DIFFICULTY = 1;
 export const FSRS_MAX_DIFFICULTY = 10;
@@ -73,6 +74,8 @@ export function fsrsInitialDifficulty(rating: FsrsRating = 3): number {
   const raw = w[4] - Math.exp(w[5] * (rating - 1)) + 1;
   return roundFsrsNumber(clamp(raw, FSRS_MIN_DIFFICULTY, FSRS_MAX_DIFFICULTY));
 }
+
+const INITIAL_DIFFICULTY_EASY = fsrsInitialDifficulty(4);
 
 /** 学习阶段累计答错 `lapses` 次后进入复习时的初始难度（温和上调，不锁死）。 */
 export function fsrsInitialDifficultyWithLapses(lapses: number): number {
@@ -123,7 +126,7 @@ export function fsrsNextDifficulty(
   const d = clamp(difficulty, FSRS_MIN_DIFFICULTY, FSRS_MAX_DIFFICULTY);
   const delta = -w[6] * (rating - 3);
   const damped = d + (delta * (10 - d)) / 9;
-  const meanReverted = w[7] * fsrsInitialDifficulty(4) + (1 - w[7]) * damped;
+  const meanReverted = w[7] * INITIAL_DIFFICULTY_EASY + (1 - w[7]) * damped;
   return roundFsrsNumber(
     clamp(meanReverted, FSRS_MIN_DIFFICULTY, FSRS_MAX_DIFFICULTY),
   );
@@ -144,7 +147,7 @@ export function fsrsNextRecallStability(
   const hardPenalty = rating === 2 ? w[15] : 1;
   const easyBonus = rating === 4 ? w[16] : 1;
   const growth =
-    Math.exp(w[8]) *
+    EXP_W8 *
       (11 - d) *
       Math.pow(s, -w[9]) *
       (Math.exp(w[10] * (1 - r)) - 1) *
