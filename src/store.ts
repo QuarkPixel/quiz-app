@@ -447,6 +447,28 @@ export function subscribeStoredStateWrite(
   });
 }
 
+const localStateSaveListeners = new Set<(bankId: string) => void>();
+
+/**
+ * 订阅本会话主动保存 / 删除某题库进度（`saveState` / `removeStoredState`）。
+ * 与 `subscribeStoredStateWrite`（外部写入广播，供会话重读）刻意分开，
+ * 避免会话自身保存时触发 `reloadFromStorage()`。
+ */
+export function subscribeLocalStateSave(
+  listener: (bankId: string) => void,
+): () => void {
+  localStateSaveListeners.add(listener);
+  return () => {
+    localStateSaveListeners.delete(listener);
+  };
+}
+
+function notifyLocalStateSave(bankId: string): void {
+  for (const listener of [...localStateSaveListeners]) {
+    listener(bankId);
+  }
+}
+
 export function saveState(
   bankId: string,
   state: StoredState,
@@ -455,6 +477,7 @@ export function saveState(
   const toStore: StoredState = persistedState(state);
   try {
     localStorage.setItem(stateKey(bankId), JSON.stringify(toStore));
+    notifyLocalStateSave(bankId);
   } catch (e) {
     console.warn("Failed to save state:", e);
   }
@@ -479,6 +502,7 @@ export function saveState(
 export function removeStoredState(bankId: string): void {
   try {
     localStorage.removeItem(stateKey(bankId));
+    notifyLocalStateSave(bankId);
   } catch (e) {
     console.warn("Failed to remove state:", e);
   }

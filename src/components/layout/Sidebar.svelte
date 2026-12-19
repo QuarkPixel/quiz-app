@@ -29,6 +29,7 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
     import * as Sidebar from "$lib/components/ui/sidebar";
     import * as Dialog from "$lib/components/ui/dialog";
     import * as ContextMenu from "$lib/components/ui/context-menu";
@@ -52,6 +53,8 @@
     import IconTrash from "@tabler/icons-svelte/icons/trash";
     import IconArrowUp from "@tabler/icons-svelte/icons/arrow-big-up-lines";
     import IconAdjustments from "@tabler/icons-svelte/icons/adjustments";
+    import IconSearch from "@tabler/icons-svelte/icons/search";
+    import IconX from "@tabler/icons-svelte/icons/x";
     import { appSound, attachOverlaySound } from "@/sound";
     import { bankImportBridge } from "@/features/bankImportBridge";
 
@@ -73,7 +76,19 @@
         BankImportSession,
         type ImportResolveChoice,
     } from "@/features/bankFiles";
-    import { isUntouchedStoredState, loadStoredState } from "@/store";
+    import {
+        isUntouchedStoredState,
+        loadStoredState,
+        subscribeLocalStateSave,
+        subscribeStoredStateWrite,
+    } from "@/store";
+    import { devDayOffset, devNow } from "@/features/memory/devClock";
+    import {
+        filterSidebarBanks,
+        getBankSidebarBadge,
+        type BankSidebarBadge,
+        type SidebarModeFilter,
+    } from "./sidebarBankSummary";
     import {
         importIdle,
         importReading,
@@ -139,11 +154,76 @@
     // svelte-ignore state_referenced_locally
     let activeId = $state(source.getActiveBank()?.id ?? null);
 
+    function computeAllBankBadges(
+        list: readonly (typeof banks)[number][],
+    ): Map<string, BankSidebarBadge> {
+        const now = devNow(devDayOffset());
+        const map = new Map<string, BankSidebarBadge>();
+        for (const bank of list) {
+            map.set(bank.id, getBankSidebarBadge(bank, now));
+        }
+        return map;
+    }
+
+    let bankBadges = $state<Map<string, BankSidebarBadge>>(
+        untrack(() => computeAllBankBadges(banks)),
+    );
+
+    function refreshAllBadges(): void {
+        bankBadges = computeAllBankBadges(banks);
+    }
+
+    function refreshBankBadge(bankId: string): void {
+        const target = banks.find((bank) => bank.id === bankId);
+        if (!target) return;
+        const next = new Map(bankBadges);
+        next.set(bankId, getBankSidebarBadge(target, devNow(devDayOffset())));
+        bankBadges = next;
+    }
+
+    let searchQuery = $state("");
+    let modeFilter = $state<SidebarModeFilter>("all");
+    const MODE_FILTER_OPTIONS: readonly {
+        value: SidebarModeFilter;
+        label: string;
+    }[] = [
+        { value: "all", label: "全部" },
+        { value: "quiz", label: "刷题" },
+        { value: "memory", label: "记忆" },
+    ];
+    const hasQuizBank = $derived(banks.some((bank) => bank.mode === "quiz"));
+    const hasMemoryBank = $derived(
+        banks.some((bank) => bank.mode === "memory"),
+    );
+    const SIDEBAR_FILTER_MIN_BANKS = 5;
+    const showSidebarFilters = $derived(
+        banks.length >= SIDEBAR_FILTER_MIN_BANKS,
+    );
+    const showModeFilter = $derived(
+        showSidebarFilters && hasQuizBank && hasMemoryBank,
+    );
+    const effectiveSearchQuery = $derived(showSidebarFilters ? searchQuery : "");
+    const effectiveModeFilter = $derived<SidebarModeFilter>(
+        showModeFilter ? modeFilter : "all",
+    );
+    const filteredBanks = $derived(
+        filterSidebarBanks(banks, effectiveSearchQuery, effectiveModeFilter),
+    );
+    const hasActiveFilter = $derived(
+        effectiveSearchQuery.trim().length > 0 || effectiveModeFilter !== "all",
+    );
+
+    function clearFilters(): void {
+        searchQuery = "";
+        modeFilter = "all";
+    }
+
     $effect(() => {
         const unsubscribe = source.subscribe(() => {
             const nextBanks = source.listBanks();
             banks = nextBanks;
             activeId = source.getActiveBank()?.id ?? null;
+            bankBadges = computeAllBankBadges(nextBanks);
             applySelection(
                 reconcileSidebarSelection(
                     {
@@ -155,6 +235,55 @@
             );
         });
         return unsubscribe;
+    });
+
+    $effect(() => {
+        const visibleIds = filteredBanks.map((bank) => bank.id);
+        untrack(() => {
+            if (selectedIds.length === 0 && selectionAnchorId === null) return;
+            const next = reconcileSidebarSelection(
+                {
+                    selectedIds,
+                    anchorId: selectionAnchorId,
+                },
+                visibleIds,
+            );
+            if (
+                next.anchorId !== selectionAnchorId ||
+                next.selectedIds.length !== selectedIds.length ||
+                next.selectedIds.some((id, index) => id !== selectedIds[index])
+            ) {
+                applySelection(next);
+            }
+        });
+    });
+
+    $effect(() => {
+        const offLocal = subscribeLocalStateSave((bankId) => {
+            refreshBankBadge(bankId);
+        });
+        const offExternal = subscribeStoredStateWrite((bankId) => {
+            refreshBankBadge(bankId);
+        });
+        return () => {
+            offLocal();
+            offExternal();
+        };
+    });
+
+    $effect(() => {
+        const onVisibilityChange = () => {
+            if (document.visibilityState === "visible") refreshAllBadges();
+        };
+        window.addEventListener("focus", refreshAllBadges);
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        return () => {
+            window.removeEventListener("focus", refreshAllBadges);
+            document.removeEventListener(
+                "visibilitychange",
+                onVisibilityChange,
+            );
+        };
     });
 
     $effect(() => {
@@ -247,7 +376,7 @@
     });
 
     function orderedIds(): string[] {
-        return banks.map((bank) => bank.id);
+        return filteredBanks.map((bank) => bank.id);
     }
 
     function applySelection(selection: {
@@ -820,9 +949,84 @@
                     {@render importMenuContent()}
                 </DropdownMenu.Root>
                 <Sidebar.GroupContent>
+                    {#if showSidebarFilters}
+                        <div
+                            class="mb-2 flex min-w-0 flex-col gap-1.5 overflow-hidden px-0.5 transition-[opacity,max-height,margin] duration-200 motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:mb-0 group-data-[collapsible=icon]:max-h-0 group-data-[collapsible=icon]:opacity-0 max-h-20"
+                        >
+                            <div class="relative min-w-0">
+                                <IconSearch
+                                    size={13}
+                                    stroke={1.75}
+                                    class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
+                                />
+                                <Input
+                                    bind:value={searchQuery}
+                                    type="text"
+                                    placeholder="搜索题库…"
+                                    aria-label="搜索题库"
+                                    class="bg-sidebar-accent/40 focus-visible:border-sidebar-ring focus-visible:bg-background h-7 rounded-md border-transparent pr-6 pl-7 text-xs shadow-none"
+                                />
+                                {#if searchQuery.length > 0}
+                                    <button
+                                        type="button"
+                                        class="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 -translate-y-1/2 rounded-sm p-0.5 transition-colors"
+                                        aria-label="清除搜索"
+                                        onclick={() => (searchQuery = "")}
+                                    >
+                                        <IconX size={12} stroke={2} />
+                                    </button>
+                                {/if}
+                            </div>
+                            {#if showModeFilter}
+                                <div
+                                    class="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap"
+                                    role="group"
+                                    aria-label="按模式筛选"
+                                >
+                                    {#each MODE_FILTER_OPTIONS as option (option.value)}
+                                        {@const isActive =
+                                            effectiveModeFilter === option.value}
+                                        <button
+                                            type="button"
+                                            aria-pressed={isActive}
+                                            class={cn(
+                                                "shrink-0 cursor-pointer rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors",
+                                                isActive
+                                                    ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                                                    : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+                                            )}
+                                            onclick={() =>
+                                                (modeFilter = option.value)}
+                                        >
+                                            {option.label}
+                                        </button>
+                                    {/each}
+                                </div>
+                            {/if}
+                        </div>
+                    {/if}
+                    {#if filteredBanks.length === 0 && hasActiveFilter}
+                        <div
+                            class="flex flex-col items-center gap-2 px-2 py-6 text-center group-data-[collapsible=icon]:hidden"
+                        >
+                            <p class="text-muted-foreground text-xs">
+                                没有匹配的题库
+                            </p>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="h-7 px-2.5 text-xs"
+                                onclick={clearFilters}
+                            >
+                                清除筛选
+                            </Button>
+                        </div>
+                    {/if}
                     <Sidebar.Menu class="gap-1">
-                        {#each banks as bank (bank.id)}
+                        {#each filteredBanks as bank (bank.id)}
                             {@const modeMeta = BANK_MODE_META[bank.mode]}
+                            {@const badge = bankBadges.get(bank.id)}
                             <ContextMenu.Root
                                 open={isMenuOpen("context", bank.id)}
                                 onOpenChange={(open) =>
@@ -876,14 +1080,34 @@
                                                     class="text-muted-foreground shrink-0 group-data-[collapsible=icon]:hidden"
                                                 />
                                                 <span
-                                                    class="flex-1 truncate text-left group-data-[collapsible=icon]:hidden"
+                                                    class="flex min-w-0 flex-1 items-center gap-1.5 group-data-[collapsible=icon]:hidden"
                                                 >
-                                                    {bank.name}
                                                     <span
-                                                        class="text-sidebar-foreground/50 ml-1 text-[11px] font-normal tabular-nums"
+                                                        class="min-w-0 flex-1 truncate text-left"
                                                     >
-                                                        {bank.count}
+                                                        {bank.name}
                                                     </span>
+                                                    {#if badge?.mode === "memory" && badge.dueCount > 0}
+                                                        <span
+                                                            class="bg-warning/15 text-warning shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium leading-tight tabular-nums"
+                                                            title={`今日待复习 ${badge.dueCount} 张`}
+                                                        >
+                                                            {badge.dueCount}
+                                                        </span>
+                                                    {:else if badge?.mode === "quiz" && badge.masteredCount > 0}
+                                                        <span
+                                                            class="text-sidebar-foreground/50 shrink-0 text-[11px] font-normal tabular-nums"
+                                                            title={`已掌握 ${badge.masteredCount} / ${badge.totalCount} 题`}
+                                                        >
+                                                            {badge.masteredCount}/{badge.totalCount}
+                                                        </span>
+                                                    {:else}
+                                                        <span
+                                                            class="text-sidebar-foreground/50 shrink-0 text-[11px] font-normal tabular-nums"
+                                                        >
+                                                            {bank.count}
+                                                        </span>
+                                                    {/if}
                                                 </span>
                                             </Sidebar.MenuButton>
 
