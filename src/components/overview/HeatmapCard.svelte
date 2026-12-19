@@ -442,8 +442,8 @@
         data-slot="overview-heatmap-grid"
         role="img"
         aria-label="{title}，共 {count} 个格子"
-        class="relative shrink-0"
-        style="width: {gridWidth}px; height: {OVERVIEW_HEATMAP_HEIGHT}px; --heat-neutral: {NEUTRAL}; --heat-cutout: {CUTOUT}; {palette.style}"
+        class="relative shrink-0 rounded-[4px]"
+        style="width: {gridWidth}px; height: {OVERVIEW_HEATMAP_HEIGHT}px; background-color: var(--surface-bg); box-shadow: 0 0 0 3px var(--surface-bg); --heat-neutral: {NEUTRAL}; --heat-cutout: {CUTOUT}; {palette.style}"
         onpointermove={onPointerMove}
         onpointerleave={onPointerLeave}
         onclick={onClick}

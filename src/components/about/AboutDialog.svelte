@@ -6,6 +6,7 @@
     import DocMarkdownInline from "./DocMarkdownInline.svelte";
     import IconBrandGithub from "@tabler/icons-svelte/icons/brand-github";
     import IconExternalLink from "@tabler/icons-svelte/icons/external-link";
+    import DotPattern from "@/components/shared/DotPattern.svelte";
 
     const PROJECT_URL = "https://github.com/QuarkPixel/quiz-app";
     const PROJECT_REPO = "QuarkPixel/quiz-app";
@@ -110,9 +111,11 @@
     外层由 LazyDialog(variant="about") 提供无内边距 ScrollFade，横幅与正文一同顺滑滚动。
 -->
 <section
-    class="about-hero flex w-full flex-col items-center justify-center gap-3.5 border-b px-6 py-8 text-center select-none sm:py-10"
+    class="bg-card relative isolate flex w-full flex-col items-center justify-center gap-3.5 overflow-hidden border-b px-6 py-8 text-center select-none sm:py-10"
+    style="--surface-bg: var(--card);"
     aria-label="项目标识与链接"
 >
+    <DotPattern class="text-muted -z-1" />
     <div class="text-foreground flex items-center justify-center gap-3.5">
         <div
             class="flex size-10 shrink-0 items-center justify-center sm:size-11 [&_svg]:size-9 sm:[&_svg]:size-10"
@@ -129,7 +132,7 @@
         </div>
     </div>
 
-    <p class="text-muted-foreground text-xs sm:text-sm">
+    <p class="text-surface-halo text-muted-foreground text-xs sm:text-sm">
         基于间隔重复算法的本地题库刷题与记忆工具
     </p>
 
@@ -150,22 +153,3 @@
         {@render renderBlock(block)}
     {/each}
 </article>
-
-<style>
-    .about-hero {
-        --hero-dot: var(--muted);
-        --hero-dot-soft: color-mix(in oklch, var(--muted) 20%, transparent);
-        background-color: var(--card);
-        background-image:
-            radial-gradient(var(--hero-dot) 15%, transparent 16%),
-            radial-gradient(var(--hero-dot) 15%, transparent 16%),
-            radial-gradient(var(--hero-dot-soft) 15%, transparent 20%),
-            radial-gradient(var(--hero-dot-soft) 15%, transparent 20%);
-        background-position:
-            0 0,
-            5px 5px,
-            0 1px,
-            5px 6px;
-        background-size: 10px 10px;
-    }
-</style>

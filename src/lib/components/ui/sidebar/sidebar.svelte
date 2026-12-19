@@ -56,7 +56,7 @@
                     >Displays the mobile sidebar.</Sheet.Description
                 >
             </Sheet.Header>
-            <div class="flex h-full w-full flex-col">
+            <div class="relative isolate flex h-full w-full flex-col">
                 {@render children?.()}
             </div>
         </Sheet.Content>
@@ -101,7 +101,7 @@
             <div
                 data-sidebar="sidebar"
                 data-slot="sidebar-inner"
-                class="bg-sidebar-desktop group-data-[variant=floating]:ring-sidebar-border group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:ring-1 flex size-full flex-col"
+                class="bg-sidebar-desktop group-data-[variant=floating]:ring-sidebar-border group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:shadow-sm group-data-[variant=floating]:ring-1 relative isolate flex size-full flex-col"
             >
                 {@render children?.()}
             </div>

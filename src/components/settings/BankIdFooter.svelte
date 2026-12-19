@@ -1,5 +1,6 @@
 <script lang="ts">
     import { hashQuestionsJson } from "$lib/hash";
+    import IdLabel from "../shared/IdLabel.svelte";
     import type { Bank } from "@/source/types";
 
     interface Props {
@@ -29,30 +30,8 @@
 <div
     class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 leading-none"
 >
-    <span class="inline-flex items-baseline gap-1.5">
-        <span
-            class="text-muted-foreground/50 select-none text-[9px] font-semibold tracking-[0.22em] uppercase"
-        >
-            ID
-        </span>
-        <span
-            class="text-muted-foreground/75 select-all font-mono text-[10px] tracking-[0.08em] uppercase"
-        >
-            {bank.id}
-        </span>
-    </span>
+    <IdLabel label="ID" value={bank.id} />
     {#if contentHash !== null}
-        <span class="inline-flex items-baseline gap-1.5">
-            <span
-                class="text-muted-foreground/50 select-none text-[9px] font-semibold tracking-[0.22em] uppercase"
-            >
-                HASH
-            </span>
-            <span
-                class="text-muted-foreground/75 select-all font-mono text-[10px] tracking-[0.08em] uppercase"
-            >
-                {contentHash}
-            </span>
-        </span>
+        <IdLabel label="HASH" value={contentHash} />
     {/if}
 </div>

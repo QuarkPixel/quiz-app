@@ -5,6 +5,7 @@
     import { cn } from "$lib/utils";
     import { QUESTION_TYPES } from "@/quiz/types/registry";
     import RichText from "@/components/shared/RichText.svelte";
+    import DotPattern from "@/components/shared/DotPattern.svelte";
     import IconCheck from "@tabler/icons-svelte/icons/check";
 
     interface Props extends HTMLAttributes<HTMLDivElement> {
@@ -37,12 +38,17 @@
 
 <div
     class={cn(
-        "border-border/60 bg-muted/40 flex flex-col gap-2.5 rounded-lg border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300",
+        "border-border/60 bg-muted/40 relative isolate flex flex-col gap-2.5 overflow-hidden rounded-lg border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300",
         selectable && checked && "border-primary/40 bg-primary/5",
         className,
     )}
     {...rest}
 >
+    <DotPattern
+        variant="corner"
+        corner="bottom-right"
+        class="text-muted -z-1"
+    />
     <!-- 第一行：左（滑入式复选框 + 题号 + 状态），右（复制 / 编辑等操作） -->
     <div class="flex min-h-6 items-center justify-between gap-2">
         <div class="flex min-w-0 items-center">

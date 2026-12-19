@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import * as Card from "$lib/components/ui/card";
+    import DotPattern from "@/components/shared/DotPattern.svelte";
     import { cn } from "$lib/utils";
 
     /**
@@ -48,31 +49,44 @@
      *   `rounded-md`      原版由外层 grid 的 `*:rounded-md` 给的
      *   `h-full`          在 rail 里与热力图等高
      *   `shrink-0`        宽度是写死的，别被 flex 压窄
-     *   `bg-foreground/3` 原版 5%，这里透一档
+     *   `--surface-bg`    不透明淡灰卡片底色（等同 foreground/3 叠在所在底色上），
+     *                     通过内联 `background-color` 盖掉 `Card.Root` 默认的 `bg-card`，
+     *                     并与 `text-surface-halo` 共用同一变量，保证描边与卡片底色零色差
      *   `overflow-visible` 见文件头：sticky 标题的前提
      *   `isolate`         装饰层是 `-z-1`，得有个层叠上下文夹住它：垫在卡片
      *                     底色之上、文字之下（否则负 z-index 会穿到页面背景后面）
      */
     const CARD_CLASS =
-        "bg-foreground/3 rounded-md ring-0 relative isolate h-full shrink-0 overflow-visible";
+        "rounded-md ring-0 relative isolate h-full shrink-0 overflow-visible";
 </script>
 
-<Card.Root size="sm" class={cn(CARD_CLASS, className)}>
-    {#if decor}
-        <!-- 装饰层铺满整张卡（`inset-0` 相对 Card.Root 的 border box），自己
-             `overflow-hidden` + 同款圆角——水印图标照旧被卡片边缘裁掉，
-             而卡片本体保持 `overflow-visible`，标题的 sticky 才有效。
-             水印统一走纯前景色 + 整层 `opacity-10`，避免给 SVG 描边本身写半透明色
-             导致多条重叠 `<path>` 交叉处颜色加深。 -->
-        <div
-            class="text-foreground pointer-events-none absolute inset-0 -z-1 overflow-hidden rounded-md opacity-10"
-        >
-            {@render decor()}
-        </div>
-    {/if}
+<Card.Root
+    size="sm"
+    class={cn(CARD_CLASS, className)}
+    style="--surface-bg: var(--overview-card-surface); background-color: var(--surface-bg);"
+>
+    <!-- 纹理与水印统一放在圆角裁切层内，卡片本体保持 `overflow-visible` 以维持标题 sticky。
+         点阵用 `text-muted`；水印用不透明度为 1 的实色混合（10% 前景色 + 90% 卡片底色），
+         既与原 opacity-10 视觉一致、多路径交叉不叠深，又能直接实色盖住笔画背后的点阵。 -->
+    <div
+        class="pointer-events-none absolute inset-0 -z-1 overflow-hidden rounded-md"
+    >
+        <DotPattern variant="corner" corner="top-left" class="text-muted" />
+        {#if decor}
+            <div
+                class="absolute inset-0"
+                style="color: color-mix(in oklab, var(--foreground) 10%, var(--surface-bg));"
+            >
+                {@render decor()}
+            </div>
+        {/if}
+    </div>
 
     <Card.Content
-        class={cn("relative flex flex-1 flex-col gap-2", contentClass)}
+        class={cn(
+            "text-surface-halo relative flex flex-1 flex-col gap-2",
+            contentClass,
+        )}
     >
         <!-- 外层这一格是「整行宽」，sticky 交给里面的标题：
              - 标题盒子 `w-max`，只有文字那么宽——宽度若被拉满整张卡，

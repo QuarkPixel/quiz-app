@@ -82,7 +82,7 @@
          斜杠用更淡的 foreground 色，和刷题模式的行内多数字写法一致。
          「学习中」与「复习中」合并成一个数（橙色），三个数加起来是总数 -->
     <span
-        class="*:font-mono text-2xl font-semibold tabular-nums text-foreground/10"
+        class="*:font-display-accent text-2xl font-semibold text-foreground/10"
     >
         <span class="text-foreground/40">{session.newCount}</span
         >&thinsp;/&thinsp;<span class="text-warning"
@@ -120,19 +120,20 @@
                     : 0}
             {@const heightPct = barHeightPercent(day.count, forecastMax)}
             {@const label = dayTooltip(day)}
+            {@const todaySurface = isToday
+                ? todayDone
+                    ? "color-mix(in oklab, var(--success) 10%, var(--overview-card-surface))"
+                    : day.count > 0
+                      ? "color-mix(in oklab, var(--warning) 10%, var(--overview-card-surface))"
+                      : "color-mix(in oklab, var(--foreground) 5%, var(--overview-card-surface))"
+                : undefined}
             <div
                 role="listitem"
                 title={label}
                 aria-label={label}
-                class={[
-                    "flex flex-col items-center justify-between rounded-sm px-0.5 py-1.5",
-                    isToday &&
-                        (todayDone
-                            ? "bg-success/10"
-                            : day.count > 0
-                              ? "bg-warning/10"
-                              : "bg-foreground/5"),
-                ]}
+                class="flex flex-col items-center justify-between rounded-sm px-0.5 py-1.5"
+                style:background-color={todaySurface}
+                style:--surface-bg={todaySurface}
             >
                 <span
                     class={[
@@ -153,7 +154,7 @@
 
                 <span
                     class={[
-                        "font-mono text-sm leading-none font-semibold tabular-nums",
+                        "font-display-accent text-sm leading-none font-semibold",
                         isToday
                             ? todayDone
                                 ? "text-success"
