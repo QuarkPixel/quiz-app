@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { STORAGE_PREFIX_STATE } from "@/config";
 import { BankStore } from "@/source/bankStore";
 import {
   applyQuestionDelete,
@@ -8,7 +9,13 @@ import {
   draftToQuestion,
   generateNextQuestionId,
 } from "@/features/overview/questionEditor";
-import type { MemoryQuestion, Question } from "@/types";
+import {
+  migrateQuestionIdInState,
+  saveOverviewQuestion,
+} from "@/features/overview/questionMutations";
+import { subscribeStorageWrite } from "@/lib/storageBus";
+import { createEmptyStoredState, loadStoredState, saveState } from "@/store";
+import type { MemoryQuestion, Question, StoredState } from "@/types";
 
 describe("questionEditor pure helpers", () => {
   it("generates collision-free next IDs preserving existing prefix", () => {
@@ -154,5 +161,205 @@ describe("BankStore random IDs and in-place question editing", () => {
     expect(bank?.id).toBe(imported.id);
     expect(bank?.questions).toEqual(updated);
     expect(store.listBanks()[0]?.count).toBe(2);
+  });
+});
+
+describe("migrateQuestionIdInState & saveOverviewQuestion", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("returns the same reference when oldId === newId or no fields match", () => {
+    const base = createEmptyStoredState();
+    expect(migrateQuestionIdInState(base, "q1", "q1")).toBe(base);
+    expect(migrateQuestionIdInState(base, "missing", "q9")).toBe(base);
+  });
+
+  it("migrates all Quiz ID-keyed fields without mutating the original state", () => {
+    const base: StoredState = {
+      ...createEmptyStoredState(),
+      masteredIds: ["q1", "q2"],
+      masteredMistakes: { q1: true, q2: false },
+      activePool: [
+        {
+          id: "q1",
+          consecutiveCorrect: 2,
+          hasEverMistaken: true,
+          hasBeenShown: true,
+          lastSelectedRound: 4,
+          rev: 7,
+        },
+        {
+          id: "q3",
+          consecutiveCorrect: 0,
+          hasEverMistaken: false,
+          hasBeenShown: false,
+          lastSelectedRound: 4,
+          rev: 1,
+        },
+      ],
+      quizSession: {
+        phase: "asking",
+        currentId: "q1",
+        lastAskedId: "q1",
+        selectedAnswers: [],
+        blankAnswerInputs: [],
+        optionOrder: [0, 1],
+        rev: 3,
+      },
+    };
+
+    const migrated = migrateQuestionIdInState(base, "q1", "q1-renamed");
+
+    expect(migrated).not.toBe(base);
+    expect(migrated.masteredIds).toEqual(["q1-renamed", "q2"]);
+    expect(migrated.masteredMistakes).toEqual({ "q1-renamed": true, q2: false });
+    expect(migrated.activePool[0].id).toBe("q1-renamed");
+    expect(migrated.activePool[0].consecutiveCorrect).toBe(2);
+    expect(migrated.activePool[1].id).toBe("q3");
+    expect(migrated.quizSession?.currentId).toBe("q1-renamed");
+    expect(migrated.quizSession?.lastAskedId).toBe("q1-renamed");
+
+    // Original state remains untouched
+    expect(base.masteredIds).toEqual(["q1", "q2"]);
+    expect(base.masteredMistakes).toEqual({ q1: true, q2: false });
+    expect(base.activePool[0].id).toBe("q1");
+    expect(base.quizSession?.currentId).toBe("q1");
+  });
+
+  it("migrates all Memory ID-keyed fields including progress and both sessions", () => {
+    const base: StoredState = {
+      ...createEmptyStoredState(),
+      memory: {
+        progress: {
+          m1: {
+            state: "reviewing",
+            level: 2,
+            streak: 0,
+            nextDue: 1000,
+            lapses: 1,
+            stability: 4,
+            difficulty: 5,
+            lastReview: 500,
+            rev: 9,
+          },
+          m2: {
+            state: "learning",
+            level: 0,
+            streak: 1,
+            nextDue: 0,
+            lapses: 0,
+            rev: 2,
+          },
+        },
+        settings: {
+          graduateReviews: 4,
+          targetRetention: 0.9,
+          roundTarget: 5,
+          lockRoundPool: false,
+        },
+        sessions: {
+          learning: {
+            id: "l1",
+            day: 20261219,
+            round: {
+              goal: 2,
+              cardIds: ["m1", "m2"],
+              masteredIds: ["m1"],
+              answers: 1,
+            },
+            queue: ["m1", "m2"],
+            currentId: "m1",
+            answered: false,
+            rev: 5,
+          },
+          review: {
+            day: 20261219,
+            queue: ["m1", "m2"],
+            currentId: "m1",
+            answered: true,
+            doneIds: ["m1"],
+            touchedIds: ["m1", "m2"],
+            failed: ["m1"],
+            streaks: { m1: 1, m2: 2 },
+            targets: { m1: 2, m2: 1 },
+            rev: 6,
+          },
+        },
+      },
+    };
+
+    const migrated = migrateQuestionIdInState(base, "m1", "m1-new");
+    const mem = migrated.memory!;
+
+    expect(mem.progress["m1"]).toBeUndefined();
+    expect(mem.progress["m1-new"]).toEqual(base.memory!.progress["m1"]);
+    expect(mem.progress["m2"]).toEqual(base.memory!.progress["m2"]);
+
+    expect(mem.sessions?.learning?.round.cardIds).toEqual(["m1-new", "m2"]);
+    expect(mem.sessions?.learning?.round.masteredIds).toEqual(["m1-new"]);
+    expect(mem.sessions?.learning?.queue).toEqual(["m1-new", "m2"]);
+    expect(mem.sessions?.learning?.currentId).toBe("m1-new");
+
+    expect(mem.sessions?.review?.queue).toEqual(["m1-new", "m2"]);
+    expect(mem.sessions?.review?.currentId).toBe("m1-new");
+    expect(mem.sessions?.review?.doneIds).toEqual(["m1-new"]);
+    expect(mem.sessions?.review?.touchedIds).toEqual(["m1-new", "m2"]);
+    expect(mem.sessions?.review?.failed).toEqual(["m1-new"]);
+    expect(mem.sessions?.review?.streaks).toEqual({ "m1-new": 1, m2: 2 });
+    expect(mem.sessions?.review?.targets).toEqual({ "m1-new": 2, m2: 1 });
+
+    // Original memory section remains untouched
+    expect(base.memory!.progress["m1"]).toBeDefined();
+    expect(base.memory!.sessions?.review?.streaks).toEqual({ m1: 1, m2: 2 });
+  });
+
+  it("saveOverviewQuestion persists migrated state and broadcasts storageBus write when ID changes", async () => {
+    const store = new BankStore();
+    const raw = JSON.stringify({
+      mode: "quiz",
+      title: "迁移测试",
+      questions: [
+        { id: "q1", type: "judgment", question: "题 1", answer: true },
+        { id: "q2", type: "judgment", question: "题 2", answer: false },
+      ],
+    });
+    const imported = await store.importBank("迁移测试", raw);
+    expect(imported.kind).toBe("ok");
+    if (imported.kind !== "ok") return;
+
+    const initialState: StoredState = {
+      ...createEmptyStoredState(),
+      masteredIds: ["q1"],
+      masteredMistakes: { q1: true },
+    };
+    saveState(imported.id, initialState);
+
+    const listener = vi.fn();
+    const unsub = subscribeStorageWrite(listener);
+    try {
+      const bank = store.getActiveBank()!;
+      const err = saveOverviewQuestion({
+        source: store,
+        bankId: imported.id,
+        questions: bank.questions,
+        originalId: "q1",
+        next: {
+          id: "q1-edited",
+          type: "judgment",
+          question: "题 1（已改编号）",
+          answer: true,
+        },
+        noun: "题目",
+      });
+
+      expect(err).toBeNull();
+      const loaded = loadStoredState(imported.id);
+      expect(loaded.masteredIds).toEqual(["q1-edited"]);
+      expect(loaded.masteredMistakes).toEqual({ "q1-edited": true });
+      expect(listener).toHaveBeenCalledWith(STORAGE_PREFIX_STATE + imported.id);
+    } finally {
+      unsub();
+    }
   });
 });

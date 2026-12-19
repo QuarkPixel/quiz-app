@@ -651,7 +651,10 @@
     <!-- ── 标题行：标签 + 说明 + 开关 ─────────────────────────────────── -->
     <div class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 items-center">
-            <Label class="flex shrink-0 items-center gap-2 text-sm font-bold">
+            <Label
+                for="sync-enabled"
+                class="flex shrink-0 items-center gap-2 text-sm font-bold"
+            >
                 {#if enabled && !statusOk}
                     <IconCloudOff
                         size={15}
@@ -1050,7 +1053,7 @@
 
                     {#if detailsOpen}
                         <div
-                            class="mt-2 flex items-center gap-2"
+                            class="mt-2 flex flex-wrap items-center gap-2"
                             transition:slide={{
                                 duration: prefersReducedMotion ? 0 : 200,
                                 easing: EASE_OUT,
@@ -1089,11 +1092,11 @@
                             </Tooltip.Root>
 
                             <span
-                                class="bg-border h-4 w-px shrink-0"
+                                class="bg-border hidden h-4 w-px shrink-0 sm:block"
                                 aria-hidden="true"
                             ></span>
 
-                            <div class="flex min-w-0 flex-1 gap-1.5">
+                            <div class="flex min-w-48 flex-1 gap-1.5">
                                 <ConfirmActionButton
                                     variant="secondary"
                                     size="xs"

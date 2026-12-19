@@ -22,7 +22,7 @@
      * 「从右边随手贴上去的」。改 header 的间距时这两处要一起改。
      */
     const POSITION_CLASS =
-        "fixed right-5 top-[calc(env(safe-area-inset-top)+5.25rem)] sm:right-8 sm:top-[calc(env(safe-area-inset-top)+5.75rem)]";
+        "fixed left-5 right-5 top-[calc(env(safe-area-inset-top)+5.25rem)] sm:left-auto sm:right-8 sm:top-[calc(env(safe-area-inset-top)+5.75rem)]";
 </script>
 
 <div
@@ -43,7 +43,7 @@
             variant={toastStore.current.variant === "destructive"
                 ? "destructive"
                 : "default"}
-            class="pointer-events-auto bg-popover ring-foreground/10 max-w-xs shadow-lg ring-1"
+            class="pointer-events-auto bg-popover ring-foreground/10 ml-auto max-w-xs shadow-lg ring-1"
         >
             {#if toastStore.current.variant === "success"}
                 <IconCheck class="text-success" />

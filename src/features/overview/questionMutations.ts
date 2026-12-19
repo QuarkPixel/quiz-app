@@ -1,11 +1,228 @@
+import { STORAGE_PREFIX_STATE } from "@/config";
 import {
     applyQuestionDelete,
     applyQuestionSave,
 } from "@/features/overview/questionEditor";
 import { toastStore } from "@/features/toast.svelte";
+import { notifyStorageWrite } from "@/lib/storageBus";
 import { appSound } from "@/sound";
 import type { QuizSource, UpdateBankQuestionsResult } from "@/source/types";
-import type { Question } from "@/types";
+import { loadStoredState, saveState } from "@/store";
+import type {
+    MemoryLearningSession,
+    MemoryReviewSession,
+    MemoryStoredState,
+    Question,
+    QuizSessionState,
+    StoredState,
+} from "@/types";
+
+function replaceIdInArray(
+    ids: readonly string[],
+    oldId: string,
+    newId: string,
+): string[] | null {
+    if (!ids.includes(oldId)) return null;
+    const result: string[] = [];
+    const seen = new Set<string>();
+    for (const id of ids) {
+        const mapped = id === oldId ? newId : id;
+        if (!seen.has(mapped)) {
+            seen.add(mapped);
+            result.push(mapped);
+        }
+    }
+    return result;
+}
+
+function replaceIdKeyInRecord<V>(
+    record: Record<string, V>,
+    oldId: string,
+    newId: string,
+): Record<string, V> | null {
+    if (!Object.prototype.hasOwnProperty.call(record, oldId)) return null;
+    const result: Record<string, V> = {};
+    for (const [key, value] of Object.entries(record)) {
+        if (key === oldId) {
+            if (!Object.prototype.hasOwnProperty.call(record, newId)) {
+                result[newId] = value;
+            }
+        } else {
+            result[key] = value;
+        }
+    }
+    return result;
+}
+
+function migrateQuizSession(
+    session: QuizSessionState | undefined,
+    oldId: string,
+    newId: string,
+): QuizSessionState | null {
+    if (!session) return null;
+    const nextCurrentId = session.currentId === oldId ? newId : session.currentId;
+    const nextLastAskedId =
+        session.lastAskedId === oldId ? newId : session.lastAskedId;
+    if (
+        nextCurrentId === session.currentId &&
+        nextLastAskedId === session.lastAskedId
+    ) {
+        return null;
+    }
+    return {
+        ...session,
+        currentId: nextCurrentId,
+        ...(session.lastAskedId !== undefined
+            ? { lastAskedId: nextLastAskedId }
+            : {}),
+    };
+}
+
+function migrateMemoryLearningSession(
+    session: MemoryLearningSession | undefined,
+    oldId: string,
+    newId: string,
+): MemoryLearningSession | null {
+    if (!session) return null;
+    const cardIds = replaceIdInArray(session.round.cardIds, oldId, newId);
+    const masteredIds = replaceIdInArray(session.round.masteredIds, oldId, newId);
+    const queue = replaceIdInArray(session.queue, oldId, newId);
+    const nextCurrentId = session.currentId === oldId ? newId : session.currentId;
+    const currentChanged = nextCurrentId !== session.currentId;
+
+    if (!cardIds && !masteredIds && !queue && !currentChanged) return null;
+
+    return {
+        ...session,
+        round:
+            cardIds || masteredIds
+                ? {
+                      ...session.round,
+                      cardIds: cardIds ?? session.round.cardIds,
+                      masteredIds: masteredIds ?? session.round.masteredIds,
+                  }
+                : session.round,
+        queue: queue ?? session.queue,
+        currentId: nextCurrentId,
+    };
+}
+
+function migrateMemoryReviewSession(
+    session: MemoryReviewSession | undefined,
+    oldId: string,
+    newId: string,
+): MemoryReviewSession | null {
+    if (!session) return null;
+    const queue = replaceIdInArray(session.queue, oldId, newId);
+    const doneIds = replaceIdInArray(session.doneIds, oldId, newId);
+    const touchedIds = replaceIdInArray(session.touchedIds, oldId, newId);
+    const failed = replaceIdInArray(session.failed, oldId, newId);
+    const streaks = replaceIdKeyInRecord(session.streaks, oldId, newId);
+    const targets = replaceIdKeyInRecord(session.targets, oldId, newId);
+    const nextCurrentId = session.currentId === oldId ? newId : session.currentId;
+    const currentChanged = nextCurrentId !== session.currentId;
+
+    if (
+        !queue &&
+        !doneIds &&
+        !touchedIds &&
+        !failed &&
+        !streaks &&
+        !targets &&
+        !currentChanged
+    ) {
+        return null;
+    }
+
+    return {
+        ...session,
+        queue: queue ?? session.queue,
+        currentId: nextCurrentId,
+        doneIds: doneIds ?? session.doneIds,
+        touchedIds: touchedIds ?? session.touchedIds,
+        failed: failed ?? session.failed,
+        streaks: streaks ?? session.streaks,
+        targets: targets ?? session.targets,
+    };
+}
+
+function migrateMemorySection(
+    memory: MemoryStoredState | undefined,
+    oldId: string,
+    newId: string,
+): MemoryStoredState | null {
+    if (!memory) return null;
+    const progress = replaceIdKeyInRecord(memory.progress, oldId, newId);
+    const learning = migrateMemoryLearningSession(
+        memory.sessions?.learning,
+        oldId,
+        newId,
+    );
+    const review = migrateMemoryReviewSession(
+        memory.sessions?.review,
+        oldId,
+        newId,
+    );
+
+    if (!progress && !learning && !review) return null;
+
+    return {
+        ...memory,
+        progress: progress ?? memory.progress,
+        sessions:
+            memory.sessions && (learning || review)
+                ? {
+                      ...memory.sessions,
+                      ...(learning ? { learning } : {}),
+                      ...(review ? { review } : {}),
+                  }
+                : memory.sessions,
+    };
+}
+
+/**
+ * 在编辑已有题目/卡片的编号时，同步迁移 `StoredState` 中所有按题目 ID 索引的进度与会话字段。
+ * 纯函数，不修改入参；若无需变更则原样返回 `state`。
+ */
+export function migrateQuestionIdInState(
+    state: StoredState,
+    oldId: string,
+    newId: string,
+): StoredState {
+    if (oldId === newId) return state;
+
+    const masteredIds = replaceIdInArray(state.masteredIds, oldId, newId);
+    const activePoolChanged = state.activePool.some((item) => item.id === oldId);
+    const activePool = activePoolChanged
+        ? state.activePool.map((item) =>
+              item.id === oldId ? { ...item, id: newId } : item,
+          )
+        : null;
+    const masteredMistakes = state.masteredMistakes
+        ? replaceIdKeyInRecord(state.masteredMistakes, oldId, newId)
+        : null;
+    const quizSession = migrateQuizSession(state.quizSession, oldId, newId);
+    const memory = migrateMemorySection(state.memory, oldId, newId);
+
+    if (
+        !masteredIds &&
+        !activePool &&
+        !masteredMistakes &&
+        !quizSession &&
+        !memory
+    ) {
+        return state;
+    }
+
+    return {
+        ...state,
+        masteredIds: masteredIds ?? state.masteredIds,
+        activePool: activePool ?? state.activePool,
+        ...(masteredMistakes ? { masteredMistakes } : {}),
+        ...(quizSession ? { quizSession } : {}),
+        ...(memory ? { memory } : {}),
+    };
+}
 
 function formatPersistError(
     result: Exclude<UpdateBankQuestionsResult, { ok: true }>,
@@ -39,6 +256,19 @@ export function saveOverviewQuestion<T extends Question>(params: {
 
     const persisted = source.updateBankQuestions(bankId, mutated.questions);
     if (!persisted.ok) return formatPersistError(persisted, "保存");
+
+    if (originalId !== null && originalId !== next.id) {
+        const currentState = loadStoredState(bankId);
+        const migratedState = migrateQuestionIdInState(
+            currentState,
+            originalId,
+            next.id,
+        );
+        if (migratedState !== currentState) {
+            saveState(bankId, migratedState);
+            notifyStorageWrite(STORAGE_PREFIX_STATE + bankId);
+        }
+    }
 
     appSound.play("bank-renamed");
     toastStore.show(

@@ -163,7 +163,7 @@ describe("接线：窗口监听挂在页头上", () => {
     if (app) unmount(app);
     app = null;
     target.remove();
-    globalSettingsDialog.open = false;
+    globalSettingsDialog.close();
     vi.restoreAllMocks();
     localStorage.clear();
   });
@@ -226,6 +226,7 @@ describe("接线：窗口监听挂在页头上", () => {
     await vi.waitFor(() => {
       expect(spy, "报错时先重试同步").toHaveBeenCalledOnce();
       expect(globalSettingsDialog.open, "仍失败再打开全局设置").toBe(true);
+      expect(globalSettingsDialog.focusSyncPending, "直接定位到云同步区域").toBe(true);
     });
   });
 
@@ -255,6 +256,7 @@ describe("接线：窗口监听挂在页头上", () => {
     flushSync();
 
     expect(globalSettingsDialog.open, "有冲突直接去设置里处理").toBe(true);
+    expect(globalSettingsDialog.focusSyncPending, "直接定位到云同步区域").toBe(true);
     expect(spy, "有冲突时不该再同步一次").not.toHaveBeenCalled();
   });
 

@@ -42,10 +42,29 @@ class SidebarState {
 
 	// Event handler to apply to the `<svelte:window>`
 	handleShortcutKeydown = (e: KeyboardEvent) => {
-		if (e.key === SIDEBAR_KEYBOARD_SHORTCUT && (e.metaKey || e.ctrlKey)) {
-			e.preventDefault();
-			this.toggle();
+		if (e.defaultPrevented || e.isComposing || e.shiftKey || e.altKey) {
+			return;
 		}
+		if (
+			e.key.toLowerCase() !== SIDEBAR_KEYBOARD_SHORTCUT ||
+			!(e.metaKey || e.ctrlKey)
+		) {
+			return;
+		}
+		const target = e.target instanceof Element ? e.target : null;
+		const active =
+			typeof document !== "undefined" &&
+			document.activeElement instanceof Element
+				? document.activeElement
+				: null;
+		if (
+			target?.closest('[role="dialog"], [role="alertdialog"]') ||
+			active?.closest('[role="dialog"], [role="alertdialog"]')
+		) {
+			return;
+		}
+		e.preventDefault();
+		this.toggle();
 	};
 
 	setOpenMobile = (value: boolean) => {

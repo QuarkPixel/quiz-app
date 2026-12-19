@@ -157,16 +157,16 @@
     async function onClick(): Promise<void> {
         if (!clickable) return;
         const indicator = syncEngine.indicator;
-        // 冲突 / 本地存储不可写无法靠重试恢复，直接打开设置。
+        // 冲突 / 本地存储不可写无法靠重试恢复，直接打开设置并定位到云同步区。
         if (indicator.kind === "conflict" || indicator.kind === "blocked") {
-            globalSettingsDialog.show();
+            globalSettingsDialog.showSync();
             return;
         }
         const wasDanger = settledTone === "danger";
         pendingManualTrigger = true;
         await syncEngine.sync();
         if (wasDanger && toneOf(syncEngine.indicator) === "danger") {
-            globalSettingsDialog.show();
+            globalSettingsDialog.showSync();
         }
     }
 
