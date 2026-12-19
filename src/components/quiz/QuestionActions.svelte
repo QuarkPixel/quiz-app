@@ -165,7 +165,9 @@
             <PointerBlurButton
                 size="lg"
                 class="px-8"
-                onclick={() => session.submit()}
+                onclick={() => {
+                    if (!session.isSubmitCoolingDown()) session.submit();
+                }}
             >
                 提交答案
             </PointerBlurButton>

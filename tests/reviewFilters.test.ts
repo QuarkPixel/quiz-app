@@ -334,6 +334,35 @@ describe("applyReviewScope", () => {
       ids(applyReviewScope(questions, filter(), makeState(), "正确")),
     ).toEqual(["j1"]);
   });
+
+  it("search can match distractor option texts for single and multiple questions", () => {
+    const questions: Question[] = [
+      {
+        id: "s1",
+        type: "single",
+        question: "单选题题干",
+        options: [{ text: "正确答案" }, { text: "干扰项甲" }],
+        answer: [0],
+      },
+      {
+        id: "m1",
+        type: "multiple",
+        question: "多选题题干",
+        options: [
+          { text: "正确一" },
+          { text: "干扰项乙" },
+          { text: "正确二" },
+        ],
+        answer: [0, 2],
+      },
+    ];
+    expect(
+      ids(applyReviewScope(questions, filter(), makeState(), "干扰项甲")),
+    ).toEqual(["s1"]);
+    expect(
+      ids(applyReviewScope(questions, filter(), makeState(), "干扰项乙")),
+    ).toEqual(["m1"]);
+  });
 });
 
 describe("isFilterEmpty / describeFilter", () => {

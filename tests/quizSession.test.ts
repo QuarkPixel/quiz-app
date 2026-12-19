@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { flushSync } from "svelte";
 import {
   QuizSession,
+  SUBMIT_COOLDOWN_MS,
 } from "../src/quiz/session/QuizSession.svelte";
 import type { QuizBank } from "../src/source/types";
 import type { Question, QuestionType, StoredState } from "../src/types";
@@ -995,5 +996,29 @@ describe("填空答错后需重写（retryBlankOnWrong）", () => {
 
     session.advanceQuestionFlow();
     expect(session.currentQuestion?.id).not.toBe(firstId);
+  });
+});
+
+describe("isSubmitCoolingDown", () => {
+  it("切到下一题后的 0.5 秒内处于冷却态，满 0.5 秒后解除", () => {
+    vi.useFakeTimers();
+    try {
+      const { deps } = makeDeps();
+      const session = new QuizSession(makeBank(), deps);
+      session.initialize();
+
+      expect(session.isSubmitCoolingDown()).toBe(true);
+      vi.advanceTimersByTime(SUBMIT_COOLDOWN_MS - 1);
+      expect(session.isSubmitCoolingDown()).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(session.isSubmitCoolingDown()).toBe(false);
+
+      session.selectNext();
+      expect(session.isSubmitCoolingDown()).toBe(true);
+      vi.advanceTimersByTime(SUBMIT_COOLDOWN_MS);
+      expect(session.isSubmitCoolingDown()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

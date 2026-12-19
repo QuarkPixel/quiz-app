@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { validateQuizQuestions } from "../src/lib/validateQuestions";
-import { formatBankFile, parseBankFile } from "../src/lib/bankFile";
+import { formatBankFile, parseBankFile, parseBankFileJson } from "../src/lib/bankFile";
 
 /** 一个最小合法的多题型题库，用于做正向测试与作为「合法基线」克隆。 */
 function validBank(): unknown[] {
@@ -524,6 +524,56 @@ describe("parseBankFile 统一题库格式", () => {
   it("questions 校验失败时透传错误", () => {
     const r = parseBankFile({ questions: [{ id: "x" }] });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("parseBankFileJson 智能解包", () => {
+  const sampleJson = JSON.stringify({
+    mode: "quiz",
+    questions: [{ id: "j1", type: "judgment", question: "1+1=2", answer: true }],
+  });
+
+  it("解包 Markdown ```json 代码块", () => {
+    const wrapped = "```json\n" + sampleJson + "\n```";
+    const r = parseBankFileJson(wrapped);
+    expect(r.ok).toBe(true);
+    if (r.ok && r.mode === "quiz") {
+      expect(r.questions).toHaveLength(1);
+    }
+  });
+
+  it("解包无语言标记的 Markdown 代码块及前后中文说明", () => {
+    const wrapped = `好的，以下是为您生成的题库：\n\n\`\`\`\n${sampleJson}\n\`\`\`\n\n祝您学习愉快！`;
+    const r = parseBankFileJson(wrapped);
+    expect(r.ok).toBe(true);
+    if (r.ok && r.mode === "quiz") {
+      expect(r.questions[0].id).toBe("j1");
+    }
+  });
+
+  it("无代码块时截取最外层 { ... } 子串（前后带中文说明）", () => {
+    const wrapped = `请直接复制下面的题库对象：\n${sampleJson}\n如需调整请告诉我。`;
+    const r = parseBankFileJson(wrapped);
+    expect(r.ok).toBe(true);
+    if (r.ok && r.mode === "quiz") {
+      expect(r.questions[0].id).toBe("j1");
+    }
+  });
+
+  it("截断或非法 JSON 仍返回解析失败", () => {
+    const truncated = '好的，题库如下：{"mode":"quiz","questions":[{"id":"j1"';
+    const r1 = parseBankFileJson(truncated);
+    expect(r1.ok).toBe(false);
+    if (!r1.ok) {
+      expect(r1.errors[0]).toContain("JSON 解析失败");
+    }
+
+    const broken = "```json\n{ not valid json }\n```";
+    const r2 = parseBankFileJson(broken);
+    expect(r2.ok).toBe(false);
+    if (!r2.ok) {
+      expect(r2.errors[0]).toContain("JSON 解析失败");
+    }
   });
 });
 

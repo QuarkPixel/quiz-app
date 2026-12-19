@@ -99,10 +99,15 @@ export function normalizeReviewSearchTerm(value: string): string {
 export function matchesReviewSearch(question: Question, query: string): boolean {
   if (query.length === 0) return true;
   const typeDef = QUESTION_TYPES_LOGIC[question.type];
+  const optionTexts =
+    question.type === "single" || question.type === "multiple"
+      ? (question.options?.map((option) => option.text) ?? [])
+      : [];
   return [
     question.id,
     question.question,
     typeDef.formatAnswerText(question),
+    ...optionTexts,
   ].some((text) => String(text ?? "").toLocaleLowerCase().includes(query));
 }
 

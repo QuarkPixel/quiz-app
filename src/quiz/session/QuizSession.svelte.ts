@@ -124,6 +124,8 @@ function emptyBlankInputs(question: Question | null): string[] {
   return Array(answerCount).fill("");
 }
 
+export const SUBMIT_COOLDOWN_MS = 500;
+
 export class QuizSession extends ProgressSessionBase {
   bank: QuizBank = $state.raw(null as unknown as QuizBank);
   questions: Question[] = $state.raw([]);
@@ -142,6 +144,7 @@ export class QuizSession extends ProgressSessionBase {
    * 「用户刚刚作答过的那道」——它已经不在屏上了，却仍然是下一题最不该出现的。
    */
   private lastAskedId: string | null = null;
+  private questionShownAt = -Infinity;
   /** 作答草稿：用户正在填的表单，换题时清空（不属于状态机）。 */
   shuffledOptions: ShuffledOption[] = $state([]);
   selectedAnswers: number[] = $state([]);
@@ -428,6 +431,7 @@ export class QuizSession extends ProgressSessionBase {
     this.flow = next ? ask(next) : resetFlow();
     this.lastAskedId = next?.id ?? null;
     this.presentationSeq += 1;
+    this.questionShownAt = next ? Date.now() : -Infinity;
     this.markCurrentQuestionAsShown({ persist: false });
 
     this.shuffledOptions = next ? this.buildShuffledOptions(next) : [];
@@ -442,6 +446,11 @@ export class QuizSession extends ProgressSessionBase {
     this.syncCompletionSound(options.silentCompletion === true);
     this.save();
     this.focusBlankInputIfNeeded();
+  }
+
+  /** 题目刚展示后的短暂防误触窗口（视觉不变，仅在提交入口拦截） */
+  isSubmitCoolingDown(): boolean {
+    return Date.now() - this.questionShownAt < SUBMIT_COOLDOWN_MS;
   }
 
   /** 提交当前作答 */
@@ -560,6 +569,9 @@ export class QuizSession extends ProgressSessionBase {
       return;
     }
     this.flow = next;
+    if (next.kind === "retrying") {
+      this.questionShownAt = Date.now();
+    }
     // 屏上换成了下一张预告：它不是「停在这道题等作答」，会话记录清掉
     this.clearQuizSession();
     this.save();
@@ -676,6 +688,9 @@ export class QuizSession extends ProgressSessionBase {
     const next = retry(this.flow);
     if (next.kind !== "retrying") return;
     this.flow = next;
+    if (next.kind === "retrying") {
+      this.questionShownAt = Date.now();
+    }
     this.blankAnswerInputs = emptyBlankInputs(next.question);
     this.resetCopyQuestionStatus();
     this.persistQuizSession({ phase: "retrying" });
@@ -687,6 +702,9 @@ export class QuizSession extends ProgressSessionBase {
     const next = advance(this.flow);
     if (next !== null) {
       this.flow = next;
+    if (next.kind === "retrying") {
+      this.questionShownAt = Date.now();
+    }
       this.resetCopyQuestionStatus();
       // 屏上换成了「新题预告」：那不是「停在某道题等作答」，会话记录清掉
       this.clearQuizSession();

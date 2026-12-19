@@ -72,6 +72,8 @@ export interface KeyboardSession {
   ): Promise<CopyQuestionResult>;
 
   submit(): void;
+  /** 刷题模式才有：题目刚展示后的短暂防误触窗口 */
+  isSubmitCoolingDown?(): boolean;
   advanceQuestionFlow(): void;
   /** 记忆模式才有：答案页把刚才的自评降级 */
   markAsWrong?(): void;
@@ -284,6 +286,7 @@ function runQuestionAction(
       session.advanceQuestionFlow();
       return true;
     case "submit":
+      if (session.isSubmitCoolingDown?.()) return true;
       session.submit();
       return true;
     // 记忆模式专用的两个改判动作：宿主没实现就说明当前模式没有这个动作

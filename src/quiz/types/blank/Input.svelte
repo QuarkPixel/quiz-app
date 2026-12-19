@@ -2,7 +2,11 @@
     import type { QuestionInputProps } from "../types";
     import BlankField from "@/components/quiz/BlankField.svelte";
     import { computeBlankDiff } from "./diff";
-    import { getBlankAnswers, isBlankItemCorrect } from "./logic";
+    import {
+        findNextEmptyBlankIndex,
+        getBlankAnswers,
+        isBlankItemCorrect,
+    } from "./logic";
 
     /**
      * 填空题的作答区：每个空一条下划线（`BlankField`）。
@@ -66,14 +70,59 @@
     // 多空题才标序号；单空题（含长度为 1 的数组）保持原样
     const numbered = $derived(answers.length > 1);
 
+    let containerEl = $state<HTMLDivElement | null>(null);
+
     function setAt(i: number, value: string): void {
         const next = blankAnswerInputs.slice();
         next[i] = value;
         onBlankAnswerInputsChange?.(next);
     }
+
+    function handleKeyDown(event: KeyboardEvent): void {
+        if (
+            showResult ||
+            answers.length <= 1 ||
+            event.key !== "Enter" ||
+            event.isComposing ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.altKey ||
+            event.shiftKey
+        ) {
+            return;
+        }
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement) || !containerEl) return;
+        const inputs = Array.from(
+            containerEl.querySelectorAll<HTMLInputElement>(
+                ".blank-input:not(:disabled)",
+            ),
+        );
+        const currentIndex = inputs.indexOf(target);
+        if (currentIndex === -1) return;
+
+        const nextEmpty = findNextEmptyBlankIndex(
+            answers.length,
+            currentIndex,
+            blankAnswerInputs,
+        );
+        if (nextEmpty === null) return;
+
+        const nextInput = inputs[nextEmpty];
+        if (!nextInput) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        nextInput.focus();
+    }
 </script>
 
-<div class="flex flex-col gap-1.5">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+    bind:this={containerEl}
+    class="flex flex-col gap-1.5"
+    onkeydown={handleKeyDown}
+>
     {#each answers as _, i}
         {#if diffs[i]}
             <BlankField

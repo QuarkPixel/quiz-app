@@ -38,16 +38,52 @@ export type ParseBankFileResult =
 
 
 
-/** 解析 JSON 文本形式的题库文件。 */
+/**
+ * 从文本中提取可能包含题库对象的 JSON 候选串（按优先级去重）：
+ * 1. 外层 Markdown 代码块（如 ```json ... ``` 或 ``` ... ```）；
+ * 2. 最外层 `{ ... }` 子串（容忍 AI 输出的前后说明文字）。
+ */
+function extractJsonCandidates(trimmed: string): string[] {
+  const candidates: string[] = [];
+  const fence = /```(?:[a-zA-Z0-9_-]*)?[ \t]*\r?\n([\s\S]*?)```/.exec(trimmed);
+  if (fence) {
+    const inner = fence[1].trim();
+    if (inner && inner !== trimmed) candidates.push(inner);
+  }
+  const start = trimmed.indexOf("{");
+  const end = trimmed.lastIndexOf("}");
+  if (start !== -1 && end > start) {
+    const sliced = trimmed.slice(start, end + 1);
+    if (sliced !== trimmed && !candidates.includes(sliced)) {
+      candidates.push(sliced);
+    }
+  }
+  return candidates;
+}
+
+/** 解析 JSON 文本形式的题库文件；原文直接解析失败时尝试解包 Markdown 代码块或外层说明文字。 */
 export function parseBankFileJson(rawJson: string): ParseBankFileResult {
+  const trimmed = rawJson.trim();
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawJson);
-  } catch (e) {
-    return {
-      ok: false,
-      errors: [`JSON 解析失败：${(e as Error).message}`],
-    };
+    parsed = JSON.parse(trimmed);
+  } catch (firstError) {
+    let succeeded = false;
+    for (const candidate of extractJsonCandidates(trimmed)) {
+      try {
+        parsed = JSON.parse(candidate);
+        succeeded = true;
+        break;
+      } catch {
+        // 继续尝试下一个候选提取方式
+      }
+    }
+    if (!succeeded) {
+      return {
+        ok: false,
+        errors: [`JSON 解析失败：${(firstError as Error).message}`],
+      };
+    }
   }
   return parseBankFile(parsed);
 }

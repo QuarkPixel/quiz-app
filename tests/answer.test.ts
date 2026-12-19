@@ -4,6 +4,7 @@ import {
   evaluateAnswer,
   getCorrectChoiceLetters,
 } from "../src/features/quiz/answer";
+import { findNextEmptyBlankIndex } from "../src/quiz/types/blank/logic";
 import type { Question, QuestionType } from "../src/types";
 
 // ---------------------------------------------------------------------------
@@ -34,11 +35,31 @@ describe("canSubmitCurrentAnswer", () => {
     expect(canSubmitCurrentAnswer(null, [], [])).toBe(false);
   });
 
-  it("有 question → true（无论 selectedAnswers / blankAnswerInputs）", () => {
-    const q = makeQuestion("a", "judgment", true);
-    expect(canSubmitCurrentAnswer(q, [], [])).toBe(true);
-    expect(canSubmitCurrentAnswer(q, [0], [])).toBe(true);
-    expect(canSubmitCurrentAnswer(q, [], ["foo"])).toBe(true);
+  it("允许空作答直接提交看答案（任意非 null 题目 → true）", () => {
+    const j = makeQuestion("j", "judgment", true);
+    const s = makeQuestion("s", "single", [0], [{ text: "A" }, { text: "B" }]);
+    const m = makeQuestion("m", "multiple", [0, 1], [{ text: "A" }, { text: "B" }]);
+    const b = makeQuestion("b", "blank", ["alpha", "beta"]);
+    for (const q of [j, s, m, b]) {
+      expect(canSubmitCurrentAnswer(q, [], [])).toBe(true);
+    }
+  });
+});
+
+describe("findNextEmptyBlankIndex", () => {
+  it("单空题始终返回 null", () => {
+    expect(findNextEmptyBlankIndex(1, 0, [""])).toBeNull();
+  });
+
+  it("多空题优先向后寻找空位，再回绕到前面", () => {
+    expect(findNextEmptyBlankIndex(3, 0, ["a", "", ""])).toBe(1);
+    expect(findNextEmptyBlankIndex(3, 1, ["", "b", "c"])).toBe(0);
+    expect(findNextEmptyBlankIndex(3, 2, ["a", "  ", "c"])).toBe(1);
+  });
+
+  it("没有其他空位时返回 null", () => {
+    expect(findNextEmptyBlankIndex(2, 0, ["", "filled"])).toBeNull();
+    expect(findNextEmptyBlankIndex(2, 1, ["a", "b"])).toBeNull();
   });
 });
 

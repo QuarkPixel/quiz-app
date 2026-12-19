@@ -16,6 +16,25 @@ export function isBlankItemCorrect(answer: string, userInput: string): boolean {
 }
 
 /**
+ * 在多空填空题中寻找除当前索引外的下一个空白输入框索引（先向后找，再从头回绕）。
+ * 若不存在其他空或仅为单空题，返回 null。
+ */
+export function findNextEmptyBlankIndex(
+  totalCount: number,
+  currentIndex: number,
+  blankAnswerInputs: readonly string[],
+): number | null {
+  if (totalCount <= 1) return null;
+  for (let offset = 1; offset < totalCount; offset++) {
+    const idx = (currentIndex + offset) % totalCount;
+    if ((blankAnswerInputs[idx] ?? "").trim().length === 0) {
+      return idx;
+    }
+  }
+  return null;
+}
+
+/**
  * 填空题的纯逻辑（不含 icon / svelte 组件）。详见 judgment/logic.ts 头注释。
  */
 export const blankLogic: QuestionTypeLogic = {
