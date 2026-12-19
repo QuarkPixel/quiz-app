@@ -30,20 +30,27 @@ function buildWeightedPool(
   activePool: ActivePoolItem[],
   currentRound: number,
   currentQuestionId?: string,
+  sortForDebug = false,
 ): WeightedPoolItem[] {
   const poolSize = activePool.length;
+  const result: WeightedPoolItem[] = [];
 
-  return activePool
-    .filter((item) => item.id !== currentQuestionId)
-    .map((item) => {
-      const roundsSinceSelected = currentRound - item.lastSelectedRound;
-      return {
-        id: item.id,
-        roundsSinceSelected,
-        weight: selectionWeight(roundsSinceSelected, poolSize),
-      };
-    })
-    .sort((a, b) => a.weight - b.weight);
+  for (let i = 0; i < poolSize; i += 1) {
+    const item = activePool[i];
+    if (item.id === currentQuestionId) continue;
+    const roundsSinceSelected = currentRound - item.lastSelectedRound;
+    result.push({
+      id: item.id,
+      roundsSinceSelected,
+      weight: selectionWeight(roundsSinceSelected, poolSize),
+    });
+  }
+
+  if (sortForDebug) {
+    result.sort((a, b) => a.weight - b.weight);
+  }
+
+  return result;
 }
 
 function logWeightDistribution(
@@ -114,10 +121,15 @@ function takePendingIdsForPool(
   }
 
   const selectedIds: string[] = [];
-  while (selectedIds.length < count && pendingIds.length > 0) {
+  const target = Math.min(count, pendingIds.length);
+  for (let i = 0; i < target; i += 1) {
     const pickIndex = Math.floor(Math.random() * pendingIds.length);
-    const [selectedId] = pendingIds.splice(pickIndex, 1);
-    selectedIds.push(selectedId);
+    const lastIndex = pendingIds.length - 1;
+    selectedIds.push(pendingIds[pickIndex]);
+    if (pickIndex !== lastIndex) {
+      pendingIds[pickIndex] = pendingIds[lastIndex];
+    }
+    pendingIds.pop();
   }
 
   return selectedIds;
@@ -127,20 +139,38 @@ function takePendingIdsForPool(
  * 获取统计信息
  */
 export function getStats(questions: Question[], state: RuntimeState): Stats {
-  const filtered = filterQuestions(questions, state.filterType);
-  const filteredIds = new Set(filtered.map((q) => q.id));
-  const questionIds = new Set(questions.map((q) => q.id));
-  const activeItems = state.activePool.filter((item) =>
-    questionIds.has(item.id),
-  );
+  const isAll = state.filterType === "all";
+  const filtered = isAll ? questions : filterQuestions(questions, state.filterType);
+  const questionIds = new Set<string>();
+  for (let i = 0; i < questions.length; i += 1) {
+    questionIds.add(questions[i].id);
+  }
+  const filteredIds = isAll ? questionIds : new Set<string>();
+  if (!isAll) {
+    for (let i = 0; i < filtered.length; i += 1) {
+      filteredIds.add(filtered[i].id);
+    }
+  }
+
+  let learning = 0;
+  let carriedLearning = 0;
+  for (let i = 0; i < state.activePool.length; i += 1) {
+    const id = state.activePool[i].id;
+    if (!questionIds.has(id)) continue;
+    learning += 1;
+    if (!isAll && !filteredIds.has(id)) {
+      carriedLearning += 1;
+    }
+  }
 
   // 只统计当前筛选范围内的
-  const mastered = state.masteredIds.filter((id) => filteredIds.has(id)).length;
-  const learning = activeItems.length;
+  let mastered = 0;
+  for (let i = 0; i < state.masteredIds.length; i += 1) {
+    if (filteredIds.has(state.masteredIds[i])) {
+      mastered += 1;
+    }
+  }
   const pending = state.pendingIds.length;
-  const carriedLearning = activeItems.filter(
-    (item) => !filteredIds.has(item.id),
-  ).length;
   const total = filtered.length + carriedLearning;
 
   return { mastered, learning, pending, total };
@@ -184,17 +214,23 @@ export function selectNextFromPool(
 ): Question | null {
   if (state.activePool.length === 0) return null;
 
-  const questionsById = new Map(questions.map((q) => [q.id, q]));
+  const isDebug = debugOn();
   const weights = buildWeightedPool(
     state.activePool,
     state.currentRound,
     currentQuestionId,
+    isDebug,
   );
 
-  logWeightDistribution(weights, state.currentRound);
+  if (isDebug) {
+    logWeightDistribution(weights, state.currentRound);
+  }
 
   const selectedId = selectWeightedId(weights) ?? state.activePool[0].id;
-  return questionsById.get(selectedId) ?? null;
+  for (let i = 0; i < questions.length; i += 1) {
+    if (questions[i].id === selectedId) return questions[i];
+  }
+  return null;
 }
 
 /**
