@@ -11,10 +11,9 @@ import {
   SOUND_VOLUME_MAX,
   SOUND_VOLUME_MIN,
 } from "./config";
+import { ensureAppFonts } from "./lib/fonts";
 import { isRecord } from "./lib/utils";
 import type { FontFamily, GlobalSettings } from "./types";
-
-
 
 /** 代码内置的全局设置默认值。 */
 export function createDefaultGlobalSettings(): GlobalSettings {
@@ -37,7 +36,7 @@ export function sanitizeFontFamily(
   return value === "sans" || value === "serif" ? value : fallback;
 }
 
-/** 将全局字体风格同步到文档根节点（由 `app.css` 切换 `--app-font`）。 */
+/** 将全局字体风格同步到文档根节点（由 `app.css` 切换 `--app-font` 并按需注入字体样式表）。 */
 export function applyFontFamily(
   fontFamily: FontFamily,
   root: HTMLElement | null = typeof document !== "undefined"
@@ -45,6 +44,12 @@ export function applyFontFamily(
     : null,
 ): void {
   if (!root) return;
+  // 清理历史内联覆盖，确保 :root[data-font="serif"] 始终实时生效
+  root.style.removeProperty("--app-font");
+  root.style.removeProperty("--app-display-font");
+  root.style.removeProperty("--app-display-variation");
+  root.style.removeProperty("--app-display-tracking");
+  ensureAppFonts(fontFamily);
   if (fontFamily === "serif") {
     root.dataset.font = "serif";
   } else {

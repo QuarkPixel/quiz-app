@@ -92,8 +92,9 @@ export interface ActivePoolItem {
   rev?: number;
 }
 
-/** 全局字体风格：非衬线体（默认）或衬线体，均使用系统默认字体 */
-export type FontFamily = "sans" | "serif";
+import type { FontFamily } from "./lib/fonts";
+
+export type { FontFamily };
 
 /**
  * 全局偏好：跨题库共享，与具体题库无关。
@@ -104,7 +105,7 @@ export interface GlobalSettings {
   soundEnabled: boolean;
   /** 音效音量档位（0–1；实际输出增益为档位 × 2，100% = 旧版 200%） */
   soundVolume: number;
-  /** 全局字体风格（非衬线体 / 衬线体，使用系统默认字体） */
+  /** 全局正文字体风格（非衬线体：IBM Plex Sans + 思源黑体；衬线体：IBM Plex Serif + 思源宋体） */
   fontFamily: FontFamily;
 }
 

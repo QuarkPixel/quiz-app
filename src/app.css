@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./composite-fonts.css";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
@@ -102,11 +103,30 @@
     --z-toast: 85;
     --z-blocker: 90; /* 侧边栏拖拽 / 导入时的全屏遮罩 */
 
-    --app-font: var(--font-sans);
+    --app-font: "QuizSans", "Noto Sans SC", var(--font-sans);
+    --app-display-font: "Syne", var(--font-sans);
+
+    /* 总览卡片不透明表面色（视觉等同 bg-foreground/3 叠在容器底色上，供卡片底色与文字描边共用） */
+    --overview-card-surface: color-mix(in oklab, var(--foreground) 3%, var(--background));
+}
+
+[data-slot="dialog-content"] {
+    --overview-card-surface: color-mix(in oklab, var(--foreground) 3%, var(--popover));
 }
 
 :root[data-font="serif"] {
-    --app-font: var(--font-serif);
+    --app-font: "QuizSerif", "Noto Serif SC", var(--font-serif);
+}
+
+/* 装饰宽体统一工具类（仅声明字体，字距由各消费点按需用 tracking-* 控制，支持 *:font-display-accent 变体） */
+@utility font-display-accent {
+    font-family: var(--app-display-font);
+}
+
+/* 纹理/水印表面上的文字底色描边：描边画在填充下方（stroke fill），以表面底色挡住背景点阵与水印 */
+@utility text-surface-halo {
+    -webkit-text-stroke: 5px var(--surface-bg, var(--background));
+    paint-order: stroke fill;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -247,8 +267,9 @@
      * 无限循环动画需要首尾速度均为 0，故保留对称 `ease-in-out`。
      */
     --animate-breathe: breathe 1.4s ease-in-out infinite;
-    /* 手动点完那一下「亮一下」（`animate-wink`，时长与 AppShell 的 CLICK_FLASH_MS 对齐） */
-    --animate-wink: wink 700ms var(--ease-emphasized) forwards;
+    /* 手动点完那一下的反馈（`animate-wink` / `animate-wink-ring`，时长与 AppShell 的 CLICK_FLASH_MS 对齐） */
+    --animate-wink: wink 700ms var(--ease-out) forwards;
+    --animate-wink-ring: wink-ring 650ms var(--ease-out) forwards;
     /*
      * 热力图格子的 hover「弹一下」（`animate-heat-pop`）。
      *
@@ -274,11 +295,11 @@
 }
 
 /*
- * 「亮一下」：手动点完那一下的回执——**先亮、再跳一下**。
+ * 「亮一下」：手动同步结束的回执——弹性跳动 + 克制提亮 + 分层光晕。
  *
- * 底色始终是 `--tone-color` 那一色，「亮」交给 `filter: brightness()`：
- * 不再为「更亮的同色」维护第二份颜色（那要按主题配混色比例，纯属多余）。
- * 光晕与缩放都在同一段关键帧里：中间那帧胀到 1.5 倍、光晕跟着放大。
+ * SDR 桌面端用 `brightness(2)` 会把 RGB 通道直接裁成发白的色块，观感生硬；
+ * 这里把提亮克制到 `brightness(1.25) saturate(1.25)`，保持状态色饱满通透，
+ * 配合 `scale` 的轻微回弹与 `wink-ring` 扩散光环增强确认感。
  *
  * 缩放**必须**写在这里，不能写成功利 class（`scale-110` 之类）：动画一旦跑起来，
  * `transform` 整条都由关键帧说了算，同一元素上的 `hover:scale-*` 会被按住不动。
@@ -294,13 +315,33 @@
     0% {
         transform: scale(1);
     }
-    45% {
-        transform: scale(1.5);
-        box-shadow: 0 0 20px var(--tone-color);
-        filter: brightness(2);
+    24% {
+        transform: scale(1.6);
+        box-shadow:
+            0 0 8px var(--tone-color),
+            0 0 18px color-mix(in oklch, var(--tone-color) 75%, transparent);
+        filter: brightness(1.25) saturate(1.25);
+    }
+    55% {
+        transform: scale(0.9);
+    }
+    78% {
+        transform: scale(1.12);
     }
     100% {
         transform: scale(1);
+    }
+}
+
+/* 同步成功时的扩散波纹环：与圆点弹性跳动同步，向按钮边缘利落散开 */
+@keyframes wink-ring {
+    0% {
+        transform: scale(1);
+        opacity: 0.85;
+    }
+    100% {
+        transform: scale(4.5);
+        opacity: 0;
     }
 }
 
@@ -376,6 +417,7 @@
            而不是任何外层（body / Sidebar Provider / Inset）被内容撑高触发整页滚动 */
         height: 100svh;
         overflow: hidden;
+        font-family: var(--app-font);
     }
     @supports (height: 100dvh) {
         html,
@@ -389,6 +431,11 @@
         background-color: var(--background);
         color: var(--foreground);
         font-family: var(--app-font);
+        text-autospace: normal;
+        text-spacing-trim: trim-start;
+        line-break: strict;
+        hanging-punctuation: allow-end;
+        font-synthesis-style: none;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
     }
@@ -552,6 +599,7 @@
     [data-slot="dialog-overlay"][data-state],
     .animate-breathe,
     .animate-wink,
+    .animate-wink-ring,
     .animate-heat-pop {
         animation-duration: 0ms;
     }

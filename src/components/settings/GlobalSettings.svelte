@@ -22,9 +22,11 @@
     import IconUpload from "@tabler/icons-svelte/icons/upload";
     import IconTrashX from "@tabler/icons-svelte/icons/trash-x";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
+    import AnimatedNumber from "$lib/components/AnimatedNumber.svelte";
     import { syncEngine } from "@/features/sync/engine.svelte";
     import { syncConfigStore } from "@/features/sync/config.svelte";
     import { toastStore } from "@/features/toast.svelte";
+    import { applyFontFamily } from "@/globalSettings";
     import { globalSettingsStore } from "@/features/globalSettings.svelte";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
     import { downloadTextFile } from "@/features/bankFiles";
@@ -85,6 +87,7 @@
         }
         if (value === settings.value.fontFamily) return;
         settings.update({ fontFamily: value });
+        applyFontFamily(value);
         playSettingChoice();
     }
 
@@ -252,9 +255,13 @@
                                 {/snippet}
                             </Slider.Root>
                             <span
-                                class="text-muted-foreground w-9 text-right text-xs tabular-nums"
+                                class="font-display-accent text-foreground/70 w-9 text-right text-xs tracking-normal tabular-nums"
                             >
-                                {Math.round(settings.value.soundVolume * 100)}%
+                                <AnimatedNumber
+                                    value={Math.round(
+                                        settings.value.soundVolume * 100,
+                                    )}
+                                />%
                             </span>
                         </div>
                     </div>

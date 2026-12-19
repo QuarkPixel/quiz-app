@@ -123,11 +123,14 @@ describe("音效与音量子项", () => {
         expect(sansBtn.getAttribute("data-state")).toBe("on");
         expect(play).not.toHaveBeenCalled();
 
-        // 切到衬线体
+        // 切到衬线体（即使 html 上残留历史内联 --app-font，也应清掉并立刻生效）
+        document.documentElement.style.setProperty("--app-font", "stale");
         serifBtn.click();
         flushSync();
         expect(globalSettingsStore.value.fontFamily).toBe("serif");
         expect(serifBtn.getAttribute("data-state")).toBe("on");
+        expect(document.documentElement.dataset.font).toBe("serif");
+        expect(document.documentElement.style.getPropertyValue("--app-font")).toBe("");
         expect(play).toHaveBeenLastCalledWith("setting-choice");
     });
 });

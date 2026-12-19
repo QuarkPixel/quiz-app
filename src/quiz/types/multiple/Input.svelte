@@ -52,7 +52,7 @@
     >
         <span
             class={cn(
-                "mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-xs text-sm font-semibold",
+                "font-display-accent mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-xs text-sm font-semibold tracking-normal",
                 visualState === "preview"
                     ? "bg-warning text-warning-foreground"
                     : visualState === "correct"

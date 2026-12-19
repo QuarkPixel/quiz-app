@@ -135,9 +135,9 @@ describe("记忆形态（非交互）", () => {
       interactive: false,
     });
     expect(
-      withoutLabel.host.querySelectorAll(".tabular-nums > *")[1].className,
-      "不传 label 时中间回到百分比的样式",
-    ).toContain("font-mono");
+      withoutLabel.host.querySelector(".tabular-nums")?.className,
+      "不传 label 时进度条数字行使用装饰等宽/宽体样式",
+    ).toContain("font-display-accent");
   });
 });
 

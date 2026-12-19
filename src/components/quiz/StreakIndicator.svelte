@@ -10,8 +10,8 @@
         requiredStreak?: number;
         maxLevel?: number;
         size?: "default" | "compact";
-        variant?: "streak" | "preview";
-        previewLabel?: string;
+        variant?: "streak" | "label";
+        label?: string;
         readonly?: boolean;
         /**
          * 双击此 indicator 就把对应题掌握。
@@ -26,7 +26,7 @@
         maxLevel,
         size = "default",
         variant = "streak",
-        previewLabel = "PREVIEW",
+        label = "",
         readonly = false,
         onMaster,
     }: Props = $props();
@@ -92,7 +92,7 @@
                     ? "p-1"
                     : "p-[3px]"
                 : "",
-            variant === "preview"
+            variant === "label"
                 ? "text-warning hover:bg-foreground/10"
                 : "bg-foreground/10 hover:bg-foreground/15",
         ),
@@ -131,27 +131,29 @@
     </span>
 {/snippet}
 
-{#snippet previewText(confirming: boolean)}
+{#snippet labelText(confirming: boolean)}
     <span
         class={cn(
-            "font-semibold tracking-[0.18em] transition-opacity leading-0",
-            size === "default" ? "px-2 text-[10px]" : "px-1.5 text-[9px]",
+            "font-display-accent inline-flex items-center font-semibold tracking-[0.14em] uppercase leading-none transition-opacity",
+            size === "default"
+                ? "h-3.5 px-2 text-[10px]"
+                : "h-2.5 px-1.5 text-[9px]",
             confirming && "invisible",
         )}
     >
-        {previewLabel}
+        {label}
     </span>
 {/snippet}
 
 {#if readonly}
     <span
         class={cn(rootClass, "hover:bg-foreground/10")}
-        style={variant === "preview" ? undefined : naturalWidthStyle}
+        style={variant === "label" ? undefined : naturalWidthStyle}
         role="img"
-        aria-label={variant === "preview" ? previewLabel : "掌握进度"}
+        aria-label={variant === "label" ? label : "掌握进度"}
     >
-        {#if variant === "preview"}
-            {@render previewText(false)}
+        {#if variant === "label"}
+            {@render labelText(false)}
         {:else}
             {@render dots(false)}
         {/if}
@@ -161,8 +163,8 @@
         unstyled
         class={rootClass}
         {confirmClass}
-        style={variant === "preview" ? undefined : naturalWidthStyle}
-        confirmStyle={variant === "preview" ? undefined : confirmWidthStyle}
+        style={variant === "label" ? undefined : naturalWidthStyle}
+        confirmStyle={variant === "label" ? undefined : confirmWidthStyle}
         idleAriaLabel="标记为已掌握"
         confirmAriaLabel="再次点击确认掌握"
         idleTitle="标记为已掌握"
@@ -170,8 +172,8 @@
         onConfirm={() => onMaster?.()}
     >
         {#snippet children({ confirming })}
-            {#if variant === "preview"}
-                {@render previewText(confirming)}
+            {#if variant === "label"}
+                {@render labelText(confirming)}
             {:else}
                 {@render dots(confirming)}
             {/if}

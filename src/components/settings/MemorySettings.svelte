@@ -212,7 +212,7 @@
                 <Label for="memory-retention" class="text-sm font-normal">
                     目标记忆留存率
                 </Label>
-                <span class="font-mono text-xs tabular-nums text-foreground/70">
+                <span class="font-display-accent text-xs tracking-normal tabular-nums text-foreground/70">
                     <AnimatedNumber value={retentionPercent} />%
                 </span>
             </div>
@@ -264,7 +264,7 @@
                 <Label for="memory-threshold" class="text-sm font-normal">
                     掌握阈值次数
                 </Label>
-                <span class="font-mono text-xs tabular-nums text-foreground/70">
+                <span class="font-display-accent text-xs tracking-normal tabular-nums text-foreground/70">
                     <AnimatedNumber value={graduateReviews} /> 次
                 </span>
             </div>
@@ -381,7 +381,7 @@
                 </Label>
                 <div class="flex items-center gap-1.5">
                     <span
-                        class="font-mono text-sm tabular-nums text-foreground/60"
+                        class="font-display-accent text-sm tracking-normal tabular-nums text-foreground/60"
                     >
                         {session.debugDayOffset}
                     </span>

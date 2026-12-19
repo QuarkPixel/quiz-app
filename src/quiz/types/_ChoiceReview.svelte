@@ -20,7 +20,7 @@
             >
                 <span
                     class={cn(
-                        "mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
+                        "font-display-accent mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tracking-normal",
                         isCorrect
                             ? "bg-success text-success-foreground"
                             : "bg-muted text-muted-foreground",

@@ -56,7 +56,8 @@
         <div class="ml-auto flex items-center">
             {#if previewing}
                 <StreakIndicator
-                    variant="preview"
+                    variant="label"
+                    label="PREVIEW"
                     onMaster={() => session.markPreviewQuestionAsMastered()}
                 />
             {:else if session.currentPoolItem}

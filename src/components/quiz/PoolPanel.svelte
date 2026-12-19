@@ -221,19 +221,16 @@
                                 onpointercancel={(event) =>
                                     event.stopPropagation()}
                             />
-                            {#if !entry.item.hasBeenShown}
-                                <span
-                                    class="font-semibold font-mono text-warning"
-                                >
-                                    NEW
-                                </span>
-                            {/if}
                         </div>
                         <StreakIndicator
                             item={entry.item}
                             requiredStreak={entry.requiredStreak}
                             maxLevel={entry.maxLevel}
                             size="compact"
+                            variant={entry.item.hasBeenShown
+                                ? "streak"
+                                : "label"}
+                            label="NEW"
                             onMaster={() =>
                                 session.markAsMastered(entry.item.id)}
                         />

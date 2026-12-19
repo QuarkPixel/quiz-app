@@ -166,20 +166,24 @@
 
 {#snippet barContent()}
     <div
-        class="text-muted-foreground mb-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end text-xs tabular-nums"
+        class="font-display-accent text-muted-foreground mb-1.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end text-xs tabular-nums"
     >
         <div class="justify-self-start">
             <AnimatedNumber value={progressRangeStart} />
         </div>
         {#if label !== undefined}
-            <span class="justify-self-center text-[smaller] font-mono opacity-70">
+            <span class="text-muted-foreground/70 justify-self-center text-[smaller]">
                 {label}
             </span>
         {:else}
             <AnimatedNumber
                 value={progressPercent}
-                format={{ style: "percent", maximumFractionDigits: 2 }}
-                class="justify-self-center text-[smaller] font-mono opacity-70"
+                format={{
+                    style: "percent",
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                }}
+                class="text-muted-foreground/70 justify-self-center text-[smaller]"
             />
         {/if}
         <div class="justify-self-end">
