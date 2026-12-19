@@ -1,6 +1,7 @@
 <script lang="ts">
     import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
+    import ToneSurface from "@/components/shared/ToneSurface.svelte";
     import { cn, prefersReducedMotion } from "$lib/utils";
     import { getCorrectChoiceLetters } from "@/features/quiz";
     import { appSound } from "@/sound";
@@ -70,12 +71,12 @@
     <div class="feedback-slot" data-slot="quiz-feedback">
         {#if showFeedback}
             <div in:slide={slideIn} class="overflow-hidden">
-                <div
+                <ToneSurface
+                    tone={session.isCorrect ? "success" : "destructive"}
+                    dotCorner="top-left"
                     class={cn(
-                        "relative mb-1 flex h-16 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg px-4 text-center",
-                        session.isCorrect
-                            ? "bg-success/10 text-success"
-                            : "bg-destructive/10 text-destructive",
+                        "mb-1 flex h-16 flex-col items-center justify-center gap-0.5 rounded-lg px-4 text-center",
+                        session.isCorrect ? "text-success" : "text-destructive",
                     )}
                     role="status"
                 >
@@ -118,7 +119,7 @@
                             <IconCircleDashedX />
                         {/if}
                     </div>
-                </div>
+                </ToneSurface>
             </div>
         {/if}
     </div>
