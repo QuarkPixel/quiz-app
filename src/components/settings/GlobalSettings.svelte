@@ -1,9 +1,8 @@
 <script lang="ts">
-    import {
-        SOUND_VOLUME_MAX,
-        SOUND_VOLUME_MIN,
-        SOUND_VOLUME_STEP,
-    } from "@/config";
+    import { SOUND_VOLUME_MAX, SOUND_VOLUME_MIN } from "@/config";
+
+    /** 音量滑块调整步长（仅本设置面板消费）。 */
+    const SOUND_VOLUME_STEP = 0.05;
     import { tick, untrack } from "svelte";
     import * as Dialog from "$lib/components/ui/dialog";
     import { Button } from "$lib/components/ui/button";

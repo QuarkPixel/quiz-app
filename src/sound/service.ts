@@ -28,7 +28,7 @@ import {
   type UISFXPlayer,
 } from "uisfx";
 
-import { SOUND_VOLUME_DEFAULT, SOUND_VOLUME_GAIN } from "@/config";
+import { SOUND_VOLUME_DEFAULT } from "@/config";
 import { sanitizeSoundVolume } from "@/globalSettings";
 import { SOUND_CUES, SOUND_PACK } from "./cues";
 import type {
@@ -37,6 +37,13 @@ import type {
   SoundPreferences,
   SoundService,
 } from "./types";
+
+/**
+ * 音量档位 → 实际输出增益的倍率（2 = 整体放大一倍）。
+ * uisfx 的 `setVolume` 会把主增益钳在 0–1，因此倍率施加在单次播放的声源增益上
+ * （cue 默认音量 0.11–0.24，乘 2 后仍远低于上限）。
+ */
+const SOUND_VOLUME_GAIN = 2;
 
 /**
  * 不落第二份偏好。

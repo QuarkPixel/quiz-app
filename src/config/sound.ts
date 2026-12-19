@@ -8,16 +8,6 @@
 export const SOUND_ENABLED_BY_DEFAULT = false;
 export const SOUND_VOLUME_DEFAULT = 0.7;
 
-/**
- * 音量档位 → 实际输出增益的倍率（2 = 整体放大一倍）。
- *
- * 滑块 100% 对应旧版 200%，旧版 100% 即现在的 50%；滑块显示与存储的
- * 0–1 数值不变。uisfx 的 `setVolume` 会把主增益钳在 0–1，所以倍率施加在
- * 单次播放的声源增益上（cue 默认音量 0.11–0.24，乘 2 后仍远低于上限）。
- */
-export const SOUND_VOLUME_GAIN = 2;
-
-/** 音量滑块的取值范围与步长（设置面板与净化共用）。 */
+/** 音量滑块的取值范围（设置面板与净化共用）。 */
 export const SOUND_VOLUME_MIN = 0;
 export const SOUND_VOLUME_MAX = 1;
-export const SOUND_VOLUME_STEP = 0.05;

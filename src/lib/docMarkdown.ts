@@ -1,4 +1,9 @@
-import { Marked, type Token, type Tokens } from "marked";
+import { type Token, type Tokens } from "marked";
+import {
+  createCjkMarked,
+  decodeEntities,
+  pushTextWithBreaks,
+} from "./markdownCore";
 
 /**
  * 面向说明文档（如「关于」窗口）的 Markdown AST 解析器（基于 `marked.lexer()`，零 `{@html}`）。
@@ -30,68 +35,7 @@ export type DocBlockNode =
     }
   | { kind: "hr" };
 
-const HTML_ENTITY_MAP: Record<string, string> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#39;": "'",
-  "&#x27;": "'",
-};
-
-function decodeEntities(text: string): string {
-  return text.replace(
-    /&(?:amp|lt|gt|quot|#39|#x27);/g,
-    (entity) => HTML_ENTITY_MAP[entity] ?? entity,
-  );
-}
-
-const cjkStrongExtension = {
-  name: "strong",
-  level: "inline" as const,
-  start(src: string) {
-    const idx = src.indexOf("**");
-    return idx >= 0 ? idx : undefined;
-  },
-  tokenizer(
-    this: { lexer: { inlineTokens: (src: string) => Token[] } },
-    src: string,
-  ) {
-    const match = /^\*\*(?!\*)(?!\s)([^\n]+?)(?<!\s)\*\*(?!\*)/.exec(src);
-    if (!match) return undefined;
-    return {
-      type: "strong",
-      raw: match[0],
-      text: match[1],
-      tokens: this.lexer.inlineTokens(match[1]),
-    };
-  },
-};
-
-const cjkEmExtension = {
-  name: "em",
-  level: "inline" as const,
-  start(src: string) {
-    const match = /\*(?!\*)/.exec(src);
-    return match ? match.index : undefined;
-  },
-  tokenizer(
-    this: { lexer: { inlineTokens: (src: string) => Token[] } },
-    src: string,
-  ) {
-    const match = /^\*(?!\*)(?!\s)([^\n*]+?)(?<!\s)\*(?!\*)/.exec(src);
-    if (!match) return undefined;
-    return {
-      type: "em",
-      raw: match[0],
-      text: match[1],
-      tokens: this.lexer.inlineTokens(match[1]),
-    };
-  },
-};
-
-const md = new Marked({ gfm: true, breaks: false });
-md.use({ extensions: [cjkStrongExtension, cjkEmExtension] });
+const md = createCjkMarked({ breaks: false });
 
 function isSafeHttpUrl(href: string): boolean {
   try {
@@ -99,18 +43,6 @@ function isSafeHttpUrl(href: string): boolean {
     return parsed.protocol === "https:" || parsed.protocol === "http:";
   } catch {
     return false;
-  }
-}
-
-function pushTextWithBreaks(target: DocInlineNode[], text: string): void {
-  const parts = text.split("\n");
-  for (let i = 0; i < parts.length; i++) {
-    if (parts[i].length > 0) {
-      target.push({ kind: "text", text: parts[i] });
-    }
-    if (i < parts.length - 1) {
-      target.push({ kind: "br" });
-    }
   }
 }
 

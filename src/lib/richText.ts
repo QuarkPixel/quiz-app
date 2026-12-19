@@ -1,4 +1,9 @@
-import { Marked, type Token, type Tokens } from "marked";
+import { type Token, type Tokens } from "marked";
+import {
+  createCjkMarked,
+  decodeEntities,
+  pushTextWithBreaks,
+} from "./markdownCore";
 
 /**
  * 有限 Markdown 子集的 AST 与解析器（基于 `marked.lexer()`，零 `{@html}`）。
@@ -26,81 +31,7 @@ export type RichBlockNode =
   | { kind: "code"; text: string }
   | { kind: "list"; ordered: boolean; start: number; items: RichBlockNode[][] };
 
-const HTML_ENTITY_MAP: Record<string, string> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#39;": "'",
-  "&#x27;": "'",
-};
-
-/** 还原 `marked` 词法器转义的 HTML 实体（Svelte `{text}` 会自行安全转义）。 */
-function decodeEntities(text: string): string {
-  return text.replace(
-    /&(?:amp|lt|gt|quot|#39|#x27);/g,
-    (entity) => HTML_ENTITY_MAP[entity] ?? entity,
-  );
-}
-
-/**
- * 面向中文与中文标点的 `**加粗**` / `*斜体*` 扩展：
- * 绕开 CommonMark 对全角标点（如 `这是**“重点”**内容`）的左右翼限制，
- * 使中文词句及标点旁无需额外加空格即可正常解析。
- */
-const cjkStrongExtension = {
-  name: "strong",
-  level: "inline" as const,
-  start(src: string) {
-    const idx = src.indexOf("**");
-    return idx >= 0 ? idx : undefined;
-  },
-  tokenizer(this: { lexer: { inlineTokens: (src: string) => Token[] } }, src: string) {
-    // 跳过 ***（交由嵌套或标准规则），且首尾不能紧贴空白
-    const match = /^\*\*(?!\*)(?!\s)([^\n]+?)(?<!\s)\*\*(?!\*)/.exec(src);
-    if (!match) return undefined;
-    return {
-      type: "strong",
-      raw: match[0],
-      text: match[1],
-      tokens: this.lexer.inlineTokens(match[1]),
-    };
-  },
-};
-
-const cjkEmExtension = {
-  name: "em",
-  level: "inline" as const,
-  start(src: string) {
-    const match = /\*(?!\*)/.exec(src);
-    return match ? match.index : undefined;
-  },
-  tokenizer(this: { lexer: { inlineTokens: (src: string) => Token[] } }, src: string) {
-    const match = /^\*(?!\*)(?!\s)([^\n*]+?)(?<!\s)\*(?!\*)/.exec(src);
-    if (!match) return undefined;
-    return {
-      type: "em",
-      raw: match[0],
-      text: match[1],
-      tokens: this.lexer.inlineTokens(match[1]),
-    };
-  },
-};
-
-const md = new Marked({ gfm: true, breaks: true });
-md.use({ extensions: [cjkStrongExtension, cjkEmExtension] });
-
-function pushTextWithBreaks(target: RichInlineNode[], text: string): void {
-  const parts = text.split("\n");
-  for (let i = 0; i < parts.length; i++) {
-    if (parts[i].length > 0) {
-      target.push({ kind: "text", text: parts[i] });
-    }
-    if (i < parts.length - 1) {
-      target.push({ kind: "br" });
-    }
-  }
-}
+const md = createCjkMarked({ breaks: true });
 
 function mapInlineTokens(tokens: readonly Token[] | undefined): RichInlineNode[] {
   if (!tokens || tokens.length === 0) return [];
