@@ -107,7 +107,7 @@
          上（样式块是带作用域的，子组件渲染出来的 <button> 拿不到作用域类）。
          壳是 flex 项，占的就是最终位置；未点亮时里面的按钮/分割线往左挪
          几像素待命、opacity 为 0（箭头那颗留着 100%，点了不生效）。 -->
-    <div class="flex" data-reveal-part="exit">
+    <div class="flex -ml-2.5" data-reveal-part="exit">
         <Tooltip.Root>
             <Tooltip.Trigger>
                 {#snippet child({ props })}
@@ -245,6 +245,8 @@
         --reveal-delay-enter: 0ms;
         --reveal-delay-leave: calc(var(--reveal-stagger) * 2);
         opacity: 1;
+        /* 触发区绝不能水平位移，否则鼠标停在左侧边缘时会陷入 hover→右移→leave→左移 的抽搐循环 */
+        transform: none;
         pointer-events: auto;
     }
     .round-actions [data-reveal-part="divider"] {

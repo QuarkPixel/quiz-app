@@ -442,19 +442,19 @@
         data-slot="overview-heatmap-grid"
         role="img"
         aria-label="{title}，共 {count} 个格子"
-        class="relative shrink-0 rounded-[4px]"
-        style="width: {gridWidth}px; height: {OVERVIEW_HEATMAP_HEIGHT}px; background-color: var(--surface-bg); box-shadow: 0 0 0 3px var(--surface-bg); --heat-neutral: {NEUTRAL}; --heat-cutout: {CUTOUT}; {palette.style}"
+        class="relative shrink-0"
+        style="width: {gridWidth}px; height: {OVERVIEW_HEATMAP_HEIGHT}px; --heat-neutral: {NEUTRAL}; --heat-cutout: {CUTOUT}; {palette.style}"
         onpointermove={onPointerMove}
         onpointerleave={onPointerLeave}
         onclick={onClick}
     >
         {#each visibleColumns as column (column.index)}
-            <!-- `contain: layout paint style`：每一列各自成一个布局 / 绘制单元，
-                 视口外的列浏览器可以直接跳过（虚拟化已经减少了列数，这是第二道）。 -->
+            <!-- 背景描边下放到列级：空行不被整块底色遮盖，且比逐格描边少 5× 绘制开销。
+                 去掉 `paint` 隔离以免裁切列外圈的 3px box-shadow。 -->
             <div
                 data-column={column.index}
-                class="absolute top-0 flex flex-col"
-                style="left: {column.index * OVERVIEW_CELL_STRIDE}px; contain: layout paint style;"
+                class="absolute top-0 flex flex-col rounded-[4px]"
+                style="left: {column.index * OVERVIEW_CELL_STRIDE}px; background-color: var(--surface-bg); box-shadow: 0 0 0 3px var(--surface-bg); contain: layout style;"
             >
                 {#each column.items as cell, row (row)}
                     <!-- 一格的根节点只有一个：几何在 `CELL_STYLE` 里，底色要么是

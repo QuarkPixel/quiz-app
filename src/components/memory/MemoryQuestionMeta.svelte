@@ -1,6 +1,7 @@
 <script lang="ts">
     import CopyQuestionButton from "../quiz/CopyQuestionButton.svelte";
     import StreakIndicator from "../quiz/StreakIndicator.svelte";
+    import * as Tooltip from "$lib/components/ui/tooltip";
     import { useMemorySession } from "@/features/memory/context";
     import IconCards from "@tabler/icons-svelte/icons/cards";
 
@@ -12,7 +13,10 @@
      * 一颗点只说明「答对一次就算过」，那是默认状态，摆在右上角纯属噪声。
      * 复习轮尤其明显——绝大多数卡的目标都是 1，答错之后才会变成多颗。
      */
+    let { onJump }: { onJump?: (id: string) => void } = $props();
+
     const session = useMemorySession();
+    const question = $derived(session.currentQuestion);
 
     /** 只有「需要连对多次」才值得显示进度点 */
     const showStreak = $derived(
@@ -20,7 +24,7 @@
     );
 </script>
 
-{#if session.currentQuestion}
+{#if question}
     <div class="flex min-h-8 items-center gap-3">
         <IconCards
             size={16}
@@ -29,9 +33,30 @@
         />
 
         <div class="flex min-w-0 items-center gap-1 text-muted-foreground">
-            <span class="truncate text-xs font-mono">
-                {session.currentQuestion.id}
-            </span>
+            {#if onJump}
+                <Tooltip.Root delayDuration={300}>
+                    <Tooltip.Trigger>
+                        {#snippet child({ props })}
+                            <button
+                                {...props}
+                                type="button"
+                                class="hover:text-foreground focus-visible:ring-ring -mx-1 cursor-pointer truncate rounded-sm px-1 py-0.5 font-mono text-xs transition-colors outline-none focus-visible:ring-2"
+                                aria-label={`在总览中查看卡片 ${question.id}`}
+                                onclick={() => onJump(question.id)}
+                            >
+                                {question.id}
+                            </button>
+                        {/snippet}
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>
+                        <span>在总览中查看</span>
+                    </Tooltip.Content>
+                </Tooltip.Root>
+            {:else}
+                <span class="truncate text-xs font-mono">
+                    {question.id}
+                </span>
+            {/if}
             <CopyQuestionButton
                 status={session.copyQuestionStatus}
                 onclick={() => void session.copyCurrentQuestion()}

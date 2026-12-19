@@ -242,7 +242,7 @@
     {#if inSession}
         <div in:swapIn={{ duration: swapMs }}>
             <MemoryRoundActions />
-            <MemoryQuestionMeta />
+            <MemoryQuestionMeta onJump={(id) => modal.openOverviewAt(id)} />
         </div>
     {/if}
 {/snippet}
