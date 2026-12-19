@@ -861,9 +861,57 @@ describe("引擎（端到端，对着替身）", () => {
 
       await engineA.sync();
       expect(engineA.status.phase).toBe("awaiting");
+      expect(engineA.prompt).toBeNull();
+
+      // 显式恢复：清空 dismissedWrites 并重新弹出确认
+      await engineA.reopenPendingPrompt();
+      expect(engineA.status.phase).toBe("awaiting");
+      expect(engineA.prompt?.kind).toBe("remote-write");
     } finally {
       leave();
     }
+  });
+
+  test("逐库冲突裁决：只裁决一个题库时，剩余冲突仍保留待处理", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "题库一", "first-a");
+    h.seedBank(HASH_B, "题库二", "first-b");
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+    h.tick();
+    h.save("A");
+
+    h.freshDevice("B");
+    const b = h.open("B", { gistId });
+    await b.sync();
+    h.tick();
+    h.save("B");
+
+    h.engine("A");
+    h.editBank(HASH_A, "题库一", "A 改了一");
+    h.editBank(HASH_B, "题库二", "A 改了二");
+    h.save("A");
+    await a.sync();
+    h.save("A");
+
+    h.engine("B");
+    h.editBank(HASH_A, "题库一", "B 改了一");
+    h.editBank(HASH_B, "题库二", "B 改了二");
+    h.save("B");
+    await b.sync();
+    expect(b.status.conflicts.map((c) => c.bankId).sort()).toEqual(
+      [HASH_A, HASH_B].sort(),
+    );
+
+    // 仅裁决 HASH_A 为保留本地：HASH_B 仍处于冲突列表
+    await b.resolveConflict(HASH_A, "keepLocal");
+    expect(b.status.conflicts.map((c) => c.bankId)).toEqual([HASH_B]);
+
+    // 再裁决 HASH_B 为保留云端：两库全部解决
+    const done = await b.resolveConflict(HASH_B, "keepRemote");
+    expect(done.conflicts).toEqual([]);
+    expect(b.status.conflicts).toEqual([]);
   });
 });
 

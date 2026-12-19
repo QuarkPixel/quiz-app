@@ -511,6 +511,12 @@
         });
     }
 
+    function reviewAwaiting(): void {
+        void withBusy("merge", async () => {
+            await syncEngine.reopenPendingPrompt();
+        });
+    }
+
     function forceUpload(): void {
         void withBusy("push", async () => {
             const outcome = await syncEngine.pushLocal();
@@ -1021,6 +1027,24 @@
                     <IconCloudUp size={15} stroke={1.5} />
                     {busy === "merge" ? "同步中…" : "立即同步"}
                 </Button>
+
+                <!-- ── 待确认：点击「稍后」后提供显式恢复入口 ────────────── -->
+                {#if status.phase === "awaiting"}
+                    <div
+                        data-slot="sync-awaiting-bar"
+                        class="border-warning/40 bg-warning/5 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
+                    >
+                        <span class="text-xs font-medium">有云端更新待确认</span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={anyBusy}
+                            onclick={() => reviewAwaiting()}
+                        >
+                            查看待确认更新
+                        </Button>
+                    </div>
+                {/if}
 
                 <!-- ── 冲突：同一个题库两边都改过，等用户拍板 ─────────────── -->
                 {#if status.conflicts.length > 0}

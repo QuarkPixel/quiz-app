@@ -442,6 +442,129 @@ describe("云同步设置面板", () => {
     expect(button("保留本地")!.className).not.toContain("bg-primary");
   });
 
+  test("多于 5 个冲突时全部渲染（无截断），每行独立时间与裁决按钮，并保留批量按钮", async () => {
+    syncConfigStore.update({ gistId: "g1" });
+    render();
+
+    const resolveSpy = vi
+      .spyOn(syncEngine, "resolveConflict")
+      .mockResolvedValue({
+        progressMerged: 0,
+        pushed: 0,
+        pulled: 0,
+        newOnCloud: 0,
+        newLocally: 0,
+        removed: 0,
+        settingsChanged: false,
+        conflicts: [],
+        awaiting: [],
+      });
+    const keepLocalSpy = vi.spyOn(syncEngine, "keepLocal").mockResolvedValue({
+      progressMerged: 0,
+      pushed: 0,
+      pulled: 0,
+      newOnCloud: 0,
+      newLocally: 0,
+      removed: 0,
+      settingsChanged: false,
+      conflicts: [],
+      awaiting: [],
+    });
+
+    const now = Date.now();
+    syncEngine.status = {
+      ...syncEngine.status,
+      phase: "conflict",
+      conflicts: Array.from({ length: 7 }, (_, i) => ({
+        bankId: `bank${String(i).padStart(12, "0")}`,
+        name: `题库${i + 1}`,
+        detail: "两边都改过",
+        localAt: now,
+        remoteHash: `h${i}`,
+        detectedAt: now - (i + 1) * 60 * 1000,
+        remoteAt: now - (i + 1) * 60 * 60 * 1000,
+      })),
+    };
+    flushSync();
+
+    const rows = target.querySelectorAll<HTMLElement>(
+      '[data-slot="sync-conflict-row"]',
+    );
+    expect(rows, "全部 7 个冲突题库都应渲染").toHaveLength(7);
+    expect(text()).not.toContain("还有 2 个");
+    expect(text()).toContain("题库7");
+
+    // 点击第 2 行的「保留云端」只裁决该题库
+    const secondRemoteBtn = [
+      ...rows[1].querySelectorAll<HTMLButtonElement>("button"),
+    ].find((el) => el.textContent?.includes("保留云端"));
+    expect(secondRemoteBtn).toBeTruthy();
+    secondRemoteBtn!.click();
+    await vi.waitFor(() => {
+      expect(resolveSpy).toHaveBeenCalledWith(
+        "bank000000000001",
+        "keepRemote",
+      );
+    });
+
+    // 底部批量按钮
+    const batch = target.querySelector('[data-slot="sync-conflict-batch"]');
+    expect(batch).not.toBeNull();
+    expect(batch!.textContent).toContain("全部保留本地");
+    expect(batch!.textContent).toContain("全部保留云端");
+    // 等待上一笔裁决收尾、按钮解除禁用
+    await vi.waitFor(() => {
+      flushSync();
+      expect(button("全部保留本地")!.disabled).toBe(false);
+    });
+    button("全部保留本地")!.click();
+    await vi.waitFor(() => {
+      expect(keepLocalSpy).toHaveBeenCalledTimes(1);
+    });
+
+    resolveSpy.mockRestore();
+    keepLocalSpy.mockRestore();
+  });
+
+  test("awaiting 状态显示显式恢复栏，点击「查看待确认更新」触发 reopenPendingPrompt", async () => {
+    syncConfigStore.update({ gistId: "g1" });
+    render();
+
+    const reopenSpy = vi
+      .spyOn(syncEngine, "reopenPendingPrompt")
+      .mockResolvedValue({
+        progressMerged: 0,
+        pushed: 0,
+        pulled: 0,
+        newOnCloud: 0,
+        newLocally: 0,
+        removed: 0,
+        settingsChanged: false,
+        conflicts: [],
+        awaiting: [],
+      });
+
+    syncEngine.status = {
+      ...syncEngine.status,
+      phase: "awaiting",
+      message: "云端有更新待确认",
+    };
+    flushSync();
+
+    const bar = target.querySelector('[data-slot="sync-awaiting-bar"]');
+    expect(bar).not.toBeNull();
+    expect(bar!.textContent).toContain("有云端更新待确认");
+
+    const recoverBtn = button("查看待确认更新");
+    expect(recoverBtn).toBeTruthy();
+    recoverBtn!.click();
+    await vi.waitFor(() => {
+      expect(reopenSpy).toHaveBeenCalledTimes(1);
+    });
+
+    reopenSpy.mockRestore();
+  });
+
   // ── 版面：目标仓库在标题旁、按钮收进「更多设置」─────────────────────────
 
   test("目标仓库卡片：identicon + id + 时间 + 两边的规模，且点它不会切开关", () => {

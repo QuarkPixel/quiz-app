@@ -604,6 +604,11 @@ export class SyncEngine {
     return this.run("pull");
   }
 
+  /** 为单个冲突题库记录裁决（保留本地 / 保留云端），然后重跑一轮同步。 */
+  resolveConflict(bankId: string, kind: ConflictResolution): Promise<SyncOutcome> {
+    return this.applyConflictResolutions([[bankId, kind]]);
+  }
+
   /** 冲突时选择「保留本地」（只针对面板上列出来的那些题库）。 */
   keepLocal(): Promise<SyncOutcome> {
     return this.resolveConflicts("keepLocal");
@@ -612,6 +617,19 @@ export class SyncEngine {
   /** 冲突时选择「保留云端」（只针对面板上列出来的那些题库）。 */
   keepRemote(): Promise<SyncOutcome> {
     return this.resolveConflicts("keepRemote");
+  }
+
+  /**
+   * 重新打开此前点击「稍后」而挂起的远端更新确认弹窗。
+   *
+   * 清空 `dismissedWrites` 并重跑一轮 `merge`：若用户仍在做该题库且远端
+   * 仍有待落地更新，会重新弹出 `SyncPromptDialog`；若已不在做，则直接落地。
+   */
+  async reopenPendingPrompt(): Promise<SyncOutcome> {
+    this.dismissedWrites.clear();
+    const running = this.running?.task ?? null;
+    if (running !== null) await running.catch(() => {});
+    return this.run("merge");
   }
 
   /**
@@ -650,24 +668,36 @@ export class SyncEngine {
     this.prompt = null;
   }
 
+  /** 批量裁决当前面板列出的所有冲突题库。 */
+  private resolveConflicts(kind: ConflictResolution): Promise<SyncOutcome> {
+    const entries = this.status.conflicts.map(
+      (conflict) => [conflict.bankId, kind] as const,
+    );
+    return this.applyConflictResolutions(entries);
+  }
+
   /**
    * 记下用户的选择，然后**重新**跑一次同步。
    *
    * 如果此刻正好有一次同步在跑，它已经读过裁决表了——必须先等它结束再跑，
    * 否则用户点了按钮却什么都没发生（裁决还躺在表里等下一轮）。
    */
-  private async resolveConflicts(kind: ConflictResolution): Promise<SyncOutcome> {
-    const bankIds = this.status.conflicts.map((conflict) => conflict.bankId);
-    for (const bankId of bankIds) this.resolutions.set(bankId, kind);
+  private async applyConflictResolutions(
+    entries: ReadonlyArray<readonly [string, ConflictResolution]>,
+  ): Promise<SyncOutcome> {
+    for (const [bankId, kind] of entries) {
+      this.resolutions.set(bankId, kind);
+    }
 
-    // 如果此刻正好有一次同步在跑，它已经读过裁决表了——必须先等它结束再跑，
-    // 否则用户点了按钮却什么都没发生（裁决还躺在表里等下一轮）。
     const running = this.running?.task ?? null;
     if (running !== null) await running.catch(() => {});
 
     // 等它结束**之后**再记"已经批准覆盖"：那一轮的 finally 会把这张表清空，
     // 提前记会被顺手抹掉，于是「保留云端」又会被"你正在做题"拦一次。
-    for (const bankId of bankIds) this.approvedWrites.add(bankId);
+    // 连同此前已裁决但尚未落地的题库一起登记，避免逐库裁决最后一库时前序选择被拦。
+    for (const bankId of this.resolutions.keys()) {
+      this.approvedWrites.add(bankId);
+    }
 
     return this.run("merge");
   }
