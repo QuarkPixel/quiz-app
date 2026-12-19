@@ -105,7 +105,7 @@ export interface GlobalSettings {
   soundEnabled: boolean;
   /** 音效音量档位（0–1；实际输出增益为档位 × 2，100% = 旧版 200%） */
   soundVolume: number;
-  /** 全局正文字体风格（非衬线体：IBM Plex Sans + 思源黑体；衬线体：IBM Plex Serif + 思源宋体） */
+  /** 全局正文字体风格（非衬线体：Inter / QuizSans + Noto Sans SC；衬线体：EB Garamond / QuizSerif + Noto Serif SC） */
   fontFamily: FontFamily;
 }
 
