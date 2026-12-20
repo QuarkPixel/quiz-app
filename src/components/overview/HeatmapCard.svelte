@@ -77,7 +77,7 @@
     /**
      * 一个格子的几何：`size` 见方 + 四周各半个 `gap` 的外边距（凑成 stride）。
      *
-     * 走内联而不是 Tailwind 的 `size-3 m-0.5`：这几个数必须和 `config/overview.ts`
+     * 走内联而不是 Tailwind 的 `size-3 m-0.5`：这几个数必须和 `./constants.ts`
      * 一起变，写死在类名里就会悄悄对不上。
      */
     const CELL_STYLE =
@@ -394,7 +394,7 @@
     一个格子 = 外层方块（底色）+ （可选）标记。真格子和 hover 高亮共用这个
     snippet，所以「底色 + 标记」永远画得一样，改标记只需要改这一处。
 
-    **要换图标 / 调大小 / 调位置，只改下面这一段**（尺寸常量在 `config/overview.ts`）：
+    **要换图标 / 调大小 / 调位置，只改下面这一段**（尺寸常量在 `./constants.ts`）：
       - 点：`circle-filled`，字形是盒子的 20/24
       - 对勾：`check`，字形是盒子的 15×10 / 24，落在右下角，笔画要够粗才看得见
 
@@ -442,19 +442,21 @@
         data-slot="overview-heatmap-grid"
         role="img"
         aria-label="{title}，共 {count} 个格子"
-        class="relative shrink-0"
+        class="relative isolate shrink-0"
         style="width: {gridWidth}px; height: {OVERVIEW_HEATMAP_HEIGHT}px; --heat-neutral: {NEUTRAL}; --heat-cutout: {CUTOUT}; {palette.style}"
         onpointermove={onPointerMove}
         onpointerleave={onPointerLeave}
         onclick={onClick}
     >
         {#each visibleColumns as column (column.index)}
-            <!-- 背景描边下放到列级：空行不被整块底色遮盖，且比逐格描边少 5× 绘制开销。
-                 去掉 `paint` 隔离以免裁切列外圈的 3px box-shadow。 -->
+            <!-- 背景衬底下放到列级 `::before` 并置于 `-z-1`（由外层 `isolate` 夹住）：
+                 1) 空行不被整块底色遮盖，且比逐格描边少 5× 绘制开销；
+                 2) 列本身不建层叠上下文（不设 `z-index` / `contain: layout|paint`），
+                    于是所有列的衬底统一画在所有格子之下，后一列的外扩底色不会盖住前一列方块的右缘。 -->
             <div
                 data-column={column.index}
-                class="absolute top-0 flex flex-col rounded-[4px]"
-                style="left: {column.index * OVERVIEW_CELL_STRIDE}px; background-color: var(--surface-bg); box-shadow: 0 0 0 3px var(--surface-bg); contain: layout style;"
+                class="absolute top-0 flex flex-col before:pointer-events-none before:absolute before:-inset-[3px] before:-z-1 before:rounded-[7px] before:bg-(--surface-bg) before:content-['']"
+                style="left: {column.index * OVERVIEW_CELL_STRIDE}px;"
             >
                 {#each column.items as cell, row (row)}
                     <!-- 一格的根节点只有一个：几何在 `CELL_STYLE` 里，底色要么是
