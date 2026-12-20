@@ -3371,3 +3371,87 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     expect(session.hasOngoingRound).toBe(false);
   });
 });
+
+describe("记忆模式：复习间隔预览（reviewIntervalPreview）", () => {
+  it("学习模式返回 null；复习模式答案页按判分前快照投影，降级后仍保持一致", () => {
+    const learnSession = makeSession(["a"], { hash: "memory_preview_learn" });
+    learnSession.startLearning();
+    expect(learnSession.reviewIntervalPreview).toBeNull();
+
+    const hash = "memory_preview_review";
+    const card = {
+      ...createReviewProgress(BASE_TIME - 10 * DAY),
+      level: 3,
+      stability: 10,
+      difficulty: 5,
+      reps: 3,
+      lastReview: BASE_TIME - 10 * DAY,
+      nextDue: startOfDay(BASE_TIME),
+    };
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: { a: card },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+    const session = makeSession(["a"], { hash, now: BASE_TIME });
+    session.startReview();
+
+    const askingPreview = session.reviewIntervalPreview;
+    expect(askingPreview).not.toBeNull();
+    expect(askingPreview?.forget).toMatch(/^\d+ 天$/);
+    expect(askingPreview?.fuzzy).toMatch(/^\d+ 天$/);
+    expect(askingPreview?.know).toMatch(/^(\d+ 天|毕业)$/);
+
+    // 答案页「知道」：三档预览与题干页完全一致
+    session.pick("know");
+    flushSync();
+    expect(session.reviewIntervalPreview).toEqual(askingPreview);
+
+    // 答案页改判「模糊」：虽然 progress[a] 已被改写，但预览仍按判分前快照投影
+    session.markAsFuzzy();
+    flushSync();
+    expect(session.reviewIntervalPreview).toEqual(askingPreview);
+
+    // 答案页再改判「记错了」：预览仍一致
+    session.markAsWrong();
+    flushSync();
+    expect(session.reviewIntervalPreview).toEqual(askingPreview);
+  });
+
+  it("本轮已因「模糊」降级并重新入队后，知道 / 模糊预览保持已结算间隔，忘记仍按入轮基准重算", () => {
+    const hash = "memory_preview_requeued";
+    const card = {
+      ...createReviewProgress(BASE_TIME - 15 * DAY),
+      level: 4,
+      stability: 15,
+      difficulty: 5,
+      reps: 4,
+      lastReview: BASE_TIME - 15 * DAY,
+      nextDue: startOfDay(BASE_TIME),
+    };
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: { a: card },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+    const session = makeSession(["a"], { hash, now: BASE_TIME });
+    session.startReview();
+
+    const firstPreview = session.reviewIntervalPreview!;
+    // 第一次选模糊并点下一题重新入队
+    session.pick("fuzzy");
+    flushSync();
+    session.advanceQuestionFlow();
+    flushSync();
+
+    // 重新回到题干页：知道 / 模糊都不会再改长期进度，均保持 firstPreview.fuzzy
+    const requeuedPreview = session.reviewIntervalPreview!;
+    expect(requeuedPreview.know).toBe(firstPreview.fuzzy);
+    expect(requeuedPreview.fuzzy).toBe(firstPreview.fuzzy);
+    expect(requeuedPreview.forget).toBe(firstPreview.forget);
+  });
+});

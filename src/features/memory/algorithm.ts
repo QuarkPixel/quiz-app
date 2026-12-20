@@ -400,7 +400,10 @@ export interface MemoryReviewIntervalPreviews {
   know: string;
 }
 
-function formatPreviewInterval(next: MemoryProgress, today: number): string {
+export function formatPreviewInterval(
+  next: MemoryProgress,
+  today: number,
+): string {
   if (next.state === "mastered") return "毕业";
   const days = Math.max(1, diffDays(today, next.nextDue));
   return `${days} 天`;

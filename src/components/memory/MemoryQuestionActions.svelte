@@ -1,7 +1,6 @@
 <script lang="ts">
     import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import { useMemorySession } from "@/features/memory/context";
-    import { previewReviewIntervals } from "@/features/memory/algorithm";
     import { appSound } from "@/sound";
     import {
         memoryAnswerDowngrades,
@@ -23,17 +22,7 @@
     const session = useMemorySession();
 
     const downgrades = $derived(memoryAnswerDowngrades(session.answerKind));
-    const intervalPreview = $derived.by(() => {
-        if (session.run !== "reviewing") return null;
-        const id = session.currentQuestion?.id;
-        const card = id ? session.progress[id] : undefined;
-        if (!card || card.state !== "reviewing") return null;
-        return previewReviewIntervals(
-            card,
-            session.memorySettings,
-            session.now,
-        );
-    });
+    const intervalPreview = $derived(session.reviewIntervalPreview);
 
     function formatPreviewTitle(
         action: string,
@@ -42,7 +31,7 @@
         if (!label) return undefined;
         return label === "毕业"
             ? `${action}：预计直接毕业`
-            : `${action}：预计 ${label} 后复习`;
+            : `${action}：预计 ${label}后复习`;
     }
 
     function pick(kind: MemoryAnswerKind): void {
@@ -96,7 +85,8 @@
                 variant="outline"
                 size="icon-lg"
                 onclick={() => session.markAsWrong()}
-                title="记错了"
+                title={formatPreviewTitle("记错了", intervalPreview?.forget) ??
+                    "记错了"}
                 aria-label="记错了"
             >
                 <IconX size={16} stroke={2} />
@@ -108,7 +98,8 @@
                 variant="outline"
                 size="icon-lg"
                 onclick={() => session.markAsFuzzy()}
-                title="模糊"
+                title={formatPreviewTitle("模糊", intervalPreview?.fuzzy) ??
+                    "模糊"}
                 aria-label="模糊"
             >
                 <IconCircleHalf2 size={16} stroke={2} />
@@ -117,6 +108,10 @@
         <PointerBlurButton
             size="lg"
             class="px-5 sm:px-8"
+            title={formatPreviewTitle(
+                "下一题",
+                intervalPreview?.[session.answerKind],
+            )}
             onclick={nextQuestion}
         >
             下一题

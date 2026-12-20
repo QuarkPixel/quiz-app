@@ -63,6 +63,7 @@ import {
   advanceReview,
   createReviewProgress,
   graduateDaysForSettings,
+  type MemoryReviewIntervalPreviews,
 } from "@/features/memory/algorithm";
 import { applyMemoryAnswerTransition } from "@/features/memory/answer";
 import { dayKeyOf } from "@/features/memory/day";
@@ -132,6 +133,7 @@ import {
   nextBatchSizeOf,
   pendingRetryCountOf,
   reviewQueueTodayOf,
+  reviewIntervalPreviewOf,
   reviewRoundProgressOf,
   reviewForecastOf,
   reviewableCountOf,
@@ -820,6 +822,11 @@ export class MemorySession extends ProgressSessionBase {
   /** 近 7 日预计待复习量（含今天原本总量，不扣减今日已完成） */
   get reviewForecast(): ReviewForecastDay[] {
     return reviewForecastOf(this.query, 7);
+  }
+
+  /** 复习模式下当前卡三档自评的下次间隔预览（非复习模式或非复习中卡片返回 null） */
+  get reviewIntervalPreview(): MemoryReviewIntervalPreviews | null {
+    return reviewIntervalPreviewOf(this.query);
   }
 
   /**

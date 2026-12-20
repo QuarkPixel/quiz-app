@@ -20,10 +20,14 @@ import type {
 } from "@/types";
 import {
   diffDays,
+  formatPreviewInterval,
   graduateDaysForSettings,
   isDueOnDay,
+  previewReviewIntervals,
+  resetReview,
   reviewProgress,
   studyDay,
+  type MemoryReviewIntervalPreviews,
 } from "./algorithm";
 import { addDayKeys, dayAnchor, dayKeyOf } from "./day";
 import { memoryRoundDone, memoryRoundRemaining } from "./round";
@@ -562,5 +566,57 @@ export function bankLearningProgressOf(
       seenLevels.length > 0
         ? buildSegmentsFromLevels(seenLevels, maxLevel)
         : [],
+  };
+}
+
+/**
+ * 当前屏上这张卡在复习模式下三档自评（「忘记 / 模糊 / 知道」）对应的下次间隔预览。
+ *
+ * - 答案页按判分前快照（`rewind` / `rewindReview`）投影，避免改判前已写入的进度污染预览；
+ * - 本轮已降级过的卡与 `applyMemoryAnswerTransition` / `advanceMastery` 同口径：
+ *   「知道 / 模糊」不再改动长期进度，「忘记」仅在原降级为「模糊」时按入轮基准重算。
+ */
+export function reviewIntervalPreviewOf(
+  input: MemoryQueryInput,
+): MemoryReviewIntervalPreviews | null {
+  if (input.flow.run.kind !== "reviewing" || !input.flow.card) return null;
+  const card = input.flow.card;
+  const id = card.id;
+  const baseProgress =
+    card.kind === "answered"
+      ? card.rewind.memory?.progress[id]
+      : input.appState.memory?.progress[id];
+  if (!baseProgress || baseProgress.state !== "reviewing") return null;
+
+  const settings = settingsOf(input);
+  const baseReview =
+    card.kind === "answered"
+      ? (card.rewindReview ?? input.flow.run.review)
+      : input.flow.run.review;
+
+  if (!baseReview.failed.includes(id)) {
+    return previewReviewIntervals(baseProgress, settings, input.now);
+  }
+
+  const today = studyDay(input.now);
+  const currentLabel = formatPreviewInterval(baseProgress, today);
+  const existingPenalty = baseReview.penalties?.[id];
+  const forgetLabel =
+    existingPenalty?.kind === "fuzzy"
+      ? formatPreviewInterval(
+          resetReview(
+            existingPenalty.base,
+            input.now,
+            1,
+            settings.targetRetention,
+          ),
+          today,
+        )
+      : currentLabel;
+
+  return {
+    forget: forgetLabel,
+    fuzzy: currentLabel,
+    know: currentLabel,
   };
 }
