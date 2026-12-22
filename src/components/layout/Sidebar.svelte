@@ -951,7 +951,7 @@
                 <Sidebar.GroupContent>
                     {#if showSidebarFilters}
                         <div
-                            class="mb-2 flex min-w-0 flex-col gap-1.5 overflow-hidden px-0.5 transition-[opacity,max-height,margin] duration-200 motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:mb-0 group-data-[collapsible=icon]:max-h-0 group-data-[collapsible=icon]:opacity-0 max-h-20"
+                            class="mb-2 flex min-w-0 flex-col gap-1.5 overflow-hidden p-1 transition-[opacity,max-height,margin,padding] duration-200 motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:mb-0 group-data-[collapsible=icon]:max-h-0 group-data-[collapsible=icon]:py-0 group-data-[collapsible=icon]:opacity-0 max-h-24"
                         >
                             <div class="relative min-w-0">
                                 <IconSearch
