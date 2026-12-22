@@ -12,7 +12,7 @@ import { isUntouchedStoredState, loadStoredState } from "../store";
 import { notifyStorageWrite, subscribeStorageWrite } from "../lib/storageBus";
 import { devResetDays } from "../features/memory/devClock";
 import {
-  countMasteredQuestions,
+  computeBankProgressPercent,
   formatExportBaseName,
 } from "../features/bankFiles";
 import type { Question, MemoryQuestion } from "../types";
@@ -425,7 +425,7 @@ export class BankStore implements QuizSource {
         }题目不受影响，导入后进度会从零开始。`;
       }
 
-      const { mastered, total } = countMasteredQuestions(
+      const percent = computeBankProgressPercent(
         summary.mode,
         questions,
         storedState,
@@ -434,8 +434,7 @@ export class BankStore implements QuizSource {
         name: summary.name,
         includeQuestions,
         includeProgress,
-        mastered,
-        total,
+        percent,
       })}${ext}`;
     }
 

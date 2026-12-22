@@ -13,7 +13,7 @@
         bankIds: string[];
         names: string[];
         hasProgress: boolean;
-        defaultProgress: { mastered: number; total: number } | null;
+        defaultPercent: number;
     }
 
     export interface ExportConfirmPayload {
@@ -48,8 +48,7 @@
             name: req.names[0],
             includeQuestions: withQuestions,
             includeProgress: req.hasProgress && withProgress,
-            mastered: req.defaultProgress?.mastered ?? 0,
-            total: req.defaultProgress?.total ?? 0,
+            percent: req.defaultPercent,
         });
     }
 

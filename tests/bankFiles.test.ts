@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { BankImportSession } from "../src/features/bankFiles";
+import {
+  BankImportSession,
+  computeBankProgressPercent,
+} from "../src/features/bankFiles";
+import { createDefaultBankSettings } from "../src/bankSettings";
+import { graduateDaysForSettings } from "../src/features/memory/algorithm";
+import { createDefaultMemorySettings } from "../src/features/memory/settings";
+import type { StoredState } from "../src/types";
 import type {
   ApplyStateResult,
   BankContentMatch,
@@ -264,5 +271,104 @@ describe("bank file import session", () => {
     if (prompt.kind !== "summary") throw new Error("expected summary");
     expect(prompt.message.title).toBe("导入失败");
     expect(prompt.message.text).toContain("读取剪贴板失败：permission denied");
+  });
+});
+
+describe("computeBankProgressPercent", () => {
+  function emptyStoredState(): StoredState {
+    return {
+      activePool: [],
+      masteredIds: [],
+      masteredMistakes: {},
+      settings: createDefaultBankSettings(),
+    };
+  }
+
+  it("returns 0 for empty question list", () => {
+    expect(computeBankProgressPercent("quiz", [], emptyStoredState())).toBe(0);
+    expect(computeBankProgressPercent("memory", [], emptyStoredState())).toBe(
+      0,
+    );
+  });
+
+  it("quiz mode includes activePool items weighted by remaining streak level", () => {
+    const questions = [
+      { id: "q1" },
+      { id: "q2" },
+      { id: "q3" },
+      { id: "q4" },
+    ];
+    const state = emptyStoredState();
+    state.settings.correctStreakToMaster = 3;
+    state.settings.correctStreakAfterMistake = 4;
+    state.masteredIds = ["q1"];
+    // maxLevel = 4:
+    // q2: required=3, consecutive=2 -> level=1 -> weight = (4-1)/4 = 0.75
+    // q3: required=3, consecutive=0 -> level=3 -> weight = (4-3)/4 = 0.25
+    // q4: untouched -> 0
+    // total = (1 + 0.75 + 0.25 + 0) / 4 = 0.5 -> 50%
+    state.activePool = [
+      { id: "q2", consecutiveCorrect: 2, mistakes: 0 },
+      { id: "q3", consecutiveCorrect: 0, mistakes: 0 },
+    ];
+
+    expect(computeBankProgressPercent("quiz", questions, state)).toBe(50);
+  });
+
+  it("memory mode weights reviewing cards by FSRS stability bucket and ignores learning cards", () => {
+    const memSettings = createDefaultMemorySettings();
+    const graduateDays = graduateDaysForSettings(
+      memSettings.graduateReviews,
+      memSettings.targetRetention,
+    );
+    const questions = [
+      { id: "m1" },
+      { id: "m2" },
+      { id: "m3" },
+      { id: "m4" },
+    ];
+    const state = emptyStoredState();
+    state.memory = {
+      settings: memSettings,
+      progress: {
+        // mastered -> 1
+        m1: {
+          state: "mastered",
+          level: 0,
+          streak: 0,
+          nextDue: 0,
+          lapses: 0,
+        },
+        // reviewing with high stability (ratio ~= 1) -> level 1 -> weight 6/7
+        m2: {
+          state: "reviewing",
+          level: 4,
+          streak: 0,
+          nextDue: 0,
+          lapses: 0,
+          stability: graduateDays,
+        },
+        // reviewing just graduated (S = 1, ratio = 0) -> level 6 -> weight 1/7
+        m3: {
+          state: "reviewing",
+          level: 1,
+          streak: 0,
+          nextDue: 0,
+          lapses: 0,
+          stability: 1,
+        },
+        // learning -> level 7 -> weight 0
+        m4: {
+          state: "learning",
+          level: 0,
+          streak: 2,
+          nextDue: 0,
+          lapses: 0,
+        },
+      },
+      daily: {},
+    };
+    // total = (1 + 6/7 + 1/7 + 0) / 4 = 2 / 4 = 0.5 -> 50%
+    expect(computeBankProgressPercent("memory", questions, state)).toBe(50);
   });
 });

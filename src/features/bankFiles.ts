@@ -1,11 +1,23 @@
+import { sanitizeBankSettings } from "../bankSettings";
 import { parseBankFileJson } from "../lib/bankFile";
 import { hashQuestionsJson } from "../lib/hash";
+import { graduateDaysForSettings } from "./memory/algorithm";
+import { sanitizeMemorySettings } from "./memory/settings";
+import {
+  MEMORY_PROGRESS_MAX_LEVEL,
+  memoryCardProgressLevel,
+} from "./memory/sessionQueries";
+import {
+  getMaxLearningLevel,
+  getRemainingCorrectLevel,
+} from "./quiz/learningProgress";
 import type {
   BankContentMatch,
   ExportBankOptions,
   ImportBankResult,
   QuizSource,
 } from "../source/types";
+import type { BankMode, RuntimeState, StoredState } from "../types";
 
 const CLIPBOARD_DISPLAY_NAME = "剪贴板内容";
 const CLIPBOARD_BANK_NAME = "剪贴板题库";
@@ -520,40 +532,72 @@ export class BankImportSession {
   }
 }
 
-export function countMasteredQuestions(
-  mode: "quiz" | "memory",
+/**
+ * 计算题库的加权学习进度百分比（0–100，四舍五入）。
+ *
+ * 与两个模式的进度条共用同一套层级权重公式 `(maxLevel - level) / maxLevel`：
+ * - 已掌握计 1；
+ * - 刷题模式：`activePool` 中的题目按剩余连对层级计权；
+ * - 记忆模式：`reviewing` 卡片按对数稳定进度所属色阶计权（刚进复习也有基础权重，越接近毕业越接近 1），
+ *   `learning` 处于最暖层级权重为 0。
+ */
+export function computeBankProgressPercent(
+  mode: BankMode,
   questions: readonly { id: string }[],
-  storedState: {
-    masteredIds: readonly string[];
-    memory?: { progress?: Record<string, { state: string }> };
-  },
-): { mastered: number; total: number } {
+  storedState: StoredState,
+): number {
+  const total = questions.length;
+  if (total === 0) return 0;
+
   const questionIds = new Set(questions.map((q) => q.id));
-  const mastered =
-    mode === "memory"
-      ? Object.entries(storedState.memory?.progress ?? {}).filter(
-          ([id, item]) => questionIds.has(id) && item.state === "mastered",
-        ).length
-      : storedState.masteredIds.filter((id) => questionIds.has(id)).length;
-  return { mastered, total: questions.length };
+
+  if (mode === "memory") {
+    const progress = storedState.memory?.progress ?? {};
+    const memSettings = sanitizeMemorySettings(storedState.memory?.settings);
+    const graduateDays = graduateDaysForSettings(
+      memSettings.graduateReviews,
+      memSettings.targetRetention,
+    );
+    let weighted = 0;
+    for (const question of questions) {
+      const item = progress[question.id];
+      if (!item) continue;
+      if (item.state === "mastered") {
+        weighted += 1;
+      } else {
+        const level = memoryCardProgressLevel(item, graduateDays);
+        weighted +=
+          (MEMORY_PROGRESS_MAX_LEVEL - level) / MEMORY_PROGRESS_MAX_LEVEL;
+      }
+    }
+    return Math.round((weighted / total) * 100);
+  }
+
+  const masteredSet = new Set(
+    storedState.masteredIds.filter((id) => questionIds.has(id)),
+  );
+  const runtimeLike = {
+    settings: sanitizeBankSettings(storedState.settings),
+  } as RuntimeState;
+  const maxLevel = Math.max(1, getMaxLearningLevel(runtimeLike));
+
+  let weighted = masteredSet.size;
+  for (const item of storedState.activePool) {
+    if (!questionIds.has(item.id) || masteredSet.has(item.id)) continue;
+    const level = getRemainingCorrectLevel(item, runtimeLike);
+    weighted += (maxLevel - level) / maxLevel;
+  }
+  return Math.round((weighted / total) * 100);
 }
 
 export function formatExportBaseName(params: {
   name: string;
   includeQuestions: boolean;
   includeProgress: boolean;
-  mastered?: number;
-  total?: number;
+  percent?: number;
 }): string {
-  const {
-    name,
-    includeQuestions,
-    includeProgress,
-    mastered = 0,
-    total = 0,
-  } = params;
+  const { name, includeQuestions, includeProgress, percent = 0 } = params;
   if (!includeProgress) return name;
-  const percent = total > 0 ? Math.round((mastered / total) * 100) : 0;
   return includeQuestions
     ? `${name} (${percent}%)`
     : `${name} 进度 (${percent}%)`;

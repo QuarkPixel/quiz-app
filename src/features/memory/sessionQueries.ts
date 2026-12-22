@@ -12,6 +12,7 @@
 
 import type {
   DayKey,
+  MemoryProgress,
   MemoryQuestion,
   MemoryReviewSession,
   MemoryRoundState,
@@ -544,9 +545,27 @@ export function reviewRoundProgressOf(
   };
 }
 
+/** 复习中卡片按对数稳定进度分成的色阶数量（1=最接近已掌握的绿端，N=刚进复习） */
+export const MEMORY_REVIEW_BUCKETS = 6;
+/** 记忆模式进度条总层级数（复习色阶 + 学习中层级） */
+export const MEMORY_PROGRESS_MAX_LEVEL = MEMORY_REVIEW_BUCKETS + 1;
+
+/** 将记忆模式单张非已掌握卡片映射到进度条层级（1..MEMORY_PROGRESS_MAX_LEVEL）。 */
+export function memoryCardProgressLevel(
+  item: MemoryProgress,
+  graduateDays: number,
+): number {
+  if (item.state !== "reviewing") return MEMORY_PROGRESS_MAX_LEVEL;
+  const ratio = reviewProgress(item, graduateDays);
+  return Math.min(
+    MEMORY_REVIEW_BUCKETS,
+    Math.max(1, Math.round((1 - ratio) * (MEMORY_REVIEW_BUCKETS - 1)) + 1),
+  );
+}
+
 /**
- * 整份记忆题库的总体学习进度（用于记忆模式首页「学习新的题目」按钮底部进度条）：
- *   - `done`（纯绿）：已掌握（`mastered`）
+ * 整个题库的学习进度条：
+ *   - `done`（绿段）：`mastered` 已彻底掌握的题
  *   - `seen`（绿→黄渐变色块）：已开始学习（`reviewing` 按阶梯从绿到黄，`learning` 在最暖黄色端）
  *   - 其余（透明，透出按钮底色）：未学习
  */
@@ -562,9 +581,6 @@ export function bankLearningProgressOf(
     memSettings.graduateReviews,
     memSettings.targetRetention,
   );
-  // 复习中卡片按对数稳定进度分成 6 个色阶（1=最接近已掌握的绿端，6=刚进复习）
-  const reviewBuckets = 6;
-  const maxLevel = reviewBuckets + 1;
 
   let done = 0;
   const seenLevels: number[] = [];
@@ -574,16 +590,8 @@ export function bankLearningProgressOf(
     if (!item) continue;
     if (item.state === "mastered") {
       done += 1;
-    } else if (item.state === "reviewing") {
-      const ratio = reviewProgress(item, graduateDays);
-      const remaining = Math.min(
-        reviewBuckets,
-        Math.max(1, Math.round((1 - ratio) * (reviewBuckets - 1)) + 1),
-      );
-      seenLevels.push(remaining);
     } else {
-      // learning：刚学未进入复习，放在最暖的黄端
-      seenLevels.push(maxLevel);
+      seenLevels.push(memoryCardProgressLevel(item, graduateDays));
     }
   }
 
@@ -593,7 +601,7 @@ export function bankLearningProgressOf(
     total,
     segments:
       seenLevels.length > 0
-        ? buildSegmentsFromLevels(seenLevels, maxLevel)
+        ? buildSegmentsFromLevels(seenLevels, MEMORY_PROGRESS_MAX_LEVEL)
         : [],
   };
 }

@@ -80,7 +80,7 @@
     import { APP_SHORTCUTS } from "@/config";
     import { syncConfigStore } from "@/features/sync/config.svelte";
     import {
-        countMasteredQuestions,
+        computeBankProgressPercent,
         exportBanks,
         BankImportSession,
         type ImportResolveChoice,
@@ -368,7 +368,7 @@
                   bankIds: bankDialog.bankIds,
                   names: bankDialog.names,
                   hasProgress: bankDialog.hasProgress,
-                  defaultProgress: bankDialog.defaultProgress,
+                  defaultPercent: bankDialog.defaultPercent,
               }
             : null,
     );
@@ -742,13 +742,13 @@
         const hasProgress = bankIds.some(
             (bankId) => !isUntouchedStoredState(loadStoredState(bankId)),
         );
-        let defaultProgress: { mastered: number; total: number } | null = null;
+        let defaultPercent = 0;
         if (bankIds.length === 1) {
             const targetId = bankIds[0];
             const summary = banks.find((b) => b.id === targetId);
             const questions = readBankQuestions(targetId);
             if (summary && questions) {
-                defaultProgress = countMasteredQuestions(
+                defaultPercent = computeBankProgressPercent(
                     summary.mode,
                     questions,
                     loadStoredState(targetId),
@@ -760,7 +760,7 @@
             bankIds,
             names: namesForIds(bankIds),
             hasProgress,
-            defaultProgress,
+            defaultPercent,
         };
     }
 
