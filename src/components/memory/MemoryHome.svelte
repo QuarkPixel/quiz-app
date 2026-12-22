@@ -228,7 +228,10 @@
         {variant}
         {disabled}
         {onclick}
-        class="relative h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80"
+        class={[
+            "relative isolate h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80",
+            variant === "outline" && "hover:bg-secondary dark:hover:bg-secondary",
+        ]}
     >
         <card.watermark class="absolute -bottom-3 right-0 size-25 opacity-20" />
         <card.icon stroke={1.5} class="size-8 shrink-0" />
