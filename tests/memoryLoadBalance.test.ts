@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
-  buildReviewLoadMap,
-  createReviewProgress,
-  diffDays,
-  learningGraduationPlan,
-  pickBalancedInterval,
-  previewReviewIntervals,
+  advanceReview,
+  learningGraduationWindow,
   reviewLoadWindow,
-  startOfDay,
+  scheduleReviewOffsets,
   studyDay,
 } from "../src/features/memory/algorithm";
 import { applyMemoryAnswerTransition } from "../src/features/memory/answer";
@@ -19,6 +15,7 @@ import {
   mergeReviewSession,
   normalizeReviewSession,
 } from "../src/features/memory/session";
+import { reviewForecastOf } from "../src/features/memory/sessionQueries";
 import { createDefaultMemorySettings } from "../src/features/memory/settings";
 import type { MemoryProgress, RuntimeState } from "../src/types";
 
@@ -47,31 +44,15 @@ function baseRuntime(progress: Record<string, MemoryProgress>): RuntimeState {
   };
 }
 
-describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
-  it("学习出池锚点统一为第 1 天，按 忘记 / 模糊 / 一路知道 放宽顺延窗口", () => {
-    expect(learningGraduationPlan(1, false)).toEqual({
-      baseDays: 1,
-      window: [1, 1],
-      initialStability: 1,
-    });
-    expect(learningGraduationPlan(1, true)).toEqual({
-      baseDays: 1,
-      window: [1, 1],
-      initialStability: 1,
-    });
-    expect(learningGraduationPlan(0, true)).toEqual({
-      baseDays: 1,
-      window: [1, 2],
-      initialStability: 1,
-    });
-    expect(learningGraduationPlan(0, false)).toEqual({
-      baseDays: 1,
-      window: [1, 3],
-      initialStability: 1,
-    });
+describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
+  it("学习出池窗口：忘记 [1,1] / 模糊 [1,2] / 一路知道 [1,3]", () => {
+    expect(learningGraduationWindow(1, false)).toEqual([1, 1]);
+    expect(learningGraduationWindow(1, true)).toEqual([1, 1]);
+    expect(learningGraduationWindow(0, true)).toEqual([1, 2]);
+    expect(learningGraduationWindow(0, false)).toEqual([1, 3]);
   });
 
-  it("窗口大小随理想间隔平滑放宽，短期巩固不挪动", () => {
+  it("常规窗口大小随理想间隔平滑放宽，短期巩固不挪动", () => {
     expect(reviewLoadWindow(1)).toEqual([1, 1]);
     expect(reviewLoadWindow(2)).toEqual([2, 2]);
     expect(reviewLoadWindow(4)).toEqual([3, 5]);
@@ -80,91 +61,159 @@ describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
     expect(reviewLoadWindow(120)).toEqual([115, 125]);
   });
 
-  it("混合打分：小差距时不乱挪，大波峰时果断挪，并列时略倾向提前", () => {
-    // 间隔 4 天，挪 1 天相对偏离 25%，代价 8 * 0.25 = 2 题：只少 1 题时留在第 4 天
-    const mild = new Map<number, number>([
-      [3, 4],
-      [4, 5],
-      [5, 4],
-    ]);
-    expect(pickBalancedInterval(4, mild)).toBe(4);
+  it("全局排班：即使「知道」的 id 排在前面，模糊卡也优先留在第 1 天，知道卡让位到第 2/3 天", () => {
+    const day1 = addDays(TODAY, 1);
+    const makeFirst = (extra?: Partial<MemoryProgress>): MemoryProgress => ({
+      state: "reviewing",
+      level: 1,
+      streak: 0,
+      nextDue: day1,
+      lapses: 0,
+      stability: 1,
+      difficulty: 5.28,
+      lastReview: TODAY,
+      ...extra,
+    });
 
-    // 第 4 天出现大波峰，第 3 / 5 天并列较少：果断提前到第 3 天
-    const peak = new Map<number, number>([
-      [3, 2],
-      [4, 12],
-      [5, 2],
-    ]);
-    expect(pickBalancedInterval(4, peak)).toBe(3);
-
-    // 长间隔 14 天，挪 2 天代价仅 8 * 2/14 ≈ 1.14 题：轻松填平第 12 天谷底
-    const medium = new Map<number, number>([
-      [12, 2],
-      [13, 4],
-      [14, 5],
-      [15, 4],
-      [16, 3],
-    ]);
-    expect(pickBalancedInterval(14, medium)).toBe(12);
-  });
-
-  it("同一轮学完 6 题（2 忘记 / 2 模糊 / 2 一路知道）优先落第 1 天，题多时顺延至第 2/3 天", () => {
-    const progress: Record<string, MemoryProgress> = {};
-    const add = (id: string, lapses: number, fuzzy: boolean) => {
-      const loadMap = buildReviewLoadMap(progress, BASE_TIME);
-      progress[id] = createReviewProgress(BASE_TIME, lapses, { fuzzy, loadMap });
+    const progress: Record<string, MemoryProgress> = {
+      a_clean1: makeFirst(),
+      b_clean2: makeFirst(),
+      c_clean3: makeFirst(),
+      d_fuzzy1: makeFirst({ fuzzy: true }),
+      e_fuzzy2: makeFirst({ fuzzy: true }),
+      f_forget1: makeFirst({ lapses: 1 }),
     };
 
-    add("f1", 1, false);
-    add("f2", 1, false);
-    add("m1", 0, true);
-    add("m2", 0, true);
-    add("c1", 0, false);
-    add("c2", 0, false);
+    const offsets = scheduleReviewOffsets(progress, BASE_TIME);
+    expect(offsets.get("f_forget1")).toBe(1);
+    expect(offsets.get("d_fuzzy1")).toBe(1);
+    expect(offsets.get("e_fuzzy2")).toBe(1);
 
     const byDay = new Map<number, number>();
-    for (const item of Object.values(progress)) {
-      const offset = diffDays(TODAY, item.nextDue);
-      byDay.set(offset, (byDay.get(offset) ?? 0) + 1);
+    for (const off of offsets.values()) {
+      byDay.set(off, (byDay.get(off) ?? 0) + 1);
     }
-
     expect(byDay.get(1)).toBe(3);
-    expect(byDay.get(2)).toBe(2);
-    expect(byDay.get(3)).toBe(1);
+    expect((byDay.get(2) ?? 0) + (byDay.get(3) ?? 0)).toBe(3);
   });
 
-  it("学习阶段 fuzzy 标记可持久化净化，并在出池后不再保留", () => {
-    const learningWithFuzzy = normalizeMemoryProgress({
-      state: "learning",
-      level: 0,
-      streak: 1,
-      nextDue: 0,
+  it("全局排班：削平未来波峰，且不移动已到期/逾期卡，与键序无关", () => {
+    const progressA: Record<string, MemoryProgress> = {
+      overdue: {
+        state: "reviewing",
+        level: 2,
+        streak: 0,
+        nextDue: addDays(TODAY, -2),
+        lapses: 0,
+        stability: 4,
+        difficulty: 5.28,
+        lastReview: addDays(TODAY, -6),
+      },
+    };
+    for (let i = 0; i < 10; i += 1) {
+      progressA[`p_${i}`] = {
+        state: "reviewing",
+        level: 2,
+        streak: 0,
+        nextDue: addDays(TODAY, 4),
+        lapses: 0,
+        stability: 4,
+        difficulty: 5.28,
+        lastReview: TODAY,
+      };
+    }
+
+    const progressB = Object.fromEntries(Object.entries(progressA).reverse());
+    const offA = scheduleReviewOffsets(progressA, BASE_TIME);
+    const offB = scheduleReviewOffsets(progressB, BASE_TIME);
+
+    expect(offA).toEqual(offB);
+    expect(offA.get("overdue")).toBe(-2);
+
+    const dayCounts = new Map<number, number>();
+    for (const [id, off] of offA) {
+      if (id === "overdue") continue;
+      dayCounts.set(off, (dayCounts.get(off) ?? 0) + 1);
+    }
+    // 原本第 4 天 10 题，平滑后分散到 [3, 5] 天
+    expect(dayCounts.get(4) ?? 0).toBeLessThan(10);
+    expect((dayCounts.get(3) ?? 0) + (dayCounts.get(4) ?? 0) + (dayCounts.get(5) ?? 0)).toBe(10);
+  });
+
+  it("reviewForecastOf 使用全局排班结果而非原始堆积值", () => {
+    const questions = Array.from({ length: 10 }, (_, i) => ({
+      id: `q${i}`,
+      type: "memory" as const,
+      question: `Q${i}`,
+      answer: `A${i}`,
+    }));
+    const progress = Object.fromEntries(
+      questions.map((q) => [
+        q.id,
+        {
+          state: "reviewing" as const,
+          level: 2,
+          streak: 0,
+          nextDue: addDays(TODAY, 3),
+          lapses: 0,
+          stability: 3,
+          difficulty: 5.28,
+          lastReview: TODAY,
+        },
+      ]),
+    );
+    const forecast = reviewForecastOf(
+      {
+        appState: baseRuntime(progress),
+        flow: IDLE_FLOW,
+        questions,
+        now: BASE_TIME,
+        round: null,
+        savedSessions: undefined,
+      },
+      7,
+    );
+    expect(forecast[3].count).toBeLessThan(10);
+    expect(forecast[2].count + forecast[3].count + forecast[4].count).toBe(10);
+  });
+
+  it("fuzzy 标记保留至首轮 reviewing (level === 1)，完成首次复习后清除", () => {
+    const reviewingFuzzy = normalizeMemoryProgress({
+      state: "reviewing",
+      level: 1,
+      streak: 0,
+      nextDue: addDays(TODAY, 1),
       lapses: 0,
       fuzzy: true,
+      stability: 1,
+      difficulty: 5.28,
+      lastReview: TODAY,
       rev: 3,
     });
-    expect(learningWithFuzzy?.fuzzy).toBe(true);
+    expect(reviewingFuzzy?.fuzzy).toBe(true);
 
-    // 老数据缺失 fuzzy 时保持省略
-    const legacyLearning = normalizeMemoryProgress({
-      state: "learning",
-      level: 0,
-      streak: 1,
-      nextDue: 0,
+    // level > 1 的复习卡不再保留 fuzzy
+    const reviewingLevel2 = normalizeMemoryProgress({
+      state: "reviewing",
+      level: 2,
+      streak: 0,
+      nextDue: addDays(TODAY, 4),
       lapses: 0,
-      rev: 3,
+      fuzzy: true,
+      stability: 4,
+      difficulty: 5.28,
+      lastReview: TODAY,
+      rev: 4,
     });
-    expect(legacyLearning?.fuzzy).toBeUndefined();
+    expect(reviewingLevel2?.fuzzy).toBeUndefined();
 
-    // 经 applyMemoryAnswerTransition 点「模糊」后写入 fuzzy: true，出池时按模糊档分流
-    let state = baseRuntime({});
-    let flow = IDLE_FLOW;
+    // 学习中点模糊 → 出池进 level 1 时保留 fuzzy: true → 首次复习 advanceReview 后清除
     const afterFuzzy = applyMemoryAnswerTransition({
       run: "learning",
       questionId: "q1",
       kind: "fuzzy",
-      baseState: state,
-      flow,
+      baseState: baseRuntime({}),
+      flow: IDLE_FLOW,
       streakToLearn: 1,
       requiredStreak: 1,
       now: BASE_TIME,
@@ -183,37 +232,14 @@ describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
       now: BASE_TIME,
       savedSessions: undefined,
     });
-    const graduated = afterKnow.state.memory?.progress.q1;
-    expect(graduated?.state).toBe("reviewing");
-    expect(graduated?.fuzzy).toBeUndefined();
-    expect(graduated?.stability).toBe(1);
-  });
+    const graduated = afterKnow.state.memory?.progress.q1!;
+    expect(graduated.state).toBe("reviewing");
+    expect(graduated.level).toBe(1);
+    expect(graduated.fuzzy).toBe(true);
+    expect(graduated.nextDue).toBe(addDays(TODAY, 1));
 
-  it("复习按钮间隔预览与实际负载均衡落盘结果一致", () => {
-    const baseCard: MemoryProgress = {
-      state: "reviewing",
-      level: 2,
-      streak: 0,
-      nextDue: TODAY,
-      lapses: 0,
-      stability: 4,
-      difficulty: 5.28,
-      lastReview: addDays(TODAY, -4),
-    };
-    const progress: Record<string, MemoryProgress> = { target: baseCard };
-    // 把理想天数（大约第 14 天）塞满，逼迫负载均衡提前
-    for (let i = 0; i < 12; i += 1) {
-      progress[`crowd_${i}`] = {
-        ...baseCard,
-        nextDue: addDays(TODAY, 14),
-      };
-    }
-
-    const settings = createDefaultMemorySettings();
-    const loadMap = buildReviewLoadMap(progress, BASE_TIME, "target");
-    const preview = previewReviewIntervals(baseCard, settings, BASE_TIME, loadMap);
-    const previewNoLoad = previewReviewIntervals(baseCard, settings, BASE_TIME);
-    expect(preview.know).not.toBe(previewNoLoad.know);
+    const advanced = advanceReview(graduated, 116, addDays(TODAY, 1) + 6 * 3600_000);
+    expect(advanced.fuzzy).toBeUndefined();
   });
 
   it("MemoryReviewSession.penalties 跨刷新净化与同步合并均保留，升级 模糊→忘记 正常结算", () => {
@@ -245,7 +271,6 @@ describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
     const restored = normalizeReviewSession(JSON.parse(JSON.stringify(session)));
     expect(restored?.penalties?.q1).toEqual({ kind: "fuzzy", base: baseCard });
 
-    // 同步合并：一侧是 fuzzy，另一侧是 forget → 保留更严重的 forget
     const forgetSide = createReviewSession({
       ...session,
       penalties: { q1: { kind: "forget", base: baseCard } },
@@ -256,7 +281,6 @@ describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
     expect(mergedAB?.penalties?.q1.kind).toBe("forget");
     expect(mergedBA?.penalties?.q1.kind).toBe("forget");
 
-    // 用恢复出来的 penalties 在复习流里点「忘记」，能从 baseCard 正常升级结算
     const restoredFlow = beginReviewRun(["q1"], {
       target: restored!.targets,
       reviewed: restored!.doneIds,
@@ -279,6 +303,9 @@ describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
       savedSessions: undefined,
     });
     expect(upgraded.state.memory?.progress.q1.lapses).toBe(1);
-    expect(upgraded.flow.run.kind === "reviewing" && upgraded.flow.run.review.penalties?.q1.kind).toBe("forget");
+    expect(
+      upgraded.flow.run.kind === "reviewing" &&
+        upgraded.flow.run.review.penalties?.q1.kind,
+    ).toBe("forget");
   });
 });

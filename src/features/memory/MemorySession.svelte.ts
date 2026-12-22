@@ -61,7 +61,6 @@ import type {
 import type { MemoryBank } from "@/source/types";
 import {
   advanceReview,
-  buildReviewLoadMap,
   createReviewProgress,
   graduateDaysForSettings,
   type MemoryReviewIntervalPreviews,
@@ -1784,17 +1783,11 @@ export class MemorySession extends ProgressSessionBase {
       this.memorySettings.graduateReviews,
       this.memorySettings.targetRetention,
     );
-    const loadMap = buildReviewLoadMap(
-      this.appState.memory?.progress,
-      this.now,
-      id,
-    );
     const next = advanceReview(
       item,
       graduateDays,
       this.now,
       this.memorySettings.targetRetention,
-      loadMap,
     );
     return {
       ...this.appState,

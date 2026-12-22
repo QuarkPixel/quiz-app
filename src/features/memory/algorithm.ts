@@ -69,29 +69,148 @@ export const MEMORY_MAX_INTERVAL_DAYS = 365;
  */
 export const LOAD_BALANCE_DEVIATION_WEIGHT = 8;
 
-/** 学习出池窗口内的相对偏离权重：窗口仅 1–2 天宽（均属合理起步日），权重放轻以便自然错开。 */
-export const LEARNING_LOAD_BALANCE_DEVIATION_WEIGHT = 1;
+/**
+ * 学习出池窗口的偏离权重：
+ * - 「模糊」权重高于「一路知道」，保证全局平滑时优先把「知道」的卡让往后一天，
+ *   避免出现「知道占第 1 天、模糊被挤到第 2 天」的倒挂。
+ */
+export const LEARNING_FUZZY_DEVIATION_WEIGHT = 2;
+export const LEARNING_CLEAN_DEVIATION_WEIGHT = 0.5;
+
+/** 全局平滑重排时，常规复习卡的相对偏离权重（足够平滑波峰，又避免长距离乱跳）。 */
+export const GLOBAL_REBALANCE_DEVIATION_WEIGHT = 2;
 
 /** 未来各相对天数偏移（offset >= 1）对应的待复习卡片数量。 */
 export type ReviewLoadMap = ReadonlyMap<number, number>;
 
-/** 统计未来各相对天数偏移（offset >= 1）当前已排期的 `reviewing` 卡片数（按凌晨 5 点换日）。 */
-export function buildReviewLoadMap(
+/** 学习阶段 / 首轮复习卡片的允许顺延窗口（锚点统一为第 1 天）。 */
+export function learningGraduationWindow(
+  lapses: number,
+  fuzzy: boolean,
+): readonly [number, number] {
+  if (lapses > 0) return [1, 1];
+  if (fuzzy) return [1, 2];
+  return [1, 3];
+}
+
+/** 计算单张未来 `reviewing` 卡在全局平滑中的允许窗口 `[minDay, maxDay]` 与偏离权重。 */
+function globalCardWindow(
+  item: MemoryProgress,
+  origOffset: number,
+): { minDay: number; maxDay: number; weight: number } {
+  if (item.level <= 1) {
+    if (item.lapses > 0) {
+      return { minDay: origOffset, maxDay: origOffset, weight: 100 };
+    }
+    if (item.fuzzy === true) {
+      const [lo, hi] = [Math.max(1, origOffset), Math.min(MEMORY_MAX_INTERVAL_DAYS, Math.max(origOffset, 2))];
+      return { minDay: lo, maxDay: hi, weight: LEARNING_FUZZY_DEVIATION_WEIGHT };
+    }
+    if (origOffset <= 3) {
+      const [lo, hi] = [Math.max(1, origOffset), Math.min(MEMORY_MAX_INTERVAL_DAYS, Math.max(origOffset, 3))];
+      return { minDay: lo, maxDay: hi, weight: LEARNING_CLEAN_DEVIATION_WEIGHT };
+    }
+  }
+  const [minDay, maxDay] = reviewLoadWindow(origOffset);
+  return {
+    minDay: Math.max(1, minDay),
+    maxDay,
+    weight: GLOBAL_REBALANCE_DEVIATION_WEIGHT,
+  };
+}
+
+/**
+ * 全局确定性负载均衡排班（纯投影函数，不修改任何存档字段）。
+ *
+ * - 已到期/逾期卡片（`origOffset <= 0`）固定留在原位（绝不推迟到明天）；
+ * - 未来卡片（`origOffset >= 1`）按固定 `id` 顺序在各自允许窗口内做迭代削峰填谷：
+ *   - 首轮忘记卡（`level === 1 && lapses > 0`）固定不动；
+ *   - 首轮模糊卡优先留在第 1 天（权重高于一路知道卡）；
+ *   - 一路知道卡可最先顺延至第 2–3 天让位；
+ *   - 常规复习卡在 `reviewLoadWindow` 窗口内向低负载天移动以最小化负载平方和 + 偏离代价。
+ *
+ * 任意两台拥有相同 `progress` 的设备都会算出 **100% 相同** 的排班表，零云同步代价。
+ */
+export function scheduleReviewOffsets(
   progress: MemoryProgressMap | undefined,
   now: number,
-  excludeId?: string,
-): Map<number, number> {
-  const counts = new Map<number, number>();
-  if (!progress) return counts;
-  const anchor = studyDay(now);
-  for (const [id, item] of Object.entries(progress)) {
-    if (id === excludeId) continue;
-    if (item.state !== "reviewing" || item.nextDue <= 0) continue;
-    const offset = diffDays(anchor, item.nextDue);
-    if (offset < 1) continue;
-    counts.set(offset, (counts.get(offset) ?? 0) + 1);
+): Map<string, number> {
+  const result = new Map<string, number>();
+  if (!progress) return result;
+  const today = studyDay(now);
+
+  interface CardEntry {
+    id: string;
+    origOffset: number;
+    newOffset: number;
+    minDay: number;
+    maxDay: number;
+    weight: number;
   }
-  return counts;
+
+  const cards: CardEntry[] = [];
+  const counts = new Map<number, number>();
+  const ids = Object.keys(progress).sort();
+
+  for (const id of ids) {
+    const item = progress[id];
+    if (!item || item.state !== "reviewing" || item.nextDue <= 0) continue;
+    const origOffset = diffDays(today, item.nextDue);
+    if (origOffset <= 0) {
+      result.set(id, origOffset);
+      continue;
+    }
+    const { minDay, maxDay, weight } = globalCardWindow(item, origOffset);
+    cards.push({ id, origOffset, newOffset: origOffset, minDay, maxDay, weight });
+    counts.set(origOffset, (counts.get(origOffset) ?? 0) + 1);
+  }
+
+  // 迭代削峰填谷：每次挑能最大程度降低「负载平方和 + 相对偏离代价」的单卡移动
+  const maxIterations = Math.min(2000, cards.length * 4);
+  for (let iter = 0; iter < maxIterations; iter += 1) {
+    let bestCard: CardEntry | null = null;
+    let bestTo = -1;
+    let bestGain = 0.05;
+
+    for (const card of cards) {
+      if (card.minDay === card.maxDay) continue;
+      const curLoad = counts.get(card.newOffset) ?? 0;
+      const curDev =
+        (card.weight * Math.abs(card.newOffset - card.origOffset)) /
+        Math.max(1, card.origOffset);
+
+      for (let d = card.minDay; d <= card.maxDay; d += 1) {
+        if (d === card.newOffset) continue;
+        const targetLoad = counts.get(d) ?? 0;
+        if (targetLoad + 1 >= curLoad) continue;
+        const newDev =
+          (card.weight * Math.abs(d - card.origOffset)) /
+          Math.max(1, card.origOffset);
+        const loadGain =
+          curLoad * curLoad +
+          targetLoad * targetLoad -
+          ((curLoad - 1) * (curLoad - 1) + (targetLoad + 1) * (targetLoad + 1));
+        // 轻微提前偏置：收益相近时优先选更早一天保护留存率
+        const latePenalty = d > card.origOffset ? 0.01 : 0;
+        const gain = loadGain - (newDev - curDev) * 2 - latePenalty;
+        if (gain > bestGain) {
+          bestGain = gain;
+          bestCard = card;
+          bestTo = d;
+        }
+      }
+    }
+
+    if (!bestCard) break;
+    counts.set(bestCard.newOffset, (counts.get(bestCard.newOffset) ?? 1) - 1);
+    bestCard.newOffset = bestTo;
+    counts.set(bestTo, (counts.get(bestTo) ?? 0) + 1);
+  }
+
+  for (const card of cards) {
+    result.set(card.id, card.newOffset);
+  }
+  return result;
 }
 
 /** 计算给定理想间隔 `baseDays` 允许负载均衡挪动的闭区间 `[minDay, maxDay]`。 */
@@ -113,78 +232,6 @@ export function reviewLoadWindow(baseDays: number): [number, number] {
     Math.max(1, clampedBase - radius),
     Math.min(MEMORY_MAX_INTERVAL_DAYS, clampedBase + radius),
   ];
-}
-
-/**
- * 在允许窗口内用混合打分挑选最合适的复习间隔（天）。
- *
- * - 没有 `loadMap` 时直接返回原间隔（保留纯数学调用的向后兼容性）；
- * - 得分 = `-(当天已有题数 + 偏离权重 × |d - baseDays| / baseDays)`，选得分最高者；
- * - 极微小的晚到偏置保证得分几乎相同时优先选更早的一天以保护留存率。
- */
-export function pickBalancedInterval(
-  baseDays: number,
-  loadMap?: ReviewLoadMap,
-  windowOverride?: readonly [number, number],
-  deviationWeight = LOAD_BALANCE_DEVIATION_WEIGHT,
-): number {
-  const clampedBase = Math.min(
-    MEMORY_MAX_INTERVAL_DAYS,
-    Math.max(1, Math.round(baseDays)),
-  );
-  if (!loadMap) return clampedBase;
-
-  const [rawMin, rawMax] = windowOverride ?? reviewLoadWindow(clampedBase);
-  const minDay = Math.max(1, Math.round(rawMin));
-  const maxDay = Math.min(MEMORY_MAX_INTERVAL_DAYS, Math.max(minDay, Math.round(rawMax)));
-  if (minDay === maxDay) return minDay;
-
-  let bestDay = clampedBase;
-  let bestCost = Number.POSITIVE_INFINITY;
-  for (let day = minDay; day <= maxDay; day += 1) {
-    const load = loadMap.get(day) ?? 0;
-    const relativeDeviation = Math.abs(day - clampedBase) / clampedBase;
-    const lateBias = day > clampedBase ? 0.001 : 0;
-    const cost = load + deviationWeight * relativeDeviation + lateBias;
-    if (cost < bestCost) {
-      bestCost = cost;
-      bestDay = day;
-    }
-  }
-  return bestDay;
-}
-
-/**
- * 学习阶段出池时的分档计划：锚点统一为第 1 天（首夜巩固，`S0 = 1`），
- * 仅按学习表现放宽可向后顺延的窗口：忘记 `[1,1]` / 模糊 `[1,2]` / 一路知道 `[1,3]`。
- */
-export function learningGraduationPlan(
-  lapses: number,
-  fuzzy: boolean,
-): {
-  baseDays: number;
-  window: readonly [number, number];
-  initialStability: number;
-} {
-  if (lapses > 0) {
-    return {
-      baseDays: 1,
-      window: [1, 1],
-      initialStability: FSRS_INITIAL_STABILITY,
-    };
-  }
-  if (fuzzy) {
-    return {
-      baseDays: 1,
-      window: [1, 2],
-      initialStability: FSRS_INITIAL_STABILITY,
-    };
-  }
-  return {
-    baseDays: 1,
-    window: [1, 3],
-    initialStability: FSRS_INITIAL_STABILITY,
-  };
 }
 
 export type MemoryState = "new" | "learning" | "reviewing" | "mastered";
@@ -360,30 +407,27 @@ export function stateOf(progress: MemoryProgress): MemoryState {
 }
 
 /**
- * 创建一条「刚学出来的」进度：按学习阶段表现（忘记 / 模糊 / 一路知道）分档，
- * 并在允许窗口内结合未来题量做混合打分负载均衡。
+ * 创建一条「刚学出来的」进度：锚点统一为第 1 天（首夜巩固，`S0 = 1`）。
+ *
+ * 未来每一天的均衡排班由读取侧纯函数 `scheduleReviewOffsets` 全局实时计算，
+ * 因此写入时不再依赖其他卡片的当前排期；若学习阶段点过「模糊」（且无忘记），
+ * 会保留 `fuzzy: true` 到首次复习完成前，供全局排班区分优先级。
  */
 export function createReviewProgress(
   now: number,
   lapses = 0,
-  options?: { fuzzy?: boolean; loadMap?: ReviewLoadMap },
+  options?: { fuzzy?: boolean },
 ): MemoryProgress {
   const today = studyDay(now);
-  const fuzzy = options?.fuzzy === true;
-  const plan = learningGraduationPlan(lapses, fuzzy);
-  const interval = pickBalancedInterval(
-    plan.baseDays,
-    options?.loadMap,
-    plan.window,
-    LEARNING_LOAD_BALANCE_DEVIATION_WEIGHT,
-  );
+  const keepFuzzy = lapses === 0 && options?.fuzzy === true;
   return {
     state: "reviewing",
     level: 1,
     streak: 0,
-    nextDue: addDays(today, interval),
+    nextDue: addDays(today, 1),
     lapses,
-    stability: plan.initialStability,
+    ...(keepFuzzy ? { fuzzy: true } : {}),
+    stability: FSRS_INITIAL_STABILITY,
     difficulty: fsrsInitialDifficultyWithLapses(lapses),
     lastReview: today,
   };
@@ -424,7 +468,6 @@ export function advanceReview(
   graduateDays: number,
   now: number,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
-  loadMap?: ReviewLoadMap,
 ): MemoryProgress {
   const { today, s, d, r } = reviewContextOf(progress, now);
 
@@ -443,14 +486,14 @@ export function advanceReview(
     };
   }
 
-  const baseInterval = fsrsIntervalDays(
+  const { fuzzy: _clearedFuzzy, ...rest } = progress;
+  const interval = fsrsIntervalDays(
     nextS,
     desiredRetention,
     MEMORY_MAX_INTERVAL_DAYS,
   );
-  const interval = pickBalancedInterval(baseInterval, loadMap);
   return {
-    ...progress,
+    ...rest,
     state: "reviewing",
     level: Math.max(1, progress.level) + 1,
     streak: 0,
@@ -471,21 +514,20 @@ export function resetReview(
   now: number,
   lapsesDelta = 1,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
-  loadMap?: ReviewLoadMap,
 ): MemoryProgress {
   const { today, s, d, r } = reviewContextOf(progress, now);
 
   const nextD = fsrsNextDifficulty(d, 1);
   const nextS = fsrsNextForgetStability(nextD, s, r);
-  const baseInterval = fsrsIntervalDays(
+  const interval = fsrsIntervalDays(
     nextS,
     desiredRetention,
     MEMORY_MAX_INTERVAL_DAYS,
   );
-  const interval = pickBalancedInterval(baseInterval, loadMap);
+  const { fuzzy: _clearedFuzzy, ...rest } = progress;
 
   return {
-    ...progress,
+    ...rest,
     state: "reviewing",
     level: 1,
     streak: 0,
@@ -506,21 +548,20 @@ export function fuzzyReview(
   progress: MemoryProgress,
   now: number,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
-  loadMap?: ReviewLoadMap,
 ): MemoryProgress {
   const { today, s, d, r } = reviewContextOf(progress, now);
 
   const nextD = fsrsNextDifficulty(d, 2);
   const nextS = fsrsNextRecallStability(nextD, s, r, 2);
-  const baseInterval = fsrsIntervalDays(
+  const interval = fsrsIntervalDays(
     nextS,
     desiredRetention,
     MEMORY_MAX_INTERVAL_DAYS,
   );
-  const interval = pickBalancedInterval(baseInterval, loadMap);
+  const { fuzzy: _clearedFuzzy, ...rest } = progress;
 
   return {
-    ...progress,
+    ...rest,
     state: "reviewing",
     level: Math.max(1, progress.level),
     nextDue: addDays(today, interval),
@@ -569,7 +610,6 @@ export function previewReviewIntervals(
   progress: MemoryProgress,
   settings: Pick<MemoryBankSettings, "graduateReviews" | "targetRetention">,
   now: number,
-  loadMap?: ReviewLoadMap,
 ): MemoryReviewIntervalPreviews {
   const today = studyDay(now);
   const retention = settings.targetRetention;
@@ -579,15 +619,15 @@ export function previewReviewIntervals(
   );
   return {
     forget: formatPreviewInterval(
-      resetReview(progress, now, 1, retention, loadMap),
+      resetReview(progress, now, 1, retention),
       today,
     ),
     fuzzy: formatPreviewInterval(
-      fuzzyReview(progress, now, retention, loadMap),
+      fuzzyReview(progress, now, retention),
       today,
     ),
     know: formatPreviewInterval(
-      advanceReview(progress, graduateDays, now, retention, loadMap),
+      advanceReview(progress, graduateDays, now, retention),
       today,
     ),
   };

@@ -165,8 +165,9 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
     const forecast = reviewForecastOf(input, 7);
     expect(forecast[0].count).toBe(4);
     expect(forecast[0].done).toBe(2);
-    // q1 / q2 被推到 4 天后，因此第 4 天也应预计复习 2 题
-    expect(forecast[4].count).toBe(2);
+    // q1 / q2 基准都在第 4 天，经全局负载均衡自动错开到相邻天（[3, 5] 合计 2 题）
+    expect(forecast[3].count + forecast[4].count + forecast[5].count).toBe(2);
+    expect(forecast[4].count).toBe(1);
   });
 
   it("端到端 MemorySession：复习完今日全部卡片并退出后，今日总量仍保留原本题数", () => {

@@ -19,14 +19,13 @@ import type {
   RuntimeState,
 } from "@/types";
 import {
-  buildReviewLoadMap,
-  diffDays,
   formatPreviewInterval,
   graduateDaysForSettings,
   isDueOnDay,
   previewReviewIntervals,
   resetReview,
   reviewProgress,
+  scheduleReviewOffsets,
   studyDay,
   type MemoryReviewIntervalPreviews,
 } from "./algorithm";
@@ -236,20 +235,18 @@ export function reviewForecastOf(
 ): ReviewForecastDay[] {
   const count = Math.max(1, Math.floor(days));
   const todayKey = dayKeyOf(input.now);
-  const todayAnchor = studyDay(input.now);
   const progress = progressOf(input);
 
   const buckets = new Array<number>(count).fill(0);
   const todaySummary = todayReviewSummaryOf(input);
   buckets[0] = todaySummary.total;
 
+  // 未来各天使用全局确定性负载均衡实时排班（不修改存档里的理想基准 nextDue）
+  const scheduledOffsets = scheduleReviewOffsets(progress, input.now);
   for (const question of input.questions) {
-    const item = progress[question.id];
-    if (!item || item.state !== "reviewing" || item.nextDue <= 0) continue;
-    const offset = diffDays(todayAnchor, item.nextDue);
-    if (offset >= 1 && offset < count) {
-      buckets[offset] += 1;
-    }
+    const offset = scheduledOffsets.get(question.id);
+    if (offset === undefined || offset < 1 || offset >= count) continue;
+    buckets[offset] += 1;
   }
 
   return Array.from({ length: count }, (_, offset) => {
@@ -596,14 +593,9 @@ export function reviewIntervalPreviewOf(
       : input.flow.run.review;
 
   const today = studyDay(input.now);
-  const loadMap = buildReviewLoadMap(
-    input.appState.memory?.progress,
-    input.now,
-    id,
-  );
 
   if (!baseReview.failed.includes(id)) {
-    return previewReviewIntervals(baseProgress, settings, input.now, loadMap);
+    return previewReviewIntervals(baseProgress, settings, input.now);
   }
 
   const currentLabel = formatPreviewInterval(baseProgress, today);
@@ -616,7 +608,6 @@ export function reviewIntervalPreviewOf(
             input.now,
             1,
             settings.targetRetention,
-            loadMap,
           ),
           today,
         )

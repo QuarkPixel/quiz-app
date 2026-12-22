@@ -8,7 +8,6 @@
 import type { MemorySessionsState, RuntimeState } from "@/types";
 import type { MemoryAnswerKind } from "@/quiz/types/memory/logic";
 import {
-  buildReviewLoadMap,
   createLearningProgress,
   createReviewProgress,
   fuzzyReview,
@@ -128,15 +127,10 @@ export function applyMemoryAnswerTransition(
 
       const penaltyBase = existingPenalty?.base ?? item;
       flow = setReviewPenalty(flow, questionId, { kind, base: penaltyBase });
-      const loadMap = buildReviewLoadMap(
-        baseState.memory?.progress,
-        now,
-        questionId,
-      );
       const next =
         kind === "fuzzy"
-          ? fuzzyReview(penaltyBase, now, desiredRetention, loadMap)
-          : resetReview(penaltyBase, now, 1, desiredRetention, loadMap);
+          ? fuzzyReview(penaltyBase, now, desiredRetention)
+          : resetReview(penaltyBase, now, 1, desiredRetention);
       return {
         flow,
         state: {
@@ -181,11 +175,6 @@ export function applyMemoryAnswerTransition(
   const hadFuzzy = current?.fuzzy === true || fuzzy;
 
   if (knows && streak >= requiredStreak) {
-    const loadMap = buildReviewLoadMap(
-      baseState.memory?.progress,
-      now,
-      questionId,
-    );
     return {
       flow,
       state: {
@@ -195,7 +184,7 @@ export function applyMemoryAnswerTransition(
         memory: withProgress(
           baseState,
           questionId,
-          createReviewProgress(now, lapses, { fuzzy: hadFuzzy, loadMap }),
+          createReviewProgress(now, lapses, { fuzzy: hadFuzzy }),
           savedSessions,
         ),
         currentRound: baseState.currentRound + 1,

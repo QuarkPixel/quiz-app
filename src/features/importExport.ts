@@ -446,7 +446,9 @@ async function encodeMemoryProgress(
         item.difficulty !== undefined &&
         item.lastReview !== undefined
       ) {
-        return [...base, item.stability, item.difficulty, item.lastReview];
+        return item.level <= 1 && item.fuzzy === true
+          ? [...base, item.stability, item.difficulty, item.lastReview, 1]
+          : [...base, item.stability, item.difficulty, item.lastReview];
       }
       return base;
     });
@@ -733,7 +735,10 @@ function decodeMemoryPayload(
     const validLength =
       version >= 10
         ? Array.isArray(entry) &&
-          (entry.length === 6 || entry.length === 7 || entry.length === 9)
+          (entry.length === 6 ||
+            entry.length === 7 ||
+            entry.length === 9 ||
+            entry.length === 10)
         : Array.isArray(entry) && entry.length === 6;
     if (!validLength) {
       throw new Error("数据格式无效：记忆模式进度条目格式错误。");
@@ -797,7 +802,7 @@ function decodeMemoryPayload(
       }
     }
 
-    if (entry.length === 9 && state === "reviewing") {
+    if ((entry.length === 9 || entry.length === 10) && state === "reviewing") {
       if (
         typeof stabilityRaw !== "number" ||
         !Number.isFinite(stabilityRaw) ||
@@ -819,6 +824,15 @@ function decodeMemoryPayload(
         lastReviewRaw,
         "数据格式无效：记忆模式最近复习时间格式错误。",
       );
+      if (entry.length === 10) {
+        const fuzzyRaw = entry[9];
+        if (fuzzyRaw !== 0 && fuzzyRaw !== 1) {
+          throw new Error("数据格式无效：记忆模式模糊标记格式错误。");
+        }
+        if (fuzzyRaw === 1 && item.level <= 1) {
+          item.fuzzy = true;
+        }
+      }
     }
 
     progress[questionIds[indexRaw]] = item;

@@ -114,6 +114,8 @@ export function normalizeMemoryProgress(
       ? rawLastReview
       : undefined;
 
+  const keepFuzzy = Math.max(1, level) <= 1 && value.fuzzy === true;
+
   return {
     state,
     level: Math.max(1, level),
@@ -123,6 +125,7 @@ export function normalizeMemoryProgress(
     streak: 0,
     nextDue,
     lapses,
+    ...(keepFuzzy ? { fuzzy: true } : {}),
     ...(stability === undefined ? {} : { stability }),
     ...(difficulty === undefined ? {} : { difficulty }),
     ...(lastReview === undefined ? {} : { lastReview }),
