@@ -7,6 +7,10 @@
     import { Button } from "$lib/components/ui/button";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import IconExternalLink from "@tabler/icons-svelte/icons/external-link";
+    import IconCheck from "@tabler/icons-svelte/icons/check";
+    import IconX from "@tabler/icons-svelte/icons/x";
+    import IconAlertTriangle from "@tabler/icons-svelte/icons/alert-triangle";
+    import IconShieldLock from "@tabler/icons-svelte/icons/shield-lock";
 
     interface Props {
         open?: boolean;
@@ -26,159 +30,358 @@
                 >云同步说明</Drawer.Title
             >
             <Drawer.Description class="text-xs leading-relaxed">
-                题库与进度同步到自己的 Gitee 私有 Gist。
+                通过 Gitee 私有代码片段，在多台设备间同步题库与学习进度。
             </Drawer.Description>
         </Drawer.Header>
 
         <ScrollFade
             class="min-h-0 flex-1"
-            viewportClass="px-5 py-4"
-            contentClass="text-muted-foreground flex flex-col gap-8 leading-10 text-base max-w-160 m-auto"
+            viewportClass="px-5 py-5"
+            viewportProps={{ "data-vaul-no-drag": "" }}
+            contentClass="text-muted-foreground select-text flex flex-col gap-7 text-sm leading-7 max-w-160 m-auto"
         >
+            <!-- 功能简介 -->
             <section class="flex flex-col gap-2">
-                <h3 class="text-foreground text-lg font-bold">它是做什么的</h3>
+                <h3 class="text-foreground text-base font-semibold">功能简介</h3>
                 <p>
-                    把题库和进度同步到你自己 Gitee 账号下的一条私有
-                    Gist（代码片段）。 浏览器直接与 Gitee
-                    通信，没有中转服务器；换设备、换浏览器、清理过浏览器数据之后，
-                    配上同一个令牌和同一条片段，就能把数据恢复回来。
+                    本功能将你的题库与学习进度保存在你的 Gitee 账号下，载体是一条私有代码片段（Gist）。浏览器直接与
+                    Gitee
+                    通信，不经过任何中转服务器。因此，当你更换设备、更换浏览器或清理缓存后，只需填入同一令牌并选中同一片段，即可恢复全部数据。
                 </p>
             </section>
 
-            <section class="flex flex-col gap-2">
-                <h3 class="text-foreground text-lg font-bold">
-                    配置（每台设备一次）
-                </h3>
-                <ol class="flex list-decimal flex-col gap-1.5 pl-5">
-                    <li>
-                        在 <a
-                            class="text-foreground underline underline-offset-2"
-                            href="https://gitee.com/profile/personal_access_tokens"
-                            target="_blank"
-                            rel="noreferrer">Gitee → 设置 → 私人令牌</a
+            <!-- 配置步骤 -->
+            <section class="flex flex-col gap-3">
+                <div class="flex items-baseline justify-between gap-2">
+                    <h3 class="text-foreground text-base font-semibold">
+                        配置步骤
+                    </h3>
+                    <span class="text-xs">每台设备配置一次</span>
+                </div>
+
+                <ol class="flex flex-col gap-3">
+                    <li class="flex gap-3">
+                        <span
+                            class="bg-muted text-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                            >1</span
                         >
-                        生成一个令牌。权限只勾 <code>gists</code>
-                        ——同步功能只用得到代码片段接口，不碰你账号里的其他东西。
+                        <div class="min-w-0 flex-1">
+                            <p class="text-foreground font-medium">
+                                生成私人令牌
+                            </p>
+                            <p class="mt-0.5">
+                                前往
+                                <a
+                                    class="text-foreground underline underline-offset-2"
+                                    href="https://gitee.com/profile/personal_access_tokens"
+                                    target="_blank"
+                                    rel="noreferrer">Gitee → 设置 → 私人令牌</a
+                                >
+                                新建令牌，权限仅勾选
+                                <code
+                                    class="bg-muted text-foreground rounded px-1 py-0.5 text-xs"
+                                    >gists</code
+                                >。因为本功能只访问代码片段接口，不会读写你账号中的其他内容。
+                            </p>
+                        </div>
                     </li>
-                    <li>
-                        打开「云同步」开关，把令牌粘进输入框，点「测试连接」确认令牌可用，
-                        然后在候选列表里选择目标片段，点「保存」。
+
+                    <li class="flex gap-3">
+                        <span
+                            class="bg-muted text-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                            >2</span
+                        >
+                        <div class="min-w-0 flex-1">
+                            <p class="text-foreground font-medium">
+                                连接并验证
+                            </p>
+                            <p class="mt-0.5">
+                                打开「云同步」开关，填入令牌，然后点击「测试连接」，确认令牌可用。
+                            </p>
+                        </div>
                     </li>
-                    <li>
-                        <strong class="text-foreground"
-                            >第一次使用选「新建」</strong
-                        >，同步时会在你的 Gitee 账号下创建一条新的私有 Gist；
-                        如果之前已经在别的设备上配过，就
-                        <strong class="text-foreground">选中已有的那一条</strong
-                        >——选错等于从零开始，两边的内容不会自动合并。
+
+                    <li class="flex gap-3">
+                        <span
+                            class="bg-muted text-foreground mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                            >3</span
+                        >
+                        <div class="min-w-0 flex-1">
+                            <p class="text-foreground font-medium">
+                                选择目标并保存
+                            </p>
+                            <p class="mt-0.5">
+                                验证成功后，在列表中选定一条目标片段，再点击「保存」。
+                            </p>
+                            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                                <div
+                                    class="bg-muted/40 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                                >
+                                    <p class="text-foreground font-semibold">
+                                        首次使用 → 选择「新建」
+                                    </p>
+                                    <p class="mt-0.5">
+                                        应用会在你的 Gitee
+                                        账号下创建一条新的私有片段。
+                                    </p>
+                                </div>
+                                <div
+                                    class="bg-muted/40 rounded-lg border px-3 py-2 text-xs leading-relaxed"
+                                >
+                                    <p class="text-foreground font-semibold">
+                                        已在其他设备配置 → 选择已有片段
+                                    </p>
+                                    <p class="mt-0.5">
+                                        切勿选错；若误选「新建」，两边数据不会自动合并。
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
                     </li>
                 </ol>
-                <p>
-                    令牌只保存在这台设备的浏览器里，不会上传到云端，也不会写进网址。
-                    但它以明文存在本地，能打开这台设备浏览器的人就能读到；
-                    怀疑泄露时，去 Gitee 撤销并重新生成一个。
+
+                <div
+                    class="bg-muted/40 flex gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed"
+                >
+                    <IconShieldLock
+                        size={15}
+                        stroke={1.6}
+                        class="text-foreground mt-0.5 shrink-0"
+                    />
+                    <p>
+                        令牌仅保存在本机浏览器中，不会上传云端，也不会写入网址。但本地以明文存储，能操作该浏览器的人均可查看。若怀疑泄露，请前往
+                        Gitee 撤销并重新生成。
+                    </p>
+                </div>
+            </section>
+
+            <!-- 同步范围 -->
+            <section class="flex flex-col gap-3">
+                <h3 class="text-foreground text-base font-semibold">同步范围</h3>
+                <div class="grid gap-2.5 sm:grid-cols-2">
+                    <div class="rounded-lg border px-3.5 py-3">
+                        <p
+                            class="text-foreground mb-1.5 flex items-center gap-1.5 text-xs font-semibold"
+                        >
+                            <IconCheck
+                                size={14}
+                                stroke={2}
+                                class="text-success shrink-0"
+                            />
+                            会同步
+                        </p>
+                        <ul class="space-y-1 text-xs leading-relaxed">
+                            <li>题库内容、列表与顺序</li>
+                            <li>各题库的学习进度</li>
+                            <li>全局设置与题库默认设置</li>
+                        </ul>
+                    </div>
+                    <div class="rounded-lg border px-3.5 py-3">
+                        <p
+                            class="text-foreground mb-1.5 flex items-center gap-1.5 text-xs font-semibold"
+                        >
+                            <IconX
+                                size={14}
+                                stroke={2}
+                                class="text-muted-foreground shrink-0"
+                            />
+                            不会上传（仅留本机）
+                        </p>
+                        <ul class="space-y-1 text-xs leading-relaxed">
+                            <li>Gitee 私人令牌</li>
+                            <li>本地同步记录（时间与版本）</li>
+                        </ul>
+                    </div>
+                </div>
+                <p class="text-xs leading-relaxed">
+                    Gitee 单条片段最多存放 10 个文件。为此，应用将列表与设置写入
+                    <code
+                        class="bg-muted text-foreground rounded px-1 py-0.5 text-[11px]"
+                        >_general.json</code
+                    >，并将其余题库分散存放在
+                    <code
+                        class="bg-muted text-foreground rounded px-1 py-0.5 text-[11px]"
+                        >banks-0.json</code
+                    >
+                    至
+                    <code
+                        class="bg-muted text-foreground rounded px-1 py-0.5 text-[11px]"
+                        >banks-8.json</code
+                    >
+                    中。不过，更新、冲突与删除仍<strong class="text-foreground"
+                        >按单个题库分别判定</strong
+                    >，不同题库互不影响。
                 </p>
             </section>
 
-            <section class="flex flex-col gap-2">
-                <h3 class="text-foreground text-lg font-bold">
-                    同步的内容包括：
+            <!-- 同步时机与状态 -->
+            <section class="flex flex-col gap-3">
+                <h3 class="text-foreground text-base font-semibold">
+                    同步时机与状态
+                </h3>
+                <p>开启「自动同步」后，应用会在以下时机自动与云端核对：</p>
+                <div class="grid gap-2 sm:grid-cols-2">
+                    <div
+                        class="bg-muted/40 rounded-lg border px-3 py-2 text-xs"
+                    >
+                        <p class="text-foreground font-medium">
+                            打开或刷新页面
+                        </p>
+                        <p class="mt-0.5">立即与云端核对一次。</p>
+                    </div>
+                    <div
+                        class="bg-muted/40 rounded-lg border px-3 py-2 text-xs"
+                    >
+                        <p class="text-foreground font-medium">
+                            停止操作 20 秒
+                        </p>
+                        <p class="mt-0.5">合并连续改动后自动上传。</p>
+                    </div>
+                    <div
+                        class="bg-muted/40 rounded-lg border px-3 py-2 text-xs"
+                    >
+                        <p class="text-foreground font-medium">
+                            页面打开期间
+                        </p>
+                        <p class="mt-0.5">每 3 分钟检查一次云端。</p>
+                    </div>
+                    <div
+                        class="bg-muted/40 rounded-lg border px-3 py-2 text-xs"
+                    >
+                        <p class="text-foreground font-medium">切回本页面</p>
+                        <p class="mt-0.5">立即检查一次云端更新。</p>
+                    </div>
+                </div>
+                <p class="text-xs leading-relaxed">
+                    若在「更多设置」中关闭「自动同步」，上述自动检查随之停止，此后仅在点击「立即同步」时触发。
+                </p>
+
+                <div class="rounded-lg border px-3.5 py-2.5 text-xs">
+                    <p class="text-foreground mb-2 font-medium">
+                        页头右上角状态点含义
+                    </p>
+                    <div class="flex flex-col gap-1.5">
+                        <div class="flex items-center gap-2">
+                            <span
+                                class="bg-success size-2 shrink-0 rounded-full"
+                                aria-hidden="true"
+                            ></span>
+                            <span
+                                ><strong class="text-foreground">绿色</strong
+                                >：本地与云端一致。</span
+                            >
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span
+                                class="bg-warning size-2 shrink-0 rounded-full"
+                                aria-hidden="true"
+                            ></span>
+                            <span
+                                ><strong class="text-foreground">黄色</strong
+                                >：本地有待上传的改动。</span
+                            >
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span
+                                class="bg-destructive size-2 shrink-0 rounded-full"
+                                aria-hidden="true"
+                            ></span>
+                            <span
+                                ><strong class="text-foreground">红色</strong
+                                >：存在冲突或同步失败，点击可打开设置面板。</span
+                            >
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 冲突与覆盖 -->
+            <section class="flex flex-col gap-2.5">
+                <h3 class="text-foreground text-base font-semibold">
+                    冲突与覆盖
                 </h3>
                 <p>
-                    题库本身、题库列表与顺序、每个题库的做题进度，
-                    以及全局设置与按题库的默认设置。
-                    <strong class="text-foreground">不上传</strong>
-                    的是 Gitee 令牌和同步自己的记账（哪天同步过、每个题库同步到哪一版），
-                    这两样只对当前设备有意义。
+                    若同一题库在两台设备上均被修改，应用会暂停该题库的同步，并在设置面板中请你手动选定保留哪一端。在你选择前，该题库保持不变，页面其他内容也不会自动刷新。
                 </p>
+                <div
+                    class="border-warning/40 bg-warning/5 flex gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed"
+                >
+                    <IconAlertTriangle
+                        size={15}
+                        stroke={1.6}
+                        class="text-warning mt-0.5 shrink-0"
+                    />
+                    <p>
+                        「更多设置」中的<strong class="text-foreground"
+                            >「用本地覆盖云端」</strong
+                        >与<strong class="text-foreground"
+                            >「用云端覆盖本地」</strong
+                        >不检查冲突，也不合并内容，而是直接以所选一端替换另一端。请确认两边数据状态后再执行。
+                    </p>
+                </div>
+            </section>
+
+            <!-- 更换与删除 -->
+            <section class="flex flex-col gap-2">
+                <h3 class="text-foreground text-base font-semibold">
+                    更换与删除
+                </h3>
+                <ul class="flex list-disc flex-col gap-1.5 pl-5">
+                    <li>
+                        <strong class="text-foreground">更换目标</strong
+                        >：点击令牌右侧的铅笔图标进入编辑状态，测试连接后重选片段或选择「新建」，再点击「保存」。应用会清空本地同步记录，以免旧记录干扰新目标。
+                    </li>
+                    <li>
+                        <strong class="text-foreground">删除云端片段</strong
+                        >：点击列表中某一行右侧的垃圾桶图标，二次确认后将<strong
+                            class="text-foreground">从 Gitee 永久删除</strong
+                        >。若删除的是当前使用中的片段，本地连接会随之断开。
+                    </li>
+                </ul>
+            </section>
+
+            <!-- 清空配置 -->
+            <section class="flex flex-col gap-2">
+                <h3 class="text-foreground text-base font-semibold">清空配置</h3>
                 <p>
-                    云端是一条 Gist，文件数上限 10 个：一个
-                    <code>_general.json</code> 保存题库列表与设置，另外 9
-                    个分片文件
-                    <code>banks-0..8.json</code>
-                    按题库哈希分散存放题库内容。分片只是绕开文件数上限的容器，
-                    <strong class="text-foreground"
-                        >合并、冲突、删除都按题库逐个判定</strong
-                    >，所以同一个分片里的题库不会互相牵连。
+                    编辑状态下的「清空配置」会删除本机保存的令牌、片段 ID
+                    及同步记录，并关闭云同步开关，恢复为未配置状态。但该操作<strong
+                        class="text-foreground"
+                        >不会影响本地题库与进度</strong
+                    >，也不会删除 Gitee 上的云端片段。
                 </p>
             </section>
 
-            <section class="flex flex-col gap-2">
-                <h3 class="text-foreground text-lg font-bold">什么时候同步</h3>
-                <p>
-                    打开或刷新页面时会先与云端对一次账；本地改动停止 20
-                    秒后自动上传（连续答题时会一直往后推，不会每写一次就传一次）；
-                    页面开着时每 3 分钟检查一次，切回页面时也会立刻检查。
-                    关掉「更多设置」里的自动同步之后，只有点「立即同步」才会同步。
-                </p>
-                <p>
-                    页头右上角的状态点：绿色表示与云端一致，黄色表示存在未上传的改动，
-                    红色表示需要处理（存在冲突或同步出错，点击即可打开设置）。
-                </p>
-            </section>
-
-            <section class="flex flex-col gap-2">
-                <h3 class="text-foreground text-lg font-bold">冲突与覆盖</h3>
-                <p>
-                    如果同一个题库在两台设备上都改过，同步会在这个题库上停下来，
-                    在设置面板里问你保留哪一边，你选择之前它不会动这个题库，
-                    页面的其他部分也不会自己刷新。
-                    <strong class="text-foreground">它不会替你猜</strong>。
-                </p>
-                <p>
-                    「更多设置」中的「用本地覆盖云端」和「用云端覆盖本地」为强制覆盖操作：
-                    它们不区分冲突，直接以指定一侧为准。仅在确认数据状态且明确应保留哪一侧时使用。
-                </p>
-            </section>
-
-            <section class="flex flex-col gap-2">
-                <h3 class="text-foreground text-lg font-bold">换一条云端</h3>
-                <p>
-                    点令牌右边的铅笔图标进入编辑态，测试连接之后重新选择或新建一条片段，
-                    保存即可。换了目标之后，本地的同步记账会被清空——旧记录对新目标没有意义，
-                    留着反而会让两边内容被判成冲突。
-                </p>
-                <p>
-                    候选列表里每一行右边的垃圾桶会把那条片段
-                    <strong class="text-foreground">从 Gitee 上删掉</strong>
-                    ，需二次确认，删除后无法恢复。如果删除的恰好是当前正在使用的片段，
-                    本地连接也会同时断开。
-                </p>
-            </section>
-
-            <section class="flex flex-col gap-2">
-                <h3 class="text-foreground text-lg font-bold">清空配置</h3>
-                <p>
-                    编辑态中的「清空配置」会删除本地保存的令牌、Gist
-                    记录和同步记账，并关闭云同步，恢复为未配置状态。
-                    <strong class="text-foreground"
-                        >它不影响本地题库与进度</strong
-                    >， 也不会删除 Gitee
-                    上已有的片段——要清云端请用候选列表里的垃圾桶。
-                </p>
-            </section>
-
-            <section class="flex flex-col gap-2">
-                <h3 class="text-foreground text-lg font-bold">常见疑问</h3>
-                <p>
-                    <strong class="text-foreground"
-                        >目标仓库被删了怎么办？</strong
-                    >
-                    面板上那条 id 会被划掉并标注「已被删除」。点铅笔图标进编辑态，
-                    重新选一条已有的片段，或者选「新建」让本地数据重新传上去即可。
-                </p>
-                <p>
-                    <strong class="text-foreground"
-                        >同步是否会导致数据丢失？</strong
-                    >
-                    冲突不自动选边；新设备刚打开时本地配置是空壳，只会从云端拉取，
-                    不会把云端列表覆盖成空的；一边删掉的题库会在另一边跟着删； 云端里不属于本应用的文件一律不碰。
-                </p>
-                <p>
-                    <strong class="text-foreground">需要经常手动同步吗？</strong
-                    >
-                    不需要。自动同步会处理日常改动，只有在刚配好、换了目标， 或者想立刻确认云端状态时才需要点「立即同步」。
-                </p>
+            <!-- 常见问题 -->
+            <section class="flex flex-col gap-2.5">
+                <h3 class="text-foreground text-base font-semibold">常见问题</h3>
+                <div class="flex flex-col gap-2">
+                    <div class="rounded-lg border px-3.5 py-2.5 text-xs">
+                        <p class="text-foreground font-semibold">
+                            目标片段在 Gitee 上被删除了，如何恢复？
+                        </p>
+                        <p class="mt-1 leading-relaxed">
+                            无需重新导入本地题库。面板会将该 ID
+                            划掉并标注「已被删除」；点击铅笔图标进入编辑状态，重选已有片段或选择「新建」，即可重新上传。
+                        </p>
+                    </div>
+                    <div class="rounded-lg border px-3.5 py-2.5 text-xs">
+                        <p class="text-foreground font-semibold">
+                            云同步是否会导致数据丢失？
+                        </p>
+                        <p class="mt-1 leading-relaxed">
+                            正常使用下不会无故丢失。应用遇到冲突不会自动覆盖；新设备本地为空时只会拉取，不会清空云端；非本应用的文件一律不碰。但需要注意：一端删除题库后，同步会使另一端一并删除。
+                        </p>
+                    </div>
+                    <div class="rounded-lg border px-3.5 py-2.5 text-xs">
+                        <p class="text-foreground font-semibold">
+                            日常是否需要频繁点击「立即同步」？
+                        </p>
+                        <p class="mt-1 leading-relaxed">
+                            通常不需要。开启自动同步后，应用会自动处理日常读写。仅在刚完成配置、更换目标，或想立即确认云端状态时，才需要手动触发。
+                        </p>
+                    </div>
+                </div>
             </section>
         </ScrollFade>
         <Drawer.Footer class="border-t pt-3">

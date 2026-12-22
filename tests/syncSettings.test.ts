@@ -1054,7 +1054,7 @@ describe("云同步设置面板", () => {
     render();
     // 抽屉的内容走 portal 挂在 body 上，所以看 body 而不是看面板
     expect(document.body.textContent, "没点开之前不该有说明内容").not.toContain(
-      "它是做什么的",
+      "功能简介",
     );
 
     byLabel("云同步说明")!.click();
@@ -1063,11 +1063,14 @@ describe("云同步设置面板", () => {
         expect(
           document.body.textContent,
           "点开之后说明抽屉要出来",
-        ).toContain("它是做什么的");
+        ).toContain("功能简介");
       },
       // 模块已在文件顶部静态预热；8s 是给满载并发留的余量，不是等下载。
       { timeout: 8000 },
     );
+    const selectable = document.body.querySelector("[data-vaul-no-drag]");
+    expect(selectable, "说明正文区域应禁用拖拽以便选中文本").not.toBeNull();
+    expect(selectable!.querySelector(".select-text")).not.toBeNull();
   });
 
   // ── 清空配置 ────────────────────────────────────────────────────────────
