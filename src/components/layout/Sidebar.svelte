@@ -1,7 +1,15 @@
 <script lang="ts" module>
     import { LazyComponent } from "@/lib/lazyComponent.svelte";
-    import IconListDetails from "@tabler/icons-svelte/icons/list-details";
-    import IconHistory from "@tabler/icons-svelte/icons/history";
+    import SidebarRenameDialog, {
+        type RenameRequest,
+    } from "./SidebarRenameDialog.svelte";
+    import SidebarDeleteDialog, {
+        type DeleteRequest,
+    } from "./SidebarDeleteDialog.svelte";
+    import SidebarExportDialog, {
+        type ExportConfirmPayload,
+        type ExportRequest,
+    } from "./SidebarExportDialog.svelte";
     import SidebarOverwriteDialog from "./SidebarOverwriteDialog.svelte";
     import { toastStore } from "@/features/toast.svelte";
 
@@ -36,7 +44,6 @@
     import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
     import { Button } from "$lib/components/ui/button";
     import { Input } from "$lib/components/ui/input";
-    import { Label } from "$lib/components/ui/label";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import { formatAppShortcut } from "$lib/platform";
     import IdLabel from "../shared/IdLabel.svelte";
@@ -44,6 +51,7 @@
     import logoRaw from "/assets/icons/logo.svg?raw";
     import { cn } from "$lib/utils";
     import IconExport from "@tabler/icons-svelte/icons/upload";
+    import IconCopy from "@tabler/icons-svelte/icons/copy";
     import IconAddSquare from "@tabler/icons-svelte/icons/code-variable-plus";
     import IconClipboard from "@tabler/icons-svelte/icons/clipboard";
     import IconFileImport from "@tabler/icons-svelte/icons/file-import";
@@ -72,6 +80,7 @@
     import { APP_SHORTCUTS } from "@/config";
     import { syncConfigStore } from "@/features/sync/config.svelte";
     import {
+        countMasteredQuestions,
         exportBanks,
         BankImportSession,
         type ImportResolveChoice,
@@ -86,6 +95,7 @@
     import {
         filterSidebarBanks,
         getBankSidebarBadge,
+        readBankQuestions,
         type BankSidebarBadge,
         type SidebarModeFilter,
     } from "./sidebarBankSummary";
@@ -337,19 +347,31 @@
     let menuDismissTimer: ReturnType<typeof setTimeout> | null = null;
     type BankDialogState =
         | { kind: "none" }
-        | { kind: "rename"; bankId: string; name: string }
-        | { kind: "delete"; bankIds: string[]; names: string[] }
-        | {
-              kind: "export";
-              bankIds: string[];
-              names: string[];
-              hasProgress: boolean;
-          };
+        | ({ kind: "rename" } & RenameRequest)
+        | ({ kind: "delete" } & DeleteRequest)
+        | ({ kind: "export" } & ExportRequest);
 
     let bankDialog = $state<BankDialogState>({ kind: "none" });
-    let renameInput = $state("");
-    let exportIncludeQuestions = $state(true);
-    let exportIncludeProgress = $state(true);
+    const renameRequest = $derived<RenameRequest | null>(
+        bankDialog.kind === "rename"
+            ? { bankId: bankDialog.bankId, name: bankDialog.name }
+            : null,
+    );
+    const deleteRequest = $derived<DeleteRequest | null>(
+        bankDialog.kind === "delete"
+            ? { bankIds: bankDialog.bankIds, names: bankDialog.names }
+            : null,
+    );
+    const exportRequest = $derived<ExportRequest | null>(
+        bankDialog.kind === "export"
+            ? {
+                  bankIds: bankDialog.bankIds,
+                  names: bankDialog.names,
+                  hasProgress: bankDialog.hasProgress,
+                  defaultProgress: bankDialog.defaultProgress,
+              }
+            : null,
+    );
 
     /**
      * 侧边栏自己的四张对话框（重命名 / 导入汇总 / 删除确认 / 覆盖询问）共用
@@ -452,22 +474,6 @@
         return hasMultiSelection(bankId)
             ? `将所选题库移到最上方`
             : "移动到最上方";
-    }
-
-    function deleteDialogTitle(): string {
-        if (bankDialog.kind !== "delete") return "删除题库";
-        return bankDialog.bankIds.length > 1
-            ? `删除 ${bankDialog.bankIds.length} 个题库`
-            : "删除题库";
-    }
-
-    function deleteDialogDescription(): string {
-        if (bankDialog.kind !== "delete") return "";
-        if (bankDialog.bankIds.length === 1) {
-            return `确定删除「${bankDialog.names[0]}」？该题库的题目内容和学习进度都会被清除，无法撤销。`;
-        }
-
-        return `确定删除已选中的 ${bankDialog.bankIds.length} 个题库？这些题库的题目内容和学习进度都会被清除，无法撤销。`;
     }
 
     /** 复制指定模式的题库生成 Prompt（两个入口在导入菜单的「复制 Prompt」子菜单）。 */
@@ -593,14 +599,34 @@
     function startRename(bankId: string, name: string): void {
         closeMenus(true);
         bankDialog = { kind: "rename", bankId, name };
-        renameInput = name;
     }
 
-    function commitRename(): void {
+    async function duplicateBank(bankId: string): Promise<void> {
+        closeMenus(true);
+        const result = await source.duplicateBank(bankId);
+        if (result.kind === "ok") {
+            appSound.play("data-imported");
+            return;
+        }
+        appSound.play("action-failed");
+        if (result.kind === "quota") {
+            importState = importReport({
+                title: "创建副本失败",
+                text: "浏览器存储空间不足，无法创建副本。",
+            });
+            return;
+        }
+        importState = importReport({
+            title: "创建副本失败",
+            text: result.errors.join("；"),
+        });
+    }
+
+    function commitRename(bankId: string, nextName: string): void {
         if (bankDialog.kind !== "rename") return;
-        const trimmed = renameInput.trim();
+        const trimmed = nextName.trim();
         if (trimmed && trimmed !== bankDialog.name) {
-            source.renameBank(bankDialog.bankId, trimmed);
+            source.renameBank(bankId, trimmed);
             // 结果音自己会响：这次关闭就不再补 dialog-close
             muteCloseSound();
             appSound.play("bank-renamed");
@@ -617,9 +643,8 @@
         };
     }
 
-    function commitDelete(): void {
+    function commitDelete(bankIds: string[]): void {
         if (bankDialog.kind !== "delete") return;
-        const bankIds = bankDialog.bankIds;
         // 删除结果音会盖住退场音，这一下不再补 dialog-close
         muteCloseSound();
         bankDialog = { kind: "none" };
@@ -717,27 +742,38 @@
         const hasProgress = bankIds.some(
             (bankId) => !isUntouchedStoredState(loadStoredState(bankId)),
         );
-        exportIncludeQuestions = true;
-        exportIncludeProgress = hasProgress;
+        let defaultProgress: { mastered: number; total: number } | null = null;
+        if (bankIds.length === 1) {
+            const targetId = bankIds[0];
+            const summary = banks.find((b) => b.id === targetId);
+            const questions = readBankQuestions(targetId);
+            if (summary && questions) {
+                defaultProgress = countMasteredQuestions(
+                    summary.mode,
+                    questions,
+                    loadStoredState(targetId),
+                );
+            }
+        }
         bankDialog = {
             kind: "export",
             bankIds,
             names: namesForIds(bankIds),
             hasProgress,
+            defaultProgress,
         };
     }
 
-    async function commitExport(): Promise<void> {
+    async function commitExport(payload: ExportConfirmPayload): Promise<void> {
         if (bankDialog.kind !== "export") return;
-        const { bankIds, hasProgress } = bankDialog;
-        const includeQuestions = exportIncludeQuestions;
-        const includeProgress = hasProgress && exportIncludeProgress;
-        if (!includeQuestions && !includeProgress) return;
         muteCloseSound();
         bankDialog = { kind: "none" };
-        const result = await exportBanks(source, bankIds, {
-            includeQuestions,
-            includeProgress,
+        const result = await exportBanks(source, payload.bankIds, {
+            includeQuestions: payload.includeQuestions,
+            includeProgress: payload.includeProgress,
+            ...(payload.filename === undefined
+                ? {}
+                : { filename: payload.filename }),
         });
         if (!result.ok) {
             importState = importReport(result.message);
@@ -782,6 +818,10 @@
         <Menu.Item onSelect={() => startRename(bank.id, bank.name)}>
             <IconEdit size={14} stroke={1.75} />
             <span>重命名</span>
+        </Menu.Item>
+        <Menu.Item onSelect={() => void duplicateBank(bank.id)}>
+            <IconCopy size={14} stroke={1.75} />
+            <span>创建副本</span>
         </Menu.Item>
     {/if}
     <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.id))}>
@@ -1245,38 +1285,11 @@
     onchange={onFileChosen}
 />
 
-<Dialog.Root
-    open={bankDialog.kind === "rename"}
-    onOpenChange={(open) => {
-        if (!open && bankDialog.kind === "rename")
-            bankDialog = { kind: "none" };
-    }}
->
-    <Dialog.Content class="max-w-sm">
-        <Dialog.Header>
-            <Dialog.Title>重命名题库</Dialog.Title>
-        </Dialog.Header>
-        <Input
-            bind:value={renameInput}
-            placeholder="题库名称"
-            onkeydown={(e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    commitRename();
-                }
-            }}
-        />
-        <Dialog.Footer>
-            <Button
-                variant="outline"
-                onclick={() => (bankDialog = { kind: "none" })}
-            >
-                取消
-            </Button>
-            <Button onclick={commitRename}>保存</Button>
-        </Dialog.Footer>
-    </Dialog.Content>
-</Dialog.Root>
+<SidebarRenameDialog
+    request={renameRequest}
+    onClose={() => (bankDialog = { kind: "none" })}
+    onConfirm={commitRename}
+/>
 
 <Dialog.Root
     open={importMessage !== null}
@@ -1297,143 +1310,17 @@
     </Dialog.Content>
 </Dialog.Root>
 
-<Dialog.Root
-    open={bankDialog.kind === "delete"}
-    onOpenChange={(open) => {
-        if (!open && bankDialog.kind === "delete")
-            bankDialog = { kind: "none" };
-    }}
->
-    <Dialog.Content class="max-w-sm">
-        <Dialog.Header>
-            <Dialog.Title>{deleteDialogTitle()}</Dialog.Title>
-            <Dialog.Description>
-                {deleteDialogDescription()}
-            </Dialog.Description>
-        </Dialog.Header>
-        <Dialog.Footer>
-            <Button
-                variant="outline"
-                onclick={() => (bankDialog = { kind: "none" })}
-            >
-                取消
-            </Button>
-            <Button variant="destructive" onclick={commitDelete}>删除</Button>
-        </Dialog.Footer>
-    </Dialog.Content>
-</Dialog.Root>
+<SidebarDeleteDialog
+    request={deleteRequest}
+    onClose={() => (bankDialog = { kind: "none" })}
+    onConfirm={commitDelete}
+/>
 
-<Dialog.Root
-    open={bankDialog.kind === "export"}
-    onOpenChange={(open) => {
-        if (!open && bankDialog.kind === "export")
-            bankDialog = { kind: "none" };
-    }}
->
-    <Dialog.Content class="max-w-sm">
-        <form
-            class="flex flex-col gap-4"
-            onsubmit={(e) => {
-                e.preventDefault();
-                void commitExport();
-            }}
-        >
-            <Dialog.Header>
-                <Dialog.Title>导出题库</Dialog.Title>
-                <Dialog.Description>
-                    {#if bankDialog.kind === "export" && bankDialog.bankIds.length > 1}
-                        已选 {bankDialog.bankIds.length} 个题库，将依次导出为 JSON
-                        文件。
-                    {:else if bankDialog.kind === "export"}
-                        将「{bankDialog.names[0]}」导出为 JSON 文件。
-                    {/if}
-                </Dialog.Description>
-            </Dialog.Header>
-
-            {#if bankDialog.kind === "export"}
-                {@const canExport =
-                    exportIncludeQuestions ||
-                    (bankDialog.hasProgress && exportIncludeProgress)}
-                <div class="flex flex-col gap-3 py-1">
-                    <Label
-                        for="export-include-questions"
-                        class="flex cursor-pointer items-start gap-2.5 text-sm font-normal"
-                    >
-                        <input
-                            id="export-include-questions"
-                            type="checkbox"
-                            bind:checked={exportIncludeQuestions}
-                            class="accent-primary mt-0.5 size-4 shrink-0 rounded"
-                        />
-                        <span class="flex flex-col gap-0.5">
-                            <span
-                                class="inline-flex items-center gap-1.5 font-medium"
-                            >
-                                <IconListDetails
-                                    size={15}
-                                    stroke={1.75}
-                                    class="text-muted-foreground"
-                                />
-                                题目
-                            </span>
-                            <span class="text-muted-foreground text-xs">
-                                导出完整题目内容；取消勾选时仅导出进度，导入前需已有对应题库。
-                            </span>
-                        </span>
-                    </Label>
-
-                    <Label
-                        for="export-include-progress"
-                        class={cn(
-                            "flex items-start gap-2.5 text-sm font-normal",
-                            bankDialog.hasProgress
-                                ? "cursor-pointer"
-                                : "cursor-not-allowed opacity-60",
-                        )}
-                    >
-                        <input
-                            id="export-include-progress"
-                            type="checkbox"
-                            bind:checked={exportIncludeProgress}
-                            disabled={!bankDialog.hasProgress}
-                            class="accent-primary mt-0.5 size-4 shrink-0 rounded"
-                        />
-                        <span class="flex flex-col gap-0.5">
-                            <span
-                                class="inline-flex items-center gap-1.5 font-medium"
-                            >
-                                <IconHistory
-                                    size={15}
-                                    stroke={1.75}
-                                    class="text-muted-foreground"
-                                />
-                                学习进度
-                            </span>
-                            <span class="text-muted-foreground text-xs">
-                                {#if bankDialog.hasProgress}
-                                    附带当前学习进度；仅勾选此项时导出进度备份文件。
-                                {:else}
-                                    当前尚无学习进度。
-                                {/if}
-                            </span>
-                        </span>
-                    </Label>
-                </div>
-
-                <Dialog.Footer>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onclick={() => (bankDialog = { kind: "none" })}
-                    >
-                        取消
-                    </Button>
-                    <Button type="submit" disabled={!canExport}>导出</Button>
-                </Dialog.Footer>
-            {/if}
-        </form>
-    </Dialog.Content>
-</Dialog.Root>
+<SidebarExportDialog
+    request={exportRequest}
+    onClose={() => (bankDialog = { kind: "none" })}
+    onConfirm={commitExport}
+/>
 
 <SidebarOverwriteDialog
     request={overwriteRequest}

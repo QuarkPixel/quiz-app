@@ -14,7 +14,7 @@ export type BankSidebarBadge =
   | { mode: "memory"; dueCount: number }
   | { mode: "quiz"; masteredCount: number; totalCount: number };
 
-function readBankQuestions(
+export function readBankQuestions(
   bankId: string,
 ): Question[] | MemoryQuestion[] | null {
   try {
