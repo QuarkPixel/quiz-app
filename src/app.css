@@ -41,6 +41,8 @@
     initial-value: transparent;
 }
 
+/* ── 主题变量（浅色默认 / 深色覆写） ───────────────────────────────── */
+
 :root {
     color-scheme: light;
     --background: oklch(1 0 0);
@@ -111,25 +113,6 @@
     --overview-card-surface: color-mix(in oklab, var(--foreground) 3%, var(--background));
 }
 
-[data-slot="dialog-content"] {
-    --overview-card-surface: color-mix(in oklab, var(--foreground) 3%, var(--popover));
-}
-
-:root[data-font="serif"] {
-    --app-font: "QuizSerif", "Noto Serif SC", var(--font-serif);
-}
-
-/* 装饰宽体统一工具类（仅声明字体，字距由各消费点按需用 tracking-* 控制，支持 *:font-display-accent 变体） */
-@utility font-display-accent {
-    font-family: var(--app-display-font);
-}
-
-/* 纹理/水印表面上的文字底色描边：描边画在填充下方（stroke fill），以表面底色挡住背景点阵与水印 */
-@utility text-surface-halo {
-    -webkit-text-stroke: 5px var(--surface-bg, var(--background));
-    paint-order: stroke fill;
-}
-
 @media (prefers-color-scheme: dark) {
     :root:not(.light) {
         color-scheme: dark;
@@ -168,6 +151,17 @@
     }
 }
 
+/* ── 上下文变量覆写 ──────────────────────────────────────────────────── */
+
+/* 弹窗内的总览卡片基底是 --popover，重算为不透明混色 */
+[data-slot="dialog-content"] {
+    --overview-card-surface: color-mix(in oklab, var(--foreground) 3%, var(--popover));
+}
+
+:root[data-font="serif"] {
+    --app-font: "QuizSerif", "Noto Serif SC", var(--font-serif);
+}
+
 /*
  * 反色表面（如 primary 按钮：浅色页面下是黑底，深色页面下是白底）：
  * 让内部的进度条与状态色按「所处底色的明暗」而非「页面主题的明暗」取色——
@@ -189,16 +183,6 @@
     --learning-color-high: var(--warning);
 }
 
-/*
- * 浮在答题背景光晕之上的透光表面（记忆答案卡、单选 / 多选 / 判断选项行共用）。
- * 配合各组件自己的半透明底色使用：开启 `backdrop-filter: saturate(180%)`，
- * 让背后扩散的反馈光晕透过表面时色彩更有层次，而不是被实色底板一刀挡死。
- */
-.surface-translucent {
-    -webkit-backdrop-filter: saturate(180%);
-    backdrop-filter: saturate(180%);
-}
-
 @media (prefers-color-scheme: dark) {
     :root:not(.light) .surface-inverted {
         color-scheme: light;
@@ -211,6 +195,31 @@
         --destructive: #e03f4f;
         --destructive-foreground: oklch(0.985 0 0);
     }
+}
+
+/* ── 字体与表面材质工具类 ────────────────────────────────────────────── */
+
+/* 装饰宽体统一工具类（仅声明字体，字距由各消费点按需用 tracking-* 控制，支持 *:font-display-accent 变体） */
+@utility font-display-accent {
+    font-family: var(--app-display-font);
+}
+
+/* 纹理/水印表面上的文字底色描边：描边画在填充下方（stroke fill），以表面底色挡住背景点阵与水印 */
+@utility text-surface-halo {
+    -webkit-text-stroke: 5px var(--surface-bg, var(--background));
+    paint-order: stroke fill;
+}
+
+/*
+ * 浮在答题背景光晕之上的透光表面（记忆答案卡、单选 / 多选 / 判断选项行共用）。
+ * 配合各组件自己的半透明底色使用：开启 `backdrop-filter: saturate(180%)`，
+ * 让背后扩散的反馈光晕透过表面时色彩更有层次，而不是被实色底板一刀挡死。
+ *
+ * 注：仅负责滤镜材质，与 `.surface-inverted`（配色极性）正交。
+ */
+.surface-translucent {
+    -webkit-backdrop-filter: saturate(180%);
+    backdrop-filter: saturate(180%);
 }
 
 @theme inline {
