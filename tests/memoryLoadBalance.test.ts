@@ -15,7 +15,7 @@ import {
   mergeReviewSession,
   normalizeReviewSession,
 } from "../src/features/memory/session";
-import { reviewForecastOf } from "../src/features/memory/sessionQueries";
+import { reviewForecastOf, dueCountOf, reviewQueueTodayOf } from "../src/features/memory/sessionQueries";
 import { createDefaultMemorySettings } from "../src/features/memory/settings";
 import type { MemoryProgress, RuntimeState } from "../src/types";
 
@@ -95,6 +95,62 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
     }
     expect(byDay.get(1)).toBe(3);
     expect((byDay.get(2) ?? 0) + (byDay.get(3) ?? 0)).toBe(3);
+  });
+
+  it("跨天推进到第 1 天后，今日待复习数与昨日「预计待复习」完全一致（2/2/1）", () => {
+    const day1 = addDays(TODAY, 1);
+    const makeFirst = (extra?: Partial<MemoryProgress>): MemoryProgress => ({
+      state: "reviewing",
+      level: 1,
+      streak: 0,
+      nextDue: day1,
+      lapses: 0,
+      stability: 1,
+      difficulty: 5.28,
+      lastReview: TODAY,
+      ...extra,
+    });
+    const questions = ["I-1-1", "I-1-2", "I-1-4", "I-1-5", "I-2-2"].map((id) => ({
+      id,
+      type: "memory" as const,
+      question: id,
+      answer: id,
+    }));
+    const progress: Record<string, MemoryProgress> = {
+      "I-1-1": makeFirst(),
+      "I-1-2": makeFirst(),
+      "I-1-4": makeFirst({ fuzzy: true }),
+      "I-1-5": makeFirst({ fuzzy: true }),
+      "I-2-2": makeFirst(),
+    };
+
+    const day0Forecast = reviewForecastOf(
+      {
+        appState: baseRuntime(progress),
+        flow: IDLE_FLOW,
+        questions,
+        now: BASE_TIME,
+        round: null,
+        savedSessions: undefined,
+      },
+      7,
+    );
+    expect([day0Forecast[1].count, day0Forecast[2].count, day0Forecast[3].count]).toEqual([2, 2, 1]);
+
+    // 往前加一天到明天（12 月 23 日早上 6 点）
+    const tomorrow = day1 + 6 * 3600_000;
+    const inputTomorrow = {
+      appState: baseRuntime(progress),
+      flow: IDLE_FLOW,
+      questions,
+      now: tomorrow,
+      round: null,
+      savedSessions: undefined,
+    };
+    expect(dueCountOf(inputTomorrow)).toBe(2);
+    expect(reviewQueueTodayOf(inputTomorrow).map((q) => q.id)).toEqual(["I-1-4", "I-1-5"]);
+    const day1Forecast = reviewForecastOf(inputTomorrow, 7);
+    expect([day1Forecast[0].count, day1Forecast[1].count, day1Forecast[2].count]).toEqual([2, 2, 1]);
   });
 
   it("全局排班：削平未来波峰，且不移动已到期/逾期卡，与键序无关", () => {

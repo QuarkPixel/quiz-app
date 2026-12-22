@@ -2688,7 +2688,10 @@ describe("记忆模式：总览里「标熟」", () => {
     saveState(hash, {
       ...emptyState(),
       memory: {
-        progress: { a: dueCard(), b: dueCard() },
+        progress: {
+          a: { ...dueCard(), level: 2 },
+          b: { ...dueCard(), level: 2 },
+        },
         settings: createDefaultMemorySettings(),
       },
     });
@@ -3000,7 +3003,10 @@ describe("记忆模式：结束本轮（本轮作废并退出到首页）", () =
     saveState(hash, {
       ...emptyState(),
       memory: {
-        progress: { a: dueCard(), b: dueCard() },
+        progress: {
+          a: { ...dueCard(), level: 2 },
+          b: { ...dueCard(), level: 2 },
+        },
         settings: createDefaultMemorySettings(),
       },
     });

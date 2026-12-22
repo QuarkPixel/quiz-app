@@ -42,7 +42,7 @@ function makeQuestions(ids: string[]): MemoryQuestion[] {
 function reviewingAt(now: number, offsetDays: number): MemoryProgress {
   return {
     state: "reviewing",
-    level: 1,
+    level: 2,
     streak: 0,
     nextDue: addDays(studyDay(now), offsetDays),
     lapses: 0,

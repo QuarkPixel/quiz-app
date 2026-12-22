@@ -66,9 +66,9 @@ describe("Memory 3-state progress projection", () => {
     const dueToday = studyDay(NOW);
     stored.memory = {
       progress: {
-        m1: { state: "reviewing", level: 1, streak: 0, nextDue: dueToday, lapses: 0 },
-        m2: { state: "reviewing", level: 1, streak: 0, nextDue: dueToday, lapses: 0 },
-        m3: { state: "reviewing", level: 1, streak: 0, nextDue: dueToday, lapses: 0 },
+        m1: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
+        m2: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
+        m3: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
       },
       settings: { graduateLevel: 7, roundTarget: 5, lockRoundPool: false },
     };

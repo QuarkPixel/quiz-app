@@ -21,7 +21,6 @@ import type {
 import {
   formatPreviewInterval,
   graduateDaysForSettings,
-  isDueOnDay,
   previewReviewIntervals,
   resetReview,
   reviewProgress,
@@ -145,7 +144,7 @@ export function reviewQueueTodayOf(
   input: MemoryQueryInput,
 ): MemoryQuestion[] {
   const progress = progressOf(input);
-  const today = studyDay(input.now);
+  const scheduledOffsets = scheduleReviewOffsets(progress, input.now);
   // 答错后还没补完连对的卡：它们已经不在「到期」里了（`nextDue` 被推到明天），
   // 但仍留在本轮（今天），否则「答错后必须连对 N 次」一出会话就没了
   const retryTargets = retryTargetsTodayOf(input);
@@ -154,8 +153,8 @@ export function reviewQueueTodayOf(
 
   for (let i = 0; i < input.questions.length; i += 1) {
     const q = input.questions[i];
-    const item = progress[q.id];
-    if (item && isDueOnDay(item, today)) {
+    const offset = scheduledOffsets.get(q.id);
+    if (offset !== undefined && offset <= 0) {
       due.push(q);
     } else if (retryTargets[q.id] !== undefined) {
       retryQuestions.push(q);
@@ -165,14 +164,14 @@ export function reviewQueueTodayOf(
   return retryQuestions.length > 0 ? due.concat(retryQuestions) : due;
 }
 
-/** 今日到期待复习数量。 */
+/** 今日到期待复习数量（与「预计待复习」及复习队列同口径）。 */
 export function dueCountOf(input: MemoryQueryInput): number {
   const progress = progressOf(input);
-  const today = studyDay(input.now);
+  const scheduledOffsets = scheduleReviewOffsets(progress, input.now);
   let count = 0;
   for (let i = 0; i < input.questions.length; i += 1) {
-    const item = progress[input.questions[i].id];
-    if (item && isDueOnDay(item, today)) count += 1;
+    const offset = scheduledOffsets.get(input.questions[i].id);
+    if (offset !== undefined && offset <= 0) count += 1;
   }
   return count;
 }

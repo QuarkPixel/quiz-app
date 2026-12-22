@@ -93,23 +93,37 @@ export function learningGraduationWindow(
   return [1, 3];
 }
 
-/** 计算单张未来 `reviewing` 卡在全局平滑中的允许窗口 `[minDay, maxDay]` 与偏离权重。 */
+/** 计算单张 `reviewing` 卡在全局平滑中的允许窗口 `[minDay, maxDay]` 与偏离权重。 */
 function globalCardWindow(
   item: MemoryProgress,
   origOffset: number,
 ): { minDay: number; maxDay: number; weight: number } {
+  // 已逾期（origOffset < 0）：固定留在今天，绝不再往未来推迟
+  if (origOffset < 0) {
+    return { minDay: origOffset, maxDay: origOffset, weight: 100 };
+  }
   if (item.level <= 1) {
     if (item.lapses > 0) {
       return { minDay: origOffset, maxDay: origOffset, weight: 100 };
     }
     if (item.fuzzy === true) {
-      const [lo, hi] = [Math.max(1, origOffset), Math.min(MEMORY_MAX_INTERVAL_DAYS, Math.max(origOffset, 2))];
-      return { minDay: lo, maxDay: hi, weight: LEARNING_FUZZY_DEVIATION_WEIGHT };
+      return {
+        minDay: origOffset,
+        maxDay: Math.min(MEMORY_MAX_INTERVAL_DAYS, origOffset + 1),
+        weight: LEARNING_FUZZY_DEVIATION_WEIGHT,
+      };
     }
     if (origOffset <= 3) {
-      const [lo, hi] = [Math.max(1, origOffset), Math.min(MEMORY_MAX_INTERVAL_DAYS, Math.max(origOffset, 3))];
-      return { minDay: lo, maxDay: hi, weight: LEARNING_CLEAN_DEVIATION_WEIGHT };
+      return {
+        minDay: origOffset,
+        maxDay: Math.min(MEMORY_MAX_INTERVAL_DAYS, origOffset + 2),
+        weight: LEARNING_CLEAN_DEVIATION_WEIGHT,
+      };
     }
+  }
+  // 刚到今天（origOffset === 0）的常规卡固定在今天；未来的常规卡按窗口前后平滑
+  if (origOffset === 0) {
+    return { minDay: 0, maxDay: 0, weight: 100 };
   }
   const [minDay, maxDay] = reviewLoadWindow(origOffset);
   return {
@@ -122,12 +136,12 @@ function globalCardWindow(
 /**
  * 全局确定性负载均衡排班（纯投影函数，不修改任何存档字段）。
  *
- * - 已到期/逾期卡片（`origOffset <= 0`）固定留在原位（绝不推迟到明天）；
- * - 未来卡片（`origOffset >= 1`）按固定 `id` 顺序在各自允许窗口内做迭代削峰填谷：
+ * - 已逾期卡片（`origOffset < 0`）固定留在今天（绝不推迟）；
+ * - 首轮刚到期或未来卡片（`origOffset >= 0`）按固定 `id` 顺序在允许窗口内做迭代削峰填谷：
  *   - 首轮忘记卡（`level === 1 && lapses > 0`）固定不动；
- *   - 首轮模糊卡优先留在第 1 天（权重高于一路知道卡）；
- *   - 一路知道卡可最先顺延至第 2–3 天让位；
- *   - 常规复习卡在 `reviewLoadWindow` 窗口内向低负载天移动以最小化负载平方和 + 偏离代价。
+ *   - 首轮模糊卡优先留在锚点日（权重高于一路知道卡）；
+ *   - 一路知道卡可最先顺延 1–2 天让位（使跨天前后预报与今日待复习量完全一致）；
+ *   - 常规未来复习卡在 `reviewLoadWindow` 窗口内向低负载天移动。
  *
  * 任意两台拥有相同 `progress` 的设备都会算出 **100% 相同** 的排班表，零云同步代价。
  */
@@ -156,8 +170,9 @@ export function scheduleReviewOffsets(
     const item = progress[id];
     if (!item || item.state !== "reviewing" || item.nextDue <= 0) continue;
     const origOffset = diffDays(today, item.nextDue);
-    if (origOffset <= 0) {
+    if (origOffset < 0) {
       result.set(id, origOffset);
+      counts.set(0, (counts.get(0) ?? 0) + 1);
       continue;
     }
     const { minDay, maxDay, weight } = globalCardWindow(item, origOffset);

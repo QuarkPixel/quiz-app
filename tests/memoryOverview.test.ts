@@ -529,8 +529,8 @@ describe("记忆总览：近 7 日预计待复习日历条", () => {
 
     // 2025-01-01 是周三：WED THU FRI SAT SUN MON TUE
     expect(items.map((el) => el.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-      "WED 2",
-      "THU 0",
+      "WED 1",
+      "THU 1",
       "FRI 0",
       "SAT 0",
       "SUN 0",
