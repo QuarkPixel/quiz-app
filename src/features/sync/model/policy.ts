@@ -235,6 +235,7 @@ const CARD_FIELDS_FROM_WINNER = [
   "level",
   "streak",
   "nextDue",
+  "fuzzy",
   "stability",
   "difficulty",
   "lastReview",

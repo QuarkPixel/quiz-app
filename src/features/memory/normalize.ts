@@ -64,7 +64,15 @@ export function normalizeMemoryProgress(
   const rev = toInt(value.rev, 0, 0);
 
   if (state === "learning") {
-    return { state, level: 0, streak, nextDue: 0, lapses, rev };
+    return {
+      state,
+      level: 0,
+      streak,
+      nextDue: 0,
+      lapses,
+      ...(value.fuzzy === true ? { fuzzy: true } : {}),
+      rev,
+    };
   }
   if (state === "mastered") {
     // 已掌握是终态：阶梯、到期日与 FSRS 字段一起清零（和 advanceReview 写出的形状一致）

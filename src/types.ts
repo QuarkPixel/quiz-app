@@ -166,8 +166,14 @@ export interface MemoryProgress {
   streak: number;
   /** 下次复习到期日（本地当天 0 点的毫秒时间戳）；非复习中为 0 */
   nextDue: number;
-  /** 累计答错次数（`忘记` / `记错了`），仅用于统计 */
+  /** 累计答错次数（`忘记` / `记错了`），仅用于统计与学习出池分档 */
   lapses: number;
+  /**
+   * 学习阶段是否点过「模糊」（仅 `state === "learning"` 有效）。
+   * 出池进入 `reviewing` 时用来决定首次复习窗口（`[1, 2]` vs 一路知道 `[2, 3]`）；
+   * 省略即表示未模糊过，老数据完全兼容。
+   */
+  fuzzy?: boolean;
   /**
    * FSRS 记忆稳定性 S（天）：可提取性从 100% 降至 90% 所需的天数。
    * 仅 `reviewing` 状态有效；老数据缺失时由 `level` 按 `2^(level-1)` 无损推导。
@@ -299,6 +305,12 @@ export interface MemoryLearningSession {
   rev: number;
 }
 
+/** 单张卡在本轮复习中已结算的降级记录（基准状态 + 本轮最严重档位）。 */
+export interface MemoryReviewPenalty {
+  kind: "fuzzy" | "forget";
+  base: MemoryProgress;
+}
+
 /**
  * 当天的复习会话：队列 + 过关 / 碰过 + 连对目标 + 轮内连对。
  *
@@ -331,6 +343,11 @@ export interface MemoryReviewSession {
   failed: string[];
   /** 本轮每张卡已经连对几次（复习轮内计数，不再写进 `progress.streak`） */
   streaks: Record<string, number>;
+  /**
+   * 本轮每张卡已结算的降级快照与最严重档位（`fuzzy` < `forget`）。
+   * 持久化后，跨刷新 / 换设备仍能正确执行 `模糊 → 忘记` 升级结算。
+   */
+  penalties?: Record<string, MemoryReviewPenalty>;
   /** 合并用的修订戳 */
   rev: number;
 }

@@ -212,15 +212,21 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
     expect(overdueDays(item, jan10 + 24 * 3600_000 + 6 * 3600_000)).toBe(1);
   });
 
-  it("凌晨 2 点学出来的卡：那还算「昨天」，所以凌晨 5 点就到期", () => {
+  it("凌晨 2 点学出来的卡：那还算「昨天」，一路知道默认后天到期、忘记过次日凌晨 5 点到期", () => {
     const jan10 = startOfDay(new Date(2025, 0, 10, 12, 0).getTime());
     // 1 月 11 日凌晨 2 点（学习日仍是 1 月 10 日）
     const lateNight = jan10 + 24 * 3600_000 + 2 * 3600_000;
-    const item = createReviewProgress(lateNight);
-    // 「明天」= 1 月 11 日这个学习日，它从凌晨 5 点开始
-    expect(item.nextDue).toBe(jan10 + 24 * 3600_000);
-    expect(isDue(item, lateNight)).toBe(false);
-    expect(isDue(item, jan10 + 24 * 3600_000 + 5 * 3600_000)).toBe(true);
+    const clean = createReviewProgress(lateNight);
+    // 一路知道：基准 2 天 → 1 月 12 日
+    expect(clean.nextDue).toBe(addDays(jan10, 2));
+    expect(isDue(clean, jan10 + 24 * 3600_000 + 5 * 3600_000)).toBe(false);
+    expect(isDue(clean, addDays(jan10, 2) + 5 * 3600_000)).toBe(true);
+
+    // 忘记过：次日首夜必验 → 1 月 11 日凌晨 5 点到期
+    const lapsed = createReviewProgress(lateNight, 1);
+    expect(lapsed.nextDue).toBe(jan10 + 24 * 3600_000);
+    expect(isDue(lapsed, lateNight)).toBe(false);
+    expect(isDue(lapsed, jan10 + 24 * 3600_000 + 5 * 3600_000)).toBe(true);
   });
 });
 
@@ -229,11 +235,11 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
 // ---------------------------------------------------------------------------
 
 describe("记忆模式：状态流转", () => {
-  it("新学出来的题进入复习中，第 1 次复习安排在明天", () => {
+  it("新学出来的题进入复习中，一路知道默认第 2 天复习", () => {
     const progress = createReviewProgress(BASE_TIME);
     expect(progress.state).toBe("reviewing");
     expect(progress.level).toBe(1);
-    expect(progress.nextDue).toBe(addDays(startOfDay(BASE_TIME), 1));
+    expect(progress.nextDue).toBe(addDays(startOfDay(BASE_TIME), 2));
     expect(stateOf(progress)).toBe("reviewing");
   });
 
@@ -305,14 +311,14 @@ describe("记忆模式：状态流转", () => {
   });
 
   it("未到期不算 due，逾期天数可算", () => {
-    const progress = createReviewProgress(BASE_TIME);
+    const progress = createReviewProgress(BASE_TIME, 1);
     expect(isDue(progress, BASE_TIME)).toBe(false);
     expect(isDue(progress, BASE_TIME + DAY)).toBe(true);
     expect(overdueDays(progress, BASE_TIME + 3 * DAY)).toBe(2);
   });
 
   it("复习进度按对数稳定性单调递增并趋近 1", () => {
-    expect(reviewProgress(createReviewProgress(BASE_TIME), 90)).toBe(0);
+    expect(reviewProgress(createReviewProgress(BASE_TIME, 1), 90)).toBe(0);
     const early = reviewProgress(
       { ...createReviewProgress(BASE_TIME), stability: 4 },
       90,
@@ -347,7 +353,16 @@ describe("记忆模式：学习流", () => {
 
     expect(session.progress.a.state).toBe("reviewing");
     expect(session.progress.b.state).toBe("reviewing");
-    expect(session.progress.a.nextDue).toBe(addDays(startOfDay(BASE_TIME), 1));
+    expect([
+      addDays(startOfDay(BASE_TIME), 2),
+      addDays(startOfDay(BASE_TIME), 3),
+    ]).toContain(session.progress.a.nextDue);
+    expect([
+      addDays(startOfDay(BASE_TIME), 2),
+      addDays(startOfDay(BASE_TIME), 3),
+    ]).toContain(session.progress.b.nextDue);
+    // 两道一路知道的卡在 [2, 3] 窗口内自动错开到不同天
+    expect(session.progress.a.nextDue).not.toBe(session.progress.b.nextDue);
   });
 
   it("中途点「忘记」清零连对，本题在本轮稍后再来", () => {
@@ -702,7 +717,7 @@ describe("记忆模式：复习流", () => {
     saveState(hash, {
       ...emptyState(),
       memory: {
-        progress: { a: createReviewProgress(BASE_TIME) },
+        progress: { a: createReviewProgress(BASE_TIME, 1) },
         settings: createDefaultMemorySettings(),
       },
     });
@@ -728,7 +743,13 @@ describe("记忆模式：复习流", () => {
     saveState(hash, {
       ...emptyState(),
       memory: {
-        progress: { a: { ...createReviewProgress(BASE_TIME), level: 4 } },
+        progress: {
+          a: {
+            ...createReviewProgress(BASE_TIME, 1),
+            level: 4,
+            lapses: 0,
+          },
+        },
         settings: createDefaultMemorySettings(),
       },
     });
@@ -812,8 +833,8 @@ describe("记忆模式：复习流", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: createReviewProgress(BASE_TIME),
-          b: createReviewProgress(BASE_TIME),
+          a: createReviewProgress(BASE_TIME, 1),
+          b: createReviewProgress(BASE_TIME, 1),
         },
         settings: createDefaultMemorySettings(),
       },
@@ -851,7 +872,7 @@ describe("记忆模式：复习流", () => {
     saveState(hash, {
       ...emptyState(),
       memory: {
-        progress: { a: createReviewProgress(BASE_TIME) },
+        progress: { a: createReviewProgress(BASE_TIME, 1) },
         settings: createDefaultMemorySettings(),
       },
     });
@@ -1210,9 +1231,9 @@ describe("记忆模式：持久化", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: createReviewProgress(BASE_TIME),
-          b: createReviewProgress(BASE_TIME),
-          c: createReviewProgress(BASE_TIME),
+          a: createReviewProgress(BASE_TIME, 1),
+          b: createReviewProgress(BASE_TIME, 1),
+          c: createReviewProgress(BASE_TIME, 1),
         },
         settings: createDefaultMemorySettings(),
       },
@@ -1256,9 +1277,9 @@ describe("记忆模式：持久化", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: createReviewProgress(BASE_TIME),
-          b: createReviewProgress(BASE_TIME),
-          c: createReviewProgress(BASE_TIME),
+          a: createReviewProgress(BASE_TIME, 1),
+          b: createReviewProgress(BASE_TIME, 1),
+          c: createReviewProgress(BASE_TIME, 1),
         },
         settings: createDefaultMemorySettings(),
       },
@@ -1403,7 +1424,7 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
       ...emptyState(),
       memory: {
         progress: Object.fromEntries(
-          ids.map((id) => [id, createReviewProgress(BASE_TIME)]),
+          ids.map((id) => [id, createReviewProgress(BASE_TIME, 1)]),
         ),
         settings: createDefaultMemorySettings(),
       },
@@ -1532,7 +1553,7 @@ describe("记忆模式：复习进度条的跨会话续做", () => {
         progress: Object.fromEntries(
           ids
             .slice(0, count)
-            .map((id) => [id, createReviewProgress(BASE_TIME)]),
+            .map((id) => [id, createReviewProgress(BASE_TIME, 1)]),
         ),
         settings: createDefaultMemorySettings(),
       },
@@ -2045,8 +2066,8 @@ describe("记忆模式：进度变更的落盘时机", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: createReviewProgress(BASE_TIME),
-          b: createReviewProgress(BASE_TIME),
+          a: createReviewProgress(BASE_TIME, 1),
+          b: createReviewProgress(BASE_TIME, 1),
         },
         settings: createDefaultMemorySettings(),
       },

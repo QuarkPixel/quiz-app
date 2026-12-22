@@ -23,12 +23,14 @@
 import type {
   DayKey,
   MemoryLearningSession,
+  MemoryReviewPenalty,
   MemoryReviewSession,
   MemorySessionsState,
   MemoryRoundState,
 } from "@/types";
 import { isRecord } from "@/lib/utils";
 import { normalizeDayKey } from "./day";
+import { normalizeMemoryProgress } from "./normalize";
 import {
   memoryRoundRemaining,
   normalizeMemoryRound,
@@ -300,6 +302,61 @@ function combineLearningSessions(
 
 // ── 复习会话 ────────────────────────────────────────────────────────────────
 
+const PENALTY_RANK: Record<MemoryReviewPenalty["kind"], number> = {
+  fuzzy: 1,
+  forget: 2,
+};
+
+function filteredPenalties(
+  value: unknown,
+  keep: (id: string) => boolean,
+): Record<string, MemoryReviewPenalty> | undefined {
+  if (!isRecord(value)) return undefined;
+  const result: Record<string, MemoryReviewPenalty> = {};
+  let hasAny = false;
+  for (const [id, raw] of Object.entries(value)) {
+    if (!keep(id) || !isRecord(raw)) continue;
+    if (raw.kind !== "fuzzy" && raw.kind !== "forget") continue;
+    const base = normalizeMemoryProgress(raw.base);
+    if (!base) continue;
+    result[id] = { kind: raw.kind, base };
+    hasAny = true;
+  }
+  return hasAny ? result : undefined;
+}
+
+function mergePenalties(
+  local: MemoryReviewSession,
+  remote: MemoryReviewSession,
+  latest: MemoryReviewSession,
+  keep: (id: string) => boolean,
+): Record<string, MemoryReviewPenalty> | undefined {
+  const localMap = filteredPenalties(local.penalties, keep);
+  const remoteMap = filteredPenalties(remote.penalties, keep);
+  if (!localMap && !remoteMap) return undefined;
+  const ids = sortedUnique([
+    ...Object.keys(localMap ?? {}),
+    ...Object.keys(remoteMap ?? {}),
+  ]);
+  const result: Record<string, MemoryReviewPenalty> = {};
+  for (const id of ids) {
+    const a = localMap?.[id];
+    const b = remoteMap?.[id];
+    if (a && !b) {
+      result[id] = a;
+    } else if (!a && b) {
+      result[id] = b;
+    } else if (a && b) {
+      if (PENALTY_RANK[a.kind] !== PENALTY_RANK[b.kind]) {
+        result[id] = PENALTY_RANK[a.kind] > PENALTY_RANK[b.kind] ? a : b;
+      } else {
+        result[id] = latest === local ? a : b;
+      }
+    }
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 export function createReviewSession(params: {
   day: DayKey;
   queue: readonly string[];
@@ -310,6 +367,7 @@ export function createReviewSession(params: {
   targets?: Record<string, number>;
   failed?: readonly string[];
   streaks?: Record<string, number>;
+  penalties?: Record<string, MemoryReviewPenalty>;
   rev?: number;
 }): MemoryReviewSession {
   // 保序（不排序）：`doneIds` 的顺序就是「今天过关的先后」，UI 与测试都按它
@@ -319,6 +377,7 @@ export function createReviewSession(params: {
   const queue = uniqueIds(params.queue).filter((id) => !done.has(id));
   const currentId =
     params.currentId && queue.includes(params.currentId) ? params.currentId : null;
+  const penalties = filteredPenalties(params.penalties, (id) => !done.has(id));
   return {
     day: normalizeDayKey(params.day) ?? 0,
     queue,
@@ -329,6 +388,7 @@ export function createReviewSession(params: {
     targets: filteredRecord(params.targets, 1, (id) => !done.has(id)),
     failed: uniqueIds(params.failed ?? []).filter((id) => !done.has(id)),
     streaks: filteredRecord(params.streaks, 0, (id) => !done.has(id)),
+    ...(penalties ? { penalties } : {}),
     rev: toNonNegativeInt(params.rev),
   };
 }
@@ -349,6 +409,11 @@ export function normalizeReviewSession(
       ? raw.currentId
       : null;
 
+  const penalties = filteredPenalties(
+    raw.penalties,
+    (id) => (validIds === undefined || validIds.has(id)) && !done.has(id),
+  );
+
   return {
     day,
     queue,
@@ -359,6 +424,7 @@ export function normalizeReviewSession(
     targets: filteredRecord(raw.targets, 1, (id) => !done.has(id)),
     failed: uniqueIds(raw.failed, validIds).filter((id) => !done.has(id)),
     streaks: filteredRecord(raw.streaks, 0, (id) => !done.has(id)),
+    ...(penalties ? { penalties } : {}),
     rev: toNonNegativeInt(raw.rev),
   };
 }
@@ -474,6 +540,13 @@ function combineReviewSessions(
     return result;
   };
 
+  const penalties = mergePenalties(
+    local,
+    remote,
+    latest,
+    (id) => !done.has(id) && keepOld(id),
+  );
+
   return {
     day,
     queue,
@@ -484,6 +557,7 @@ function combineReviewSessions(
     targets: latestNumbers("targets", 1),
     failed,
     streaks: latestNumbers("streaks", 0),
+    ...(penalties ? { penalties } : {}),
     rev: Math.max(local.rev, remote.rev),
   };
 }
@@ -499,6 +573,10 @@ export function pruneReviewSession(
   const inQueue = new Set(queue);
   const currentId =
     session.currentId && inQueue.has(session.currentId) ? session.currentId : null;
+  const penalties = filteredPenalties(
+    session.penalties,
+    (id) => validIds.has(id) && !done.has(id),
+  );
   return {
     ...session,
     queue,
@@ -509,6 +587,56 @@ export function pruneReviewSession(
     targets: filteredRecord(session.targets, 1, (id) => inQueue.has(id)),
     failed: session.failed.filter((id) => validIds.has(id) && !done.has(id)),
     streaks: filteredRecord(session.streaks, 0, (id) => inQueue.has(id)),
+    ...(penalties ? { penalties } : {}),
+  };
+}
+
+/** 按谓词统一裁掉已失效卡片（供运行时 `MemoryReviewRun` 与落盘 `MemoryReviewSession` 复用）。 */
+export function filterReviewFields<
+  T extends {
+    targets: Record<string, number>;
+    failed: readonly string[];
+    streaks: Record<string, number>;
+    penalties?: Record<string, MemoryReviewPenalty>;
+  },
+>(
+  source: T,
+  keep: (id: string) => boolean,
+): {
+  targets: Record<string, number>;
+  failed: string[];
+  streaks: Record<string, number>;
+  penalties?: Record<string, MemoryReviewPenalty>;
+} {
+  const penalties = filteredPenalties(source.penalties, keep);
+  return {
+    targets: filteredRecord(source.targets, 1, keep),
+    failed: source.failed.filter(keep),
+    streaks: filteredRecord(source.streaks, 0, keep),
+    ...(penalties ? { penalties } : {}),
+  };
+}
+
+/** 从复习会话里移除单张卡（如手动标为已掌握），统一清理队列/计数/降级记录并递增 `rev`。 */
+export function removeCardFromReviewSession(
+  session: MemoryReviewSession,
+  id: string,
+  nextRevValue: number,
+): MemoryReviewSession {
+  const { penalties: _prevPenalties, ...rest } = session;
+  const without = (ids: readonly string[]) => ids.filter((other) => other !== id);
+  const filtered = filterReviewFields(session, (other) => other !== id);
+  return {
+    ...rest,
+    queue: without(session.queue),
+    doneIds: without(session.doneIds),
+    touchedIds: without(session.touchedIds),
+    targets: filtered.targets,
+    failed: filtered.failed,
+    streaks: filtered.streaks,
+    ...(filtered.penalties ? { penalties: filtered.penalties } : {}),
+    currentId: session.currentId === id ? null : session.currentId,
+    rev: nextRevValue,
   };
 }
 

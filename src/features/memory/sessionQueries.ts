@@ -19,6 +19,7 @@ import type {
   RuntimeState,
 } from "@/types";
 import {
+  buildReviewLoadMap,
   diffDays,
   formatPreviewInterval,
   graduateDaysForSettings,
@@ -594,11 +595,17 @@ export function reviewIntervalPreviewOf(
       ? (card.rewindReview ?? input.flow.run.review)
       : input.flow.run.review;
 
+  const today = studyDay(input.now);
+  const loadMap = buildReviewLoadMap(
+    input.appState.memory?.progress,
+    input.now,
+    id,
+  );
+
   if (!baseReview.failed.includes(id)) {
-    return previewReviewIntervals(baseProgress, settings, input.now);
+    return previewReviewIntervals(baseProgress, settings, input.now, loadMap);
   }
 
-  const today = studyDay(input.now);
   const currentLabel = formatPreviewInterval(baseProgress, today);
   const existingPenalty = baseReview.penalties?.[id];
   const forgetLabel =
@@ -609,6 +616,7 @@ export function reviewIntervalPreviewOf(
             input.now,
             1,
             settings.targetRetention,
+            loadMap,
           ),
           today,
         )

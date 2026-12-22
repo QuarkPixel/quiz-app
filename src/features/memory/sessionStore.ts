@@ -191,6 +191,11 @@ export function buildReviewSessionOf(params: {
   const day = params.previous?.day ?? dayKeyOf(params.now);
   const rev = nextRev(params.previous?.rev ?? 0);
 
+  const penalties =
+    review.penalties && Object.keys(review.penalties).length > 0
+      ? { ...review.penalties }
+      : undefined;
+
   return {
     day,
     queue: [...queueOf(params.flow)],
@@ -201,6 +206,7 @@ export function buildReviewSessionOf(params: {
     targets: { ...review.target },
     failed: [...review.failed],
     streaks: { ...review.streaks },
+    ...(penalties ? { penalties } : {}),
     rev,
   };
 }
@@ -373,6 +379,7 @@ export function planReviewSessionFromDisk(params: {
     targets: sameDay ? stored.targets : {},
     failed: sameDay ? stored.failed : [],
     streaks: sameDay ? stored.streaks : {},
+    ...(sameDay && stored.penalties ? { penalties: stored.penalties } : {}),
     rev: sameDay
       ? stored.rev
       : bumpRevOnNewDay

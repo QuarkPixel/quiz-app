@@ -61,6 +61,7 @@ import type {
 import type { MemoryBank } from "@/source/types";
 import {
   advanceReview,
+  buildReviewLoadMap,
   createReviewProgress,
   graduateDaysForSettings,
   type MemoryReviewIntervalPreviews,
@@ -77,6 +78,10 @@ import {
   memoryRoundRemaining,
   pruneMemoryRound,
 } from "@/features/memory/round";
+import {
+  filterReviewFields,
+  removeCardFromReviewSession,
+} from "@/features/memory/session";
 import {
   IDLE_FLOW,
   addReviewed,
@@ -365,20 +370,22 @@ export class MemorySession extends ProgressSessionBase {
       const review = reviewOf(this.flow);
       if (review) {
         const nextQueue = queueOf(this.flow).filter((id) => validIds.has(id));
-        const nextTarget: Record<string, number> = {};
-        for (const [id, count] of Object.entries(review.target)) {
-          if (validIds.has(id)) nextTarget[id] = count;
-        }
-        const nextStreaks: Record<string, number> = {};
-        for (const [id, count] of Object.entries(review.streaks)) {
-          if (validIds.has(id)) nextStreaks[id] = count;
-        }
+        const filtered = filterReviewFields(
+          {
+            targets: review.target,
+            failed: review.failed,
+            streaks: review.streaks,
+            penalties: review.penalties,
+          },
+          (id) => validIds.has(id),
+        );
         this.flow = patchReview(this.flow, {
-          target: nextTarget,
+          target: filtered.targets,
           reviewed: review.reviewed.filter((id) => validIds.has(id)),
           touched: review.touched.filter((id) => validIds.has(id)),
-          failed: review.failed.filter((id) => validIds.has(id)),
-          streaks: nextStreaks,
+          failed: filtered.failed,
+          streaks: filtered.streaks,
+          penalties: filtered.penalties,
         });
         this.flow = replaceQueue(this.flow, nextQueue);
         const currentId = cardIdOf(this.flow);
@@ -545,6 +552,7 @@ export class MemorySession extends ProgressSessionBase {
       touched: [...session.touchedIds],
       failed: [...session.failed],
       streaks: { ...session.streaks },
+      ...(session.penalties ? { penalties: { ...session.penalties } } : {}),
     });
     this.selectedAnswers = [];
     this.appState = {
@@ -1410,26 +1418,10 @@ export class MemorySession extends ProgressSessionBase {
     const review = this.savedSessions?.review;
     if (!review) return;
 
-    const targets = { ...review.targets };
-    delete targets[id];
-    const streaks = { ...review.streaks };
-    delete streaks[id];
-    const without = (ids: readonly string[]) => ids.filter((other) => other !== id);
-
     this.savedSessions = {
       ...this.savedSessions,
-      review: {
-        ...review,
-        queue: without(review.queue),
-        doneIds: without(review.doneIds),
-        touchedIds: without(review.touchedIds),
-        targets,
-        failed: without(review.failed),
-        streaks,
-        currentId: review.currentId === id ? null : review.currentId,
-        // 标熟也是今天这一轮的变化：带上新 `rev`，否则同步时会被旧快照盖掉
-        rev: nextRev(review.rev),
-      },
+      // 标熟也是今天这一轮的变化：带上新 `rev`，否则同步时会被旧快照盖掉
+      review: removeCardFromReviewSession(review, id, nextRev(review.rev)),
     };
   }
 
@@ -1792,11 +1784,17 @@ export class MemorySession extends ProgressSessionBase {
       this.memorySettings.graduateReviews,
       this.memorySettings.targetRetention,
     );
+    const loadMap = buildReviewLoadMap(
+      this.appState.memory?.progress,
+      this.now,
+      id,
+    );
     const next = advanceReview(
       item,
       graduateDays,
       this.now,
       this.memorySettings.targetRetention,
+      loadMap,
     );
     return {
       ...this.appState,

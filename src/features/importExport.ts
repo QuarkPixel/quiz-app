@@ -437,6 +437,9 @@ async function encodeMemoryProgress(
         item.nextDue,
         item.lapses,
       ];
+      if (item.state === "learning" && item.fuzzy === true) {
+        return [...base, 1];
+      }
       if (
         item.state === "reviewing" &&
         item.stability !== undefined &&
@@ -729,7 +732,8 @@ function decodeMemoryPayload(
   for (const entry of progressRaw) {
     const validLength =
       version >= 10
-        ? Array.isArray(entry) && (entry.length === 6 || entry.length === 9)
+        ? Array.isArray(entry) &&
+          (entry.length === 6 || entry.length === 7 || entry.length === 9)
         : Array.isArray(entry) && entry.length === 6;
     if (!validLength) {
       throw new Error("数据格式无效：记忆模式进度条目格式错误。");
@@ -782,6 +786,16 @@ function decodeMemoryPayload(
         "数据格式无效：记忆模式错误次数格式错误。",
       ),
     };
+
+    if (entry.length === 7 && state === "learning") {
+      const fuzzyRaw = entry[6];
+      if (fuzzyRaw !== 0 && fuzzyRaw !== 1) {
+        throw new Error("数据格式无效：记忆模式模糊标记格式错误。");
+      }
+      if (fuzzyRaw === 1) {
+        item.fuzzy = true;
+      }
+    }
 
     if (entry.length === 9 && state === "reviewing") {
       if (

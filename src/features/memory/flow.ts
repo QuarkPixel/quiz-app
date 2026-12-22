@@ -33,15 +33,11 @@
  *      在类型上不成立。
  */
 
-import type { MemoryProgress, RuntimeState } from "@/types";
+import type { MemoryReviewPenalty, RuntimeState } from "@/types";
 import type { MemoryAnswerKind } from "@/quiz/types/memory/logic";
 import { selectWeightedId, type WeightedPoolItem } from "@/algorithm";
 
-/** 单张卡在本轮复习中已结算的降级记录（基准状态 + 本轮最严重档位）。 */
-export interface MemoryReviewPenalty {
-  kind: "fuzzy" | "forget";
-  base: MemoryProgress;
-}
+export type { MemoryReviewPenalty };
 
 /** 复习轮的记账：本轮连对目标 + 过关 / 碰过 + 轮内连对 + 本轮降级过的卡。 */
 export interface MemoryReviewRun {

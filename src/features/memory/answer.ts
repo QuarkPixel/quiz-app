@@ -8,6 +8,7 @@
 import type { MemorySessionsState, RuntimeState } from "@/types";
 import type { MemoryAnswerKind } from "@/quiz/types/memory/logic";
 import {
+  buildReviewLoadMap,
   createLearningProgress,
   createReviewProgress,
   fuzzyReview,
@@ -127,10 +128,15 @@ export function applyMemoryAnswerTransition(
 
       const penaltyBase = existingPenalty?.base ?? item;
       flow = setReviewPenalty(flow, questionId, { kind, base: penaltyBase });
+      const loadMap = buildReviewLoadMap(
+        baseState.memory?.progress,
+        now,
+        questionId,
+      );
       const next =
         kind === "fuzzy"
-          ? fuzzyReview(penaltyBase, now, desiredRetention)
-          : resetReview(penaltyBase, now, 1, desiredRetention);
+          ? fuzzyReview(penaltyBase, now, desiredRetention, loadMap)
+          : resetReview(penaltyBase, now, 1, desiredRetention, loadMap);
       return {
         flow,
         state: {
@@ -170,10 +176,16 @@ export function applyMemoryAnswerTransition(
     : fuzzy
       ? (current?.streak ?? 0)
       : 0;
-  // `lapses` 是「累计答错次数」，只有「忘记」算；模糊不算答错、毕业时也不清零
+  // `lapses` 是「累计答错次数」，只有「忘记」算；模糊记录在 `fuzzy` 字段上，出池时用于分档
   const lapses = (current?.lapses ?? 0) + (kind === "forget" ? 1 : 0);
+  const hadFuzzy = current?.fuzzy === true || fuzzy;
 
   if (knows && streak >= requiredStreak) {
+    const loadMap = buildReviewLoadMap(
+      baseState.memory?.progress,
+      now,
+      questionId,
+    );
     return {
       flow,
       state: {
@@ -183,7 +195,7 @@ export function applyMemoryAnswerTransition(
         memory: withProgress(
           baseState,
           questionId,
-          createReviewProgress(now, lapses),
+          createReviewProgress(now, lapses, { fuzzy: hadFuzzy, loadMap }),
           savedSessions,
         ),
         currentRound: baseState.currentRound + 1,
@@ -199,7 +211,7 @@ export function applyMemoryAnswerTransition(
       memory: withProgress(
         baseState,
         questionId,
-        createLearningProgress(streak, lapses),
+        createLearningProgress(streak, lapses, hadFuzzy),
         savedSessions,
       ),
       currentRound: baseState.currentRound + 1,
