@@ -147,3 +147,6 @@ vite.config.ts.timestamp-*
 # 本地 agent 工作目录（工作日志等），不进仓库
 .workbuddy-ai/
 .workbuddy/
+
+# 本地待办清单，不进仓库
+TODO.md
