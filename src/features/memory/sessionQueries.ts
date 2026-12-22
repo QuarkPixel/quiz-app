@@ -24,10 +24,10 @@ import {
   previewReviewIntervals,
   resetReview,
   reviewProgress,
-  scheduleReviewOffsets,
   studyDay,
   type MemoryReviewIntervalPreviews,
 } from "./algorithm";
+import { createMemorySchedule } from "./schedule";
 import { addDayKeys, dayAnchor, dayKeyOf } from "./day";
 import { memoryRoundDone, memoryRoundRemaining } from "./round";
 import { queueOf, reviewOf, type MemoryFlow } from "./flow";
@@ -143,8 +143,7 @@ export function retryTargetsTodayOf(
 export function reviewQueueTodayOf(
   input: MemoryQueryInput,
 ): MemoryQuestion[] {
-  const progress = progressOf(input);
-  const scheduledOffsets = scheduleReviewOffsets(progress, input.now);
+  const schedule = createMemorySchedule(progressOf(input), input.now);
   // 答错后还没补完连对的卡：它们已经不在「到期」里了（`nextDue` 被推到明天），
   // 但仍留在本轮（今天），否则「答错后必须连对 N 次」一出会话就没了
   const retryTargets = retryTargetsTodayOf(input);
@@ -153,8 +152,7 @@ export function reviewQueueTodayOf(
 
   for (let i = 0; i < input.questions.length; i += 1) {
     const q = input.questions[i];
-    const offset = scheduledOffsets.get(q.id);
-    if (offset !== undefined && offset <= 0) {
+    if (schedule.isDueToday(q.id)) {
       due.push(q);
     } else if (retryTargets[q.id] !== undefined) {
       retryQuestions.push(q);
@@ -166,14 +164,9 @@ export function reviewQueueTodayOf(
 
 /** 今日到期待复习数量（与「预计待复习」及复习队列同口径）。 */
 export function dueCountOf(input: MemoryQueryInput): number {
-  const progress = progressOf(input);
-  const scheduledOffsets = scheduleReviewOffsets(progress, input.now);
-  let count = 0;
-  for (let i = 0; i < input.questions.length; i += 1) {
-    const offset = scheduledOffsets.get(input.questions[i].id);
-    if (offset !== undefined && offset <= 0) count += 1;
-  }
-  return count;
+  return createMemorySchedule(progressOf(input), input.now).dueCount(
+    input.questions,
+  );
 }
 
 /** 今天还没补完的「答错后重新连对」数量。 */
@@ -236,17 +229,13 @@ export function reviewForecastOf(
   const todayKey = dayKeyOf(input.now);
   const progress = progressOf(input);
 
-  const buckets = new Array<number>(count).fill(0);
+  // 未来各天通过统一排班接口读取（不修改存档里的理想基准 nextDue）
+  const buckets = createMemorySchedule(progress, input.now).futureBuckets(
+    input.questions,
+    count,
+  );
   const todaySummary = todayReviewSummaryOf(input);
   buckets[0] = todaySummary.total;
-
-  // 未来各天使用全局确定性负载均衡实时排班（不修改存档里的理想基准 nextDue）
-  const scheduledOffsets = scheduleReviewOffsets(progress, input.now);
-  for (const question of input.questions) {
-    const offset = scheduledOffsets.get(question.id);
-    if (offset === undefined || offset < 1 || offset >= count) continue;
-    buckets[offset] += 1;
-  }
 
   return Array.from({ length: count }, (_, offset) => {
     const dayKey = addDayKeys(todayKey, offset);

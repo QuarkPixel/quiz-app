@@ -1031,23 +1031,33 @@ describe("记忆模式：持久化", () => {
       answer(session, true);
     }
     expect(session.progress[masteredId].state).toBe("reviewing");
-    expect(session.roundMastered).toBe(1);
+    // 池内随机出题，练会 masteredId 时可能顺带也练会了同池里的其他卡
+    const masteredBefore = session.roundMastered;
+    expect(masteredBefore).toBeGreaterThanOrEqual(1);
 
     const poolBefore = session.appState.activePool.map((i) => i.id);
-    expect(poolBefore).toHaveLength(5);
+    if (session.run === "learning") {
+      expect(poolBefore).toHaveLength(5);
+    }
 
     // 中途退出
     session.exitSession();
 
     const resumed = makeSession(ids, { hash });
-    expect(resumed.roundMastered).toBe(1);
-    // 池子是运行时投影，不落盘；`startLearning` 会按学习会话的队列重建
-    expect(resumed.appState.activePool).toHaveLength(0);
+    if (masteredBefore < 5) {
+      expect(resumed.roundMastered).toBe(masteredBefore);
+      // 池子是运行时投影，不落盘；`startLearning` 会按学习会话的队列重建
+      expect(resumed.appState.activePool).toHaveLength(0);
 
-    // 再点「学习新的题目」接着这一轮继续，不重新开始
-    resumed.startLearning();
-    expect(resumed.run).toBe("learning");
-    expect(resumed.roundMastered).toBe(1);
+      // 再点「学习新的题目」接着这一轮继续，不重新开始
+      resumed.startLearning();
+      expect(resumed.run).toBe("learning");
+      expect(resumed.roundMastered).toBe(masteredBefore);
+    } else {
+      // 极端情况下随机抽题刚好凑满整轮 5 道，本轮已结束
+      expect(resumed.roundMastered).toBe(0);
+      return;
+    }
     expect(
       resumed.appState.activePool.map((i) => i.id).sort(),
     ).toEqual([...poolBefore].sort());

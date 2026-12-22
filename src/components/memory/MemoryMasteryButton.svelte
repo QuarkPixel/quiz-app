@@ -20,6 +20,8 @@
      */
     interface Props {
         item?: MemoryProgress;
+        /** 经统一排班接口计算后的相对今天偏移天数（`<= 0` 为逾期/今天到期）。 */
+        scheduledOffset?: number;
         /** 「今天」的学习日锚点（调用方传 `studyDay(session.now)`，带调试时间偏移） */
         today: number;
         onMaster: () => void;
@@ -27,7 +29,7 @@
         onUnmaster?: () => void;
     }
 
-    let { item, today, onMaster, onUnmaster }: Props = $props();
+    let { item, scheduledOffset, today, onMaster, onUnmaster }: Props = $props();
 
     /**
      * 每道卡片只显示一句话的状态：
@@ -38,7 +40,7 @@
         if (!progress || progress.state !== "reviewing") {
             return memoryStatusLabel(progress);
         }
-        const days = diffDays(today, progress.nextDue);
+        const days = scheduledOffset ?? diffDays(today, progress.nextDue);
         if (days < 0) return `逾期 ${-days} 天`;
         if (days === 0) return "今天复习";
         if (days === 1) return "明天复习";

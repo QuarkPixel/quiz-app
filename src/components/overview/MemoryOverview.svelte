@@ -38,6 +38,7 @@
     import QuestionPreview from "@/components/quiz/QuestionPreview.svelte";
     import CopyQuestionButton from "@/components/quiz/CopyQuestionButton.svelte";
     import { QuestionCopyStatusStore } from "@/components/quiz/useQuestionCopyStatus.svelte";
+    import { createMemorySchedule } from "@/features/memory/schedule";
     import MemoryMasteryButton from "@/components/memory/MemoryMasteryButton.svelte";
     import MemoryOverviewCards from "@/components/overview/MemoryOverviewCards.svelte";
     import OverviewLayout from "./OverviewLayout.svelte";
@@ -100,6 +101,7 @@
     // 否则调试里加一天之后「N 天后复习」不会变。
     // 用 studyDay 而不是 startOfDay：一天从凌晨 5 点开始算。
     const today = $derived(studyDay(session.now));
+    const schedule = $derived(createMemorySchedule(session.progress, session.now));
 
     const rows = $derived.by(() =>
         session.questions.map((question) => ({
@@ -121,6 +123,7 @@
                 }),
             ),
             sort,
+            schedule,
         ),
     );
 
@@ -362,6 +365,7 @@
                 <!-- 状态文字本身就是「标熟 / 重学」按钮：点两下确认 -->
                 <MemoryMasteryButton
                     {item}
+                    scheduledOffset={schedule.offsetOf(question.id)}
                     {today}
                     onMaster={() => session.masterQuestion(question.id)}
                     onUnmaster={() => session.unmasterQuestion(question.id)}

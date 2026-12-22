@@ -397,18 +397,27 @@ export function diffDays(from: number, to: number): number {
   );
 }
 
-/** 已知当日锚点 `today`（由 `studyDay(now)` 算出）时的到期判定，避免循环内重复计算。 */
+/**
+ * 仅按单卡原始锚点 `nextDue` 判断是否到期（不含全局负载均衡）。
+ * 业务与 UI 到期判断请统一走 `createMemorySchedule(progress, now)`。
+ */
 export function isDueOnDay(progress: MemoryProgress, today: number): boolean {
   if (progress.state !== "reviewing") return false;
   return startOfDay(progress.nextDue) <= today;
 }
 
-/** 该条目是否到期（nextDue 那个学习日已经到了）。 */
+/**
+ * 仅按单卡原始锚点 `nextDue` 判断是否到期（不含全局负载均衡）。
+ * 业务与 UI 到期判断请统一走 `createMemorySchedule(progress, now)`。
+ */
 export function isDue(progress: MemoryProgress, now: number): boolean {
   return isDueOnDay(progress, studyDay(now));
 }
 
-/** 已逾期多少天（未到期返回 0）。 */
+/**
+ * 仅按单卡原始锚点 `nextDue` 计算逾期天数（不含全局负载均衡）。
+ * 业务与 UI 到期判断请统一走 `createMemorySchedule(progress, now)`。
+ */
 export function overdueDays(progress: MemoryProgress, now: number): number {
   if (!isDue(progress, now)) return 0;
   return Math.max(0, diffDays(progress.nextDue, studyDay(now)));

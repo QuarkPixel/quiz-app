@@ -6,8 +6,8 @@ import {
     effectiveStability,
     graduateDaysForSettings,
     reviewProgress,
-    scheduleReviewOffsets,
 } from "./algorithm";
+import { createMemorySchedule } from "./schedule";
 import { memoryStatusLabel } from "./status";
 
 /**
@@ -58,7 +58,7 @@ export function memoryHeatmapCells(session: MemorySession): HeatmapCell[] {
         1,
         session.appState.settings.correctStreakToMaster,
     );
-    const scheduledOffsets = scheduleReviewOffsets(session.progress, session.now);
+    const schedule = createMemorySchedule(session.progress, session.now);
 
     return session.questions.map((question) => {
         const item = session.progress[question.id];
@@ -97,8 +97,7 @@ export function memoryHeatmapCells(session: MemorySession): HeatmapCell[] {
         const stabilityDays = Math.max(1, Math.round(effectiveStability(item)));
         const label = `复习中 · 稳定 ${stabilityDays}/${graduateDays} 天`;
         const paint = { color: reviewColor(item, graduateDays) };
-        const offset = scheduledOffsets.get(question.id);
-        if (offset === undefined || offset > 0) {
+        if (!schedule.isDueToday(question.id)) {
             return { id: question.id, status: label, paint };
         }
         return {

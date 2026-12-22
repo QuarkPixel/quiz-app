@@ -9,6 +9,7 @@
 
 import type { MemoryProgress } from "@/types";
 import { effectiveStability } from "./algorithm";
+import type { MemorySchedule } from "./schedule";
 
 export type MemoryLearningStatus =
   | "unlearned"
@@ -110,10 +111,11 @@ export interface SortableMemoryRow {
   item: MemoryProgress | undefined;
 }
 
-/** 按指定排序规则对卡片行排序（不修改原数组）。 */
+/** 按指定排序规则对卡片行排序（不修改原数组）。传入 `schedule` 时到期排序与统一排班口径一致。 */
 export function sortMemoryRows<T extends SortableMemoryRow>(
   rows: readonly T[],
   sort: MemorySortState,
+  schedule?: Pick<MemorySchedule, "offsetOf">,
 ): T[] {
   const dir = sort.direction === "asc" ? 1 : -1;
 
@@ -128,7 +130,9 @@ export function sortMemoryRows<T extends SortableMemoryRow>(
         // 非复习中卡片始终排在末尾，不随升降序跑到最前面
         if (aReviewing !== bReviewing) return aReviewing ? -1 : 1;
         if (aReviewing && bReviewing) {
-          const diff = (a.item!.nextDue - b.item!.nextDue) * dir;
+          const aDue = schedule?.offsetOf(a.question.id) ?? a.item!.nextDue;
+          const bDue = schedule?.offsetOf(b.question.id) ?? b.item!.nextDue;
+          const diff = (aDue - bDue) * dir;
           if (diff !== 0) return diff;
         }
         return compareQuestionId(a.question.id, b.question.id);
