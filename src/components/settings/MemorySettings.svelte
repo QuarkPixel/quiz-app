@@ -337,7 +337,28 @@
             <div
                 class="text-muted-foreground flex items-center justify-between gap-2 text-xs"
             >
-                <span>预计复习节奏</span>
+                <span class="inline-flex items-center gap-1">
+                    预计复习节奏
+                    <Tooltip.Root>
+                        <Tooltip.Trigger>
+                            {#snippet child({ props })}
+                                <button
+                                    {...props}
+                                    type="button"
+                                    class="text-muted-foreground hover:text-foreground inline-flex items-center justify-center"
+                                    aria-label="关于预计复习节奏"
+                                >
+                                    <IconInfoCircle size={13} stroke={1.5} />
+                                </button>
+                            {/snippet}
+                        </Tooltip.Trigger>
+                        <Tooltip.Content side="top" align="center">
+                            <span class="max-w-56 text-pretty">
+                                按每次复习均选择「知道」估算的最快节奏；若中途出现「模糊」或「忘记」，实际所花费时间会更长。
+                            </span>
+                        </Tooltip.Content>
+                    </Tooltip.Root>
+                </span>
                 <span class="tabular-nums" title={totalSpan.title}>
                     共 <AnimatedNumber
                         value={totalSpan.value}
