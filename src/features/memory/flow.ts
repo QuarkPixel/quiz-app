@@ -35,6 +35,7 @@
 
 import type { MemoryProgress, RuntimeState } from "@/types";
 import type { MemoryAnswerKind } from "@/quiz/types/memory/logic";
+import { selectWeightedId, type WeightedPoolItem } from "@/algorithm";
 
 /** 单张卡在本轮复习中已结算的降级记录（基准状态 + 本轮最严重档位）。 */
 export interface MemoryReviewPenalty {
@@ -255,6 +256,55 @@ export function rotateQueue(flow: MemoryFlow): MemoryFlow {
   const [head, ...rest] = flow.run.queue;
   if (head === undefined) return flow;
   return { run: { ...flow.run, queue: [...rest, head] }, card: flow.card };
+}
+
+/**
+ * 记忆模式学习流的冷却轮数：
+ * `min(poolSize - 1, max(3, floor(roundTarget * 0.3)))`。
+ *
+ * 优先级：硬上限 `poolSize - 1`（保证至少有 1 题可出）> 体验下限 3 > 比例值 30%。
+ */
+export function learningCooldown(poolSize: number, roundTarget: number): number {
+  if (poolSize <= 1) return 0;
+  const proportional = Math.max(3, Math.floor(roundTarget * 0.3));
+  return Math.min(poolSize - 1, proportional);
+}
+
+/**
+ * 从「由旧到新」排列的学习队列中按冷却期 + 二次方权重随机挑出下一题，并提到队首。
+ *
+ * 其余元素保持原有从旧到新的相对顺序，因此不需要额外的 `lastSelectedRound` 字段；
+ * 队尾的 `cooldown` 道题被排除在候选之外（刚出现过的不会立刻重出）。
+ */
+export function pickNextLearningQueue(
+  queue: readonly string[],
+  roundTarget: number,
+  random: () => number = Math.random,
+): string[] {
+  const n = queue.length;
+  if (n <= 1) return [...queue];
+
+  const cooldown = learningCooldown(n, roundTarget);
+  const span = n - cooldown;
+  const weights: WeightedPoolItem[] = [];
+
+  for (let i = 0; i < n; i += 1) {
+    const roundsSinceSelected = n - 1 - i;
+    if (roundsSinceSelected < cooldown) continue;
+    const t =
+      span > 0
+        ? Math.min(1, (roundsSinceSelected - cooldown + 1) / span)
+        : 1;
+    weights.push({
+      id: queue[i],
+      roundsSinceSelected,
+      weight: t * t,
+    });
+  }
+
+  const pickedId = selectWeightedId(weights, random) ?? queue[0];
+  if (pickedId === queue[0]) return [...queue];
+  return [pickedId, ...queue.filter((id) => id !== pickedId)];
 }
 
 /** 出队（队首）。 */

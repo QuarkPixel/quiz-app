@@ -92,6 +92,7 @@ import {
   isAnswered,
   queueOf,
   patchReview,
+  pickNextLearningQueue,
   ratingOf,
   reAnswer,
   removeFailed,
@@ -1704,6 +1705,12 @@ export class MemorySession extends ProgressSessionBase {
       return;
     }
 
+    if (!this.memorySettings.lockRoundPool) {
+      this.flow = replaceQueue(
+        this.flow,
+        pickNextLearningQueue(queueOf(this.flow), this.targetPerRound),
+      );
+    }
     // `selectNext()` 末尾会落盘一次，避免连续双写
     this.selectNext();
   }
@@ -1765,6 +1772,12 @@ export class MemorySession extends ProgressSessionBase {
    */
   private requeue(): void {
     this.flow = rotateQueue(this.flow);
+    if (this.run === "learning" && !this.memorySettings.lockRoundPool) {
+      this.flow = replaceQueue(
+        this.flow,
+        pickNextLearningQueue(queueOf(this.flow), this.targetPerRound),
+      );
+    }
     this.selectNext();
   }
 

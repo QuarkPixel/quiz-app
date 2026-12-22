@@ -7,7 +7,7 @@ import { createActivePoolItem, filterQuestions } from "./store";
 import { debugOn } from "./lib/debug";
 import { nextRev } from "./lib/rev";
 
-interface WeightedPoolItem {
+export interface WeightedPoolItem {
   id: string;
   weight: number;
   roundsSinceSelected: number;
@@ -94,13 +94,16 @@ function selectOldestId(weights: WeightedPoolItem[]): string {
   ).id;
 }
 
-function selectWeightedId(weights: WeightedPoolItem[]): string | null {
+export function selectWeightedId(
+  weights: WeightedPoolItem[],
+  random: () => number = Math.random,
+): string | null {
   if (weights.length === 0) return null;
 
   const totalWeight = weights.reduce((sum, w) => sum + w.weight, 0);
   if (totalWeight <= 0) return selectOldestId(weights);
 
-  let cursor = Math.random() * totalWeight;
+  let cursor = random() * totalWeight;
   for (const w of weights) {
     if (cursor < w.weight) return w.id;
     cursor -= w.weight;

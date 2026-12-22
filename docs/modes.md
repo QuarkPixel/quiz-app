@@ -55,7 +55,8 @@
   1. `masteredIds ⊆ cardIds`
   2. `1 ≤ goal ≤ cardIds.length`（目标在开轮时收敛到 `min(roundTarget, 实际可学数)`）
   3. 池子投影 = `cardIds - masteredIds`
-- 默认每毕业 1 题补 1 题（`selectionMode` 仅决定补题顺序，池内出题一律随机）；开启 `lockRoundPool` 时开轮定死该批不补新题。
+- 默认每毕业 1 题补 1 题（`selectionMode` 仅决定补题顺序）；开启 `lockRoundPool` 时开轮定死该批不补新题，且池内保持纯 FIFO 循环队列。
+- **未限定题数时的池内出题（`learningCooldown` + `pickNextLearningQueue`，位于 `src/features/memory/flow.ts`）**：`queue` 除队首当前题外按「由旧到新」排列，每次重排或毕业补题后跳过队尾的冷却区 `cooldown = min(poolSize - 1, max(3, floor(roundTarget * 0.3)))`，对其余卡复用 `src/algorithm.ts` 的 `selectWeightedId` 按二次方权重 `t²`（无 `streak` 偏置）随机挑出下一题并提到队首。
 - **学完一轮**：记录 `learnedDay = dayKeyOf(now)` 并删除 `sessions.learning`；`finishLearningRound("bank" | "pool")` 仅作兜底且不播成功音。
 - **退出 vs 结束本轮**：
   - `exitSession` 保留未完成的 `sessions.learning` 供跨刷新/跨天/跨设备续学；若一道未答（`isMemoryRoundUntouched`：`answers === 0 && masteredIds.length === 0`）则直接丢弃该轮，若整份 `StoredState` 未动过（`isUntouchedStoredState`，忽略 `currentRound`）连 key 一并删除。

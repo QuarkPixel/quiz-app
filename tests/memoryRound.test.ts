@@ -12,6 +12,10 @@ import {
   normalizeMemoryRound,
   pruneMemoryRound,
 } from "../src/features/memory/round";
+import {
+  learningCooldown,
+  pickNextLearningQueue,
+} from "../src/features/memory/flow";
 
 /**
  * 学习轮模型的三条不变式（`src/features/memory/round.ts` 文件头）：
@@ -184,5 +188,44 @@ describe("记忆模式：这一轮动过没有", () => {
     expect(addMemoryRoundCards(round, ["c"]).answers).toBe(1);
     expect(pruneMemoryRound(round, () => true)?.answers).toBe(1);
     expect(migrateLegacyMemoryRound({ activePoolIds: ["a"] })?.answers).toBe(0);
+  });
+});
+
+describe("记忆模式：学习队列冷却与加权选题", () => {
+  it("冷却值按 poolSize - 1 > 3 > floor(roundTarget * 0.3) 钳制", () => {
+    expect(learningCooldown(1, 5)).toBe(0);
+    expect(learningCooldown(2, 5)).toBe(1);
+    expect(learningCooldown(3, 5)).toBe(2);
+    expect(learningCooldown(4, 5)).toBe(3);
+    expect(learningCooldown(5, 5)).toBe(3);
+    expect(learningCooldown(10, 10)).toBe(3);
+    expect(learningCooldown(20, 20)).toBe(6);
+  });
+
+  it("5 题池（cooldown = 3）排除队尾 3 题，仅在队首 2 题间按二次权重选择", () => {
+    const queue = ["a", "b", "c", "d", "e"];
+    // random=0 → 命中队首 a（权重 1.0 / 1.25）
+    expect(pickNextLearningQueue(queue, 5, () => 0)).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+    ]);
+    // random=0.95 → 命中 b（权重 0.25 / 1.25），其余保持从旧到新顺序
+    expect(pickNextLearningQueue(queue, 5, () => 0.95)).toEqual([
+      "b",
+      "a",
+      "c",
+      "d",
+      "e",
+    ]);
+  });
+
+  it("2 题池（cooldown = 1）始终避开刚刷过的队尾题", () => {
+    expect(pickNextLearningQueue(["a", "b"], 5, () => 0.99)).toEqual([
+      "a",
+      "b",
+    ]);
   });
 });

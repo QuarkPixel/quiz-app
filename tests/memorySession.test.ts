@@ -1317,10 +1317,9 @@ describe("记忆模式：本轮计数与重置 / 导入", () => {
     session.startLearning();
 
     // 先在本轮里掌握一道
-    const firstId = session.currentQuestion!.id;
     let guard = 0;
     while (
-      session.progress[firstId]?.state !== "reviewing" &&
+      session.roundMastered < 1 &&
       session.run === "learning" &&
       guard++ < 40
     ) {
@@ -1368,10 +1367,9 @@ describe("记忆模式：本轮计数与重置 / 导入", () => {
     session.updateBankSettings({ selectionMode: "sequential" });
     session.updateMemorySettings({ roundTarget: 5 });
     session.startLearning();
-    const firstId = session.currentQuestion!.id;
     let guard = 0;
     while (
-      session.progress[firstId]?.state !== "reviewing" &&
+      session.roundMastered < 1 &&
       session.run === "learning" &&
       guard++ < 40
     ) {
@@ -2084,10 +2082,9 @@ describe("记忆模式：进度变更的落盘时机", () => {
     session.updateMemorySettings({ roundTarget: 5 });
     session.startLearning();
 
-    const firstId = session.currentQuestion!.id;
     let guard = 0;
     while (
-      session.progress[firstId]?.state !== "reviewing" &&
+      session.roundMastered < 1 &&
       session.run === "learning" &&
       guard++ < 40
     ) {
