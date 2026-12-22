@@ -74,6 +74,8 @@ export class ScrollEdges {
         );
     }
 
+    private pendingRaf: number | null = null;
+
     /** 从 DOM 读一遍（滚动、视口或内容尺寸变化都走这里） */
     sync(): void {
         const el = this.el;
@@ -90,6 +92,22 @@ export class ScrollEdges {
         if (this.content !== content) this.content = content;
     }
 
+    /** 将同一帧内多次 Resize / Mutation 观察回调合并为一次 rAF 测高，避免连续布局过渡时重复回流。 */
+    private scheduleSync(): void {
+        if (this.pendingRaf !== null) return;
+        this.pendingRaf = requestAnimationFrame(() => {
+            this.pendingRaf = null;
+            this.sync();
+        });
+    }
+
+    private cancelScheduledSync(): void {
+        if (this.pendingRaf !== null) {
+            cancelAnimationFrame(this.pendingRaf);
+            this.pendingRaf = null;
+        }
+    }
+
     /**
      * 视口层监听（Svelte action）：绑定滚动容器、监听 `scroll` 与容器尺寸变化。
      */
@@ -99,13 +117,14 @@ export class ScrollEdges {
 
         const onScroll = (): void => this.sync();
         node.addEventListener("scroll", onScroll, { passive: true });
-        const observer = new ResizeObserver(() => this.sync());
+        const observer = new ResizeObserver(() => this.scheduleSync());
         observer.observe(node);
 
         return {
             destroy: () => {
                 node.removeEventListener("scroll", onScroll);
                 observer.disconnect();
+                this.cancelScheduledSync();
                 if (this.el === node) {
                     this.el = null;
                 }
@@ -123,31 +142,22 @@ export class ScrollEdges {
      */
     observeContent = (node: HTMLElement) => {
         this.sync();
-        const resizeObserver = new ResizeObserver(() => this.sync());
+        const resizeObserver = new ResizeObserver(() => this.scheduleSync());
         resizeObserver.observe(node);
 
         // `SwapFade` 的退场层走 `position: absolute`，会临时撑大 `scrollHeight`；
         // 退场结束从 DOM 移除时内容盒自身尺寸没变、`ResizeObserver` 不会触发，
         // 靠 `MutationObserver` 在子节点变动后补一次合并重测，避免底部遮罩残留在不可滚页面上。
-        let pendingRaf: number | null = null;
-        const scheduleSync = (): void => {
-            if (pendingRaf !== null) return;
-            pendingRaf = requestAnimationFrame(() => {
-                pendingRaf = null;
-                this.sync();
-            });
-        };
-        const mutationObserver = new MutationObserver(scheduleSync);
+        const mutationObserver = new MutationObserver(() =>
+            this.scheduleSync(),
+        );
         mutationObserver.observe(node, { childList: true, subtree: true });
 
         return {
-            destroy() {
+            destroy: () => {
                 resizeObserver.disconnect();
                 mutationObserver.disconnect();
-                if (pendingRaf !== null) {
-                    cancelAnimationFrame(pendingRaf);
-                    pendingRaf = null;
-                }
+                this.cancelScheduledSync();
             },
         };
     };

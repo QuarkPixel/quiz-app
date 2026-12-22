@@ -229,12 +229,39 @@
         modeFilter = "all";
     }
 
+    function isSameBankSummaryList(
+        prev: readonly (typeof banks)[number][],
+        next: readonly (typeof banks)[number][],
+    ): boolean {
+        if (prev.length !== next.length) return false;
+        for (let i = 0; i < prev.length; i++) {
+            const a = prev[i];
+            const b = next[i];
+            if (
+                a.id !== b.id ||
+                a.name !== b.name ||
+                a.mode !== b.mode ||
+                a.count !== b.count ||
+                a.addedAt !== b.addedAt
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     $effect(() => {
         const unsubscribe = source.subscribe(() => {
             const nextBanks = source.listBanks();
+            const nextActiveId = source.getActiveBank()?.id ?? null;
+            const listUnchanged = isSameBankSummaryList(banks, nextBanks);
+            const activeChanged = nextActiveId !== activeId;
             banks = nextBanks;
-            activeId = source.getActiveBank()?.id ?? null;
-            bankBadges = computeAllBankBadges(nextBanks);
+            activeId = nextActiveId;
+            // 仅切换当前题库时列表与进度均未变动，避免全量解析所有题库重算进度条
+            if (!(listUnchanged && activeChanged)) {
+                bankBadges = computeAllBankBadges(nextBanks);
+            }
             applySelection(
                 reconcileSidebarSelection(
                     {
@@ -995,7 +1022,9 @@
                             class="mb-2 grid min-w-0 grid-rows-[1fr] transition-[grid-template-rows,opacity,margin] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:mb-0 group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0"
                         >
                             <div class="min-h-0 overflow-hidden">
-                                <div class="flex min-w-0 flex-col gap-1.5 p-1">
+                                <div
+                                    class="flex min-w-0 flex-col gap-1.5 p-1 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width)-1rem)]"
+                                >
                                     <div class="relative min-w-0">
                                         <IconSearch
                                             size={13}
@@ -1095,9 +1124,9 @@
                                             <Sidebar.MenuButton
                                                 isActive={bank.id === activeId}
                                                 class={[
-                                                    "group/btn h-9.5 py-1.5 hover:backdrop-blur-sm data-active:backdrop-blur-sm group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:p-2!",
+                                                    "group/btn h-9.5 py-1.5 group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:p-2!",
                                                     bank.id !== activeId &&
-                                                        "group-has-data-[sidebar=menu-action]/menu-item:pr-2!",
+                                                        "md:group-has-data-[sidebar=menu-action]/menu-item:pr-2!",
                                                     isSelected(bank.id)
                                                         ? "ring-sidebar-ring/50 bg-sidebar-accent/60 text-sidebar-accent-foreground ring-1"
                                                         : undefined,
@@ -1243,7 +1272,6 @@
         <Sidebar.Menu>
             <Sidebar.MenuItem>
                 <Sidebar.MenuButton
-                    class="hover:backdrop-blur-sm"
                     onclick={() => globalSettingsDialog.show()}
                     onpointerenter={() => void globalSettingsLoader.load()}
                     onfocus={() => void globalSettingsLoader.load()}
@@ -1359,19 +1387,10 @@
 
 <style>
     /* 使用 data-sidebar 而非 data-slot：bits-ui Trigger 的 {...props} 会覆盖 data-slot。
-       仅未选中项（无 data-active）使用两段式 + 悬浮遮罩；选中项为三段式并预留右侧空间。 */
+       仅未选中项（无 data-active）在需要给右侧操作按钮让位时挂载 mask-image，
+       平时与折叠展开动画期间不常驻离屏遮罩层，避免逐帧重算 mask 导致掉帧。 */
     .sidebar-bank-info {
         --sidebar-mask-alpha: 1;
-        mask-image: linear-gradient(
-            to right,
-            #000 calc(100% - 3rem),
-            rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
-        );
-        -webkit-mask-image: linear-gradient(
-            to right,
-            #000 calc(100% - 3rem),
-            rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
-        );
         opacity: 1;
         translate: 0 0;
         transition:
@@ -1381,6 +1400,8 @@
     }
 
     :global([data-collapsible="icon"]) .sidebar-bank-info {
+        flex: none;
+        width: calc(var(--sidebar-width) - 3.5rem);
         opacity: 0;
         translate: -0.5rem 0;
         pointer-events: none;
@@ -1390,37 +1411,48 @@
             translate 150ms var(--ease-emphasized) 0ms;
     }
 
-    @media (width < 48rem) {
+    :global(
+            [data-collapsible="icon"]
+                [data-sidebar="menu-button"][data-active]
+        )
+        .sidebar-bank-info {
+        width: calc(var(--sidebar-width) - 5rem);
+    }
+
+    /* 仅桌面端（>= 48rem）未选中项使用两段式 + 悬停渐变遮罩；
+       手机端操作按钮常驻可见，统一走三段式预留右侧空间，不使用遮罩。 */
+    @media (width >= 48rem) {
         :global(
                 [data-sidebar="menu-item"]:not(
                         :has([data-sidebar="menu-button"][data-active])
-                    )
+                    ):hover
+            )
+            .sidebar-bank-info,
+        :global(
+                [data-sidebar="menu-item"]:not(
+                        :has([data-sidebar="menu-button"][data-active])
+                    ):focus-within
+            )
+            .sidebar-bank-info,
+        :global(
+                [data-sidebar="menu-item"]:not(
+                        :has([data-sidebar="menu-button"][data-active])
+                    ):has([data-sidebar="menu-action"][data-state="open"])
             )
             .sidebar-bank-info {
             --sidebar-mask-alpha: 0;
+            mask-image: linear-gradient(
+                to right,
+                #000 calc(100% - 3rem),
+                rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
+            );
+            -webkit-mask-image: linear-gradient(
+                to right,
+                #000 calc(100% - 3rem),
+                rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
+            );
+            transition-delay: 40ms, 50ms, 50ms;
         }
-    }
-
-    :global(
-            [data-sidebar="menu-item"]:not(
-                    :has([data-sidebar="menu-button"][data-active])
-                ):hover
-        )
-        .sidebar-bank-info,
-    :global(
-            [data-sidebar="menu-item"]:not(
-                    :has([data-sidebar="menu-button"][data-active])
-                ):focus-within
-        )
-        .sidebar-bank-info,
-    :global(
-            [data-sidebar="menu-item"]:not(
-                    :has([data-sidebar="menu-button"][data-active])
-                ):has([data-sidebar="menu-action"][data-state="open"])
-        )
-        .sidebar-bank-info {
-        --sidebar-mask-alpha: 0;
-        transition-delay: 40ms, 50ms, 50ms;
     }
 
     @media (prefers-reduced-motion: reduce) {
