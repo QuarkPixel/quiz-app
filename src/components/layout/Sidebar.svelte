@@ -126,6 +126,7 @@
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import LazyDialog from "@/components/shared/LazyDialog.svelte";
     import DotPattern from "@/components/shared/DotPattern.svelte";
+    import SegmentedProgressBar from "@/components/shared/SegmentedProgressBar.svelte";
     import type { QuizSource } from "@/source/types";
     import { useRouter } from "@/features/routing/context";
 
@@ -920,7 +921,7 @@
     <DotPattern
         variant="corner"
         corner="bottom-left"
-        class="text-muted -z-1 transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0"
+        class="text-muted -z-1 transition-opacity duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:opacity-0"
     />
     {#if activeMenu !== null || menuDismissGuard}
         <button
@@ -951,8 +952,8 @@
                 class={cn(
                     "text-sidebar-foreground flex shrink-0 items-center [&_svg]:h-4.5 [&_svg]:w-auto transition-[opacity,translate] duration-200 ease-emphasized group-hover/about:-translate-x-1 motion-reduce:transition-none",
                     showSidebarLogo
-                        ? "opacity-100"
-                        : "pointer-events-none opacity-0",
+                        ? "translate-x-0 opacity-100 delay-50"
+                        : "pointer-events-none -translate-x-2 opacity-0 duration-150 delay-0",
                 )}
                 aria-hidden="true"
             >
@@ -991,76 +992,84 @@
                 <Sidebar.GroupContent>
                     {#if showSidebarFilters}
                         <div
-                            class="mb-2 flex min-w-0 flex-col gap-1.5 overflow-hidden p-1 transition-[opacity,max-height,margin,padding] duration-200 motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:mb-0 group-data-[collapsible=icon]:max-h-0 group-data-[collapsible=icon]:py-0 group-data-[collapsible=icon]:opacity-0 max-h-24"
+                            class="mb-2 grid min-w-0 grid-rows-[1fr] transition-[grid-template-rows,opacity,margin] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:mb-0 group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0"
                         >
-                            <div class="relative min-w-0">
-                                <IconSearch
-                                    size={13}
-                                    stroke={1.75}
-                                    class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
-                                />
-                                <Input
-                                    bind:value={searchQuery}
-                                    type="text"
-                                    placeholder="搜索题库…"
-                                    aria-label="搜索题库"
-                                    class="bg-sidebar-accent/40 focus-visible:border-sidebar-ring focus-visible:bg-background h-7 rounded-md border-transparent pr-6 pl-7 text-xs shadow-none"
-                                />
-                                {#if searchQuery.length > 0}
-                                    <button
-                                        type="button"
-                                        class="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 -translate-y-1/2 rounded-sm p-0.5 transition-colors"
-                                        aria-label="清除搜索"
-                                        onclick={() => (searchQuery = "")}
-                                    >
-                                        <IconX size={12} stroke={2} />
-                                    </button>
-                                {/if}
-                            </div>
-                            {#if showModeFilter}
-                                <div
-                                    class="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap"
-                                    role="group"
-                                    aria-label="按模式筛选"
-                                >
-                                    {#each MODE_FILTER_OPTIONS as option (option.value)}
-                                        {@const isActive =
-                                            effectiveModeFilter === option.value}
-                                        <button
-                                            type="button"
-                                            aria-pressed={isActive}
-                                            class={cn(
-                                                "shrink-0 cursor-pointer rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors",
-                                                isActive
-                                                    ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                                                    : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
-                                            )}
-                                            onclick={() =>
-                                                (modeFilter = option.value)}
+                            <div class="min-h-0 overflow-hidden">
+                                <div class="flex min-w-0 flex-col gap-1.5 p-1">
+                                    <div class="relative min-w-0">
+                                        <IconSearch
+                                            size={13}
+                                            stroke={1.75}
+                                            class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
+                                        />
+                                        <Input
+                                            bind:value={searchQuery}
+                                            type="text"
+                                            placeholder="搜索题库…"
+                                            aria-label="搜索题库"
+                                            class="bg-sidebar-accent/40 focus-visible:border-sidebar-ring focus-visible:bg-background h-7 rounded-md border-transparent pr-6 pl-7 text-xs shadow-none"
+                                        />
+                                        {#if searchQuery.length > 0}
+                                            <button
+                                                type="button"
+                                                class="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 -translate-y-1/2 rounded-sm p-0.5 transition-colors"
+                                                aria-label="清除搜索"
+                                                onclick={() => (searchQuery = "")}
+                                            >
+                                                <IconX size={12} stroke={2} />
+                                            </button>
+                                        {/if}
+                                    </div>
+                                    {#if showModeFilter}
+                                        <div
+                                            class="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap"
+                                            role="group"
+                                            aria-label="按模式筛选"
                                         >
-                                            {option.label}
-                                        </button>
-                                    {/each}
+                                            {#each MODE_FILTER_OPTIONS as option (option.value)}
+                                                {@const isActive =
+                                                    effectiveModeFilter === option.value}
+                                                <button
+                                                    type="button"
+                                                    aria-pressed={isActive}
+                                                    class={cn(
+                                                        "shrink-0 cursor-pointer rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors",
+                                                        isActive
+                                                            ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                                                            : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+                                                    )}
+                                                    onclick={() =>
+                                                        (modeFilter = option.value)}
+                                                >
+                                                    {option.label}
+                                                </button>
+                                            {/each}
+                                        </div>
+                                    {/if}
                                 </div>
-                            {/if}
+                            </div>
                         </div>
                     {/if}
                     {#if filteredBanks.length === 0 && hasActiveFilter}
                         <div
-                            class="flex flex-col items-center gap-2 px-2 py-6 text-center group-data-[collapsible=icon]:hidden"
+                            class="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0"
                         >
-                            <p class="text-muted-foreground text-xs">
-                                没有匹配的题库
-                            </p>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="h-7 px-2.5 text-xs"
-                                onclick={clearFilters}
+                            <div
+                                class="flex min-h-0 flex-col items-center gap-2 overflow-hidden px-2 py-6 text-center"
                             >
-                                清除筛选
-                            </Button>
+                                <p class="text-muted-foreground text-xs">
+                                    没有匹配的题库
+                                </p>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="h-7 px-2.5 text-xs"
+                                    onclick={clearFilters}
+                                >
+                                    清除筛选
+                                </Button>
+                            </div>
                         </div>
                     {/if}
                     <Sidebar.Menu class="gap-1">
@@ -1086,7 +1095,9 @@
                                             <Sidebar.MenuButton
                                                 isActive={bank.id === activeId}
                                                 class={[
-                                                    "group/btn",
+                                                    "group/btn h-9.5 py-1.5 hover:backdrop-blur-sm data-active:backdrop-blur-sm group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:p-2!",
+                                                    bank.id !== activeId &&
+                                                        "group-has-data-[sidebar=menu-action]/menu-item:pr-2!",
                                                     isSelected(bank.id)
                                                         ? "ring-sidebar-ring/50 bg-sidebar-accent/60 text-sidebar-accent-foreground ring-1"
                                                         : undefined,
@@ -1098,56 +1109,68 @@
                                                     )}
                                                 tooltipContent={bank.name}
                                             >
+                                                <!-- 左侧 16×16 锚点：展开态模式图标 ↔ 收起态首字母平滑交叉过渡 -->
                                                 <span
-                                                    class="hidden group-data-[collapsible=icon]:inline-flex"
+                                                    class="relative inline-flex size-4 shrink-0 items-center justify-center"
                                                     aria-hidden="true"
                                                 >
-                                                    <!-- 收起态：首字母 + 右下角模式小图标 -->
+                                                    <modeMeta.icon
+                                                        size={14}
+                                                        stroke={1.75}
+                                                        class="text-muted-foreground shrink-0 scale-100 opacity-100 transition-[opacity,scale] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:scale-75 group-data-[collapsible=icon]:opacity-0"
+                                                    />
                                                     <span
-                                                        class="relative inline-flex size-4 items-center justify-center text-sm font-medium"
+                                                        class="pointer-events-none absolute inset-0 inline-flex scale-75 items-center justify-center text-sm font-medium opacity-0 transition-[opacity,scale] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:scale-100 group-data-[collapsible=icon]:opacity-100"
                                                     >
                                                         {bank.name.charAt(0)}
                                                         <modeMeta.icon
                                                             stroke={2.25}
-                                                            class="text-sidebar-foreground absolute left-0 top-0 size-8! group-hover/btn:opacity-10 opacity-0 duration-300"
+                                                            class="text-sidebar-foreground absolute left-0 top-0 size-8! opacity-0 transition-opacity duration-300 group-hover/btn:opacity-10 motion-reduce:transition-none"
                                                         />
                                                     </span>
                                                 </span>
-                                                <!-- 展开态：模式前缀图标 -->
-                                                <modeMeta.icon
-                                                    size={14}
-                                                    stroke={1.75}
-                                                    class="text-muted-foreground shrink-0 group-data-[collapsible=icon]:hidden"
-                                                />
                                                 <span
-                                                    class="flex min-w-0 flex-1 items-center gap-1.5 group-data-[collapsible=icon]:hidden"
+                                                    class="sidebar-bank-info flex min-w-0 flex-1 flex-col gap-1"
                                                 >
                                                     <span
-                                                        class="min-w-0 flex-1 truncate text-left"
+                                                        class="flex min-w-0 items-center gap-1.5"
                                                     >
-                                                        {bank.name}
+                                                        <span
+                                                            class="min-w-0 flex-1 truncate text-left"
+                                                        >
+                                                            {bank.name}
+                                                        </span>
+                                                        {#if badge?.mode === "memory" && badge.dueCount > 0}
+                                                            <span
+                                                                class="bg-warning/15 text-warning shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium leading-tight tabular-nums"
+                                                                title={`今日待复习 ${badge.dueCount} 张`}
+                                                            >
+                                                                {badge.dueCount}
+                                                            </span>
+                                                        {:else if badge?.mode === "quiz" && badge.masteredCount > 0}
+                                                            <span
+                                                                class="text-sidebar-foreground/50 shrink-0 text-[11px] font-normal tabular-nums"
+                                                                title={`已掌握 ${badge.masteredCount} / ${badge.totalCount} 题`}
+                                                            >
+                                                                {badge.masteredCount}/{badge.totalCount}
+                                                            </span>
+                                                        {:else}
+                                                            <span
+                                                                class="text-sidebar-foreground/50 shrink-0 text-[11px] font-normal tabular-nums"
+                                                            >
+                                                                {bank.count}
+                                                            </span>
+                                                        {/if}
                                                     </span>
-                                                    {#if badge?.mode === "memory" && badge.dueCount > 0}
-                                                        <span
-                                                            class="bg-warning/15 text-warning shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium leading-tight tabular-nums"
-                                                            title={`今日待复习 ${badge.dueCount} 张`}
-                                                        >
-                                                            {badge.dueCount}
-                                                        </span>
-                                                    {:else if badge?.mode === "quiz" && badge.masteredCount > 0}
-                                                        <span
-                                                            class="text-sidebar-foreground/50 shrink-0 text-[11px] font-normal tabular-nums"
-                                                            title={`已掌握 ${badge.masteredCount} / ${badge.totalCount} 题`}
-                                                        >
-                                                            {badge.masteredCount}/{badge.totalCount}
-                                                        </span>
-                                                    {:else}
-                                                        <span
-                                                            class="text-sidebar-foreground/50 shrink-0 text-[11px] font-normal tabular-nums"
-                                                        >
-                                                            {bank.count}
-                                                        </span>
-                                                    {/if}
+                                                    <SegmentedProgressBar
+                                                        progress={badge?.progress}
+                                                        class={cn(
+                                                            "bg-foreground/10 h-[2px] w-full rounded-full transition-opacity duration-200 ease-emphasized motion-reduce:transition-none",
+                                                            bank.id !==
+                                                                activeId &&
+                                                                "opacity-60",
+                                                        )}
+                                                    />
                                                 </span>
                                             </Sidebar.MenuButton>
 
@@ -1167,11 +1190,13 @@
                                                     {#snippet child({ props })}
                                                         <Sidebar.MenuAction
                                                             {...props}
+                                                            class="top-1/2! right-1.5 -translate-y-1/2 cursor-pointer"
                                                             onclick={() =>
                                                                 prepareDropdownMenu(
                                                                     bank.id,
                                                                 )}
-                                                            showOnHover
+                                                            showOnHover={bank.id !==
+                                                                activeId}
                                                         >
                                                             <IconDots
                                                                 size={14}
@@ -1218,6 +1243,7 @@
         <Sidebar.Menu>
             <Sidebar.MenuItem>
                 <Sidebar.MenuButton
+                    class="hover:backdrop-blur-sm"
                     onclick={() => globalSettingsDialog.show()}
                     onpointerenter={() => void globalSettingsLoader.load()}
                     onfocus={() => void globalSettingsLoader.load()}
@@ -1242,7 +1268,9 @@
                             ></span>
                         {/if}
                     </span>
-                    <span class="group-data-[collapsible=icon]:hidden">
+                    <span
+                        class="whitespace-nowrap transition-[opacity,translate] duration-200 delay-50 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:-translate-x-1.5 group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:duration-150 group-data-[collapsible=icon]:delay-0"
+                    >
                         全局设置
                     </span>
                 </Sidebar.MenuButton>
@@ -1328,3 +1356,77 @@
     bind:selectedTarget={selectedOverwriteTarget}
     onAnswer={answerOverwrite}
 />
+
+<style>
+    /* 使用 data-sidebar 而非 data-slot：bits-ui Trigger 的 {...props} 会覆盖 data-slot。
+       仅未选中项（无 data-active）使用两段式 + 悬浮遮罩；选中项为三段式并预留右侧空间。 */
+    .sidebar-bank-info {
+        --sidebar-mask-alpha: 1;
+        mask-image: linear-gradient(
+            to right,
+            #000 calc(100% - 3rem),
+            rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
+        );
+        -webkit-mask-image: linear-gradient(
+            to right,
+            #000 calc(100% - 3rem),
+            rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
+        );
+        opacity: 1;
+        translate: 0 0;
+        transition:
+            --sidebar-mask-alpha 180ms ease-out,
+            opacity 200ms var(--ease-emphasized) 50ms,
+            translate 200ms var(--ease-emphasized) 50ms;
+    }
+
+    :global([data-collapsible="icon"]) .sidebar-bank-info {
+        opacity: 0;
+        translate: -0.5rem 0;
+        pointer-events: none;
+        transition:
+            --sidebar-mask-alpha 180ms ease-out,
+            opacity 150ms var(--ease-emphasized) 0ms,
+            translate 150ms var(--ease-emphasized) 0ms;
+    }
+
+    @media (width < 48rem) {
+        :global(
+                [data-sidebar="menu-item"]:not(
+                        :has([data-sidebar="menu-button"][data-active])
+                    )
+            )
+            .sidebar-bank-info {
+            --sidebar-mask-alpha: 0;
+        }
+    }
+
+    :global(
+            [data-sidebar="menu-item"]:not(
+                    :has([data-sidebar="menu-button"][data-active])
+                ):hover
+        )
+        .sidebar-bank-info,
+    :global(
+            [data-sidebar="menu-item"]:not(
+                    :has([data-sidebar="menu-button"][data-active])
+                ):focus-within
+        )
+        .sidebar-bank-info,
+    :global(
+            [data-sidebar="menu-item"]:not(
+                    :has([data-sidebar="menu-button"][data-active])
+                ):has([data-sidebar="menu-action"][data-state="open"])
+        )
+        .sidebar-bank-info {
+        --sidebar-mask-alpha: 0;
+        transition-delay: 40ms, 50ms, 50ms;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sidebar-bank-info,
+        :global([data-collapsible="icon"]) .sidebar-bank-info {
+            transition: none;
+        }
+    }
+</style>

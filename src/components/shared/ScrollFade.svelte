@@ -75,6 +75,9 @@
     const endFade = $derived(
         enabled && fadeEnd && edges.canScrollEnd ? fadeSize : 0,
     );
+    const masked = $derived(
+        enabled && (fadeStart || fadeEnd) && edges.scrollable,
+    );
 
     function runViewportAction(node: HTMLElement) {
         const result = viewportAction?.(node);
@@ -91,6 +94,7 @@
     class={cn(
         "scroll-fade relative flex min-h-0 flex-col",
         axis === "x" && "scroll-fade-x",
+        masked && "scroll-fade-masked",
         className,
     )}
     style="--scroll-fade-start: {startFade}px; --scroll-fade-end: {endFade}px{style ? `; ${style}` : ""}"
@@ -132,6 +136,9 @@
         transition:
             --scroll-fade-start 200ms var(--ease-emphasized),
             --scroll-fade-end 200ms var(--ease-emphasized);
+    }
+
+    .scroll-fade-masked {
         -webkit-mask-image: linear-gradient(
             var(--scroll-fade-dir),
             transparent 0,

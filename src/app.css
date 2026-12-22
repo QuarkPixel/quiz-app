@@ -41,6 +41,16 @@
     initial-value: transparent;
 }
 
+/*
+ * 侧边栏未选中题库行右侧渐变遮罩的不透明度（`Sidebar.svelte` 写入、这里注册）。
+ * 注册为 `<number>` 后，悬停 / 聚焦 / 菜单展开时遮罩可平滑过渡，不与操作按钮抢位。
+ */
+@property --sidebar-mask-alpha {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 1;
+}
+
 /* ── 主题变量（浅色默认 / 深色覆写） ───────────────────────────────── */
 
 :root {
