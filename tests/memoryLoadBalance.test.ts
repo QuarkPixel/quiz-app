@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   advanceReview,
-  learningGraduationWindow,
+  fuzzyReview,
   reviewLoadWindow,
   scheduleReviewOffsets,
   studyDay,
@@ -16,6 +16,7 @@ import {
   normalizeReviewSession,
 } from "../src/features/memory/session";
 import { reviewForecastOf, dueCountOf, reviewQueueTodayOf } from "../src/features/memory/sessionQueries";
+import { dayKeyOf } from "../src/features/memory/day";
 import { createDefaultMemorySettings } from "../src/features/memory/settings";
 import type { MemoryProgress, RuntimeState } from "../src/types";
 
@@ -45,13 +46,6 @@ function baseRuntime(progress: Record<string, MemoryProgress>): RuntimeState {
 }
 
 describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
-  it("学习出池窗口：忘记 [1,1] / 模糊 [1,2] / 一路知道 [1,3]", () => {
-    expect(learningGraduationWindow(1, false)).toEqual([1, 1]);
-    expect(learningGraduationWindow(1, true)).toEqual([1, 1]);
-    expect(learningGraduationWindow(0, true)).toEqual([1, 2]);
-    expect(learningGraduationWindow(0, false)).toEqual([1, 3]);
-  });
-
   it("常规窗口大小随理想间隔平滑放宽，短期巩固不挪动", () => {
     expect(reviewLoadWindow(1)).toEqual([1, 1]);
     expect(reviewLoadWindow(2)).toEqual([2, 2]);
@@ -151,6 +145,324 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
     expect(reviewQueueTodayOf(inputTomorrow).map((q) => q.id)).toEqual(["I-1-4", "I-1-5"]);
     const day1Forecast = reviewForecastOf(inputTomorrow, 7);
     expect([day1Forecast[0].count, day1Forecast[1].count, day1Forecast[2].count]).toEqual([2, 2, 1]);
+
+    // 复习完今天的两题（I-1-4、I-1-5 被推进到 +4 天后），今天的槽位必须被冻结住，
+    // 不能把明天/后天的卡提前拉回今天导致 2/2/1 变成 4/1/0
+    const afterDoneProgress: Record<string, MemoryProgress> = {
+      ...progress,
+      "I-1-4": {
+        ...progress["I-1-4"],
+        level: 2,
+        nextDue: addDays(day1, 4),
+        stability: 4,
+        lastReview: day1,
+      },
+      "I-1-5": {
+        ...progress["I-1-5"],
+        level: 2,
+        nextDue: addDays(day1, 4),
+        stability: 4,
+        lastReview: day1,
+      },
+    };
+    delete afterDoneProgress["I-1-4"].fuzzy;
+    delete afterDoneProgress["I-1-5"].fuzzy;
+
+    const afterDoneInput = {
+      appState: baseRuntime(afterDoneProgress),
+      flow: IDLE_FLOW,
+      questions,
+      now: tomorrow,
+      round: null,
+      savedSessions: {
+        review: {
+          day: dayKeyOf(tomorrow),
+          queue: [],
+          currentId: null,
+          answered: false,
+          doneIds: ["I-1-4", "I-1-5"],
+          touchedIds: ["I-1-4", "I-1-5"],
+          targets: {},
+          failed: [],
+          streaks: {},
+          rev: 2,
+        },
+      },
+    };
+    expect(dueCountOf(afterDoneInput)).toBe(0);
+    expect(reviewQueueTodayOf(afterDoneInput)).toEqual([]);
+    const afterDoneForecast = reviewForecastOf(afterDoneInput, 7);
+    expect([
+      afterDoneForecast[0].count,
+      afterDoneForecast[1].count,
+      afterDoneForecast[2].count,
+    ]).toEqual([2, 2, 1]);
+    expect(afterDoneForecast[0].done).toBe(2);
+
+    // 推进到第 2 天（1 月 12 日）：剩余 3 张「一路知道」卡虽然 nextDue=第 1 天（origOffset=-1），
+    // 但仍落在各自允许顺延窗口内，必须继续保持 2 / 1（而非全部雪崩成 3 / 0 并误标逾期 1 天）
+    const day2 = addDays(TODAY, 2);
+    const day2Morning = day2 + 6 * 3600_000;
+    const day2Offsets = scheduleReviewOffsets(afterDoneProgress, day2Morning);
+    const day2Input = {
+      appState: baseRuntime(afterDoneProgress),
+      flow: IDLE_FLOW,
+      questions,
+      now: day2Morning,
+      round: null,
+      savedSessions: undefined,
+    };
+    expect(dueCountOf(day2Input)).toBe(2);
+    const day2Forecast = reviewForecastOf(day2Input, 7);
+    expect([day2Forecast[0].count, day2Forecast[1].count]).toEqual([2, 1]);
+    // 当天待复习卡偏移应为 0（今天复习），不是 -1（逾期 1 天）
+    for (const q of reviewQueueTodayOf(day2Input)) {
+      expect(day2Offsets.get(q.id)).toBe(0);
+    }
+
+    // 推进到第 3 天（假设第 2 天这 2 张复习完了，剩最后 1 张）：最后 1 张仍为 offset=0（今天复习）
+    const day2DueIds = new Set(reviewQueueTodayOf(day2Input).map((q) => q.id));
+    const afterDay2Progress: Record<string, MemoryProgress> = { ...afterDoneProgress };
+    for (const id of day2DueIds) {
+      afterDay2Progress[id] = {
+        ...afterDay2Progress[id],
+        level: 2,
+        nextDue: addDays(day2, 4),
+        stability: 4,
+        lastReview: day2,
+      };
+    }
+    const day3 = addDays(TODAY, 3);
+    const day3Morning = day3 + 6 * 3600_000;
+    const day3Offsets = scheduleReviewOffsets(afterDay2Progress, day3Morning);
+    const remainingId = ["I-1-1", "I-1-2", "I-2-2"].find((id) => !day2DueIds.has(id))!;
+    expect(day3Offsets.get(remainingId)).toBe(0);
+
+    // 若第 3 天也没复习，推进到第 4 天才真正超出窗口成为逾期
+    const day4Morning = addDays(TODAY, 4) + 6 * 3600_000;
+    expect(scheduleReviewOffsets(afterDay2Progress, day4Morning).get(remainingId)).toBeLessThan(0);
+  });
+
+  it("常规复习卡（level >= 2）按自身间隔平滑，临近到期不弹回尖峰，实际逐日分摊", () => {
+    const day4 = addDays(TODAY, 4);
+    const progress: Record<string, MemoryProgress> = {};
+    for (let i = 0; i < 10; i += 1) {
+      progress[`r_${i}`] = {
+        state: "reviewing",
+        level: 2,
+        streak: 0,
+        nextDue: day4,
+        lapses: 0,
+        stability: 4,
+        difficulty: 5.28,
+        lastReview: TODAY,
+      };
+    }
+
+    // 第 0 天（origOffset=4）：分散到第 3/4/5 天
+    const countByAbsDay = (now: number, p: Record<string, MemoryProgress>, occupied = 0) => {
+      const today = studyDay(now);
+      const map = new Map<number, number>();
+      for (const off of scheduleReviewOffsets(p, now, occupied).values()) {
+        const abs = Math.round((addDays(today, off) - TODAY) / 86_400_000);
+        map.set(abs, (map.get(abs) ?? 0) + 1);
+      }
+      return [map.get(3) ?? 0, map.get(4) ?? 0, map.get(5) ?? 0];
+    };
+
+    const distDay0 = countByAbsDay(BASE_TIME, progress);
+    expect(distDay0[0]).toBeGreaterThan(0);
+    expect(distDay0[2]).toBeGreaterThan(0);
+    expect(distDay0[0] + distDay0[1] + distDay0[2]).toBe(10);
+
+    // 第 2 天（origOffset=2）：不能坍缩成 [0, 10, 0]
+    const day2 = addDays(TODAY, 2) + 6 * 3600_000;
+    expect(countByAbsDay(day2, progress)).toEqual(distDay0);
+
+    // 第 3 天（origOffset=1）：提前分摊的那批卡真的在今天到期
+    const day3 = addDays(TODAY, 3) + 6 * 3600_000;
+    expect(countByAbsDay(day3, progress)).toEqual(distDay0);
+    const day3Due = [...scheduleReviewOffsets(progress, day3).entries()]
+      .filter(([, off]) => off <= 0)
+      .map(([id]) => id);
+    expect(day3Due.length).toBe(distDay0[0]);
+
+    // 第 3 天复习完这批卡后，推进到第 4 天：仍有部分留在第 5 天
+    const afterDay3: Record<string, MemoryProgress> = { ...progress };
+    for (const id of day3Due) {
+      afterDay3[id] = {
+        ...afterDay3[id],
+        level: 3,
+        nextDue: addDays(addDays(TODAY, 3), 14),
+        stability: 14,
+        lastReview: addDays(TODAY, 3),
+      };
+    }
+    const day4Morning = addDays(TODAY, 4) + 6 * 3600_000;
+    const day4Due = [...scheduleReviewOffsets(afterDay3, day4Morning).entries()]
+      .filter(([id, off]) => !day3Due.includes(id) && off <= 0)
+      .map(([id]) => id);
+    expect(day4Due.length).toBe(distDay0[1]);
+  });
+
+  it("当日内降级待补连对、复习落到明天、或同日新学大量卡片，都不会把未来卡拽回今天", () => {
+    const day1 = addDays(TODAY, 1);
+    const day1Morning = day1 + 6 * 3600_000;
+    const makeFirst = (extra?: Partial<MemoryProgress>): MemoryProgress => ({
+      state: "reviewing",
+      level: 1,
+      streak: 0,
+      nextDue: day1,
+      lapses: 0,
+      stability: 1,
+      difficulty: 5.28,
+      lastReview: TODAY,
+      ...extra,
+    });
+    const baseQuestions = ["I-1-1", "I-1-2", "I-1-4", "I-1-5", "I-2-2"].map((id) => ({
+      id,
+      type: "memory" as const,
+      question: id,
+      answer: id,
+    }));
+    const progress: Record<string, MemoryProgress> = {
+      "I-1-1": makeFirst(),
+      "I-1-2": makeFirst(),
+      "I-1-4": makeFirst({ fuzzy: true }),
+      "I-1-5": makeFirst({ fuzzy: true }),
+      "I-2-2": makeFirst(),
+    };
+
+    // 场景 A：复习中点「忘记」I-1-4（nextDue 立刻改到明天，但尚未进入 doneIds，仍在 retry targets 中）
+    const afterForgetProgress: Record<string, MemoryProgress> = {
+      ...progress,
+      "I-1-4": {
+        ...progress["I-1-4"],
+        lapses: 1,
+        nextDue: addDays(day1, 1),
+        lastReview: day1,
+      },
+    };
+    delete afterForgetProgress["I-1-4"].fuzzy;
+    const retryInput = {
+      appState: baseRuntime(afterForgetProgress),
+      flow: IDLE_FLOW,
+      questions: baseQuestions,
+      now: day1Morning,
+      round: null,
+      savedSessions: {
+        review: {
+          day: dayKeyOf(day1Morning),
+          queue: ["I-1-5", "I-1-4"],
+          currentId: "I-1-5",
+          answered: false,
+          doneIds: [],
+          touchedIds: ["I-1-4"],
+          targets: { "I-1-4": 3 },
+          failed: ["I-1-4"],
+          streaks: { "I-1-4": 0 },
+          rev: 1,
+        },
+      },
+    };
+    // 今日队列只应包含未复习的 I-1-5 + 待重练的 I-1-4，绝不能把 I-1-1 拽回今天
+    expect(reviewQueueTodayOf(retryInput).map((q) => q.id)).toEqual(["I-1-5", "I-1-4"]);
+    expect(dueCountOf(retryInput)).toBe(1);
+
+    // 场景 B：今日 2 张都完成，且都因降级/高留存落到明天（+1 天）
+    const bothToTomorrow: Record<string, MemoryProgress> = {
+      ...progress,
+      "I-1-4": { ...progress["I-1-4"], lapses: 1, nextDue: addDays(day1, 1), lastReview: day1 },
+      "I-1-5": { ...progress["I-1-5"], lapses: 1, nextDue: addDays(day1, 1), lastReview: day1 },
+    };
+    delete bothToTomorrow["I-1-4"].fuzzy;
+    delete bothToTomorrow["I-1-5"].fuzzy;
+    const doneSession = {
+      review: {
+        day: dayKeyOf(day1Morning),
+        queue: [],
+        currentId: null,
+        answered: false,
+        doneIds: ["I-1-4", "I-1-5"],
+        touchedIds: ["I-1-4", "I-1-5"],
+        targets: {},
+        failed: [],
+        streaks: {},
+        rev: 2,
+      },
+    };
+    const afterBothDoneInput = {
+      appState: baseRuntime(bothToTomorrow),
+      flow: IDLE_FLOW,
+      questions: baseQuestions,
+      now: day1Morning,
+      round: null,
+      savedSessions: doneSession,
+    };
+    expect(dueCountOf(afterBothDoneInput)).toBe(0);
+    expect(reviewQueueTodayOf(afterBothDoneInput)).toEqual([]);
+
+    // 场景 C：今日复习清零后，同日下午新学 15 张卡（nextDue = 明天），不能让今日待复习重新亮起
+    const newQuestions = Array.from({ length: 15 }, (_, i) => ({
+      id: `N-${i}`,
+      type: "memory" as const,
+      question: `N-${i}`,
+      answer: `N-${i}`,
+    }));
+    const withNewCards: Record<string, MemoryProgress> = { ...bothToTomorrow };
+    for (const q of newQuestions) {
+      withNewCards[q.id] = {
+        state: "reviewing",
+        level: 1,
+        streak: 0,
+        nextDue: addDays(day1, 1),
+        lapses: 0,
+        stability: 1,
+        difficulty: 5.28,
+        lastReview: day1,
+      };
+    }
+    const afterLearnInput = {
+      appState: baseRuntime(withNewCards),
+      flow: IDLE_FLOW,
+      questions: [...baseQuestions, ...newQuestions],
+      now: day1Morning,
+      round: null,
+      savedSessions: doneSession,
+    };
+    expect(dueCountOf(afterLearnInput)).toBe(0);
+    expect(reviewQueueTodayOf(afterLearnInput)).toEqual([]);
+  });
+
+  it("首轮复习点「模糊」保留 fuzzy 标记，不被误判为「一路知道」而推迟 2 天", () => {
+    const firstClean: MemoryProgress = {
+      state: "reviewing",
+      level: 1,
+      streak: 0,
+      nextDue: addDays(TODAY, 1),
+      lapses: 0,
+      stability: 1,
+      difficulty: 5.28,
+      lastReview: TODAY,
+    };
+    const day1 = addDays(TODAY, 1);
+    const day1Morning = day1 + 6 * 3600_000;
+    const afterFuzzy = fuzzyReview(firstClean, day1Morning);
+    expect(afterFuzzy.level).toBe(1);
+    expect(afterFuzzy.fuzzy).toBe(true);
+
+    // 与同日新学的 4 张「一路知道」卡放在一起排班：模糊卡必须优先留在自身锚点日，不向后让位
+    const anchorOffset = Math.round((afterFuzzy.nextDue - day1) / 86_400_000);
+    const day2 = addDays(TODAY, 2);
+    const progress: Record<string, MemoryProgress> = {
+      a_clean1: { ...firstClean, nextDue: day2, lastReview: day1 },
+      b_clean2: { ...firstClean, nextDue: day2, lastReview: day1 },
+      c_clean3: { ...firstClean, nextDue: day2, lastReview: day1 },
+      d_clean4: { ...firstClean, nextDue: day2, lastReview: day1 },
+      z_reviewed_fuzzy: afterFuzzy,
+    };
+    const offsets = scheduleReviewOffsets(progress, day1Morning);
+    expect(offsets.get("z_reviewed_fuzzy")).toBe(anchorOffset);
   });
 
   it("全局排班：削平未来波峰，且不移动已到期/逾期卡，与键序无关", () => {

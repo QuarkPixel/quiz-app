@@ -49,6 +49,28 @@
     const maxRetentionPct = Math.round(RETENTION_BOUNDS.max * 100);
 
     const plan = $derived(previewMemoryPlan(graduateReviews, targetRetention));
+    const DAYS_PER_YEAR = 365;
+    const YEAR_FORMAT: Intl.NumberFormatOptions = {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+    };
+    function formatPlanSpan(days: number): {
+        value: number;
+        unit: "天" | "年";
+        format?: Intl.NumberFormatOptions;
+        title?: string;
+    } {
+        if (days > DAYS_PER_YEAR) {
+            return {
+                value: Math.round((days / DAYS_PER_YEAR) * 10) / 10,
+                unit: "年",
+                format: YEAR_FORMAT,
+                title: `${days.toLocaleString("zh-CN")} 天`,
+            };
+        }
+        return { value: days, unit: "天" };
+    }
+    const totalSpan = $derived(formatPlanSpan(plan.totalDays));
     let planViewport = $state<HTMLElement | null>(null);
 
     /** 横向预览轨道支持普通鼠标竖滚转横滚（与 OverviewRail 同一手感）。 */
@@ -316,8 +338,11 @@
                 class="text-muted-foreground flex items-center justify-between gap-2 text-xs"
             >
                 <span>预计复习节奏</span>
-                <span class="tabular-nums">
-                    共 <AnimatedNumber value={plan.totalDays} /> 天
+                <span class="tabular-nums" title={totalSpan.title}>
+                    共 <AnimatedNumber
+                        value={totalSpan.value}
+                        format={totalSpan.format}
+                    /> {totalSpan.unit}
                 </span>
             </div>
             <ScrollFade
@@ -332,6 +357,7 @@
             >
                 {#each plan.intervals as days, index (index)}
                     {@const isFinal = index === plan.intervals.length - 1}
+                    {@const span = formatPlanSpan(days)}
                     <div
                         data-slot="memory-plan-step"
                         transition:pillSlide
@@ -351,11 +377,15 @@
                                 </span>
                             {/if}
                             <span
+                                title={span.title}
                                 class="inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium tabular-nums transition-[background-color,color,border-color,box-shadow] duration-200 ease-out {isFinal
                                     ? 'bg-success/15 text-success border-transparent shadow-none'
                                     : 'bg-background text-foreground border-border/60 shadow-2xs'}"
                             >
-                                <AnimatedNumber value={days} />天
+                                <AnimatedNumber
+                                    value={span.value}
+                                    format={span.format}
+                                />{span.unit}
                             </span>
                         </div>
                     </div>

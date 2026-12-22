@@ -157,7 +157,7 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
     expect([1, 2, 3, 4, 5, 6, 7].map(legacyIntervalDays)).toEqual([
       1, 2, 4, 8, 16, 32, 64,
     ]);
-    expect(legacyIntervalDays(10)).toBe(365);
+    expect(legacyIntervalDays(10)).toBe(512);
     expect(legacyGraduateLevelToReviews(4)).toBe(2);
     expect(legacyGraduateLevelToReviews(6)).toBe(3);
     expect(legacyGraduateLevelToReviews(7)).toBe(4);
@@ -904,9 +904,9 @@ describe("记忆模式：复习流", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), nextDue: addDays(BASE_TIME, -1) },
-          b: { ...createReviewProgress(BASE_TIME), nextDue: addDays(BASE_TIME, -9) },
-          c: { ...createReviewProgress(BASE_TIME), nextDue: addDays(BASE_TIME, -4) },
+          a: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: addDays(BASE_TIME, -1) },
+          b: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: addDays(BASE_TIME, -9) },
+          c: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: addDays(BASE_TIME, -4) },
         },
         settings: createDefaultMemorySettings(),
       },
@@ -3250,8 +3250,8 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
-            b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+            a: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: dueYesterday, rev: 1 },
+            b: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: dueYesterday, rev: 1 },
           },
           settings: createDefaultMemorySettings(),
           sessions: {

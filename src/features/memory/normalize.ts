@@ -34,8 +34,8 @@ function toInt(value: unknown, fallback: number, min: number): number {
   return Math.max(min, Math.round(numberValue));
 }
 
-/** FSRS 记忆稳定性上限（天），防止异常值污染同步哈希与间隔计算。 */
-const MAX_STABILITY = 10000;
+/** FSRS 记忆稳定性安全上界（天，约 274 年），支持终生学习并防止异常值污染同步哈希。 */
+const MAX_STABILITY = 100000;
 
 /**
  * `nextDue` 的合法上界：`Date` 能表示的最大毫秒时间戳。

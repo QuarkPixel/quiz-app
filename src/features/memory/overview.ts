@@ -7,7 +7,6 @@ import {
     graduateDaysForSettings,
     reviewProgress,
 } from "./algorithm";
-import { createMemorySchedule } from "./schedule";
 import { memoryStatusLabel } from "./status";
 
 /**
@@ -58,7 +57,7 @@ export function memoryHeatmapCells(session: MemorySession): HeatmapCell[] {
         1,
         session.appState.settings.correctStreakToMaster,
     );
-    const schedule = createMemorySchedule(session.progress, session.now);
+    const schedule = session.schedule;
 
     return session.questions.map((question) => {
         const item = session.progress[question.id];

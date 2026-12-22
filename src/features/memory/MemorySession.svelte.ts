@@ -141,6 +141,7 @@ import {
   reviewIntervalPreviewOf,
   reviewRoundProgressOf,
   reviewForecastOf,
+  reviewOccupiedSlotsOf,
   reviewableCountOf,
   reviewedTodayOf,
   settlesOnAdvanceOf,
@@ -152,6 +153,10 @@ import {
   type MemoryRoundProgress,
   type ReviewForecastDay,
 } from "@/features/memory/sessionQueries";
+import {
+  createMemorySchedule,
+  type MemorySchedule,
+} from "@/features/memory/schedule";
 import { nextRev } from "@/lib/rev";
 import { notifyStorageWrite } from "@/lib/storageBus";
 import { debugLog, sessionSummary } from "@/lib/debug";
@@ -709,7 +714,7 @@ export class MemorySession extends ProgressSessionBase {
    * 那份队列只是顺序提示，跨天时会留着已经推到未来的卡。
    */
   get reviewTotal(): number {
-    return reviewedTodayOf(this.query).total;
+    return reviewedTodayOf(this.query, this.schedule).total;
   }
 
   /**
@@ -719,7 +724,7 @@ export class MemorySession extends ProgressSessionBase {
    * 答过的清单另有一份 `touchedIds`，只用于统计。
    */
   get reviewedIds(): readonly string[] {
-    return reviewedTodayOf(this.query).reviewed;
+    return reviewedTodayOf(this.query, this.schedule).reviewed;
   }
 
   /**
@@ -744,6 +749,19 @@ export class MemorySession extends ProgressSessionBase {
   /** 每道题的复习阶梯（来自 `appState.memory`） */
   progress = $derived<MemoryProgressMap>(
     this.appState.memory?.progress ?? {},
+  );
+
+  /**
+   * 当前会话的统一排班投影（响应式缓存）：
+   * 首页、总览列表、热力图、7 日预报与今日队列共用同一份计算结果，
+   * 避免单次渲染内重复执行全局负载均衡，并确保占用槽位口径完全一致。
+   */
+  schedule: MemorySchedule = $derived.by(() =>
+    createMemorySchedule(
+      this.progress,
+      this.now,
+      reviewOccupiedSlotsOf(this.query),
+    ),
   );
 
   /** 记忆模式的按库设置（复习阶梯阈值等） */
@@ -802,7 +820,7 @@ export class MemorySession extends ProgressSessionBase {
   }
   /** 今日到期待复习数量 */
   get dueCount(): number {
-    return dueCountOf(this.query);
+    return dueCountOf(this.query, this.schedule);
   }
 
   /**
@@ -824,12 +842,12 @@ export class MemorySession extends ProgressSessionBase {
    * 这里多算一次队列很便宜（题量级的一次 filter），换来的是两边不会各说各话。
    */
   get reviewableCount(): number {
-    return reviewableCountOf(this.query);
+    return reviewableCountOf(this.query, this.schedule);
   }
 
   /** 近 7 日预计待复习量（含今天原本总量，不扣减今日已完成） */
   get reviewForecast(): ReviewForecastDay[] {
-    return reviewForecastOf(this.query, 7);
+    return reviewForecastOf(this.query, 7, this.schedule);
   }
 
   /** 复习模式下当前卡三档自评的下次间隔预览（非复习模式或非复习中卡片返回 null） */
@@ -1073,7 +1091,7 @@ export class MemorySession extends ProgressSessionBase {
    * 是完全正常的需求，分母会跟着长。
    */
   private reviewQueueToday(): MemoryQuestion[] {
-    return reviewQueueTodayOf(this.query);
+    return reviewQueueTodayOf(this.query, this.schedule);
   }
 
   /**

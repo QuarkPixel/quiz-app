@@ -23,8 +23,9 @@ export interface MemorySchedule {
 export function createMemorySchedule(
   progress: MemoryProgressMap | undefined,
   now: number,
+  todayOccupiedSlots = 0,
 ): MemorySchedule {
-  const offsets = scheduleReviewOffsets(progress, now);
+  const offsets = scheduleReviewOffsets(progress, now, todayOccupiedSlots);
 
   const offsetOf = (id: string): number | undefined => offsets.get(id);
   const isDueToday = (id: string): boolean => {

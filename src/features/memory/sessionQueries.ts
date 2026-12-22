@@ -80,7 +80,10 @@ export function storedReviewTodayOf(
  * 分母 = 今天已经过关的 + **今天还能复习的**（与首页 `reviewableCount`、
  * 「复习」入口的队列同一个判据 `reviewQueueTodayOf`）。
  */
-export function reviewedTodayOf(input: MemoryQueryInput): {
+export function reviewedTodayOf(
+  input: MemoryQueryInput,
+  schedule?: ReturnType<typeof createMemorySchedule>,
+): {
   reviewed: readonly string[];
   total: number;
 } {
@@ -95,7 +98,7 @@ export function reviewedTodayOf(input: MemoryQueryInput): {
   if (!stored) return { reviewed: EMPTY_IDS, total: 0 };
   return {
     reviewed: stored.doneIds,
-    total: stored.doneIds.length + reviewableCountOf(input),
+    total: stored.doneIds.length + reviewableCountOf(input, schedule),
   };
 }
 
@@ -140,10 +143,38 @@ export function retryTargetsTodayOf(
  * 不是计划本身——曾经把它当计划，于是跨天续做时越滚越大，首页说 3 道、
  * 进度条却是 39 道。
  */
+/**
+ * 今日已占用排班槽位的卡片数（已完成 + 今日已降级待补连对）。
+ *
+ * 这两类卡的 `nextDue` 都已被推到未来（`lastReview === today`），但仍属于今日原本任务；
+ * 传入排班器阶段一冻结第 0 天槽位，确保今日内作答、降级或新学卡片不会把未来卡拽回今天。
+ */
+export function reviewOccupiedSlotsOf(input: MemoryQueryInput): number {
+  const live = reviewOf(input.flow);
+  if (live) {
+    const occupied = new Set<string>(live.reviewed);
+    for (const id of live.failed) {
+      occupied.add(id);
+    }
+    return occupied.size;
+  }
+  const stored = storedReviewTodayOf(input);
+  if (!stored) return 0;
+  const occupied = new Set<string>(stored.doneIds);
+  for (const id of Object.keys(retryTargetsTodayOf(input))) {
+    occupied.add(id);
+  }
+  return occupied.size;
+}
+
 export function reviewQueueTodayOf(
   input: MemoryQueryInput,
+  schedule = createMemorySchedule(
+    progressOf(input),
+    input.now,
+    reviewOccupiedSlotsOf(input),
+  ),
 ): MemoryQuestion[] {
-  const schedule = createMemorySchedule(progressOf(input), input.now);
   // 答错后还没补完连对的卡：它们已经不在「到期」里了（`nextDue` 被推到明天），
   // 但仍留在本轮（今天），否则「答错后必须连对 N 次」一出会话就没了
   const retryTargets = retryTargetsTodayOf(input);
@@ -163,10 +194,15 @@ export function reviewQueueTodayOf(
 }
 
 /** 今日到期待复习数量（与「预计待复习」及复习队列同口径）。 */
-export function dueCountOf(input: MemoryQueryInput): number {
-  return createMemorySchedule(progressOf(input), input.now).dueCount(
-    input.questions,
-  );
+export function dueCountOf(
+  input: MemoryQueryInput,
+  schedule = createMemorySchedule(
+    progressOf(input),
+    input.now,
+    reviewOccupiedSlotsOf(input),
+  ),
+): number {
+  return schedule.dueCount(input.questions);
 }
 
 /** 今天还没补完的「答错后重新连对」数量。 */
@@ -177,9 +213,13 @@ export function pendingRetryCountOf(input: MemoryQueryInput): number {
 }
 
 /** 今天可以进入复习的卡片数（到期的 + 还没补完连对的，去掉今天已过关的）。 */
-export function reviewableCountOf(input: MemoryQueryInput): number {
+export function reviewableCountOf(
+  input: MemoryQueryInput,
+  schedule?: ReturnType<typeof createMemorySchedule>,
+): number {
   const done = new Set(storedReviewTodayOf(input)?.doneIds ?? []);
-  return reviewQueueTodayOf(input).filter((q) => !done.has(q.id)).length;
+  return reviewQueueTodayOf(input, schedule).filter((q) => !done.has(q.id))
+    .length;
 }
 
 /** 未来单日的待复习量预报。 */
@@ -203,38 +243,41 @@ export interface ReviewForecastDay {
  * 今日复习记录 `sessions.review.doneIds`），并在今天尚未进入复习时回退到
  * `reviewableCountOf`：即便今天已经复习了一部分或全部完成，总数仍保持原本题量。
  */
-export function todayReviewSummaryOf(input: MemoryQueryInput): {
+export function todayReviewSummaryOf(
+  input: MemoryQueryInput,
+  schedule?: ReturnType<typeof createMemorySchedule>,
+): {
   total: number;
   done: number;
 } {
-  const { reviewed, total } = reviewedTodayOf(input);
+  const { reviewed, total } = reviewedTodayOf(input, schedule);
   if (total > 0 || reviewed.length > 0) {
     return { total: Math.max(total, reviewed.length), done: reviewed.length };
   }
-  return { total: reviewableCountOf(input), done: 0 };
+  return { total: reviewableCountOf(input, schedule), done: 0 };
 }
 
 /**
  * 近 `days` 日（默认 7 日，含今天）的每日预计待复习量。
  *
  * - 第 0 天（今天）：取 `todayReviewSummaryOf`，保留今日原本总数，不扣除今天已复习的题；
- * - 第 1..days-1 天：统计处于 `reviewing` 状态且 `nextDue` 落在该学习日的卡片数；
+ * - 第 1..days-1 天：经统一排班接口 `createMemorySchedule` 读取两阶段负载均衡后的未来题量；
  * - 每天的星期由 `dayAnchor(addDayKeys(dayKeyOf(now), offset))` 计算，严格遵守凌晨 5 点换日。
  */
 export function reviewForecastOf(
   input: MemoryQueryInput,
   days = 7,
+  schedule = createMemorySchedule(
+    progressOf(input),
+    input.now,
+    reviewOccupiedSlotsOf(input),
+  ),
 ): ReviewForecastDay[] {
   const count = Math.max(1, Math.floor(days));
   const todayKey = dayKeyOf(input.now);
-  const progress = progressOf(input);
 
-  // 未来各天通过统一排班接口读取（不修改存档里的理想基准 nextDue）
-  const buckets = createMemorySchedule(progress, input.now).futureBuckets(
-    input.questions,
-    count,
-  );
-  const todaySummary = todayReviewSummaryOf(input);
+  const buckets = schedule.futureBuckets(input.questions, count);
+  const todaySummary = todayReviewSummaryOf(input, schedule);
   buckets[0] = todaySummary.total;
 
   return Array.from({ length: count }, (_, offset) => {
