@@ -36,6 +36,7 @@ import { createDefaultMemorySettings } from "./settings";
 import {
   getLearningLevelColor,
   type LearningSegment,
+  type SegmentedProgress,
 } from "@/features/quiz/learningProgress";
 
 /** 投影需要的全部输入（都是只读的）。 */
@@ -379,13 +380,8 @@ export function nextBatchSizeOf(input: MemoryQueryInput): number {
   return Math.min(learnableCountOf(input), targetPerRoundOf(input));
 }
 
-/** 记忆模式进度条的三态投影（已完成 / 已见过未掌握 / 总数 + 颜色分段）。 */
-export interface MemoryRoundProgress {
-  done: number;
-  seen: number;
-  total: number;
-  segments: LearningSegment[];
-}
+/** 记忆模式进度条的三态投影（与跨模式 `SegmentedProgress` 同构）。 */
+export type MemoryRoundProgress = SegmentedProgress;
 
 /**
  * 这张卡点「下一题」时会不会**过关**（学习：记入本轮已掌握；复习：记入今天已过关）。

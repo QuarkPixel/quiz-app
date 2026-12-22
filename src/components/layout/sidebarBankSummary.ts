@@ -1,9 +1,15 @@
+import { sanitizeBankSettings } from "@/bankSettings";
 import { STORAGE_PREFIX_QUESTIONS } from "@/config";
 import { IDLE_FLOW } from "@/features/memory/flow";
 import {
+  bankLearningProgressOf,
   reviewableCountOf,
   type MemoryQueryInput,
 } from "@/features/memory/sessionQueries";
+import {
+  computeLearningSegments,
+  type SegmentedProgress,
+} from "@/features/quiz/learningProgress";
 import type { BankSummary } from "@/source/types";
 import { loadStoredState } from "@/store";
 import type { BankMode, MemoryQuestion, Question } from "@/types";
@@ -11,8 +17,20 @@ import type { BankMode, MemoryQuestion, Question } from "@/types";
 export type SidebarModeFilter = "all" | BankMode;
 
 export type BankSidebarBadge =
-  | { mode: "memory"; dueCount: number }
-  | { mode: "quiz"; masteredCount: number; totalCount: number };
+  | { mode: "memory"; dueCount: number; progress: SegmentedProgress }
+  | {
+      mode: "quiz";
+      masteredCount: number;
+      totalCount: number;
+      progress: SegmentedProgress;
+    };
+
+const EMPTY_PROGRESS: SegmentedProgress = {
+  done: 0,
+  seen: 0,
+  total: 0,
+  segments: [],
+};
 
 export function readBankQuestions(
   bankId: string,
@@ -43,7 +61,13 @@ export function getBankSidebarBadge(
   const storedState = loadStoredState(bank.id);
 
   if (bank.mode === "memory") {
-    if (!questions) return { mode: "memory", dueCount: 0 };
+    if (!questions) {
+      return {
+        mode: "memory",
+        dueCount: 0,
+        progress: EMPTY_PROGRESS,
+      };
+    }
     const input: MemoryQueryInput = {
       appState: {
         ...storedState,
@@ -59,20 +83,40 @@ export function getBankSidebarBadge(
     return {
       mode: "memory",
       dueCount: reviewableCountOf(input),
+      progress: bankLearningProgressOf(input),
     };
   }
 
   if (!questions) {
-    return { mode: "quiz", masteredCount: 0, totalCount: bank.count };
+    return {
+      mode: "quiz",
+      masteredCount: 0,
+      totalCount: bank.count,
+      progress: EMPTY_PROGRESS,
+    };
   }
-  const questionIds = new Set(questions.map((q) => q.id));
-  const masteredCount = storedState.masteredIds.filter((id) =>
-    questionIds.has(id),
-  ).length;
+  const quizQuestions = questions as Question[];
+  const questionIds = new Set(quizQuestions.map((q) => q.id));
+  const masteredSet = new Set(
+    storedState.masteredIds.filter((id) => questionIds.has(id)),
+  );
+  const activeItems = storedState.activePool.filter(
+    (item) => questionIds.has(item.id) && !masteredSet.has(item.id),
+  );
+  const runtimeLike = {
+    activePool: activeItems,
+    settings: sanitizeBankSettings(storedState.settings),
+  };
   return {
     mode: "quiz",
-    masteredCount,
-    totalCount: questions.length,
+    masteredCount: masteredSet.size,
+    totalCount: quizQuestions.length,
+    progress: {
+      done: masteredSet.size,
+      seen: activeItems.length,
+      total: quizQuestions.length,
+      segments: computeLearningSegments(quizQuestions, runtimeLike),
+    },
   };
 }
 

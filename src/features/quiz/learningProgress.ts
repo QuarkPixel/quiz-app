@@ -8,6 +8,14 @@ export interface LearningSegment {
   widthPercent: number;
 }
 
+/** 三态分段进度条的投影（已完成 / 进行中 / 总数 + 学习中颜色分段），双模式共用。 */
+export interface SegmentedProgress {
+  done: number;
+  seen: number;
+  total: number;
+  segments: LearningSegment[];
+}
+
 function mixLearningColor(
   t: number,
   from: string = "var(--learning-color-high)",
@@ -162,7 +170,9 @@ function toBoundedInteger(
   return Math.max(min, Math.round(numberValue));
 }
 
-export function getMaxLearningLevel(state: RuntimeState): number {
+export function getMaxLearningLevel(
+  state: Pick<RuntimeState, "settings">,
+): number {
   return Math.max(
     toBoundedInteger(state.settings.correctStreakToMaster, 1, 1),
     toBoundedInteger(state.settings.correctStreakAfterMistake, 1, 1),
@@ -171,7 +181,7 @@ export function getMaxLearningLevel(state: RuntimeState): number {
 
 export function getRemainingCorrectLevel(
   item: ActivePoolItem,
-  state: RuntimeState,
+  state: Pick<RuntimeState, "settings">,
 ): number {
   const maxLevel = getMaxLearningLevel(state);
   const requiredStreak = toBoundedInteger(
@@ -217,7 +227,7 @@ export function getLearningLevelColor(
  */
 export function computeLearningSegments(
   questions: Question[],
-  state: RuntimeState,
+  state: Pick<RuntimeState, "activePool" | "settings">,
 ): LearningSegment[] {
   const questionIds = new Set(questions.map((q) => q.id));
   const items = state.activePool.filter((item) => questionIds.has(item.id));

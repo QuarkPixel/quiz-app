@@ -314,7 +314,7 @@ export function applyAnswer(
  */
 export function getRequiredStreak(
   item: ActivePoolItem,
-  state: RuntimeState,
+  state: Pick<RuntimeState, "settings">,
 ): number {
   return item.hasEverMistaken
     ? state.settings.correctStreakAfterMistake

@@ -51,7 +51,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
   - `overview/`：`OverviewLayout.svelte`、`OverviewRail.svelte`、`rail.svelte.ts`、`railContext.ts`、`OverviewCard.svelte`、`HeatmapCard.svelte`、`OverviewFilterBar.svelte`、`OverviewList.svelte`、`list/`、`QuizOverview.svelte`、`QuizOverviewCards.svelte`、`QuizOverviewRow.svelte`、`MemoryOverview.svelte`、`MemoryOverviewCards.svelte`。
   - `settings/`：`SettingsSection.svelte`、`SettingNumberRow.svelte`、`Settings.svelte`、`MemorySettings.svelte`、`GlobalSettings.svelte`、`SyncSettings.svelte`、`SyncConflictPanel.svelte`、`SyncPromptDialog.svelte`、`SyncGuideDrawer.svelte`、`ImportProgressDialog.svelte`、`BankNameSetting.svelte`、`QuestionOrder.svelte`、`QuestionFilters.svelte`、`ShortcutHelp.svelte`。
   - `about/`：`AboutDialog.svelte`、`DocMarkdownInline.svelte`、`about.md`（关于窗口与使用教程数据源）。
-  - `shared/`：`LazyDialog.svelte`、`FilterBar.svelte`、`ScrollFade.svelte`、`SwapFade.svelte`、`RichText.svelte`；以及 `Identicon.svelte`。
+  - `shared/`：`LazyDialog.svelte`、`FilterBar.svelte`、`ScrollFade.svelte`、`SegmentedProgressBar.svelte`、`SwapFade.svelte`、`RichText.svelte`；以及 `Identicon.svelte`。
 
 ---
 

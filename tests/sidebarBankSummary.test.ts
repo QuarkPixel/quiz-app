@@ -72,9 +72,10 @@ describe("getBankSidebarBadge", () => {
 
   it("returns zero dueCount for memory bank when questions are missing", () => {
     const bank = makeBank({ id: "missing-m", name: "缺失记忆库", mode: "memory", count: 12 });
-    expect(getBankSidebarBadge(bank, FIXED_NOW)).toEqual({
+    expect(getBankSidebarBadge(bank, FIXED_NOW)).toMatchObject({
       mode: "memory",
       dueCount: 0,
+      progress: { done: 0, seen: 0, total: 0, segments: [] },
     });
   });
 
@@ -120,10 +121,13 @@ describe("getBankSidebarBadge", () => {
 
     const bank = makeBank({ id: "mem-1", name: "记忆库", mode: "memory", count: questions.length });
     // due-today + overdue + retry-today = 3（done-today 已过关被扣减）
-    expect(getBankSidebarBadge(bank, FIXED_NOW)).toEqual({
+    const badge = getBankSidebarBadge(bank, FIXED_NOW);
+    expect(badge).toMatchObject({
       mode: "memory",
       dueCount: 3,
+      progress: { done: 1, seen: 6, total: 7 },
     });
+    expect(badge.progress.segments.length).toBeGreaterThan(0);
   });
 
   it("ignores retry targets and doneIds from a previous day's review session", () => {
@@ -158,18 +162,20 @@ describe("getBankSidebarBadge", () => {
 
     const bank = makeBank({ id: "mem-2", name: "跨天记忆库", mode: "memory", count: questions.length });
     // 只有 c1 到期；昨天的 doneIds 和 retry targets 均作废
-    expect(getBankSidebarBadge(bank, FIXED_NOW)).toEqual({
+    expect(getBankSidebarBadge(bank, FIXED_NOW)).toMatchObject({
       mode: "memory",
       dueCount: 1,
+      progress: { done: 0, seen: 2, total: 2 },
     });
   });
 
   it("returns fallback totalCount for quiz bank when questions are missing", () => {
     const bank = makeBank({ id: "missing-q", name: "缺失刷题库", mode: "quiz", count: 8 });
-    expect(getBankSidebarBadge(bank, FIXED_NOW)).toEqual({
+    expect(getBankSidebarBadge(bank, FIXED_NOW)).toMatchObject({
       mode: "quiz",
       masteredCount: 0,
       totalCount: 8,
+      progress: { done: 0, seen: 0, total: 0, segments: [] },
     });
   });
 
@@ -184,11 +190,45 @@ describe("getBankSidebarBadge", () => {
     seedBank("quiz-1", questions, state);
 
     const bank = makeBank({ id: "quiz-1", name: "刷题库", mode: "quiz", count: questions.length });
-    expect(getBankSidebarBadge(bank, FIXED_NOW)).toEqual({
+    expect(getBankSidebarBadge(bank, FIXED_NOW)).toMatchObject({
       mode: "quiz",
       masteredCount: 2,
       totalCount: 3,
+      progress: { done: 2, seen: 0, total: 3, segments: [] },
     });
+  });
+
+  it("computes quiz activePool segments while excluding mastered and deleted IDs", () => {
+    const questions: Question[] = [
+      { id: "q1", type: "judgment", question: "题1", answer: true },
+      { id: "q2", type: "judgment", question: "题2", answer: false },
+      { id: "q3", type: "judgment", question: "题3", answer: true },
+      { id: "q4", type: "judgment", question: "题4", answer: false },
+    ];
+    const state = createEmptyStoredState();
+    state.masteredIds = ["q1"];
+    state.activePool = [
+      { id: "q1", consecutiveCorrect: 2, hasEverMistaken: false },
+      { id: "deleted-id", consecutiveCorrect: 0, hasEverMistaken: false },
+      { id: "q2", consecutiveCorrect: 0, hasEverMistaken: false },
+      { id: "q3", consecutiveCorrect: 1, hasEverMistaken: false },
+    ];
+    seedBank("quiz-2", questions, state);
+
+    const bank = makeBank({ id: "quiz-2", name: "刷题库分段", mode: "quiz", count: questions.length });
+    const badge = getBankSidebarBadge(bank, FIXED_NOW);
+    expect(badge).toMatchObject({
+      mode: "quiz",
+      masteredCount: 1,
+      totalCount: 4,
+      progress: { done: 1, seen: 2, total: 4 },
+    });
+    expect(badge.progress.segments.length).toBeGreaterThan(0);
+    const totalPercent = badge.progress.segments.reduce(
+      (sum, seg) => sum + seg.widthPercent,
+      0,
+    );
+    expect(totalPercent).toBeCloseTo(100);
   });
 
   it("notifies local state save subscribers on saveState and removeStoredState without firing external bus", () => {

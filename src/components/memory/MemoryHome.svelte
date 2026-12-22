@@ -2,6 +2,8 @@
     import { useMemorySession } from "@/features/memory/context";
     import type { MemoryRoundProgress } from "@/features/memory/sessionQueries";
     import { Button } from "$lib/components/ui/button";
+    import { cn } from "$lib/utils";
+    import SegmentedProgressBar from "../shared/SegmentedProgressBar.svelte";
     import IconSchool from "@tabler/icons-svelte/icons/school";
     import IconRepeat from "@tabler/icons-svelte/icons/repeat";
     import IconCircleDashedCheck from "@tabler/icons-svelte/icons/circle-dashed-check";
@@ -167,49 +169,19 @@
 </script>
 
 {#snippet cardProgressBar(progress: MemoryRoundProgress, inverted: boolean)}
-    {@const total = Math.max(0, progress.total)}
-    {@const done = Math.min(Math.max(0, progress.done), total)}
-    {@const seen = Math.min(
-        Math.max(0, progress.seen),
-        Math.max(0, total - done),
-    )}
-    {#if done > 0 || seen > 0}
-        <!--
-            紧贴按钮最底部一整条（5px 高，由按钮自身的 overflow-hidden + rounded-lg 裁切底部圆角）；
-            空进度（done === 0 && seen === 0）时不渲染整条。
-            `default` 按钮底色与页面明暗相反（浅色模式下黑底、深色模式下白底），
-            加 `surface-inverted` 让进度条轨道与色带按按钮自身底色的明暗取色。
-        -->
-        <span
-            aria-hidden="true"
-            class={[
-                "bg-foreground/15 pointer-events-none absolute inset-x-0 bottom-0 z-(--z-local) flex h-1.25 backdrop-blur",
-                inverted && "surface-inverted",
-            ]}
-        >
-            {#if done > 0}
-                <span
-                    class="bg-success h-full transition-[width] duration-500"
-                    style="width: {(done / total) * 100}%"
-                ></span>
-            {/if}
-            {#if seen > 0}
-                <span
-                    class="flex h-full overflow-hidden transition-[width] duration-500"
-                    style="width: {(seen / total) * 100}%"
-                >
-                    {#each progress.segments as seg (seg.level)}
-                        {#if seg.widthPercent > 0}
-                            <span
-                                class="h-full"
-                                style="width: {seg.widthPercent}%; background-color: {seg.color}"
-                            ></span>
-                        {/if}
-                    {/each}
-                </span>
-            {/if}
-        </span>
-    {/if}
+    <!--
+        紧贴按钮最底部一整条（5px 高，由按钮自身的 overflow-hidden + rounded-lg 裁切底部圆角）；
+        空进度（done === 0 && seen === 0）时不渲染整条。
+        `default` 按钮底色与页面明暗相反（浅色模式下黑底、深色模式下白底），
+        加 `surface-inverted` 让进度条轨道与色带按按钮自身底色的明暗取色。
+    -->
+    <SegmentedProgressBar
+        {progress}
+        class={cn(
+            "bg-foreground/15 pointer-events-none absolute inset-x-0 bottom-0 z-(--z-local) h-1.25 backdrop-blur",
+            inverted && "surface-inverted",
+        )}
+    />
 {/snippet}
 
 {#snippet entryButton(
