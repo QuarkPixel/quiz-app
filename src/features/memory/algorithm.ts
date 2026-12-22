@@ -72,12 +72,6 @@ export const LOAD_BALANCE_DEVIATION_WEIGHT = 8;
 /** 学习出池窗口内的相对偏离权重：窗口仅 1–2 天宽（均属合理起步日），权重放轻以便自然错开。 */
 export const LEARNING_LOAD_BALANCE_DEVIATION_WEIGHT = 1;
 
-/** 学习阶段曾点过「模糊」（无忘记）出池时的初始稳定性（天）。 */
-export const LEARNING_FUZZY_INITIAL_STABILITY = 1.5;
-
-/** 学习阶段全程「知道」直接学会出池时的初始稳定性（天）。 */
-export const LEARNING_CLEAN_INITIAL_STABILITY = 2;
-
 /** 未来各相对天数偏移（offset >= 1）对应的待复习卡片数量。 */
 export type ReviewLoadMap = ReadonlyMap<number, number>;
 
@@ -160,7 +154,10 @@ export function pickBalancedInterval(
   return bestDay;
 }
 
-/** 学习阶段出池时的分档计划：忘记 `[1,1]` / 模糊 `[1,2]` / 一路知道 `[2,3]`。 */
+/**
+ * 学习阶段出池时的分档计划：锚点统一为第 1 天（首夜巩固，`S0 = 1`），
+ * 仅按学习表现放宽可向后顺延的窗口：忘记 `[1,1]` / 模糊 `[1,2]` / 一路知道 `[1,3]`。
+ */
 export function learningGraduationPlan(
   lapses: number,
   fuzzy: boolean,
@@ -178,15 +175,15 @@ export function learningGraduationPlan(
   }
   if (fuzzy) {
     return {
-      baseDays: 2,
+      baseDays: 1,
       window: [1, 2],
-      initialStability: LEARNING_FUZZY_INITIAL_STABILITY,
+      initialStability: FSRS_INITIAL_STABILITY,
     };
   }
   return {
-    baseDays: 2,
-    window: [2, 3],
-    initialStability: LEARNING_CLEAN_INITIAL_STABILITY,
+    baseDays: 1,
+    window: [1, 3],
+    initialStability: FSRS_INITIAL_STABILITY,
   };
 }
 

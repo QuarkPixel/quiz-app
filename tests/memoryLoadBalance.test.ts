@@ -48,7 +48,7 @@ function baseRuntime(progress: Record<string, MemoryProgress>): RuntimeState {
 }
 
 describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
-  it("学习出池按 忘记 / 模糊 / 一路知道 分档，并给出对应初始稳定性", () => {
+  it("学习出池锚点统一为第 1 天，按 忘记 / 模糊 / 一路知道 放宽顺延窗口", () => {
     expect(learningGraduationPlan(1, false)).toEqual({
       baseDays: 1,
       window: [1, 1],
@@ -60,14 +60,14 @@ describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
       initialStability: 1,
     });
     expect(learningGraduationPlan(0, true)).toEqual({
-      baseDays: 2,
+      baseDays: 1,
       window: [1, 2],
-      initialStability: 1.5,
+      initialStability: 1,
     });
     expect(learningGraduationPlan(0, false)).toEqual({
-      baseDays: 2,
-      window: [2, 3],
-      initialStability: 2,
+      baseDays: 1,
+      window: [1, 3],
+      initialStability: 1,
     });
   });
 
@@ -108,7 +108,7 @@ describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
     expect(pickBalancedInterval(14, medium)).toBe(12);
   });
 
-  it("同一轮学完 6 题（2 忘记 / 2 模糊 / 2 一路知道）会自然分散到第 1/2/3 天", () => {
+  it("同一轮学完 6 题（2 忘记 / 2 模糊 / 2 一路知道）优先落第 1 天，题多时顺延至第 2/3 天", () => {
     const progress: Record<string, MemoryProgress> = {};
     const add = (id: string, lapses: number, fuzzy: boolean) => {
       const loadMap = buildReviewLoadMap(progress, BASE_TIME);
@@ -128,9 +128,9 @@ describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
       byDay.set(offset, (byDay.get(offset) ?? 0) + 1);
     }
 
-    expect(byDay.get(1)).toBe(2);
+    expect(byDay.get(1)).toBe(3);
     expect(byDay.get(2)).toBe(2);
-    expect(byDay.get(3)).toBe(2);
+    expect(byDay.get(3)).toBe(1);
   });
 
   it("学习阶段 fuzzy 标记可持久化净化，并在出池后不再保留", () => {
@@ -186,7 +186,7 @@ describe("记忆模式：混合打分负载均衡与学习出池分档", () => {
     const graduated = afterKnow.state.memory?.progress.q1;
     expect(graduated?.state).toBe("reviewing");
     expect(graduated?.fuzzy).toBeUndefined();
-    expect(graduated?.stability).toBe(1.5);
+    expect(graduated?.stability).toBe(1);
   });
 
   it("复习按钮间隔预览与实际负载均衡落盘结果一致", () => {
