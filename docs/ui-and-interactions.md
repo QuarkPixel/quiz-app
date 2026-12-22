@@ -51,6 +51,7 @@
 | `AboutDialog.svelte`（内容体 + `about.md`，外壳由 `LazyDialog` 常驻） | `Sidebar` 关于弹窗 | 悬停/聚焦侧边栏左上角图标或点击打开关于窗口 |
 | `SyncGuideDrawer.svelte` + `vaul-svelte` | `SyncSettings` | 点「云同步说明」 |
 | `PoolDrawer.svelte` + `vaul-svelte` | `QuizView` 窄屏活动池 | 窄屏进入刷题视图时 |
+| `sidebar-mobile-drawer.svelte` + `vaul-svelte` | `Sidebar` 窄屏抽屉 | 窄屏视口进入或打开移动端侧边栏时 |
 | `importExport.ts`（含 `bitset`） | `BankStore` / `progressActions` | 导入/导出题库或进度备份时 |
 | `clipboard-polyfill` & `assets/prompts/*.md?raw` | `Sidebar` / `bankFiles` / `ProgressSessionBase` / `progressActions` | 复制题目、复制 Prompt 或剪贴板导入导出时 |
 | `@dicebear/core` + `slice`（`$lib/identicon.ts`） | `Identicon` / `SyncSettings` | 打开云同步 / 渲染头像 |

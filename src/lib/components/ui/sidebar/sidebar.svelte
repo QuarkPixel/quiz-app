@@ -1,8 +1,27 @@
+<script lang="ts" module>
+    import { LazyComponent } from "@/lib/lazyComponent.svelte";
+    import type { Snippet } from "svelte";
+    import type { ClassValue } from "svelte/elements";
+
+    type MobileDrawerProps = {
+        ref?: HTMLElement | null;
+        side?: "left" | "right";
+        class?: ClassValue | null;
+        children?: Snippet;
+    };
+
+    /**
+     * 移动端侧边栏抽屉（基于 `vaul-svelte`）按需懒加载：
+     * 仅在窄屏视口进入时拉取，避免把 30 kB 的 `vaul-svelte` 打进桌面端首屏主包。
+     */
+    const mobileDrawerLoader = new LazyComponent<MobileDrawerProps>(
+        () => import("./sidebar-mobile-drawer.svelte"),
+    );
+</script>
+
 <script lang="ts">
-    import * as Sheet from "$lib/components/ui/sheet/index.js";
     import { cn, type WithElementRef } from "$lib/utils.js";
     import type { HTMLAttributes } from "svelte/elements";
-    import { SIDEBAR_WIDTH_MOBILE } from "./constants.js";
     import { useSidebar } from "./context.svelte.js";
 
     let {
@@ -20,6 +39,12 @@
     } = $props();
 
     const sidebar = useSidebar();
+
+    $effect(() => {
+        if (sidebar.isMobile || sidebar.openMobile) {
+            void mobileDrawerLoader.load();
+        }
+    });
 </script>
 
 {#if collapsible === "none"}
@@ -34,33 +59,12 @@
         {@render children?.()}
     </div>
 {:else if sidebar.isMobile}
-    <Sheet.Root
-        bind:open={() => sidebar.openMobile, (v) => sidebar.setOpenMobile(v)}
-        {...restProps}
-    >
-        <Sheet.Content
-            bind:ref
-            data-sidebar="sidebar"
-            data-slot="sidebar"
-            data-mobile="true"
-            class={cn(
-                "bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden",
-                className,
-            )}
-            style="--sidebar-width: {SIDEBAR_WIDTH_MOBILE};"
-            {side}
-        >
-            <Sheet.Header class="sr-only">
-                <Sheet.Title>Sidebar</Sheet.Title>
-                <Sheet.Description
-                    >Displays the mobile sidebar.</Sheet.Description
-                >
-            </Sheet.Header>
-            <div class="relative isolate flex h-full w-full flex-col">
-                {@render children?.()}
-            </div>
-        </Sheet.Content>
-    </Sheet.Root>
+    {@const MobileDrawer = mobileDrawerLoader.current}
+    {#if MobileDrawer}
+        <MobileDrawer bind:ref {side} class={className}>
+            {@render children?.()}
+        </MobileDrawer>
+    {/if}
 {:else}
     <div
         bind:this={ref}

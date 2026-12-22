@@ -29,7 +29,11 @@
 		{...restProps}
 	>
 		<div
-			class="bg-muted mx-auto mt-4 hidden h-1 w-[100px] shrink-0 rounded-full mx-auto hidden shrink-0 group-data-[vaul-drawer-direction=bottom]/drawer-content:block"
+			class="bg-muted mx-auto mt-4 hidden h-1 w-[100px] shrink-0 rounded-full group-data-[vaul-drawer-direction=bottom]/drawer-content:block"
+		></div>
+		<div
+			aria-hidden="true"
+			class="bg-muted pointer-events-none absolute top-1/2 hidden h-16 w-1 -translate-y-1/2 rounded-full group-data-[vaul-drawer-direction=left]/drawer-content:right-1.5 group-data-[vaul-drawer-direction=left]/drawer-content:block group-data-[vaul-drawer-direction=right]/drawer-content:left-1.5 group-data-[vaul-drawer-direction=right]/drawer-content:block"
 		></div>
 		{@render children?.()}
 	</DrawerPrimitive.Content>
