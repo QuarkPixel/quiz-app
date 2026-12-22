@@ -64,6 +64,8 @@ export interface ExportBankOptions {
   includeQuestions?: boolean;
   /** 是否在导出文件中附带学习进度（默认 true） */
   includeProgress?: boolean;
+  /** 自定义导出文件名（单题库导出时使用；缺少对应扩展名会自动补全） */
+  filename?: string;
 }
 
 /** 导出题库的结果：文件名 + 文件内容（`{ mode, title?, state?, questions }` 对象） */
@@ -105,6 +107,11 @@ export interface QuizSource {
    * 查找与指定题目内容哈希（SHA-1 前 16 位）匹配的全部既有题库。
    */
   findBanksByContentHash(contentHash: string): Promise<BankContentMatch[]>;
+
+  /**
+   * 复制指定既有题库的题目和当前学习进度为一份新题库（分配新随机 ID）。
+   */
+  duplicateBank(bankId: string, name?: string): Promise<ImportBankResult>;
 
   /**
    * 复制指定既有题库的题目为一份新题库（分配新随机 ID），并将给定进度写入新题库。

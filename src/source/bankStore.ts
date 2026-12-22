@@ -11,6 +11,10 @@ import { BANK_MODES } from "../quiz/modes";
 import { isUntouchedStoredState, loadStoredState } from "../store";
 import { notifyStorageWrite, subscribeStorageWrite } from "../lib/storageBus";
 import { devResetDays } from "../features/memory/devClock";
+import {
+  countMasteredQuestions,
+  formatExportBaseName,
+} from "../features/bankFiles";
 import type { Question, MemoryQuestion } from "../types";
 import type {
   ApplyStateResult,
@@ -247,6 +251,79 @@ export class BankStore implements QuizSource {
     return matches;
   }
 
+  async duplicateBank(
+    bankId: string,
+    name?: string,
+  ): Promise<ImportBankResult> {
+    const summary = this.index.find((b) => b.id === bankId);
+    if (!summary) {
+      return { kind: "invalid", errors: ["找不到对应的源题库。"] };
+    }
+    const questions = this.readQuestions(bankId);
+    if (!questions) {
+      return { kind: "invalid", errors: ["找不到对应的源题库内容。"] };
+    }
+
+    const nextName = name?.trim() || `${summary.name}（副本）`;
+    const canonical = JSON.stringify(questions);
+    const id = this.allocateBankId();
+
+    try {
+      localStorage.setItem(questionsKey(id), canonical);
+    } catch (e) {
+      if (isQuotaError(e)) return { kind: "quota" };
+      throw e;
+    }
+
+    const rawState = localStorage.getItem(stateKey(bankId));
+    if (rawState !== null) {
+      try {
+        localStorage.setItem(stateKey(id), rawState);
+      } catch (e) {
+        try {
+          localStorage.removeItem(questionsKey(id));
+        } catch {
+          /* ignore */
+        }
+        if (isQuotaError(e)) return { kind: "quota" };
+        throw e;
+      }
+    }
+
+    const newSummary: BankSummary = {
+      id,
+      name: nextName,
+      mode: summary.mode,
+      count: questions.length,
+      addedAt: Date.now(),
+    };
+    const nextIndex = [...this.index, newSummary];
+    try {
+      updateGeneralConfig({ library: nextIndex });
+    } catch (e) {
+      try {
+        localStorage.removeItem(questionsKey(id));
+      } catch {
+        /* ignore */
+      }
+      try {
+        localStorage.removeItem(stateKey(id));
+      } catch {
+        /* ignore */
+      }
+      if (isQuotaError(e)) return { kind: "quota" };
+      throw e;
+    }
+
+    this.index = nextIndex;
+    this.questionsCache.set(
+      id,
+      [...questions] as Question[] | MemoryQuestion[],
+    );
+    this.emit();
+    return { kind: "ok", id };
+  }
+
   async duplicateBankWithState(
     sourceId: string,
     stateStr: string,
@@ -325,7 +402,8 @@ export class BankStore implements QuizSource {
 
     let stateEncoded: string | undefined;
     let warning: string | undefined;
-    let filename = `${summary.name}.json`;
+    const ext = includeQuestions ? ".json" : ".txt";
+    let filename = `${summary.name}${ext}`;
 
     if (includeProgress) {
       const storedState = loadStoredState(bankId);
@@ -347,18 +425,27 @@ export class BankStore implements QuizSource {
         }题目不受影响，导入后进度会从零开始。`;
       }
 
-      const questionIds = new Set(questions.map((q) => q.id));
-      const mastered =
-        summary.mode === "memory"
-          ? Object.entries(storedState.memory?.progress ?? {}).filter(
-              ([id, item]) =>
-                questionIds.has(id) && item.state === "mastered",
-            ).length
-          : storedState.masteredIds.filter((id) => questionIds.has(id)).length;
-      const total = questions.length;
-      filename = includeQuestions
-        ? `${summary.name} (${mastered} of ${total}).json`
-        : `${summary.name} 进度 (${mastered} of ${total}).txt`;
+      const { mastered, total } = countMasteredQuestions(
+        summary.mode,
+        questions,
+        storedState,
+      );
+      filename = `${formatExportBaseName({
+        name: summary.name,
+        includeQuestions,
+        includeProgress,
+        mastered,
+        total,
+      })}${ext}`;
+    }
+
+    if (options.filename !== undefined) {
+      const trimmed = options.filename.trim();
+      if (trimmed) {
+        filename = trimmed.toLowerCase().endsWith(ext)
+          ? trimmed
+          : `${trimmed}${ext}`;
+      }
     }
 
     if (!includeQuestions) {

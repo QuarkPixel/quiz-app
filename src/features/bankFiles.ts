@@ -520,6 +520,45 @@ export class BankImportSession {
   }
 }
 
+export function countMasteredQuestions(
+  mode: "quiz" | "memory",
+  questions: readonly { id: string }[],
+  storedState: {
+    masteredIds: readonly string[];
+    memory?: { progress?: Record<string, { state: string }> };
+  },
+): { mastered: number; total: number } {
+  const questionIds = new Set(questions.map((q) => q.id));
+  const mastered =
+    mode === "memory"
+      ? Object.entries(storedState.memory?.progress ?? {}).filter(
+          ([id, item]) => questionIds.has(id) && item.state === "mastered",
+        ).length
+      : storedState.masteredIds.filter((id) => questionIds.has(id)).length;
+  return { mastered, total: questions.length };
+}
+
+export function formatExportBaseName(params: {
+  name: string;
+  includeQuestions: boolean;
+  includeProgress: boolean;
+  mastered?: number;
+  total?: number;
+}): string {
+  const {
+    name,
+    includeQuestions,
+    includeProgress,
+    mastered = 0,
+    total = 0,
+  } = params;
+  if (!includeProgress) return name;
+  const percent = total > 0 ? Math.round((mastered / total) * 100) : 0;
+  return includeQuestions
+    ? `${name} (${percent}%)`
+    : `${name} 进度 (${percent}%)`;
+}
+
 export function downloadTextFile(filename: string, content: string): void {
   const mimeType = filename.endsWith(".txt")
     ? "text/plain;charset=utf-8"

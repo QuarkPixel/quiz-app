@@ -58,6 +58,9 @@ function createSource(
       return result;
     }),
     findBanksByContentHash: vi.fn(async () => options.matches ?? []),
+    duplicateBank: vi.fn(
+      async () => options.duplicateResult ?? { kind: "ok", id: "cloned" },
+    ),
     duplicateBankWithState: vi.fn(
       async () => options.duplicateResult ?? { kind: "ok", id: "cloned" },
     ),

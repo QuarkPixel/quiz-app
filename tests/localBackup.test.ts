@@ -213,12 +213,18 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
       includeProgress: true,
     });
     expect(withProgress).not.toBeNull();
-    expect(withProgress!.filename).toBe("分享题库 (1 of 2).json");
+    expect(withProgress!.filename).toBe("分享题库 (50%).json");
     const withProgressJson = JSON.parse(withProgress!.content) as Record<
       string,
       unknown
     >;
     expect(typeof withProgressJson.state).toBe("string");
+
+    const customName = await store.exportBank(res.id, {
+      includeProgress: true,
+      filename: "自定义名称",
+    });
+    expect(customName!.filename).toBe("自定义名称.json");
   });
 
   it("侧边栏从剪贴板导入可自动识别旧版进度码并提示替换对应题库进度", async () => {

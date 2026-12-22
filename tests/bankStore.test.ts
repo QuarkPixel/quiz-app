@@ -322,4 +322,44 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       expect(badResult.error).toContain("题库内容不匹配");
     }
   });
+
+  it("duplicateBank copies questions and progress with （副本） suffix", async () => {
+    const source = new BankStore();
+    const res = await source.importBank(
+      "原题库",
+      JSON.stringify({
+        mode: "quiz",
+        questions: [
+          { id: "j1", type: "judgment", question: "q1", answer: true },
+          { id: "j2", type: "judgment", question: "q2", answer: false },
+        ],
+      }),
+    );
+    if (res.kind !== "ok") throw new Error("expected import to succeed");
+
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + res.id,
+      JSON.stringify({
+        activePool: [],
+        masteredIds: ["j1"],
+        masteredMistakes: {},
+      }),
+    );
+
+    const dup = await source.duplicateBank(res.id);
+    expect(dup.kind).toBe("ok");
+    if (dup.kind !== "ok") return;
+    expect(dup.id).not.toBe(res.id);
+
+    const banks = source.listBanks();
+    expect(banks).toHaveLength(2);
+    expect(banks[1].name).toBe("原题库（副本）");
+    expect(banks[1].mode).toBe("quiz");
+    expect(banks[1].count).toBe(2);
+
+    const copiedState = JSON.parse(
+      localStorage.getItem(STORAGE_PREFIX_STATE + dup.id) ?? "{}",
+    ) as { masteredIds?: string[] };
+    expect(copiedState.masteredIds).toEqual(["j1"]);
+  });
 });
