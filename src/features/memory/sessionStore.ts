@@ -147,7 +147,7 @@ export function buildLearningSessionOf(params: {
   const queue = running
     ? queueOf(params.flow).filter((id) => remainingSet.has(id))
     : sameRound
-      ? [...previous.queue]
+      ? previous.queue.filter((id) => remainingSet.has(id))
       : [...remaining];
   // 补齐这一轮还没学、但会话里没有的卡（老数据 / 被剪枝过）
   const queueSet = new Set(queue);

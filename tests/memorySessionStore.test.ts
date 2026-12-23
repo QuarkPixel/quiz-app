@@ -163,8 +163,8 @@ describe("buildLearningSessionOf / buildReviewSessionOf / buildSessions", () => 
     const previous = createLearningSession({
       id: "sess-1",
       day: dayKeyOf(FIXED_NOW),
-      round,
-      queue: ["q2"],
+      round: { cardIds: ["q1", "q2", "q3"], masteredIds: [] },
+      queue: ["q1", "q2"],
       currentId: "q2",
       answered: false,
       rev: 4,
@@ -182,6 +182,7 @@ describe("buildLearningSessionOf / buildReviewSessionOf / buildSessions", () => 
     expect(built).toBeDefined();
     expect(built!.id).toBe("sess-1");
     expect(built!.rev).toBeGreaterThan(4);
+    // 已掌握的 q1 必须从 idle 队列中剔除，缺失的未学卡 q3 补齐
     expect(built!.queue).toEqual(["q2", "q3"]);
     expect(built!.currentId).toBe("q2");
 
