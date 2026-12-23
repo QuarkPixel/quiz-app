@@ -603,11 +603,16 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
     });
     expect(customJson?.filename).toBe("custom.json");
 
-    // 损坏题目 JSON 不崩
+    // 损坏题目 JSON 或合法但非数组的 JSON（如 "{}" / "null"）均返回 null 不崩
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     localStorage.setItem(STORAGE_PREFIX_QUESTIONS + imported.id, "{broken");
-    const freshStore = new BankStore();
-    expect(freshStore.getActiveBank()).toBeNull();
+    expect(new BankStore().getActiveBank()).toBeNull();
+
+    localStorage.setItem(STORAGE_PREFIX_QUESTIONS + imported.id, "{}");
+    expect(new BankStore().getActiveBank()).toBeNull();
+
+    localStorage.setItem(STORAGE_PREFIX_QUESTIONS + imported.id, "null");
+    expect(new BankStore().getActiveBank()).toBeNull();
     expect(errSpy).toHaveBeenCalled();
   });
 });

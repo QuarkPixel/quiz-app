@@ -611,7 +611,12 @@ export class BankStore implements QuizSource {
     const raw = localStorage.getItem(questionsKey(bankId));
     if (!raw) return null;
     try {
-      const questions = JSON.parse(raw) as Question[] | MemoryQuestion[];
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) {
+        console.error("Stored questions payload is not an array.");
+        return null;
+      }
+      const questions = parsed as Question[] | MemoryQuestion[];
       this.questionsCache.set(bankId, questions);
       return questions;
     } catch (e) {
