@@ -1,5 +1,6 @@
 import type { IconComponent } from "@/quiz/types/types";
-import type { BankMode } from "@/types";
+import { formatBankFile } from "@/lib/bankFile";
+import type { BankMode, MemoryQuestion, Question } from "@/types";
 import { BANK_MODE_META } from "./bankModeMeta";
 
 /**
@@ -18,9 +19,43 @@ const BANK_PROMPT_LOADERS: Record<BankMode, () => Promise<{ default: string }>> 
   memory: () => import("/assets/prompts/memory.md?raw"),
 };
 
+/** 各题库模式「让 AI 修改已有题库」的 Prompt 模板（同样懒加载）。 */
+const BANK_EDIT_PROMPT_LOADERS: Record<
+  BankMode,
+  () => Promise<{ default: string }>
+> = {
+  quiz: () => import("/assets/prompts/quiz-edit.md?raw"),
+  memory: () => import("/assets/prompts/memory-edit.md?raw"),
+};
+
 export async function loadBankPrompt(mode: BankMode): Promise<string> {
   const module = await BANK_PROMPT_LOADERS[mode]();
   return module.default;
+}
+
+export async function loadBankEditPrompt(mode: BankMode): Promise<string> {
+  const module = await BANK_EDIT_PROMPT_LOADERS[mode]();
+  return module.default;
+}
+
+/**
+ * 生成「复制当前题库给 AI 修改」的剪贴板文本（不含 `state` 进度串）。
+ * `includePrompt: true` 时在 JSON 前附带该模式的字段与进度保留说明。
+ */
+export async function buildBankEditClipboardText(params: {
+  mode: BankMode;
+  title: string;
+  questions: Question[] | MemoryQuestion[];
+  includePrompt: boolean;
+}): Promise<string> {
+  const json = formatBankFile({
+    mode: params.mode,
+    title: params.title,
+    questions: params.questions,
+  });
+  if (!params.includePrompt) return json;
+  const prompt = (await loadBankEditPrompt(params.mode)).trimEnd();
+  return `${prompt}\n\n\`\`\`json\n${json}\n\`\`\`\n\n我的修改需求：\n`;
 }
 
 /** 「复制 Prompt」菜单/提示里用的元信息，按模式一一对应。 */

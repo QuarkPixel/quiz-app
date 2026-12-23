@@ -1,4 +1,5 @@
 import { STORAGE_PREFIX_STATE } from "@/config";
+import { pruneRemovedQuestionIdsFromState } from "@/features/overview/bankVersionImport";
 import {
     applyQuestionDelete,
     applyQuestionSave,
@@ -281,6 +282,19 @@ export function saveOverviewQuestion<T extends Question>(params: {
     return null;
 }
 
+function pruneDeletedQuestionsState(
+    bankId: string,
+    remainingQuestions: readonly { id: string }[],
+): void {
+    const validIds = new Set(remainingQuestions.map((q) => q.id));
+    const currentState = loadStoredState(bankId);
+    const prunedState = pruneRemovedQuestionIdsFromState(currentState, validIds);
+    if (prunedState !== currentState) {
+        saveState(bankId, prunedState);
+        notifyStorageWrite(STORAGE_PREFIX_STATE + bankId);
+    }
+}
+
 /**
  * 在总览中删除题目/卡片，并统一处理持久化、音效与 Toast 提示。
  * 成功返回 `null`，失败返回错误信息字符串。
@@ -299,6 +313,7 @@ export function deleteOverviewQuestion<T extends Question>(params: {
     const persisted = source.updateBankQuestions(bankId, mutated.questions);
     if (!persisted.ok) return formatPersistError(persisted, "删除");
 
+    pruneDeletedQuestionsState(bankId, mutated.questions);
     appSound.play("bank-deleted");
     toastStore.show(`已删除${noun}`, `${noun} ${id} 已从题库移除。`, "success");
     return null;
@@ -342,6 +357,7 @@ export function deleteOverviewQuestions<T extends Question>(params: {
         return message;
     }
 
+    pruneDeletedQuestionsState(bankId, remaining);
     appSound.play("bank-deleted");
     toastStore.show(
         `已删除 ${deletedCount} 道${noun}`,
