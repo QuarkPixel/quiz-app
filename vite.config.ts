@@ -258,7 +258,7 @@ export default defineConfig(async () => ({
      * `style-to-object` 等），确保 `vendor` 是纯叶子 chunk，不会反向 import 业务
      * chunk（例如 `button-*.js`）导致 ES 模块循环依赖与初始化前调用报错。
      *
-     * 哪些包在首屏、哪些已经懒加载，见 AGENTS.md「首屏体积」。
+     * 哪些包在首屏、哪些已经懒加载，见 `docs/ui-and-interactions.md`。
      */
     rolldownOptions: {
       output: {

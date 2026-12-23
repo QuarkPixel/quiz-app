@@ -29,8 +29,8 @@ export type QuizQuestionType = Exclude<QuestionType, "memory">;
  * - `quiz`：刷题模式（名称不变，代码 `quiz` 不变）。题目带 type / options / answer，
  *   参与间隔重复算法。
  * - `memory`：记忆模式。题目是 `type: "memory"` 的记忆卡片，用户自评「知道 /
- *   忘记」，按 1/2/4/8… 天的翻倍曲线复习，走完掌握阈值后不再出现。
- *   实现见 `src/features/memory/` 与 AGENTS.md 的「记忆模式（memory）」章节。
+ *   模糊 / 忘记」，复习按 FSRS-5 幂律遗忘曲线与 DSR 模型调度。
+ *   实现见 `src/features/memory/`，详细设计见 `docs/modes.md` 与 `docs/memory-fsrs.md`。
  */
 export type BankMode = "quiz" | "memory";
 
