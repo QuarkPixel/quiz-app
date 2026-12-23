@@ -43,12 +43,20 @@ export function formatErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
+function matchMediaQuery(query: string): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(query).matches
+  );
+}
+
+export const isCoarsePointer = matchMediaQuery("(pointer: coarse)");
 
 /**
  * 用户是否开启了「减少动效」。过渡类动效（答案滑入、展开收起）应当跳过，
  * 只保留必要的信息变化。
  */
-export const prefersReducedMotion = window.matchMedia(
+export const prefersReducedMotion = matchMediaQuery(
   "(prefers-reduced-motion: reduce)",
-).matches;
+);

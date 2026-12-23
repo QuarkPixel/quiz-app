@@ -37,12 +37,13 @@ function stateKey(bankId: string): string {
 }
 
 function isQuotaError(e: unknown): boolean {
-  if (!(e instanceof Error)) return false;
+  if (typeof e !== "object" || e === null) return false;
+  const err = e as { name?: unknown; code?: unknown };
   return (
-    e.name === "QuotaExceededError" ||
-    e.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+    err.name === "QuotaExceededError" ||
+    err.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
     // 兜底：部分老浏览器仅有 code
-    (e as { code?: number }).code === 22
+    err.code === 22
   );
 }
 
