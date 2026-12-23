@@ -177,9 +177,9 @@ function exportButton(): HTMLButtonElement {
   return button;
 }
 
-/** 只有勾选至少一道卡片时，「另存为新题库」按钮才会出现。 */
-function exportHidden(): boolean {
-  return findExportButton() === undefined;
+/** 未勾选卡片时，「另存为新题库」按钮处于禁用态。 */
+function exportDisabled(): boolean {
+  return exportButton().disabled;
 }
 
 function selectAllButton(): HTMLButtonElement {
@@ -227,9 +227,18 @@ function setSearch(value: string): void {
 
 function openFilterPanel(): void {
   const button = document.querySelector<HTMLButtonElement>(
-    'button[aria-label="筛选、排序与管理"]',
+    'button[aria-label="筛选与排序"]',
   );
   if (!button) throw new Error("总览里找不到筛选按钮");
+  button.click();
+  flushSync();
+}
+
+function openManagePanel(): void {
+  const button = document.querySelector<HTMLButtonElement>(
+    'button[aria-label="管理卡片"]',
+  );
+  if (!button) throw new Error("总览里找不到管理按钮");
   button.click();
   flushSync();
 }
@@ -309,20 +318,21 @@ describe("记忆模式：总览导出为新题库", () => {
     const mounted = await mountOverview(PROGRESS);
     view = mounted;
 
-    // 未勾选任何卡片时，「另存为新题库」按钮不显示
-    expect(exportHidden()).toBe(true);
-
+    // 先通过筛选面板收窄到「复习中」
     openFilterPanel();
     toggleButton("复习中").click();
     flushSync();
 
     expect(resultCountText()).toBe("2 道");
-    expect(exportHidden()).toBe(true);
 
-    // 点「全选」后出现「另存为新题库」按钮
+    // 切换到管理模式（互斥关闭筛选面板），未勾选时「另存为新题库」悬浮按钮禁用
+    openManagePanel();
+    expect(exportDisabled()).toBe(true);
+
+    // 点「全选」后「另存为新题库」按钮可用
     selectAllButton().click();
     flushSync();
-    expect(exportHidden()).toBe(false);
+    expect(exportDisabled()).toBe(false);
 
     exportButton().click();
     await vi.waitFor(() =>

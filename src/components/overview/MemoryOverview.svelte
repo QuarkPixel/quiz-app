@@ -1,12 +1,12 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte";
+    import { SvelteSet } from "svelte/reactivity";
     import { useMemorySession } from "@/features/memory/context";
     import { studyDay } from "@/features/memory/algorithm";
     import {
         createMemoryFilterState,
         createMemorySortState,
         describeMemoryScope,
-        hasMemoryScope,
         matchesMemoryFilter,
         sortMemoryRows,
         type MemoryFilterState,
@@ -22,17 +22,26 @@
     } from "@/features/uiState/uiStateStore";
     import { exportFilteredAsNewBank } from "@/features/overview/exportBank";
     import {
+        applyBankVersionImport,
+        type BankVersionAnalysis,
+    } from "@/features/overview/bankVersionImport";
+    import {
         deleteOverviewQuestion,
         deleteOverviewQuestions,
         saveOverviewQuestion,
     } from "@/features/overview/questionMutations";
+    import { loadStoredState } from "@/store";
     import { OverviewSelection } from "@/features/overview/useOverviewSelection.svelte";
+    import BankVersionImportDialog from "./BankVersionImportDialog.svelte";
     import { cn } from "$lib/utils";
     import { Button } from "$lib/components/ui/button";
     import * as Tooltip from "$lib/components/ui/tooltip";
+    import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import IconPencil from "@tabler/icons-svelte/icons/pencil";
+    import IconTrash from "@tabler/icons-svelte/icons/trash";
     import type {
         FilterGroupDef,
+        OverviewPanelMode,
         SortGroupDef,
     } from "@/components/shared/FilterBar.svelte";
     import type { QuestionGroup } from "./list/types";
@@ -44,9 +53,7 @@
     import MemoryOverviewCards from "@/components/overview/MemoryOverviewCards.svelte";
     import OverviewLayout from "./OverviewLayout.svelte";
     import QuestionEditorDialog from "./QuestionEditorDialog.svelte";
-
-    /** 总览里从热力图跳到某道卡时，高亮那一下的时长（毫秒）。 */
-    const CARD_HIGHLIGHT_MS = 1600;
+    import { OVERVIEW_CARD_HIGHLIGHT_MS } from "./constants";
 
     /**
      * 记忆模式的总览：只准备数据 + 画每一行。
@@ -86,14 +93,28 @@
     let sort = $state<MemorySortState>(
         initialUi.memoryOverviewSort ?? createMemorySortState(),
     );
-    let filterOpen = $state(initialUi.overviewFilterOpen ?? false);
+    let panelMode = $state<OverviewPanelMode>(
+        initialUi.overviewFilterOpen ? "filter" : "none",
+    );
+    const manageOpen = $derived(panelMode === "manage");
+    let versionImportOpen = $state(false);
+    const versionImportState = $derived.by(() => {
+        void versionImportOpen;
+        return loadStoredState(session.bank.id);
+    });
     const selection = new OverviewSelection<MemoryQuestion>();
+    const expandedIds = new SvelteSet<string>();
     let searchTerm = $state(initialUi.overviewSearch ?? "");
+
+    function toggleExpandCard(id: string): void {
+        if (expandedIds.has(id)) expandedIds.delete(id);
+        else expandedIds.add(id);
+    }
 
     $effect(() => {
         uiStateStore.updateBankState(session.bank.id, {
             overviewSearch: searchTerm,
-            overviewFilterOpen: filterOpen,
+            overviewFilterOpen: panelMode === "filter",
             memoryOverviewFilter: serializeMemoryFilter(filter),
             memoryOverviewSort: sort,
         });
@@ -103,7 +124,7 @@
     let editorModal = $state<EditorModalState>({ kind: "closed" });
 
     $effect(() => {
-        if (!filterOpen) {
+        if (!manageOpen) {
             selection.clear();
         }
     });
@@ -165,7 +186,12 @@
     );
 
     /** 是否收窄了卡片范围：导出按钮只在收窄后才有意义（与刷题模式同一判定） */
-    const scopeApplied = $derived(hasMemoryScope(filter, searchTerm));
+    const defaultSort = createMemorySortState();
+    const scopeApplied = $derived(
+        filteredRows.length < session.questions.length ||
+            sort.key !== defaultSort.key ||
+            sort.direction !== defaultSort.direction,
+    );
 
     const filterGroups = $derived<FilterGroupDef[]>([
         {
@@ -212,9 +238,20 @@
     async function jumpToCard(id: string): Promise<void> {
         searchTerm = "";
         filter = createMemoryFilterState();
+        // 当前正在作答且尚未翻开答案的卡片：跳转过来保持收起，避免提前剧透答案
+        const isCurrentUnanswered =
+            session.currentQuestion?.id === id && !session.showResult;
+        if (isCurrentUnanswered) {
+            expandedIds.delete(id);
+        } else {
+            expandedIds.add(id);
+        }
         highlightedId = id;
         if (highlightTimer) clearTimeout(highlightTimer);
-        highlightTimer = setTimeout(() => (highlightedId = null), CARD_HIGHLIGHT_MS);
+        highlightTimer = setTimeout(
+            () => (highlightedId = null),
+            OVERVIEW_CARD_HIGHLIGHT_MS,
+        );
 
         // 等清筛选后的列表渲染出来，再把目标交给虚拟列表去收敛
         await tick();
@@ -326,6 +363,24 @@
         }
         return error;
     }
+
+    async function importNewVersion(
+        analysis: Extract<BankVersionAnalysis, { ok: true }>,
+        options: { backupOriginal: boolean },
+    ): Promise<string | null> {
+        const error = await applyBankVersionImport({
+            source,
+            bankId: session.bank.id,
+            analysis,
+            noun: "卡片",
+            backupOriginal: options.backupOriginal,
+        });
+        if (error === null) {
+            highlightedId = null;
+            selection.clear();
+        }
+        return error;
+    }
 </script>
 
 <OverviewLayout
@@ -338,13 +393,16 @@
         groups: filterGroups,
         sort: sortGroup,
         scopeApplied,
-        expanded: filterOpen,
-        onExpandedChange: (next) => (filterOpen = next),
+        panelMode,
+        onPanelModeChange: (next) => (panelMode = next),
+        manageLabel: "管理卡片",
         selectedCount,
         allSelected,
         onToggleSelectAll: toggleSelectAll,
+        onClearSelection: () => selection.clear(),
         onCreate: () => (editorModal = { kind: "create" }),
         createLabel: "添加卡片",
+        onBatchEdit: () => (versionImportOpen = true),
         onExport: exportAsNewBank,
         onBatchMaster: batchMasterCards,
         onBatchUnmaster: batchUnmasterCards,
@@ -372,9 +430,12 @@
              自定义行必须自己打上 -->
         <QuestionPreview
             question={memoryQuestion}
-            selectable={filterOpen}
+            selectable={manageOpen}
             checked={selection.has(question.id)}
             onToggleSelect={() => toggleSelectCard(question.id)}
+            collapsible
+            expanded={expandedIds.has(question.id)}
+            onToggleExpand={() => toggleExpandCard(question.id)}
             data-review-question-id={question.id}
             class={cn(
                 "transition-shadow duration-300",
@@ -387,38 +448,67 @@
                     {item}
                     scheduledOffset={schedule.offsetOf(question.id)}
                     {today}
+                    readonly={manageOpen}
                     onMaster={() => session.masterQuestion(question.id)}
                     onUnmaster={() => session.unmasterQuestion(question.id)}
                 />
             {/snippet}
             {#snippet actions()}
-                <CopyQuestionButton
-                    status={copy.get(question.id)}
-                    onclick={(e) => copy.copy(e, question)}
-                />
-                <Tooltip.Root>
-                    <Tooltip.Trigger>
-                        {#snippet child({ props })}
-                            <Button
-                                {...props}
-                                variant="ghost"
-                                size="icon-xs"
-                                onclick={() =>
-                                    (editorModal = {
-                                        kind: "edit",
-                                        question: memoryQuestion,
-                                    })}
-                                aria-label="编辑卡片"
-                                class="text-muted-foreground hover:text-foreground shrink-0"
-                            >
-                                <IconPencil size={14} stroke={1.75} />
-                            </Button>
+                {#if !manageOpen}
+                    <CopyQuestionButton
+                        status={copy.get(question.id)}
+                        onclick={(e) => copy.copy(e, question)}
+                    />
+                {/if}
+                {#if manageOpen}
+                    <Tooltip.Root>
+                        <Tooltip.Trigger>
+                            {#snippet child({ props })}
+                                <Button
+                                    {...props}
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    onclick={() =>
+                                        (editorModal = {
+                                            kind: "edit",
+                                            question: memoryQuestion,
+                                        })}
+                                    aria-label="编辑卡片"
+                                    class="text-muted-foreground hover:text-foreground shrink-0"
+                                >
+                                    <IconPencil size={14} stroke={1.75} />
+                                </Button>
+                            {/snippet}
+                        </Tooltip.Trigger>
+                        <Tooltip.Content side="top">
+                            <span>编辑卡片</span>
+                        </Tooltip.Content>
+                    </Tooltip.Root>
+                    <ConfirmActionButton
+                        variant="ghost"
+                        size="icon-xs"
+                        disabled={session.questions.length <= 1}
+                        class="text-muted-foreground hover:text-destructive shrink-0"
+                        confirmClass="bg-destructive text-destructive-foreground hover:bg-destructive hover:text-destructive-foreground px-1.5 w-auto text-[11px]"
+                        idleTitle={session.questions.length > 1
+                            ? "删除卡片"
+                            : "题库至少保留一张卡片"}
+                        confirmTitle="再次点击确认删除"
+                        idleAriaLabel="删除卡片"
+                        confirmAriaLabel="再次点击确认删除卡片"
+                        onConfirm={() => {
+                            deleteCard(question.id);
+                        }}
+                    >
+                        {#snippet children({ confirming })}
+                            {#if confirming}
+                                确认删除
+                            {:else}
+                                <IconTrash size={14} stroke={1.75} />
+                            {/if}
                         {/snippet}
-                    </Tooltip.Trigger>
-                    <Tooltip.Content side="top">
-                        <span>编辑卡片</span>
-                    </Tooltip.Content>
-                </Tooltip.Root>
+                    </ConfirmActionButton>
+                {/if}
             {/snippet}
         </QuestionPreview>
     {/snippet}
@@ -435,4 +525,14 @@
     canDelete={session.questions.length > 1}
     onSave={saveCard}
     onDelete={deleteCard}
+/>
+
+<BankVersionImportDialog
+    open={versionImportOpen}
+    onOpenChange={(nextOpen) => (versionImportOpen = nextOpen)}
+    mode="memory"
+    bankTitle={session.bank.name}
+    currentQuestions={session.questions}
+    currentState={versionImportState}
+    onConfirmImport={importNewVersion}
 />

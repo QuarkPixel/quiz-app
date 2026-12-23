@@ -1,25 +1,37 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
+    import { slide } from "svelte/transition";
+    import { circOut } from "svelte/easing";
     import type { Question } from "@/types";
     import type { HTMLAttributes } from "svelte/elements";
-    import { cn } from "$lib/utils";
+    import { cn, prefersReducedMotion } from "$lib/utils";
+    import { Button } from "$lib/components/ui/button";
+    import * as Tooltip from "$lib/components/ui/tooltip";
     import { QUESTION_TYPES } from "@/quiz/types/registry";
     import RichText from "@/components/shared/RichText.svelte";
     import DotPattern from "@/components/shared/DotPattern.svelte";
+    import { playSettingToggle } from "@/sound";
     import IconCheck from "@tabler/icons-svelte/icons/check";
+    import IconChevronDown from "@tabler/icons-svelte/icons/chevron-down";
 
     interface Props extends HTMLAttributes<HTMLDivElement> {
         question: Question;
         /** 顶部元数据行：题号右侧的附加状态（如连对进度指示器 / 记忆标熟按钮）。 */
         status?: Snippet;
-        /** 顶部元数据行最右侧的操作按钮（如复制、编辑）。 */
+        /** 顶部元数据行最右侧的操作按钮（如复制、编辑、删除）。 */
         actions?: Snippet;
-        /** 是否显示顶部左侧勾选框（总览筛选面板展开时开启） */
+        /** 是否显示顶部左侧勾选框（总览管理模式开启时） */
         selectable?: boolean;
         /** 勾选状态 */
         checked?: boolean;
         /** 切换勾选回调 */
         onToggleSelect?: () => void;
+        /** 是否支持折叠收起答案 / 选项预览（总览默认开启且默认收起） */
+        collapsible?: boolean;
+        /** 当前是否展开答案 / 选项预览 */
+        expanded?: boolean;
+        /** 切换展开 / 收起回调 */
+        onToggleExpand?: () => void;
     }
 
     let {
@@ -29,17 +41,34 @@
         selectable = false,
         checked = false,
         onToggleSelect,
+        collapsible = false,
+        expanded = false,
+        onToggleExpand,
         class: className,
         ...rest
     }: Props = $props();
 
     const ReviewComponent = $derived(QUESTION_TYPES[question.type].Review);
+    const showBody = $derived(!collapsible || expanded);
 
     function handleCardClick(e: MouseEvent): void {
-        if (!selectable) return;
         const target = e.target as Element | null;
         if (target?.closest("button, a, input, [role='button']")) return;
-        onToggleSelect?.();
+        if (selectable) {
+            onToggleSelect?.();
+            return;
+        }
+        if (!collapsible) return;
+        // 用户划词选中文本时不误触展开/收起
+        if (window.getSelection()?.toString()) return;
+        playSettingToggle(!expanded);
+        onToggleExpand?.();
+    }
+
+    function handleToggleExpand(e: MouseEvent): void {
+        e.stopPropagation();
+        playSettingToggle(!expanded);
+        onToggleExpand?.();
     }
 </script>
 
@@ -48,8 +77,9 @@
 <div
     onclick={handleCardClick}
     class={cn(
-        "border-border/60 bg-muted/40 relative isolate flex flex-col gap-2.5 overflow-hidden rounded-lg border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300",
+        "border-border/60 bg-muted/40 relative isolate flex flex-col overflow-hidden rounded-lg border px-4 py-3.5 transition-[background-color,border-color,box-shadow] duration-300",
         selectable && "cursor-pointer select-none",
+        !selectable && collapsible && "hover:border-foreground/20 cursor-pointer",
         selectable && checked && "border-primary/40 bg-primary/5",
         selectable && !checked && "hover:border-foreground/25",
         className,
@@ -61,7 +91,7 @@
         corner="bottom-right"
         class="text-muted -z-1"
     />
-    <!-- 第一行：左（滑入式复选框 + 题号 + 状态），右（复制 / 编辑等操作） -->
+    <!-- 第一行：左（滑入式复选框 + 题号 + 状态），右（操作 + 展开按钮） -->
     <div class="flex min-h-6 items-center justify-between gap-2">
         <div class="flex min-w-0 items-center">
             <div
@@ -102,11 +132,43 @@
             </div>
         </div>
 
-        {#if actions && !selectable}
+        {#if actions || collapsible}
             <div
                 class="text-muted-foreground flex shrink-0 items-center gap-0.5"
             >
-                {@render actions()}
+                {@render actions?.()}
+                {#if collapsible}
+                    <Tooltip.Root>
+                        <Tooltip.Trigger>
+                            {#snippet child({ props })}
+                                <Button
+                                    {...props}
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-expanded={expanded}
+                                    aria-label={expanded
+                                        ? "收起答案"
+                                        : "展开答案"}
+                                    onclick={handleToggleExpand}
+                                    class="text-muted-foreground hover:text-foreground shrink-0"
+                                >
+                                    <IconChevronDown
+                                        size={15}
+                                        stroke={1.9}
+                                        class={cn(
+                                            "transition-transform duration-200",
+                                            expanded && "rotate-180",
+                                        )}
+                                    />
+                                </Button>
+                            {/snippet}
+                        </Tooltip.Trigger>
+                        <Tooltip.Content side="top">
+                            <span>{expanded ? "收起详情" : "展开详情"}</span>
+                        </Tooltip.Content>
+                    </Tooltip.Root>
+                {/if}
             </div>
         {/if}
     </div>
@@ -114,9 +176,20 @@
     <!-- 第二行：题干（独占整行，自然换行、支持多段 / 列表 / 代码块） -->
     <RichText
         text={question.question}
-        class="text-foreground text-sm leading-relaxed font-medium"
+        class="text-foreground mt-2.5 text-sm leading-relaxed font-medium"
     />
 
-    <!-- 第三行：答案 / 选项预览 -->
-    <ReviewComponent {question} />
+    <!-- 第三行：答案 / 选项预览（总览默认收起，带平滑展开/收起动画） -->
+    {#if showBody}
+        <div
+            transition:slide={{
+                duration: prefersReducedMotion ? 0 : 200,
+                easing: circOut,
+            }}
+        >
+            <div class="pt-2.5">
+                <ReviewComponent {question} />
+            </div>
+        </div>
+    {/if}
 </div>

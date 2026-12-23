@@ -89,15 +89,15 @@
         {edges}
         fadeStart={!withHeaders}
         bind:viewport={vs.listEl}
-        class="min-h-0 flex-1"
-        viewportClass="relative px-3"
+        class="-mr-3 -ml-1 min-h-0 flex-1"
+        viewportClass="relative pr-1 pl-1"
         contentClass="pb-6"
     >
         {#if withHeaders}
             <!-- 有吸顶题型分组头时：关掉 ScrollFade 顶部 mask（避免把吸顶条擦淡），
                  只留一条薄底色带盖住从圆角分组头上方露出的卡片。 -->
             <div
-                class="bg-card sticky top-0 left-0 z-(--z-local) -mb-6 h-6 w-[calc(100%+1.5rem)] -translate-x-3 -translate-y-1"
+                class="bg-card sticky top-0 left-0 z-(--z-local) -mb-6 h-6 w-[calc(100%+0.5rem)] -translate-x-1 -translate-y-1"
             ></div>
         {/if}
 
@@ -106,7 +106,7 @@
                 {@const Icon = QUESTION_TYPES[section.header.questionType].icon}
                 <div
                     class={cn(
-                        "bg-card border-foreground/10 sticky top-1 z-(--z-local) -mx-2 flex items-center gap-2 rounded-full border py-1.5 pr-3 pl-3",
+                        "bg-card border-foreground/10 sticky top-1 z-(--z-local) flex items-center gap-2 rounded-full border py-1.5 pr-3 pl-3",
                         sectionIndex > 0 && "mt-3",
                     )}
                     use:vs.measureHeight={section.header.id}
@@ -130,7 +130,6 @@
 
             <!-- 题目区域：相对定位容器，高度撑开，内部 absolute 定位 -->
             <div
-                class="px-3"
                 style="position: relative; height: {section.questionsTotalHeight}px; width: 100%;"
             >
                 {#if range && section.questionItems.length > 0}

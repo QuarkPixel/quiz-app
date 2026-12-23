@@ -67,3 +67,6 @@ export const OVERVIEW_HEATMAP_BUFFER_COLUMNS = 3;
 
 /** 热力图每列的高度：`rows` 个格子（每个都是 stride 见方）。 */
 export const OVERVIEW_HEATMAP_HEIGHT = OVERVIEW_CELL_ROWS * OVERVIEW_CELL_STRIDE;
+
+/** 从热力图等入口跳转到总览卡片后，高亮光环保持的时长（毫秒）。 */
+export const OVERVIEW_CARD_HIGHLIGHT_MS = 1800;

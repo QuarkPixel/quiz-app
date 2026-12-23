@@ -1,24 +1,26 @@
 <script lang="ts">
     import FilterBar, {
         type FilterGroupDef,
+        type OverviewPanelMode,
         type SortGroupDef,
     } from "@/components/shared/FilterBar.svelte";
-    import * as Tooltip from "$lib/components/ui/tooltip";
     import { Button } from "$lib/components/ui/button";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
+    import IconArrowUpRight from "@tabler/icons-svelte/icons/arrow-up-right";
     import IconCheck from "@tabler/icons-svelte/icons/check";
     import IconChecks from "@tabler/icons-svelte/icons/checks";
-    import IconDatabaseExport from "@tabler/icons-svelte/icons/database-export";
-    import IconPlus from "@tabler/icons-svelte/icons/plus";
+    import IconReplace from "@tabler/icons-svelte/icons/replace";
     import IconRotateClockwise from "@tabler/icons-svelte/icons/rotate-clockwise";
     import IconTrash from "@tabler/icons-svelte/icons/trash";
 
     /**
-     * 总览下半部分的那条「标题」——`展示题目` / `展示卡片`。
+     * 总览下半部分的筛选与管理栏（`展示题目` / `展示卡片`）。
      *
-     * 两个模式以前各有一份 `ReviewFilterBar` / `MemoryFilterBar`，除了文案与分组
-     * 定义之外逐行重复（连导出按钮的显隐规则都是抄的）。现在文案与分组都是数据，
-     * 外壳只有这一份：标题 + 点线 + 搜索框 + 筛选按钮 + 右侧「导出 / 结果数」。
+     * 信息层级：
+     * - 顶栏右侧 Tabs 互斥切换：「筛选 / 筛选与排序」（只读展现）vs「管理题目 / 管理卡片」（编辑态）
+     * - 管理面板内左右分两块：左「批量编辑」（标熟 / 重学 / 删除已选），右为独立整库入口「批量修改 ↗」大矩形按钮
+     * - 「全选」脱离框外，紧贴列表上方作为选择条
+     * - 独立操作「添加」与「另存为新题库」由 `OverviewLayout` 悬浮在列表右下角
      */
     interface Props {
         /** 「展示题目」/「展示卡片」 */
@@ -29,19 +31,22 @@
         searchLabel: string;
         groups: FilterGroupDef[];
         sort?: SortGroupDef;
-        /** 是否已经收窄了范围（按钮变绿、图标换成 spark） */
+        /** 是否已经收窄了范围（筛选按钮高亮） */
         scopeApplied: boolean;
-        /** 筛选面板展开状态（双向绑定，同步控制列表勾选态） */
-        expanded?: boolean;
-        /** 已勾选数量（> 0 时展示「另存为新题库」按钮） */
+        /** 当前展开的互斥面板 */
+        panelMode?: OverviewPanelMode;
+        /** 管理按钮文案（如「管理题目」/「管理卡片」） */
+        manageLabel?: string;
+        /** 已勾选数量 */
         selectedCount?: number;
         /** 当前展示项是否已全选 */
         allSelected?: boolean;
         /** 切换全选 / 取消全选 */
         onToggleSelectAll?: () => void;
-        onCreate?: () => void;
-        createLabel?: string;
-        onExport: () => void;
+        /** 清空勾选 */
+        onClearSelection?: () => void;
+        /** 打开「批量修改题库」窗口（整库级） */
+        onBatchEdit?: () => void;
         onBatchMaster?: () => void;
         onBatchUnmaster?: () => void;
         onBatchDelete?: () => void;
@@ -60,23 +65,26 @@
         groups,
         sort,
         scopeApplied,
-        expanded = $bindable(false),
+        panelMode = $bindable<OverviewPanelMode>("none"),
+        manageLabel = "管理题目",
         selectedCount = 0,
         allSelected = false,
         onToggleSelectAll,
-        onCreate,
-        createLabel = "添加题目",
-        onExport,
+        onClearSelection,
+        onBatchEdit,
         onBatchMaster,
         onBatchUnmaster,
         onBatchDelete,
         resultCount,
         inputRef = $bindable<HTMLInputElement | null>(null),
     }: Props = $props();
+
+    const hasSelection = $derived(selectedCount > 0);
 </script>
 
 <FilterBar
     {subject}
+    {resultCount}
     {searchTerm}
     {onSearchChange}
     {searchPlaceholder}
@@ -84,38 +92,26 @@
     {groups}
     {sort}
     {scopeApplied}
-    bind:expanded
+    {manageLabel}
+    bind:panelMode
     bind:inputRef
 >
-    {#snippet actions()}
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-                {#if onToggleSelectAll}
-                    <Button
-                        type="button"
-                        variant={allSelected ? "secondary" : "outline"}
-                        size="xs"
-                        disabled={resultCount === 0}
-                        onclick={onToggleSelectAll}
-                        class="rounded-full tracking-normal"
-                    >
-                        <IconChecks size={14} stroke={1.75} />
-                        {allSelected ? "取消全选" : "全选"}
-                    </Button>
-                {/if}
-                <span class="text-muted-foreground text-xs tabular-nums">
-                    {resultCount} 道{#if selectedCount > 0} · 已选 {selectedCount} 道{/if}
+    {#snippet managePanel()}
+        <div
+            class="flex flex-wrap items-center justify-between gap-4"
+        >
+            <!-- 左区：批量编辑（针对已勾选项目） -->
+            <div class="flex flex-col items-start gap-2">
+                <span class="text-muted-foreground text-xs font-medium">
+                    批量编辑
                 </span>
-            </div>
-
-            <!-- 批量操作与另存为新题库放在添加按钮左侧：动态显隐时不会让最右侧的添加按钮发生位移 -->
-            <div class="flex flex-wrap items-center gap-2">
-                {#if selectedCount > 0}
+                <div class="flex flex-wrap items-center gap-1.5">
                     {#if onBatchMaster}
                         <Button
                             type="button"
                             variant="outline"
                             size="xs"
+                            disabled={!hasSelection}
                             onclick={onBatchMaster}
                             class="rounded-full tracking-normal"
                         >
@@ -128,6 +124,7 @@
                             type="button"
                             variant="outline"
                             size="xs"
+                            disabled={!hasSelection}
                             onclick={onBatchUnmaster}
                             class="rounded-full tracking-normal"
                         >
@@ -135,10 +132,17 @@
                             重学
                         </Button>
                     {/if}
+                    {#if (onBatchMaster || onBatchUnmaster) && onBatchDelete}
+                        <span
+                            aria-hidden="true"
+                            class="bg-border mx-0.5 h-3.5 w-px shrink-0"
+                        ></span>
+                    {/if}
                     {#if onBatchDelete}
                         <ConfirmActionButton
                             variant="outline"
                             size="xs"
+                            disabled={!hasSelection}
                             class="rounded-full tracking-normal text-destructive hover:text-destructive"
                             confirmClass="border-destructive bg-destructive text-destructive-foreground hover:bg-destructive hover:text-destructive-foreground"
                             idleTitle="删除已选项目"
@@ -149,53 +153,75 @@
                         >
                             {#snippet children({ confirming })}
                                 <IconTrash size={14} stroke={1.75} />
-                                {confirming ? "确认删除" : "删除"}
+                                {confirming ? "确认删除" : "删除已选"}
                             {/snippet}
                         </ConfirmActionButton>
                     {/if}
-                    {#if onBatchMaster || onBatchUnmaster || onBatchDelete}
-                        <span
-                            aria-hidden="true"
-                            class="bg-border mx-0.5 h-3.5 w-px shrink-0"
-                        ></span>
+                </div>
+            </div>
+
+            <!-- 右区：整库级弹窗入口，矩形大按钮 + 右上角外弹箭头 -->
+            {#if onBatchEdit}
+                <Button
+                    type="button"
+                    variant="secondary"
+                    onclick={onBatchEdit}
+                    class="relative h-auto min-w-36 flex-col items-start justify-center gap-0.5 rounded-lg border border-border/60 px-3.5 py-2.5 pr-8 text-left"
+                >
+                    <IconArrowUpRight
+                        size={14}
+                        stroke={1.9}
+                        class="text-muted-foreground absolute top-2 right-2"
+                    />
+                    <span class="flex items-center gap-1.5 text-xs font-medium">
+                        <IconReplace size={14} stroke={1.75} />
+                        批量修改
+                    </span>
+                    <span class="text-muted-foreground text-[11px] font-normal">
+                        导出或导入新版本
+                    </span>
+                </Button>
+            {/if}
+        </div>
+    {/snippet}
+
+    {#snippet belowPanels()}
+        {#if panelMode === "manage"}
+            <div class="mt-2 flex items-center justify-between gap-2 px-0.5">
+                <div class="flex items-center gap-2.5">
+                    {#if onToggleSelectAll}
+                        <Button
+                            type="button"
+                            variant={allSelected ? "secondary" : "outline"}
+                            size="xs"
+                            disabled={resultCount === 0}
+                            onclick={onToggleSelectAll}
+                            class="rounded-full tracking-normal"
+                        >
+                            <IconChecks size={14} stroke={1.75} />
+                            {allSelected ? "取消全选" : "全选"}
+                        </Button>
                     {/if}
-                    <Tooltip.Root>
-                        <Tooltip.Trigger>
-                            {#snippet child({ props })}
-                                <Button
-                                    {...props}
-                                    type="button"
-                                    variant="outline"
-                                    size="xs"
-                                    onclick={onExport}
-                                    class="rounded-full tracking-normal"
-                                >
-                                    <IconDatabaseExport
-                                        size={14}
-                                        stroke={1.75}
-                                    />
-                                    另存为新题库
-                                </Button>
-                            {/snippet}
-                        </Tooltip.Trigger>
-                        <Tooltip.Content side="top">
-                            <span>将已选的 {selectedCount} 道另存为新题库</span>
-                        </Tooltip.Content>
-                    </Tooltip.Root>
-                {/if}
-                {#if onCreate}
+                    <span class="text-muted-foreground text-xs tabular-nums">
+                        {#if hasSelection}
+                            已选 {selectedCount} / {resultCount} 道
+                        {:else}
+                            勾选项目可批量删除、调整进度或另存为新题库
+                        {/if}
+                    </span>
+                </div>
+                {#if hasSelection && onClearSelection}
                     <Button
                         type="button"
-                        variant="outline"
+                        variant="ghost"
                         size="xs"
-                        onclick={onCreate}
-                        class="rounded-full tracking-normal"
+                        onclick={onClearSelection}
+                        class="text-muted-foreground hover:text-foreground h-6 px-2 text-xs"
                     >
-                        <IconPlus size={14} stroke={1.75} />
-                        {createLabel}
+                        清空选择
                     </Button>
                 {/if}
             </div>
-        </div>
+        {/if}
     {/snippet}
 </FilterBar>

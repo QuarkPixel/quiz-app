@@ -55,7 +55,7 @@
         {groups}
         {scopeApplied}
     >
-        {#snippet actions()}
+        {#snippet managePanel()}
             {#if showActions}
                 <span data-testid="actions">附加操作</span>
             {/if}

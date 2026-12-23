@@ -27,9 +27,18 @@
         onMaster: () => void;
         /** 已掌握卡片取消掌握并重置为未学习（可选） */
         onUnmaster?: () => void;
+        /** 管理模式下仅展示状态文字，不可点击，避免与勾选卡片冲突 */
+        readonly?: boolean;
     }
 
-    let { item, scheduledOffset, today, onMaster, onUnmaster }: Props = $props();
+    let {
+        item,
+        scheduledOffset,
+        today,
+        onMaster,
+        onUnmaster,
+        readonly = false,
+    }: Props = $props();
 
     /**
      * 每道卡片只显示一句话的状态：
@@ -59,7 +68,16 @@
     const label = $derived(describeStatus(item));
 </script>
 
-{#if mastered}
+{#if readonly}
+    <span
+        class={cn(
+            "inline-flex items-center px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
+            stateClass(item),
+        )}
+    >
+        {label}
+    </span>
+{:else if mastered}
     {#if onUnmaster}
         <ConfirmActionButton
             unstyled

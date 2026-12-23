@@ -65,7 +65,7 @@ async function mountQuizOverview() {
 
   await vi.waitFor(() => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(document.querySelector('button[aria-label="筛选与管理"]')).not.toBeNull();
+    expect(document.querySelector('button[aria-label="筛选"]')).not.toBeNull();
   });
 
   return {
@@ -115,7 +115,7 @@ describe("QuizOverview 组件交互", () => {
     expect(resultCountText()).toContain("4 道");
 
     // 展开筛选面板
-    dialog().querySelector<HTMLButtonElement>('button[aria-label="筛选与管理"]')!.click();
+    dialog().querySelector<HTMLButtonElement>('button[aria-label="筛选"]')!.click();
     flushSync();
 
     // 筛选「已掌握」→ 只有 q1
@@ -129,7 +129,9 @@ describe("QuizOverview 组件交互", () => {
     flushSync();
     expect(resultCountText()).toContain("2 道");
 
-    // 点「全选」后出现「另存为新题库」按钮
+    // 打开管理面板并点「全选」后启用「另存为新题库」按钮
+    dialog().querySelector<HTMLButtonElement>('button[aria-label="管理题目"]')!.click();
+    flushSync();
     toggleButton("全选").click();
     flushSync();
 
@@ -137,6 +139,7 @@ describe("QuizOverview 组件交互", () => {
       b.textContent?.includes("另存为新题库"),
     );
     expect(exportBtn).toBeDefined();
+    expect(exportBtn!.disabled).toBe(false);
     exportBtn!.click();
     await vi.waitFor(() => {
       expect(mounted!.source.listBanks()).toHaveLength(2);

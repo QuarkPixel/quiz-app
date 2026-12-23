@@ -5,6 +5,7 @@
     import * as Tooltip from "$lib/components/ui/tooltip";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import IconPencil from "@tabler/icons-svelte/icons/pencil";
+    import IconTrash from "@tabler/icons-svelte/icons/trash";
     import StreakIndicator from "../quiz/StreakIndicator.svelte";
     import CopyQuestionButton from "../quiz/CopyQuestionButton.svelte";
     import QuestionPreview from "../quiz/QuestionPreview.svelte";
@@ -26,11 +27,15 @@
         copyStatus: CopyQuestionStatus;
         onCopy: (event: MouseEvent, question: Question) => void;
         onEdit?: (question: Question) => void;
+        onDelete?: (id: string) => void;
+        canDelete?: boolean;
         onMaster?: (id: string) => void;
         onUnmaster?: (id: string) => void;
         selectable?: boolean;
         checked?: boolean;
         onToggleSelect?: () => void;
+        expanded?: boolean;
+        onToggleExpand?: () => void;
         /** 额外的卡片样式（热力图跳转过来的高亮） */
         class?: string;
     }
@@ -43,11 +48,15 @@
         copyStatus,
         onCopy,
         onEdit,
+        onDelete,
+        canDelete = true,
         onMaster,
         onUnmaster,
         selectable = false,
         checked = false,
         onToggleSelect,
+        expanded = false,
+        onToggleExpand,
         class: className,
     }: Props = $props();
 </script>
@@ -57,6 +66,9 @@
     {selectable}
     {checked}
     {onToggleSelect}
+    collapsible
+    {expanded}
+    {onToggleExpand}
     data-review-question-id={question.id}
     class={cn(
         selected &&
@@ -66,7 +78,7 @@
 >
     {#snippet status()}
         {#if indicator}
-            {#if mastered && onUnmaster}
+            {#if !selectable && mastered && onUnmaster}
                 <ConfirmActionButton
                     unstyled
                     class={cn(
@@ -105,18 +117,22 @@
                     requiredStreak={indicator.requiredStreak}
                     maxLevel={indicator.maxLevel}
                     size="compact"
-                    readonly={!onMaster}
-                    onMaster={onMaster ? () => onMaster(question.id) : undefined}
+                    readonly={selectable || !onMaster}
+                    onMaster={!selectable && onMaster
+                        ? () => onMaster(question.id)
+                        : undefined}
                 />
             {/if}
         {/if}
     {/snippet}
     {#snippet actions()}
-        <CopyQuestionButton
-            status={copyStatus}
-            onclick={(e: MouseEvent) => onCopy(e, question)}
-        />
-        {#if onEdit}
+        {#if !selectable}
+            <CopyQuestionButton
+                status={copyStatus}
+                onclick={(e: MouseEvent) => onCopy(e, question)}
+            />
+        {/if}
+        {#if selectable && onEdit}
             <Tooltip.Root>
                 <Tooltip.Trigger>
                     {#snippet child({ props })}
@@ -136,6 +152,28 @@
                     <span>编辑题目</span>
                 </Tooltip.Content>
             </Tooltip.Root>
+        {/if}
+        {#if selectable && onDelete}
+            <ConfirmActionButton
+                variant="ghost"
+                size="icon-xs"
+                disabled={!canDelete}
+                class="text-muted-foreground hover:text-destructive shrink-0"
+                confirmClass="bg-destructive text-destructive-foreground hover:bg-destructive hover:text-destructive-foreground px-1.5 w-auto text-[11px]"
+                idleTitle={canDelete ? "删除题目" : "题库至少保留一道题目"}
+                confirmTitle="再次点击确认删除"
+                idleAriaLabel="删除题目"
+                confirmAriaLabel="再次点击确认删除题目"
+                onConfirm={() => onDelete(question.id)}
+            >
+                {#snippet children({ confirming })}
+                    {#if confirming}
+                        确认删除
+                    {:else}
+                        <IconTrash size={14} stroke={1.75} />
+                    {/if}
+                {/snippet}
+            </ConfirmActionButton>
         {/if}
     {/snippet}
 </QuestionPreview>

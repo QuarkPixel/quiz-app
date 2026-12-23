@@ -76,25 +76,46 @@ describe("筛选栏外壳", () => {
       showActions: true,
     });
     const button = host.querySelector<HTMLElement>(
-      'button[aria-label="筛选与管理"]',
+      'button[aria-label="筛选"]',
+    )!;
+    const manageButton = host.querySelector<HTMLElement>(
+      'button[aria-label="管理"]',
     )!;
     const panel = host.querySelector<HTMLElement>(".filter-collapsible")!;
 
-    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(button.dataset.state).toBe("inactive");
+    expect(manageButton.dataset.state).toBe("inactive");
     expect(panel.classList.contains("expanded")).toBe(false);
-    // 折叠靠 CSS（`.filter-collapsible` 的高度动画），所以内容一直在 DOM 里——
-    // 断言「DOM 里没有」会得到假的结论
-    expect(host.textContent).toContain("学习进度");
 
-    button.click();
+    // 模拟真实鼠标按下 + 抬起（含长按后 detail=0 的情况）：首次按下选中后松开不应误取消选中
+    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
     flushSync();
 
-    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(button.dataset.state).toBe("active");
     expect(panel.classList.contains("expanded")).toBe(true);
-    expect(host.querySelector('[data-testid="actions"]')).not.toBeNull();
+    expect(host.querySelector('[data-slot="filter-tab-panel"]')).not.toBeNull();
+    expect(host.textContent).toContain("学习进度");
     expect(play, "展开筛选面板要有声音").toHaveBeenLastCalledWith(
       "setting-toggle-on",
     );
+
+    // 互斥切换：点「管理」保持外框展开，内容切换为管理面板
+    manageButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    manageButton.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    flushSync();
+    expect(button.dataset.state).toBe("inactive");
+    expect(manageButton.dataset.state).toBe("active");
+    expect(panel.classList.contains("expanded")).toBe(true);
+    expect(host.querySelector('[data-slot="manage-tab-panel"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="actions"]')).not.toBeNull();
+
+    // 再次点击当前已激活的「管理」（pointerdown + click）→ 取消选中，外框收起
+    manageButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    manageButton.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    flushSync();
+    expect(manageButton.dataset.state).toBe("inactive");
+    expect(panel.classList.contains("expanded")).toBe(false);
   });
 
   it("勾选分组把新的值交给调用方", () => {
@@ -103,7 +124,7 @@ describe("筛选栏外壳", () => {
     const host = render({ kind: "filter", groups: makeGroups(onChange) });
 
     host
-      .querySelector<HTMLElement>('button[aria-label="筛选与管理"]')!
+      .querySelector<HTMLElement>('button[aria-label="筛选"]')!
       .click();
     flushSync();
     host.querySelector<HTMLElement>('button[aria-label="已掌握"]')!.click();
@@ -130,7 +151,7 @@ describe("筛选栏外壳", () => {
   it("scopeApplied 时按钮高亮为绿色", () => {
     const plain = render({ kind: "filter", groups: makeGroups(() => {}) });
     const filterButton = plain.querySelector<HTMLElement>(
-      'button[aria-label="筛选与管理"]',
+      'button[aria-label="筛选"]',
     )!;
     expect(filterButton.className).not.toContain("text-success");
 
@@ -140,7 +161,7 @@ describe("筛选栏外壳", () => {
       scopeApplied: true,
     });
     const appliedButton = applied.querySelector<HTMLElement>(
-      'button[aria-label="筛选与管理"]',
+      'button[aria-label="筛选"]',
     )!;
     expect(appliedButton.className).toContain("text-success");
   });
