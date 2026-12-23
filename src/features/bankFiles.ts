@@ -1,5 +1,5 @@
 import { sanitizeBankSettings } from "../bankSettings";
-import { parseBankFileJson } from "../lib/bankFile";
+import { parseBankFileJson, tryParseProgressFileJson } from "../lib/bankFile";
 import { hashQuestionsJson } from "../lib/hash";
 import { graduateDaysForSettings } from "./memory/algorithm";
 import { sanitizeMemorySettings } from "./memory/settings";
@@ -223,9 +223,36 @@ async function applyDirectlyToMatch(
   };
 }
 
+async function importProgressCode(
+  source: QuizSource,
+  fileName: string,
+  stateStr: string,
+  contentHash: string,
+): Promise<FileImportStep> {
+  const matches = await source.findBanksByContentHash(contentHash);
+  if (matches.length === 0) {
+    return {
+      kind: "done",
+      outcome: failure({ kind: "progress-no-match", fileName }),
+    };
+  }
+  if (matches.length === 1 && !matches[0].hasProgress) {
+    return applyDirectlyToMatch(source, matches[0], stateStr, fileName);
+  }
+  return {
+    kind: "needs-overwrite",
+    request: {
+      kind: "progress-only",
+      fileName,
+      stateStr,
+      matches,
+    },
+  };
+}
+
 /**
  * 统一解析导入内容（文件与剪贴板共用）：
- *   1. 纯进度备份（`<contentHash>.<base64url>`）：按内容哈希查找匹配题库
+ *   1. 纯进度备份（JSON `{ mode?, title?, state }` 或旧版纯文本 `<contentHash>.<base64url>`）：按内容哈希查找匹配题库
  *      - 0 匹配 → 报错
  *      - 1 匹配且无进度 → 直接导入成功
  *      - 1 匹配且有进度 / ≥2 匹配 → 弹窗由用户决定覆盖或新建题库副本
@@ -240,29 +267,42 @@ async function importRawContent(
 ): Promise<FileImportStep> {
   const trimmed = rawText.trim();
 
-  // 情况 1：纯进度备份文本
+  // 情况 1a：旧版纯文本进度备份码
   const progressMatch = PROGRESS_CODE_RE.exec(trimmed);
   if (progressMatch) {
-    const contentHash = progressMatch[1];
-    const matches = await source.findBanksByContentHash(contentHash);
-    if (matches.length === 0) {
+    return importProgressCode(source, fileName, trimmed, progressMatch[1]);
+  }
+
+  // 情况 1b：JSON 仅进度备份（无 questions，含 state）
+  const progressFile = tryParseProgressFileJson(trimmed);
+  if (progressFile !== null) {
+    if (!progressFile.ok) {
       return {
         kind: "done",
-        outcome: failure({ kind: "progress-no-match", fileName }),
+        outcome: failure({
+          kind: "invalid",
+          fileName,
+          errors: progressFile.errors,
+        }),
       };
     }
-    if (matches.length === 1 && !matches[0].hasProgress) {
-      return applyDirectlyToMatch(source, matches[0], trimmed, fileName);
+    const jsonProgressMatch = PROGRESS_CODE_RE.exec(progressFile.state);
+    if (!jsonProgressMatch) {
+      return {
+        kind: "done",
+        outcome: failure({
+          kind: "invalid",
+          fileName,
+          errors: ["进度备份格式无效。"],
+        }),
+      };
     }
-    return {
-      kind: "needs-overwrite",
-      request: {
-        kind: "progress-only",
-        fileName,
-        stateStr: trimmed,
-        matches,
-      },
-    };
+    return importProgressCode(
+      source,
+      fileName,
+      progressFile.state,
+      jsonProgressMatch[1],
+    );
   }
 
   // 解析 JSON 题库
@@ -604,10 +644,7 @@ export function formatExportBaseName(params: {
 }
 
 export function downloadTextFile(filename: string, content: string): void {
-  const mimeType = filename.endsWith(".txt")
-    ? "text/plain;charset=utf-8"
-    : "application/json";
-  const blob = new Blob([content], { type: mimeType });
+  const blob = new Blob([content], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

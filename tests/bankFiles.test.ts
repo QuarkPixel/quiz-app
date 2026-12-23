@@ -199,6 +199,73 @@ describe("bank file import session", () => {
     expect(prompt.message.text).toContain("题库 B");
   });
 
+  it("progress-only JSON file applies directly when 1 untouched match exists", async () => {
+    const source = createSource([], {
+      matches: [{ id: "bank-1", name: "既有题库", hasProgress: false }],
+    });
+    const code = "0123456789abcdef.eJxL";
+    const progressJson = JSON.stringify({
+      mode: "quiz",
+      title: "既有题库",
+      state: code,
+    });
+
+    const session = await BankImportSession.create(source, [
+      jsonFile("既有题库 进度 (50%).json", progressJson),
+    ]);
+    const prompt = session.currentPrompt();
+    expect(source.applyStateToBank).toHaveBeenCalledWith("bank-1", code);
+    expect(prompt.kind).toBe("summary");
+    if (prompt.kind !== "summary") throw new Error("expected summary");
+    expect(prompt.message).toEqual({
+      title: "导入成功",
+      text: "已导入「既有题库」。",
+    });
+  });
+
+  it("progress-only JSON with touched match prompts and supports overwrite", async () => {
+    const source = createSource([], {
+      matches: [{ id: "bank-1", name: "既有题库", hasProgress: true }],
+    });
+    const code = "0123456789abcdef.eJxL";
+    const progressJson = JSON.stringify({
+      mode: "memory",
+      title: "既有题库",
+      state: code,
+    });
+
+    const session = await BankImportSession.create(source, [
+      jsonFile("progress.json", progressJson),
+    ]);
+    let prompt = session.currentPrompt();
+    expect(prompt.kind).toBe("overwrite");
+    if (prompt.kind !== "overwrite") throw new Error("expected overwrite");
+    expect(prompt.request.kind).toBe("progress-only");
+    expect(prompt.request.stateStr).toBe(code);
+
+    prompt = await session.resolveOverwrite({
+      kind: "overwrite",
+      targetId: "bank-1",
+    });
+    expect(source.applyStateToBank).toHaveBeenCalledWith("bank-1", code);
+    expect(prompt.kind).toBe("summary");
+  });
+
+  it("progress-only JSON with invalid state format reports invalid error", async () => {
+    const source = createSource([]);
+    const session = await BankImportSession.create(source, [
+      jsonFile(
+        "bad-progress.json",
+        JSON.stringify({ mode: "quiz", state: "not-a-valid-code" }),
+      ),
+    ]);
+    const prompt = session.currentPrompt();
+    expect(prompt.kind).toBe("summary");
+    if (prompt.kind !== "summary") throw new Error("expected summary");
+    expect(prompt.message.title).toBe("导入失败");
+    expect(prompt.message.text).toContain("进度备份格式无效");
+  });
+
   it("uses concise copy for a single successful file", async () => {
     const source = createSource([{ kind: "ok", id: "ok" }]);
 

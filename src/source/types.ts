@@ -60,15 +60,15 @@ export type ApplyStateResult = { ok: true } | { ok: false; error: string };
 
 /** 导出题库的可选项 */
 export interface ExportBankOptions {
-  /** 是否导出题库内容（默认 true；为 false 且 includeProgress 为 true 时仅导出进度备份文本） */
+  /** 是否导出题库内容（默认 true；为 false 且 includeProgress 为 true 时仅导出进度备份 JSON） */
   includeQuestions?: boolean;
   /** 是否在导出文件中附带学习进度（默认 true） */
   includeProgress?: boolean;
-  /** 自定义导出文件名（单题库导出时使用；缺少对应扩展名会自动补全） */
+  /** 自定义导出文件名（单题库导出时使用；缺少 `.json` 扩展名会自动补全） */
   filename?: string;
 }
 
-/** 导出题库的结果：文件名 + 文件内容（`{ mode, title?, state?, questions }` 对象） */
+/** 导出题库的结果：文件名 + 文件内容（`{ mode, title?, state?, questions? }` JSON 对象） */
 export interface BankExportFile {
   filename: string;
   content: string;

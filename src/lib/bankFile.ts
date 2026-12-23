@@ -38,6 +38,19 @@ export type ParseBankFileResult =
 
 
 
+export type ParseProgressFileResult =
+  | {
+      ok: true;
+      mode: BankMode;
+      title?: string;
+      state: string;
+    }
+  | { ok: false; errors: string[] };
+
+type ParseJsonResult =
+  | { ok: true; value: unknown }
+  | { ok: false; error: string };
+
 /**
  * 从文本中提取可能包含题库对象的 JSON 候选串（按优先级去重）：
  * 1. 外层 Markdown 代码块（如 ```json ... ``` 或 ``` ... ```）；
@@ -61,31 +74,65 @@ function extractJsonCandidates(trimmed: string): string[] {
   return candidates;
 }
 
-/** 解析 JSON 文本形式的题库文件；原文直接解析失败时尝试解包 Markdown 代码块或外层说明文字。 */
-export function parseBankFileJson(rawJson: string): ParseBankFileResult {
+function parseJsonWithCandidates(rawJson: string): ParseJsonResult {
   const trimmed = rawJson.trim();
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(trimmed);
+    return { ok: true, value: JSON.parse(trimmed) };
   } catch (firstError) {
-    let succeeded = false;
     for (const candidate of extractJsonCandidates(trimmed)) {
       try {
-        parsed = JSON.parse(candidate);
-        succeeded = true;
-        break;
+        return { ok: true, value: JSON.parse(candidate) };
       } catch {
         // 继续尝试下一个候选提取方式
       }
     }
-    if (!succeeded) {
-      return {
-        ok: false,
-        errors: [`JSON 解析失败：${(firstError as Error).message}`],
-      };
-    }
+    return {
+      ok: false,
+      error: `JSON 解析失败：${(firstError as Error).message}`,
+    };
   }
-  return parseBankFile(parsed);
+}
+
+/** 解析 JSON 文本形式的题库文件；原文直接解析失败时尝试解包 Markdown 代码块或外层说明文字。 */
+export function parseBankFileJson(rawJson: string): ParseBankFileResult {
+  const parsed = parseJsonWithCandidates(rawJson);
+  if (!parsed.ok) {
+    return { ok: false, errors: [parsed.error] };
+  }
+  return parseBankFile(parsed.value);
+}
+
+/**
+ * 尝试将 JSON 文本识别为「仅进度备份」对象（不含 `questions`、含 `state`）。
+ * 非此类对象（如非 JSON、普通题库文件或缺少 `state`）返回 `null`，交由调用方走常规题库解析。
+ */
+export function tryParseProgressFileJson(
+  rawJson: string,
+): ParseProgressFileResult | null {
+  const parsed = parseJsonWithCandidates(rawJson);
+  if (!parsed.ok) return null;
+  if (!isRecord(parsed.value)) return null;
+  if ("questions" in parsed.value || !("state" in parsed.value)) return null;
+
+  const modeResult = readMode(parsed.value.mode);
+  if (!modeResult.ok) return { ok: false, errors: [modeResult.error] };
+
+  const titleResult = readTitle(parsed.value.title);
+  if (!titleResult.ok) return { ok: false, errors: [titleResult.error] };
+
+  const stateResult = readState(parsed.value.state);
+  if (!stateResult.ok) return { ok: false, errors: [stateResult.error] };
+  const state = stateResult.state?.trim();
+  if (!state) {
+    return { ok: false, errors: ["state 不能为空。"] };
+  }
+
+  return {
+    ok: true,
+    mode: modeResult.mode,
+    ...(titleResult.title === undefined ? {} : { title: titleResult.title }),
+    state,
+  };
 }
 
 /** 解析已 JSON.parse 过的题库对象。 */
@@ -155,6 +202,21 @@ export function formatBankFile(options: {
     payload.state = options.state;
   }
   payload.questions = options.questions;
+  return JSON.stringify(payload, null, 2);
+}
+
+/** 序列化仅进度备份 JSON 文件（不含 `questions`，仅包含 `mode`、`title?` 与 `state`）。 */
+export function formatProgressFile(options: {
+  mode: BankMode;
+  title?: string;
+  state: string;
+}): string {
+  const payload: Record<string, unknown> = { mode: options.mode };
+  const title = options.title?.trim();
+  if (title) {
+    payload.title = title;
+  }
+  payload.state = options.state;
   return JSON.stringify(payload, null, 2);
 }
 

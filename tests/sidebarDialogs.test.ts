@@ -58,6 +58,23 @@ describe("SidebarExportDialog 组件交互", () => {
 
     const filenameInput = dialog().querySelector<HTMLInputElement>("input[type='text'], input:not([type])")!;
     expect(filenameInput.value).toContain("操作系统");
+    expect(dialog().textContent).toContain(".json");
+
+    // 取消勾选「题目」仅导出进度时，扩展名仍为 .json 且默认文件名切为进度后缀
+    const questionsCheckbox = dialog().querySelector<HTMLInputElement>(
+      "#export-include-questions",
+    )!;
+    questionsCheckbox.checked = false;
+    questionsCheckbox.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    expect(filenameInput.value).toBe("操作系统 进度 (40%)");
+    expect(dialog().textContent).toContain(".json");
+    expect(dialog().textContent).not.toContain(".txt");
+
+    // 重新勾选「题目」并输入自定义名称后提交
+    questionsCheckbox.checked = true;
+    questionsCheckbox.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
 
     filenameInput.value = "自定义导出名";
     filenameInput.dispatchEvent(new Event("input", { bubbles: true }));

@@ -127,7 +127,6 @@
                 {@const canExport =
                     includeQuestions ||
                     (request.hasProgress && includeProgress)}
-                {@const exportExt = includeQuestions ? ".json" : ".txt"}
                 {#if request.bankIds.length === 1}
                     <div class="flex flex-col gap-1.5">
                         <Label for="export-filename" class="text-sm font-medium">
@@ -145,7 +144,7 @@
                                 class="text-muted-foreground pointer-events-none absolute right-3 text-xs select-none"
                                 aria-hidden="true"
                             >
-                                {exportExt}
+                                .json
                             </span>
                         </div>
                     </div>

@@ -4,7 +4,11 @@ import {
   STORAGE_PREFIX_STATE,
 } from "../config";
 import { loadGeneralConfig, updateGeneralConfig } from "../generalConfig";
-import { formatBankFile, parseBankFileJson } from "../lib/bankFile";
+import {
+  formatBankFile,
+  formatProgressFile,
+  parseBankFileJson,
+} from "../lib/bankFile";
 import { generateBankId, hashQuestionsJson } from "../lib/hash";
 import { nextRev } from "../lib/rev";
 import { BANK_MODES } from "../quiz/modes";
@@ -404,7 +408,7 @@ export class BankStore implements QuizSource {
 
     let stateEncoded: string | undefined;
     let warning: string | undefined;
-    const ext = includeQuestions ? ".json" : ".txt";
+    const ext = ".json";
     let filename = `${summary.name}${ext}`;
 
     if (includeProgress) {
@@ -450,7 +454,14 @@ export class BankStore implements QuizSource {
     }
 
     if (!includeQuestions) {
-      return { filename, content: stateEncoded ?? "" };
+      return {
+        filename,
+        content: formatProgressFile({
+          mode: summary.mode,
+          title: summary.name,
+          state: stateEncoded ?? "",
+        }),
+      };
     }
 
     const fileContent = formatBankFile({

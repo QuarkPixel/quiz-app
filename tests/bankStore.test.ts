@@ -319,18 +319,28 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       includeProgress: true,
     });
     expect(exported).not.toBeNull();
+    expect(exported!.filename).toMatch(/\.json$/);
+    const exportedJson = JSON.parse(exported!.content) as Record<
+      string,
+      unknown
+    >;
+    expect(exportedJson.mode).toBe("memory");
+    expect(exportedJson.title).toBe("库 A");
+    expect(exportedJson.questions).toBeUndefined();
+    expect(typeof exportedJson.state).toBe("string");
+    const exportedState = exportedJson.state as string;
 
     // 同内容不同随机 ID：校验通过
     const okResult = await source.applyStateToBank(
       res2.id,
-      exported!.content,
+      exportedState,
     );
     expect(okResult).toEqual({ ok: true });
 
     // 不同内容：内容哈希不匹配，拒绝导入
     const badResult = await source.applyStateToBank(
       resOther.id,
-      exported!.content,
+      exportedState,
     );
     expect(badResult.ok).toBe(false);
     if (!badResult.ok) {
@@ -589,12 +599,19 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       }),
     ).toBeNull();
 
-    const customTxt = await source.exportBank(imported.id, {
+    const progressOnlyJson = await source.exportBank(imported.id, {
       includeQuestions: false,
       includeProgress: true,
       filename: "my-backup",
     });
-    expect(customTxt?.filename).toBe("my-backup.txt");
+    expect(progressOnlyJson?.filename).toBe("my-backup.json");
+    const parsedProgressOnly = JSON.parse(
+      progressOnlyJson!.content,
+    ) as Record<string, unknown>;
+    expect(parsedProgressOnly.mode).toBe("quiz");
+    expect(parsedProgressOnly.title).toBe("导出库");
+    expect(parsedProgressOnly.questions).toBeUndefined();
+    expect(typeof parsedProgressOnly.state).toBe("string");
 
     const customJson = await source.exportBank(imported.id, {
       includeQuestions: true,

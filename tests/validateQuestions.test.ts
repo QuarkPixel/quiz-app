@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { validateQuizQuestions } from "@/lib/validateQuestions";
-import { formatBankFile, parseBankFile, parseBankFileJson } from "@/lib/bankFile";
+import {
+  formatBankFile,
+  formatProgressFile,
+  parseBankFile,
+  parseBankFileJson,
+  tryParseProgressFileJson,
+} from "@/lib/bankFile";
 
 /** 一个最小合法的多题型题库，用于做正向测试与作为「合法基线」克隆。 */
 function validBank(): unknown[] {
@@ -626,6 +632,48 @@ describe("formatBankFile 序列化", () => {
       mode: "quiz",
       questions: [{ id: "j1" }],
     });
+  });
+});
+
+describe("formatProgressFile 与 tryParseProgressFileJson", () => {
+  it("序列化与解析仅进度备份 JSON 往返一致", () => {
+    const content = formatProgressFile({
+      mode: "memory",
+      title: "  核心词汇  ",
+      state: "0123456789abcdef.eJxL",
+    });
+    expect(JSON.parse(content)).toEqual({
+      mode: "memory",
+      title: "核心词汇",
+      state: "0123456789abcdef.eJxL",
+    });
+    expect(tryParseProgressFileJson(content)).toEqual({
+      ok: true,
+      mode: "memory",
+      title: "核心词汇",
+      state: "0123456789abcdef.eJxL",
+    });
+  });
+
+  it("含 questions 或缺少 state 的 JSON 返回 null", () => {
+    expect(
+      tryParseProgressFileJson(
+        JSON.stringify({ mode: "quiz", questions: [], state: "abc" }),
+      ),
+    ).toBeNull();
+    expect(
+      tryParseProgressFileJson(JSON.stringify({ mode: "quiz" })),
+    ).toBeNull();
+    expect(tryParseProgressFileJson("0123456789abcdef.eJxL")).toBeNull();
+  });
+
+  it("state 非字符串或为空时返回错误", () => {
+    expect(
+      tryParseProgressFileJson(JSON.stringify({ mode: "quiz", state: 123 })),
+    ).toEqual({ ok: false, errors: ["state 必须是字符串。"] });
+    expect(
+      tryParseProgressFileJson(JSON.stringify({ mode: "quiz", state: "  " })),
+    ).toEqual({ ok: false, errors: ["state 不能为空。"] });
   });
 });
 
