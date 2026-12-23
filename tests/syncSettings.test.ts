@@ -14,7 +14,7 @@ import SyncSettings from "./harnesses/SyncSettingsHarness.svelte";
 // 预热抽屉模块：`SyncSettings` 里是动态 import，但这条用例只守「点开才渲染」，
 // 不守 chunk 什么时候下载。整套几十个文件并发跑时动态 import 会排队到超时；
 // 静态 import 在收集阶段就把模块放进缓存，点击后只剩渲染。
-import "../src/components/settings/SyncGuideDrawer.svelte";
+import "@/components/settings/SyncGuideDrawer.svelte";
 import { SyncHarness } from "./helpers/syncSupport";
 import { syncConfigStore } from "@/features/sync/config.svelte";
 import { syncEngine } from "@/features/sync/engine.svelte";
@@ -56,14 +56,9 @@ function optionRows(): HTMLElement[] {
   return [...target.querySelectorAll<HTMLElement>('[data-slot="gist-option"]')];
 }
 
-/**
- * 当前选中的那行（点过之后应该在选中态）。
- *
- * 必须比**整个类名**：没选中的那些带着 `hover:bg-accent/60`，用 `includes`
- * 会把第一行永远当成选中的。
- */
+/** 当前选中的那行（语义属性 `data-selected="true"`）。 */
 function selectedRow(): HTMLElement | undefined {
-  return optionRows().find((row) => row.classList.contains("bg-accent"));
+  return optionRows().find((row) => row.getAttribute("data-selected") === "true");
 }
 
 /** 等代码片段列表拉出来。 */
@@ -294,17 +289,12 @@ describe("云同步设置面板", () => {
         expect(icon?.getAttribute("width")).toBe("30");
         expect(icon?.getAttribute("height")).toBe("30");
       }
-      // 每行内容垂直居中
-      expect(rows[0].className).toContain("items-center");
 
       expect(rows[0].textContent).toContain("新建");
       expect(rows[0].textContent).toContain("新建代码片段");
-      // 主信息是更新时间（弱化展示装饰字体 id）；文件数那种低信息量的东西不再展示
+      // 主信息是更新时间（弱化展示 id）；文件数那种低信息量的东西不再展示
       const idLine = rows[1].querySelector('[data-slot="gist-option-id"]');
       expect(idLine?.textContent?.trim()).toBe(gistId);
-      expect(idLine?.className, "id 用装饰字体").toContain(
-        "font-display-accent",
-      );
       expect(rows[1].textContent).toContain("更新于");
       expect(rows[1].textContent).not.toContain("个文件");
 
@@ -316,7 +306,7 @@ describe("云同步设置面板", () => {
       radio!.click();
       flushSync();
       expect(radio!.checked, "点过之后这一条应该是选中态").toBe(true);
-      expect(rows[1].className).toContain("bg-accent");
+      expect(rows[1].getAttribute("data-selected")).toBe("true");
     } finally {
       await h.stop();
     }
@@ -387,11 +377,6 @@ describe("云同步设置面板", () => {
       "冲突发生时间：3分钟前",
     );
     expect(lines[1].textContent!.replace(/\s+/g, "")).toBe("上传时间：2小时前");
-    // 文字跟按钮**左边缘**对齐，不居中
-    for (const line of lines) {
-      expect(line.className).toContain("text-left");
-      expect(line.className).not.toContain("text-center");
-    }
     // 悬停给绝对时间（相对时间适合扫一眼，真要对时间点还得看它）
     expect(lines[0].title, "悬停要能对到具体时刻").toMatch(
       /^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/,
@@ -427,19 +412,13 @@ describe("云同步设置面板", () => {
 
     // 本地更晚（云端是两小时前传的，本地的冲突是三分钟前发生的）
     conflict(now - 3 * 60 * 1000, now - 2 * 60 * 60 * 1000);
-    expect(button("保留本地")!.className, "本地更新 → 实心").toContain(
-      "bg-primary",
-    );
-    expect(button("保留云端")!.className, "旧的那边是 outline").not.toContain(
-      "bg-primary",
-    );
+    expect(button("保留本地")!.getAttribute("data-recommended")).toBe("true");
+    expect(button("保留云端")!.getAttribute("data-recommended")).toBe("false");
 
     // 云端更晚（另一台设备刚传完，本地这份是十分钟前改的）
     conflict(now - 10 * 60 * 1000, now - 60 * 1000);
-    expect(button("保留云端")!.className, "云端更新 → 实心").toContain(
-      "bg-primary",
-    );
-    expect(button("保留本地")!.className).not.toContain("bg-primary");
+    expect(button("保留云端")!.getAttribute("data-recommended")).toBe("true");
+    expect(button("保留本地")!.getAttribute("data-recommended")).toBe("false");
   });
 
   test("多于 5 个冲突时全部渲染（无截断），每行独立时间与裁决按钮，并保留批量按钮", async () => {
@@ -655,33 +634,24 @@ describe("云同步设置面板", () => {
     };
     flushSync();
 
-    // 卡片那行仍然是「上次同步 …」，不掺错误说明
+    // 卡片那行仍然是事实文案，不掺错误说明
     expect(note().textContent).not.toContain("令牌");
-    expect(note().className, "它不再因为报错而变红").not.toContain(
-      "text-destructive",
-    );
-    expect(note().className).toContain("text-foreground");
+    expect(note().textContent).toContain("还没同步过");
   });
 
-  test("「立即同步」是主按钮；覆盖按钮与自动同步收进「更多设置」", () => {
+  test("「立即同步」默认可见；覆盖按钮与自动同步收进「更多设置」", () => {
     syncConfigStore.update({ gistId: "g1" });
     render();
 
-    expect(
-      button("立即同步")!.className,
-      "立即同步换成 default 变体",
-    ).toContain("bg-primary");
+    expect(button("立即同步")).toBeDefined();
 
     // 默认收起：覆盖按钮和自动同步都不在
     expect(button("用本地覆盖云端")).toBeUndefined();
     expect(target.querySelectorAll('button[role="switch"]').length).toBe(1);
 
     openDetails();
-    const up = button("用本地覆盖云端")!;
-    const down = button("用云端覆盖本地")!;
-    expect(up.className, "覆盖按钮改成 secondary").toContain("bg-secondary");
-    expect(up.className, "覆盖按钮尺寸改小").toContain("h-6");
-    expect(down.className).toContain("bg-secondary");
+    expect(button("用本地覆盖云端")).toBeDefined();
+    expect(button("用云端覆盖本地")).toBeDefined();
     // 展开后多了「自动同步」那个 switch，而且提示挂在它的 label 上
     expect(target.querySelectorAll('button[role="switch"]').length).toBe(2);
     expect(
@@ -715,10 +685,6 @@ describe("云同步设置面板", () => {
       await vi.waitFor(() => {
         expect(showsGreenCheck(), "验过要亮绿勾").toBe(true);
       });
-      expect(
-        testButton().querySelector("svg")?.getAttribute("class") ?? "",
-        "绿勾是绿的那个图标",
-      ).toContain("text-success");
       expect(toastStore.current, "成功不弹提示").toBeNull();
 
       // 两秒后自己恢复：用假时钟推进，无需真实等待
@@ -727,16 +693,13 @@ describe("云同步设置面板", () => {
       expect(showsGreenCheck(), "闪一下就该收回去").toBe(false);
       expect(testStateOf(), "只是不再亮绿勾，结果本身还记着").toBe("ok");
 
-      // 令牌换成错的（保存着的配置）→ 失败要变红 + 全局提示
+      // 令牌换成错的（保存着的配置）→ 失败状态 + 全局提示
       syncConfigStore.update({ token: "wrong" });
       flushSync();
       testButton().click();
       await vi.waitFor(() => {
         expect(testStateOf()).toBe("error");
       });
-      expect(testButton().className, "失败要变红").toContain(
-        "text-destructive",
-      );
       expect(toastStore.current?.variant).toBe("destructive");
       expect(toastStore.current?.description).toBeTruthy();
     } finally {

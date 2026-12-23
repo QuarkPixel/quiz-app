@@ -571,6 +571,7 @@
     <div
         data-slot="gist-option"
         data-value={value}
+        data-selected={verifiedDraft?.pickedId === value ? "true" : "false"}
         class={cn(
             "flex items-center gap-2 px-2.5 py-2 transition-colors",
             verifiedDraft?.pickedId === value

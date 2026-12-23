@@ -122,6 +122,7 @@
                             variant={localIsNewer ? "default" : "outline"}
                             size="sm"
                             class="w-full"
+                            data-recommended={localIsNewer ? "true" : "false"}
                             disabled={busy}
                             onclick={() =>
                                 void resolveOne(conflict.bankId, "keepLocal")}
@@ -140,6 +141,7 @@
                             variant={localIsNewer ? "outline" : "default"}
                             size="sm"
                             class="w-full"
+                            data-recommended={!localIsNewer ? "true" : "false"}
                             disabled={busy}
                             onclick={() =>
                                 void resolveOne(conflict.bankId, "keepRemote")}

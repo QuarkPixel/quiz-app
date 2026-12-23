@@ -264,6 +264,12 @@
                                         `box-shadow` 大一圈，看着就是「指示灯变大了」（踩过）。
                                     -->
                                     <span
+                                        data-slot="sync-indicator-dot"
+                                        data-motion={syncing
+                                            ? "breathing"
+                                            : winking
+                                              ? "winking"
+                                              : "idle"}
                                         class={cn(
                                             // `brightness-100` = 常态滤镜值：`@keyframes wink` 只在中段写
                                             // `brightness(2)`，两端省略，靠它定住基线；
@@ -282,6 +288,7 @@
                                     {#if winkSucceeded}
                                         <span
                                             aria-hidden="true"
+                                            data-slot="sync-wink-ring"
                                             class="animate-wink-ring pointer-events-none absolute size-1.5 rounded-full border-[1.5px] border-(--tone-color)"
                                         ></span>
                                     {/if}

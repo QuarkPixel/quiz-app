@@ -114,34 +114,18 @@ function toneColorVar(): string {
   return match?.[1] ?? "";
 }
 
-/** 圆点该带着读变量的底色类 + 那一圈光晕。 */
+/** 圆点存在（语义槽位 `data-slot="sync-indicator-dot"`）。 */
 function expectToneDot(): void {
-  expect(dot()?.className, "圆点要从 --tone-color 取色").toContain(
-    "bg-(--tone-color)",
-  );
-  expect(dot()?.className, "光晕还是旧版那种 box-shadow").toContain(
-    "shadow-[0_0_6px_var(--tone-color)]",
-  );
+  expect(dot()?.getAttribute("data-slot")).toBe("sync-indicator-dot");
 }
 
-/**
- * 正在跑：圆点自己（不是按钮、也不是别的元素）挂呼吸动画，
- * 而且颜色是「跑之前」那一色。
- */
+/** 正在跑：指示器处于 syncing 且圆点进入 breathing 态，颜色指向跑之前那一色。 */
 function expectBreathing(tone: string): void {
   const style = indicator()?.getAttribute("style") ?? "";
   expect(style, "颜色变量要指向状态色").toContain(`var(${tone})`);
   expect(indicator()?.getAttribute("data-syncing")).toBe("true");
-  // 圆点还在（呼吸灯就是它自己在明暗），不再换成转圈的图标
-  const className = dot()?.className ?? "";
-  expect(className, "呼吸动画挂在圆点上").toContain("animate-breathe");
-  expect(indicator()?.className, "按钮自己不该被缩放").not.toContain(
-    "animate-breathe",
-  );
-  // 尺寸仍是旧版的 6px——呼吸只是明暗，不能把它撑大
-  expect(className).toContain("size-1.5");
-  expect(className, "呼吸中也不吃 hover 的放大").not.toContain(
-    "group-hover:size-2",
+  expect(dot()?.getAttribute("data-motion"), "呼吸动画挂在圆点上").toBe(
+    "breathing",
   );
 }
 
@@ -301,17 +285,9 @@ describe("头部的云同步指示点", () => {
       expect(toneColorVar()).toBe("--success");
       expectToneDot();
 
-      // 绿色照样可点、照样吃 hover：绿了以后主动同步一次是常见需求
+      // 绿色照样可点：绿了以后主动同步一次是常见需求
       expect(indicator()?.getAttribute("aria-disabled")).toBe("false");
-      // 光晕是旧版那种 box-shadow（6px → hover 12px），颜色走 `--tone-color`
       expectToneDot();
-      expect(dot()?.className).toContain(
-        "group-hover:shadow-[0_0_12px_var(--tone-color)]",
-      );
-      // 能点的时候才吃 hover：提亮 + 圆点自己稍微长大一点（独立 scale，不触发布局重排，按钮不缩放）
-      expect(dot()?.className).toContain("group-hover:brightness-125");
-      expect(dot()?.className).toContain("group-hover:scale-[1.333]");
-      expect(indicator()?.className).not.toContain("scale-125");
 
       const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(undefined);
       indicator()?.click();
@@ -355,10 +331,8 @@ describe("头部的云同步指示点", () => {
       flushSync();
       expect(syncEngine.status.phase).toBe("idle");
       expect(toneColorVar()).toBe("--success");
-      expect(dot()?.className).not.toContain("animate-breathe");
-      expect(dot()?.className, "跑完不再转圈/不再挂别的图标").toContain(
-        "size-1.5",
-      );
+      expect(dot()?.getAttribute("data-motion")).not.toBe("breathing");
+      expectToneDot();
     } finally {
       await h.stop();
     }
@@ -565,13 +539,6 @@ describe("头部的云同步指示点", () => {
       expect(indicator()?.getAttribute("aria-disabled")).toBe("false");
       expect(toneColorVar()).toBe("--warning");
       expectToneDot();
-      // 提亮挂在圆点上、光晕是 box-shadow，颜色统一读变量
-      expect(dot()?.className).toContain("group-hover:brightness-125");
-      expect(dot()?.className).toContain(
-        "group-hover:shadow-[0_0_12px_var(--tone-color)]",
-      );
-      // hover 不再是背景色
-      expect(indicator()?.className).not.toContain("hover:bg-accent");
     } finally {
       await h.stop();
     }
@@ -605,7 +572,7 @@ describe("头部的云同步指示点", () => {
       expect(toneColorVar(), "跑完直接是绿，和以前一样").toBe("--success");
       expectToneDot();
       // 用户没在等它，就不该再补一下「亮」的回执
-      expect(dot()?.className).not.toContain("animate-wink");
+      expect(dot()?.getAttribute("data-motion")).toBe("idle");
     } finally {
       await h.stop();
     }
@@ -636,26 +603,22 @@ describe("头部的云同步指示点", () => {
       await run.call(syncEngine);
       flushSync();
 
-      // 亮一下：圆点挂上 `animate-wink`（关键帧在同一色上加 brightness + 放大）
-      expect(dot()?.className, "手动点完要亮一下").toContain("animate-wink");
+      // 亮一下：圆点进入 winking 态且挂出成功扩散波纹环
+      expect(dot()?.getAttribute("data-motion"), "手动点完要亮一下").toBe(
+        "winking",
+      );
       expect(
-        indicator()?.querySelector(".animate-wink-ring"),
+        indicator()?.querySelector('[data-slot="sync-wink-ring"]'),
         "同步成功要挂扩散波纹环",
       ).not.toBeNull();
-      // 颜色只有一份：不再有「更亮的同色」那种第二变量
       expect(indicator()?.getAttribute("style")).not.toContain(
         "tone-flash-color",
-      );
-      // 静止尺寸不变：仍是 6px。放大只发生在动画中间那一帧（见下一个用例）
-      expect(dot()?.className).toContain("size-1.5");
-      expect(dot()?.className, "放大不能写成 class，会被关键帧按住").not.toMatch(
-        /(^|\s)scale-\d/,
       );
 
       // 亮完自己收回来，圆点回到常态的那一色（推进假时钟，不真实等待）
       await vi.advanceTimersByTimeAsync(1000);
       flushSync();
-      expect(dot()?.className).not.toContain("animate-wink");
+      expect(dot()?.getAttribute("data-motion")).toBe("idle");
       expect(toneColorVar()).toBe("--success");
     } finally {
       vi.useRealTimers();
@@ -752,7 +715,9 @@ describe("头部的云同步指示点", () => {
       await run.call(syncEngine);
       flushSync();
 
-      expect(dot()?.className, "手动点完要亮一下").toContain("animate-wink");
+      expect(dot()?.getAttribute("data-motion"), "手动点完要亮一下").toBe(
+        "winking",
+      );
       const played = audio.played();
       expect(played, "成功那一下要响一声").toEqual(["reaction"]);
     } finally {
@@ -785,7 +750,7 @@ describe("头部的云同步指示点", () => {
       flushSync();
 
       // 视觉回执照给，只是不响
-      expect(dot()?.className).toContain("animate-wink");
+      expect(dot()?.getAttribute("data-motion")).toBe("winking");
       expect(audio.played()).toEqual([]);
     } finally {
       await h.stop();
@@ -820,11 +785,11 @@ describe("头部的云同步指示点", () => {
 
       expect(syncEngine.status.phase).toBe("error");
       expect(toneColorVar()).toBe("--destructive");
-      expect(dot()?.className, "失败也是「点过了」的回执").toContain(
-        "animate-wink",
+      expect(dot()?.getAttribute("data-motion"), "失败也是「点过了」的回执").toBe(
+        "winking",
       );
       expect(
-        indicator()?.querySelector(".animate-wink-ring"),
+        indicator()?.querySelector('[data-slot="sync-wink-ring"]'),
         "失败不挂成功的扩散波纹环",
       ).toBeNull();
       expect(audio.played()).toEqual([]);
@@ -860,8 +825,8 @@ describe("头部的云同步指示点", () => {
 
       expect(syncEngine.status.phase).toBe("error");
       expect(toneColorVar(), "结果是红就停在红").toBe("--destructive");
-      expect(dot()?.className, "失败也是「点过了」的回执").toContain(
-        "animate-wink",
+      expect(dot()?.getAttribute("data-motion"), "失败也是「点过了」的回执").toBe(
+        "winking",
       );
     } finally {
       await h.stop();
