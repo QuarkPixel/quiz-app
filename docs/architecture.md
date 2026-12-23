@@ -48,7 +48,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
   - `layout/`：`AppShell.svelte`、`ViewShell.svelte`、`Sidebar.svelte`、`sidebarState.ts`、`scrollMetrics.ts`、`AlertToast.svelte`、`HeaderSidebarTrigger.svelte`、`ToolbarIconButton.svelte`。
   - `quiz/`：`QuizView.svelte`、`QuestionMeta.svelte`、`QuestionBody.svelte`、`QuestionActions.svelte`、`QuestionPreview.svelte`、`BlankField.svelte`、`CopyQuestionButton.svelte`、`FlashContainer.svelte`、`PoolPanel.svelte`、`PoolDrawer.svelte`、`ProgressBar.svelte`、`StreakIndicator.svelte`、`useQuestionCopyStatus.svelte.ts`。
   - `memory/`：`MemoryView.svelte`、`MemoryHome.svelte`、`MemoryQuestionMeta.svelte`、`MemoryQuestionBody.svelte`、`MemoryQuestionActions.svelte`、`MemoryRoundActions.svelte`、`MemoryProgressBar.svelte`、`MemoryMasteryButton.svelte`。
-  - `overview/`：`OverviewLayout.svelte`、`OverviewRail.svelte`、`rail.svelte.ts`、`railContext.ts`、`OverviewCard.svelte`、`HeatmapCard.svelte`、`OverviewFilterBar.svelte`、`OverviewList.svelte`、`list/`、`QuizOverview.svelte`、`QuizOverviewCards.svelte`、`QuizOverviewRow.svelte`、`MemoryOverview.svelte`、`MemoryOverviewCards.svelte`、`QuestionEditorDialog.svelte`、`BankVersionImportDialog.svelte`。
+  - `overview/`：`OverviewLayout.svelte`、`OverviewRail.svelte`、`rail.svelte.ts`、`railContext.ts`、`OverviewCard.svelte`、`HeatmapCard.svelte`、`OverviewFilterBar.svelte`、`OverviewList.svelte`、`list/`、`useOverviewFocus.svelte.ts`、`QuizOverview.svelte`、`QuizOverviewCards.svelte`、`QuizOverviewRow.svelte`、`MemoryOverview.svelte`、`MemoryOverviewCards.svelte`、`QuestionEditorDialog.svelte`、`BankVersionImportDialog.svelte`。
   - `settings/`：`SettingsSection.svelte`、`SettingNumberRow.svelte`、`Settings.svelte`、`MemorySettings.svelte`、`GlobalSettings.svelte`、`SyncSettings.svelte`、`SyncConflictPanel.svelte`、`SyncPromptDialog.svelte`、`SyncGuideDrawer.svelte`、`ImportProgressDialog.svelte`、`BankNameSetting.svelte`、`QuestionOrder.svelte`、`QuestionFilters.svelte`、`ShortcutHelp.svelte`。
   - `about/`：`AboutDialog.svelte`、`DocMarkdownInline.svelte`、`about.md`（关于窗口与使用教程数据源）。
   - `shared/`：`LazyDialog.svelte`、`FilterBar.svelte`、`ScrollFade.svelte`、`SegmentedProgressBar.svelte`、`SwapFade.svelte`、`RichText.svelte`；以及 `Identicon.svelte`。
@@ -77,7 +77,7 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
   - 最外层必须为对象 `{ "mode"?: "quiz" | "memory", "title"?: string, "state"?: string, "questions": [...] }`，裸数组会被拒绝。
   - `mode` 缺省按 `"quiz"` 解析，因此记忆题库必须显式声明 `"mode": "memory"`，单题可省略 `type`（校验时补为 `"memory"`）。
   - 题目 `id` 必须唯一。
-  - 导出（`formatBankFile`）写出 `{ mode, title?, state?, questions }`；`BankStore.exportBank` 进度编码失败时降级为空 `state` 并附带 `warning`。
+  - 导出（`formatBankFile`）写出 `{ mode, title?, state?, questions }`；仅导出进度（`formatProgressFile`）写出 `{ mode, title?, state }`（同为 `.json`，导入端同时兼容旧版纯文本进度码）；`BankStore.exportBank` 进度编码失败时降级为空 `state` 并附带 `warning`。
 
 ### 进度备份与重置传播
 
