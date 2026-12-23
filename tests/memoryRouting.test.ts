@@ -18,6 +18,7 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import MemoryViewHarness from "./MemoryViewHarness.svelte";
 import { BankStore } from "@/source/bankStore";
 import { Router, type RouterEnv } from "@/features/routing/router.svelte";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { toastStore } from "@/features/toast.svelte";
 import { STORAGE_KEY_GENERAL } from "@/config";
 import { createDefaultSettings, createDefaultUiPreferences } from "@/store";
@@ -160,6 +161,7 @@ let mounted: Mounted | null = null;
 
 beforeEach(() => {
   localStorage.clear();
+  uiStateStore.resetCache();
   toastStore.dismiss();
 });
 

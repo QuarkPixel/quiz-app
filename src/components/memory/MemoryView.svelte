@@ -127,7 +127,8 @@
      */
     const router = useRouter();
 
-    const modal = new ViewModalController();
+    // svelte-ignore state_referenced_locally
+    const modal = new ViewModalController(bank.id);
 
     // 全局设置打开时收起视图内面板，避免两层弹窗叠在一起
     $effect(() => {
@@ -162,6 +163,7 @@
      */
     let previousRun = session.run;
     $effect(() => {
+        if (router.activeBank !== bank.id) return;
         const mode = router.mode;
         if (session.run === "idle") {
             // 会话已经收尾，URL 还停在子路径上 → 跟回首页
@@ -188,6 +190,7 @@
      * 「URL 还写着 /learn」又开一轮。
      */
     $effect(() => {
+        if (router.activeBank !== bank.id) return;
         const mode = router.mode;
         const run = untrack(() => session.run);
 

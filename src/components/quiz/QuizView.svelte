@@ -127,7 +127,8 @@
         activeWork.setBusy(bank.id, session.hasWorkInProgress);
     });
 
-    const modal = new ViewModalController();
+    // svelte-ignore state_referenced_locally
+    const modal = new ViewModalController(bank.id);
 
     // 全局设置打开时收起视图内面板，避免两层弹窗叠在一起
     $effect(() => {

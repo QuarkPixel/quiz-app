@@ -9,6 +9,7 @@
  */
 
 import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
 
 export type ViewModalState =
     | { kind: "closed" }
@@ -16,8 +17,40 @@ export type ViewModalState =
     | { kind: "overview" }
     | { kind: "overview-jump"; focusId: string | null };
 
+function restoreModalState(bankId?: string): ViewModalState {
+    if (!bankId) return { kind: "closed" };
+    // 全局设置打开时不恢复视图内弹层，保持互斥
+    if (globalSettingsDialog.open) return { kind: "closed" };
+    const saved = uiStateStore.getBankState(bankId).modal;
+    if (saved === "settings") return { kind: "settings" };
+    if (saved === "overview") return { kind: "overview" };
+    return { kind: "closed" };
+}
+
 export class ViewModalController {
+    readonly #bankId?: string;
     #state = $state<ViewModalState>({ kind: "closed" });
+
+    constructor(bankId?: string) {
+        this.#bankId = bankId;
+        this.#state = restoreModalState(bankId);
+    }
+
+    #persist(state: ViewModalState): void {
+        if (!this.#bankId) return;
+        const modal =
+            state.kind === "settings"
+                ? "settings"
+                : state.kind === "overview" || state.kind === "overview-jump"
+                  ? "overview"
+                  : "closed";
+        uiStateStore.updateBankState(this.#bankId, { modal });
+    }
+
+    #setState(next: ViewModalState, persist = true): void {
+        this.#state = next;
+        if (persist) this.#persist(next);
+    }
 
     readonly showSettings = $derived(this.#state.kind === "settings");
     readonly showOverview = $derived(
@@ -40,32 +73,32 @@ export class ViewModalController {
 
     /** 供视图内的 `$effect` 调用：全局设置打开时收起视图内面板。 */
     syncWithGlobalSettings(): void {
-        if (globalSettingsDialog.open) {
-            this.#state = { kind: "closed" };
+        if (globalSettingsDialog.open && this.#state.kind !== "closed") {
+            this.#setState({ kind: "closed" }, false);
         }
     }
 
     setOverviewOpen(next: boolean): void {
         if (!next) {
-            if (this.showOverview) this.#state = { kind: "closed" };
+            if (this.showOverview) this.#setState({ kind: "closed" });
         } else if (!this.showOverview) {
             globalSettingsDialog.closeForSwitch();
-            this.#state = { kind: "overview" };
+            this.#setState({ kind: "overview" });
         }
     }
 
     setSettingsOpen(next: boolean): void {
         if (!next) {
-            if (this.showSettings) this.#state = { kind: "closed" };
+            if (this.showSettings) this.#setState({ kind: "closed" });
         } else if (!this.showSettings) {
             globalSettingsDialog.closeForSwitch();
-            this.#state = { kind: "settings" };
+            this.#setState({ kind: "settings" });
         }
     }
 
     openOverviewAt(id: string): void {
         globalSettingsDialog.closeForSwitch();
-        this.#state = { kind: "overview-jump", focusId: id };
+        this.#setState({ kind: "overview-jump", focusId: id });
     }
 
     clearOverviewFocus(): void {

@@ -18,6 +18,11 @@
         type MemorySortState,
     } from "@/features/memory/filters";
     import { useQuizSource } from "@/source/context";
+    import {
+        deserializeMemoryFilter,
+        serializeMemoryFilter,
+        uiStateStore,
+    } from "@/features/uiState/uiStateStore";
     import { exportFilteredAsNewBank } from "@/features/overview/exportBank";
     import {
         deleteOverviewQuestion,
@@ -72,11 +77,27 @@
         | { kind: "create" }
         | { kind: "edit"; question: MemoryQuestion };
 
-    let filter = $state<MemoryFilterState>(createMemoryFilterState());
-    let sort = $state<MemorySortState>(createMemorySortState());
-    let filterOpen = $state(false);
+    const initialUi = uiStateStore.getBankState(session.bank.id);
+    let filter = $state<MemoryFilterState>(
+        initialUi.memoryOverviewFilter
+            ? deserializeMemoryFilter(initialUi.memoryOverviewFilter)
+            : createMemoryFilterState(),
+    );
+    let sort = $state<MemorySortState>(
+        initialUi.memoryOverviewSort ?? createMemorySortState(),
+    );
+    let filterOpen = $state(initialUi.overviewFilterOpen ?? false);
     const selection = new OverviewSelection<MemoryQuestion>();
-    let searchTerm = $state("");
+    let searchTerm = $state(initialUi.overviewSearch ?? "");
+
+    $effect(() => {
+        uiStateStore.updateBankState(session.bank.id, {
+            overviewSearch: searchTerm,
+            overviewFilterOpen: filterOpen,
+            memoryOverviewFilter: serializeMemoryFilter(filter),
+            memoryOverviewSort: sort,
+        });
+    });
     /** 交给虚拟列表去收敛的跳转目标（`null` = 当前没有待处理的跳转） */
     let jumpTargetId = $state<string | null>(null);
     let editorModal = $state<EditorModalState>({ kind: "closed" });

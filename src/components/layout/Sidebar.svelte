@@ -129,12 +129,18 @@
     import SegmentedProgressBar from "@/components/shared/SegmentedProgressBar.svelte";
     import type { QuizSource } from "@/source/types";
     import { useRouter } from "@/features/routing/context";
+    import { uiStateStore } from "@/features/uiState/uiStateStore";
 
     let { source }: { source: QuizSource } = $props();
     const router = useRouter();
     const sidebar = Sidebar.useSidebar();
     const showSidebarLogo = $derived(sidebar.isMobile || sidebar.open);
-    let aboutOpen = $state(false);
+    const initialGlobalUi = uiStateStore.getGlobalState();
+    let aboutOpen = $state(initialGlobalUi.aboutOpen ?? false);
+
+    $effect(() => {
+        uiStateStore.updateGlobalState({ aboutOpen });
+    });
 
     /**
      * 侧边栏开合的声音。
@@ -192,8 +198,17 @@
         bankBadges = next;
     }
 
-    let searchQuery = $state("");
-    let modeFilter = $state<SidebarModeFilter>("all");
+    let searchQuery = $state(initialGlobalUi.sidebarSearch ?? "");
+    let modeFilter = $state<SidebarModeFilter>(
+        initialGlobalUi.sidebarModeFilter ?? "all",
+    );
+
+    $effect(() => {
+        uiStateStore.updateGlobalState({
+            sidebarSearch: searchQuery,
+            sidebarModeFilter: modeFilter,
+        });
+    });
     const MODE_FILTER_OPTIONS: readonly {
         value: SidebarModeFilter;
         label: string;

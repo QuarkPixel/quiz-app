@@ -19,6 +19,11 @@
     import { useQuizSource } from "@/source/context";
     import { useQuizSession } from "@/quiz/session/context";
     import {
+        deserializeQuizFilter,
+        serializeQuizFilter,
+        uiStateStore,
+    } from "@/features/uiState/uiStateStore";
+    import {
         QUESTION_TYPES,
         QUESTION_TYPE_ORDER,
     } from "@/quiz/types/registry";
@@ -68,10 +73,23 @@
         | { kind: "create" }
         | { kind: "edit"; question: Question };
 
-    let filter = $state<ReviewFilterState>(createReviewFilterState());
-    let filterOpen = $state(false);
+    const initialUi = uiStateStore.getBankState(session.bank.id);
+    let filter = $state<ReviewFilterState>(
+        initialUi.quizOverviewFilter
+            ? deserializeQuizFilter(initialUi.quizOverviewFilter)
+            : createReviewFilterState(),
+    );
+    let filterOpen = $state(initialUi.overviewFilterOpen ?? false);
     const selection = new OverviewSelection();
-    let searchTerm = $state("");
+    let searchTerm = $state(initialUi.overviewSearch ?? "");
+
+    $effect(() => {
+        uiStateStore.updateBankState(session.bank.id, {
+            overviewSearch: searchTerm,
+            overviewFilterOpen: filterOpen,
+            quizOverviewFilter: serializeQuizFilter(filter),
+        });
+    });
     let selectedQuestionId = $state<string | null>(null);
     let jumpTargetId = $state<string | null>(null);
     let editorModal = $state<EditorModalState>({ kind: "closed" });

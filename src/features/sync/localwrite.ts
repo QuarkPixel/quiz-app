@@ -18,6 +18,7 @@ import {
   STORAGE_PREFIX_QUESTIONS,
   STORAGE_PREFIX_STATE,
 } from "@/config";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
 import {
   GIST_GENERAL_FILE,
   bankIdFromRowKey,
@@ -232,6 +233,7 @@ export function removeBankLocally(bankId: string): void {
   removeLocal(stateKey);
   clearMtime(questionsKey);
   clearMtime(stateKey);
+  uiStateStore.removeBankState(bankId);
 }
 
 /** 「本地就是云端」时的基准线（第一次创建云端之后写一次）。 */

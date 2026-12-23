@@ -14,6 +14,7 @@
     import { provideQuizSource } from "./source/context";
     import type { Bank, MemoryBank, QuizBank } from "./source/types";
     import { provideRouter, router } from "./features/routing/context";
+    import { uiStateStore } from "./features/uiState/uiStateStore";
     import { applyFontFamily } from "./globalSettings";
     import { globalSettingsStore } from "./features/globalSettings.svelte";
     import { globalSettingsDialog } from "./features/globalSettingsDialog.svelte";
@@ -296,7 +297,11 @@
     </AppShell>
 {/snippet}
 
-<SidebarUI.Provider open={false}>
+<SidebarUI.Provider
+    open={uiStateStore.getGlobalState().sidebarOpen ?? false}
+    onOpenChange={(next) =>
+        uiStateStore.updateGlobalState({ sidebarOpen: next })}
+>
     <Sidebar {source} />
     <SidebarUI.Inset>
         {@render contentBody()}

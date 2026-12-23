@@ -21,6 +21,13 @@ export const STORAGE_KEY_SYNC_CONFIG = "quiz_app_sync_config";
 /** 云同步元数据：各题库的同步基准线、上次同步时间。 */
 export const STORAGE_KEY_SYNC_META = "quiz_app_sync_meta";
 
+/**
+ * 页面与视图的纯本地 UI 状态（按题库子模式、弹层开关、总览筛选/搜索、侧边栏状态等）。
+ *
+ * 仅用于本地跨切库 / 跨刷新恢复，**绝不参与云同步**（同步层仅采集 `general`、`questions_*`、`state_*`）。
+ */
+export const STORAGE_KEY_UI_STATE = "quiz_app_ui_state";
+
 /** 同步辅助键的公共前缀：白名单按它判定「哪些键不进云端」。 */
 export const SYNC_STORAGE_PREFIX = "quiz_app_sync_";
 

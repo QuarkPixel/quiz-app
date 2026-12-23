@@ -11,6 +11,7 @@ import { BANK_MODES } from "../quiz/modes";
 import { isUntouchedStoredState, loadStoredState } from "../store";
 import { notifyStorageWrite, subscribeStorageWrite } from "../lib/storageBus";
 import { devResetDays } from "../features/memory/devClock";
+import { uiStateStore } from "../features/uiState/uiStateStore";
 import {
   computeBankProgressPercent,
   formatExportBaseName,
@@ -580,6 +581,7 @@ export class BankStore implements QuizSource {
     } catch {
       /* ignore */
     }
+    uiStateStore.removeBankState(bankId);
 
     this.index = nextIndex;
     this.activeId = nextActiveId;

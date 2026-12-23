@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Router, type RouterEnv } from "@/features/routing/router.svelte";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
 import type { Bank, BankSummary, QuizSource } from "@/source/types";
 
 const HASH_A = "aaaabbbbccccdddd";
@@ -121,6 +122,8 @@ function setup(options: {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  localStorage.clear();
+  uiStateStore.resetCache();
 });
 
 describe("打开页面：URL 与本地记录对账", () => {

@@ -12,6 +12,7 @@
  */
 
 import type { QuizSource } from "@/source/types";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
 import {
   formatLocationUrl,
   parseLocationRoute,
@@ -76,14 +77,26 @@ export class Router {
 
     const storedActive = source.getActiveBank()?.id ?? null;
     const banks = source.listBanks().map((bank) => bank.id);
-    const wanted = resolveInitialRoute({
-      route: this.currentRoute(),
+    const current = this.currentRoute();
+    const resolved = resolveInitialRoute({
+      route: current,
       storedActive,
       banks,
     });
+    // URL 没有指名题库时，从本地 UI 状态恢复该题库上次停留的子模式
+    const wanted: Route =
+      current.bank === null && resolved.bank !== null
+        ? {
+            bank: resolved.bank,
+            mode: uiStateStore.getBankState(resolved.bank).routeMode ?? "home",
+          }
+        : resolved;
 
     this.activeBank = wanted.bank;
     this.mode = wanted.mode;
+    if (wanted.bank !== null && current.bank !== null && banks.includes(current.bank)) {
+      uiStateStore.updateBankState(wanted.bank, { routeMode: wanted.mode });
+    }
     // 启动对账始终走 `replace`（且地址本来就规范时不写）：浏览器已经为这次打开
     // 建过一条历史记录，再 `pushState` 只会塞进一条重复项让后退键原地打转。
     this.write(wanted, { kind: "replace" });
@@ -122,7 +135,10 @@ export class Router {
       return;
     }
     this.activeBank = bankId;
-    this.mode = "home";
+    this.mode =
+      bankId !== null
+        ? (uiStateStore.getBankState(bankId).routeMode ?? "home")
+        : "home";
     this.applyActiveBank(bankId);
     this.write(this.route, { kind: "push" });
   }
@@ -131,6 +147,7 @@ export class Router {
   setMode(mode: RouteMode): void {
     if (this.activeBank === null || mode === this.mode) return;
     this.mode = mode;
+    uiStateStore.updateBankState(this.activeBank, { routeMode: mode });
     this.write(this.route, { kind: "replace" });
   }
 
@@ -146,7 +163,10 @@ export class Router {
     const next = source.getActiveBank()?.id ?? null;
     if (next === this.activeBank) return;
     this.activeBank = next;
-    this.mode = "home";
+    this.mode =
+      next !== null
+        ? (uiStateStore.getBankState(next).routeMode ?? "home")
+        : "home";
     this.write(this.route, { kind: "replace" });
   }
 
@@ -158,6 +178,9 @@ export class Router {
     const changed = !sameRoute(wanted, this.route);
     this.activeBank = wanted.bank;
     this.mode = wanted.mode;
+    if (wanted.bank !== null) {
+      uiStateStore.updateBankState(wanted.bank, { routeMode: wanted.mode });
+    }
     this.applyActiveBank(wanted.bank);
     // 地址栏里的内容（比如已删题库或非法 mode）跟规范结果对不上时才写回；
     // 对得上就一个字都不写——`replaceState` 会打断浏览器自己的前进后退栈。
