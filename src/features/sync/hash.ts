@@ -23,7 +23,11 @@ export function canonicalJson(value: unknown): string {
     return out + "]";
   }
   const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort();
+  // 与 JSON.stringify 保持一致：对象上值为 undefined 的属性不参与序列化，
+  // 避免内存对象 `{ a: 1, b: undefined }` 与 JSON.parse 出来的 `{ a: 1 }` 算出不同哈希。
+  const keys = Object.keys(record)
+    .filter((key) => record[key] !== undefined)
+    .sort();
   let out = "{";
   for (let i = 0; i < keys.length; i += 1) {
     if (i > 0) out += ",";

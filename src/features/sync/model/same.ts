@@ -53,13 +53,17 @@ function deepEqual(a: unknown, b: unknown): boolean {
 
   const recA = objA as Record<string, unknown>;
   const recB = objB as Record<string, unknown>;
-  const keysA = Object.keys(recA);
-  const keysB = Object.keys(recB);
+  // 与 canonicalJson / JSON.stringify 一致：对象上值为 undefined 的键视为不存在，
+  // 且 `{ a: 1, b: undefined }` 与 `{ a: 1, b: null }` 不等价。
+  const keysA = Object.keys(recA).filter((key) => recA[key] !== undefined);
+  const keysB = Object.keys(recB).filter((key) => recB[key] !== undefined);
   if (keysA.length !== keysB.length) return false;
 
   for (let i = 0; i < keysA.length; i += 1) {
     const key = keysA[i];
-    if (!Object.prototype.hasOwnProperty.call(recB, key)) return false;
+    if (!Object.prototype.hasOwnProperty.call(recB, key) || recB[key] === undefined) {
+      return false;
+    }
     if (!deepEqual(recA[key], recB[key])) return false;
   }
   return true;

@@ -96,10 +96,14 @@ describe("TokenDraft 编辑态验证与竞态保护", () => {
     const v1 = settleTest(beginTest(editText("t")), [gOther, gSync, gSaved], "g-saved");
     expect(v1.kind === "verified" && v1.pickedId).toBe("g-saved");
 
-    // 2. 重验时保留用户之前在列表里选中的项
+    // 2. 重验时保留用户之前在列表里选中的项（含显式选择 NEW_GIST）
     const picked = pickGist(v1, "g-other");
     const v2 = settleTest(beginTest(picked), [gOther, gSync, gSaved], "g-saved");
     expect(v2.kind === "verified" && v2.pickedId).toBe("g-other");
+
+    const pickedNew = pickGist(v1, NEW_GIST);
+    const v2New = settleTest(beginTest(pickedNew), [gOther, gSync, gSaved], "g-saved");
+    expect(v2New.kind === "verified" && v2New.pickedId).toBe(NEW_GIST);
 
     // 3. 无已保存匹配时，选像本应用同步片段的那条
     const v3 = settleTest(beginTest(editText("t")), [gOther, gSync], "gone");

@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "vitest";
 import { hasPendingLocalChanges, sha1Hex } from "@/features/sync/pending";
+import { canonicalJson, stableHash } from "@/features/sync/hash";
 import { same } from "@/features/sync/model/same";
 import {
   bankFullHash,
@@ -121,5 +122,22 @@ describe("same 键序无关深相等", () => {
     expect(same({ a: 1 }, [1])).toBe(false);
     expect(same(null, 0)).toBe(false);
     expect(same("1", 1)).toBe(false);
+  });
+
+  it("对象上值为 undefined 的可选属性与缺省键等价，与 null 不等价，且与 canonicalJson/stableHash 一致", () => {
+    const withUndef = { a: 1, b: undefined, nested: { x: 2, y: undefined } };
+    const omitted = { a: 1, nested: { x: 2 } };
+    const withNull = { a: 1, b: null, nested: { x: 2 } };
+    const roundTripped = JSON.parse(JSON.stringify(withUndef));
+
+    expect(same(withUndef, omitted)).toBe(true);
+    expect(same(withUndef, roundTripped)).toBe(true);
+    expect(same(withUndef, withNull)).toBe(false);
+    expect(same(omitted, withNull)).toBe(false);
+
+    expect(canonicalJson(withUndef)).toBe(canonicalJson(omitted));
+    expect(canonicalJson(withUndef)).toBe(canonicalJson(roundTripped));
+    expect(canonicalJson(withUndef)).not.toBe(canonicalJson(withNull));
+    expect(stableHash(withUndef)).toBe(stableHash(roundTripped));
   });
 });

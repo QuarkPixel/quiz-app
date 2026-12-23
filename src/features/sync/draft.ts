@@ -210,6 +210,7 @@ function defaultPick(
   keep: string,
   savedGistId: string,
 ): string {
+  if (keep === NEW_GIST) return NEW_GIST;
   const ids = new Set(gists.map((gist) => gist.id));
   if (keep !== "" && ids.has(keep)) return keep;
   if (ids.has(savedGistId)) return savedGistId;
