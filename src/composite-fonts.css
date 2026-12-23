@@ -1,7 +1,7 @@
 /*
  * 复合字体定义（来自 Composite Font Studio 精调参数）：
  *   - QuizSans：Inter（400 / 500 / 600 / 700，正/斜体）+ Noto Sans SC
- *   - QuizSerif：EB Garamond（400 / 500 / 600 / 700，正/斜体）+ Noto Serif SC
+ *   - QuizSerif：EB Garamond（400–500 合并为 460 / 600 / 700，正/斜体）+ Noto Serif SC
  *
  * 汉字基础字体由 `src/lib/fonts.ts` 按当前模式按需注入 Google Fonts；
  * 这里只声明接管西文 / 数字的 `@font-face`（`unicode-range` + `size-adjust` + 汉字行高度量）。
@@ -628,167 +628,11 @@
  * QuizSerif（EB Garamond + Noto Serif SC）
  * ═══════════════════════════════════════════════════════════════════════════ */
 
-/* ── 400 normal (115%) ── */
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGDmQSNjdsmc35JDF1K5E55YMjF_7DPuGi-6_RkCY9_WamXgHlIbvw.woff2) format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+460-4FF, U+20B4;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGDmQSNjdsmc35JDF1K5E55YMjF_7DPuGi-6_RkAI9_WamXgHlIbvw.woff2) format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+301, U+400-45F, U+490-491, U+4B0-4B1;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGDmQSNjdsmc35JDF1K5E55YMjF_7DPuGi-6_RkB49_WamXgHlIbvw.woff2) format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+370-377, U+37A-37F, U+384-38A, U+38C, U+38E-3A1, U+3A3-3FF;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGDmQSNjdsmc35JDF1K5E55YMjF_7DPuGi-6_RkC49_WamXgHlIbvw.woff2) format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301,
-        U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGDmQSNjdsmc35JDF1K5E55YMjF_7DPuGi-6_RkCo9_WamXgHlIbvw.woff2) format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+100-2BA, U+2BD-2C5, U+2C8-2C9, U+2CC, U+2CE-2D7, U+2DD-2FF, U+304, U+308,
-        U+329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGDmQSNjdsmc35JDF1K5E55YMjF_7DPuGi-6_RkBI9_WamXgHlI.woff2) format("woff2");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+20-7E, U+A0-B6, U+B8-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC,
-        U+304, U+308, U+329, U+2000-2013, U+2016-2017, U+201A-201B, U+201E-2024,
-        U+2027-203A, U+203C-206F, U+20AC, U+2122;
-}
-
-/* ── 400 italic (115%) ── */
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGFmQSNjdsmc35JDF1K5GRwUjcdlttVFm-rI7e8QL9wU6i1hGFJRvzr2Q.woff2) format("woff2");
-    font-weight: 400;
-    font-style: italic;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+460-4FF, U+20B4;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGFmQSNjdsmc35JDF1K5GRwUjcdlttVFm-rI7e8QL95U6i1hGFJRvzr2Q.woff2) format("woff2");
-    font-weight: 400;
-    font-style: italic;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+301, U+400-45F, U+490-491, U+4B0-4B1;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGFmQSNjdsmc35JDF1K5GRwUjcdlttVFm-rI7e8QL9-U6i1hGFJRvzr2Q.woff2) format("woff2");
-    font-weight: 400;
-    font-style: italic;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+370-377, U+37A-37F, U+384-38A, U+38C, U+38E-3A1, U+3A3-3FF;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGFmQSNjdsmc35JDF1K5GRwUjcdlttVFm-rI7e8QL9yU6i1hGFJRvzr2Q.woff2) format("woff2");
-    font-weight: 400;
-    font-style: italic;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+102-103, U+110-111, U+128-129, U+168-169, U+1A0-1A1, U+1AF-1B0, U+300-301,
-        U+303-304, U+308-309, U+323, U+329, U+1EA0-1EF9, U+20AB;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGFmQSNjdsmc35JDF1K5GRwUjcdlttVFm-rI7e8QL9zU6i1hGFJRvzr2Q.woff2) format("woff2");
-    font-weight: 400;
-    font-style: italic;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+100-2BA, U+2BD-2C5, U+2C8-2C9, U+2CC, U+2CE-2D7, U+2DD-2FF, U+304, U+308,
-        U+329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4;
-}
-@font-face {
-    font-family: "QuizSerif";
-    src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGFmQSNjdsmc35JDF1K5GRwUjcdlttVFm-rI7e8QL99U6i1hGFJRvw.woff2) format("woff2");
-    font-weight: 400;
-    font-style: italic;
-    font-display: swap;
-    size-adjust: 115%;
-    ascent-override: 100%;
-    descent-override: 25.22%;
-    line-gap-override: 0%;
-    unicode-range: U+20-7E, U+A0-B6, U+B8-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC,
-        U+304, U+308, U+329, U+2000-2013, U+2016-2017, U+201A-201B, U+201E-2024,
-        U+2027-203A, U+203C-206F, U+20AC, U+2122;
-}
-
-/* ── 500 normal (EB Garamond 460 · 115.5%) ── */
+/* ── 400–500 normal (EB Garamond 460 · 115.5%) ── */
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGUmQSNjdsmc35JDF1K5GR4SDk_YAPIlWk.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: normal;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -801,7 +645,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGUmQSNjdsmc35JDF1K5GRxSDk_YAPIlWk.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: normal;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -814,7 +658,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGUmQSNjdsmc35JDF1K5GR2SDk_YAPIlWk.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: normal;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -827,7 +671,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGUmQSNjdsmc35JDF1K5GR6SDk_YAPIlWk.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: normal;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -841,7 +685,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGUmQSNjdsmc35JDF1K5GR7SDk_YAPIlWk.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: normal;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -855,7 +699,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGUmQSNjdsmc35JDF1K5GR1SDk_YAPI.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: normal;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -868,11 +712,11 @@
         U+2027-203A, U+203C-206F, U+20AC, U+2122;
 }
 
-/* ── 500 italic (EB Garamond 460 · 115.5%) ── */
+/* ── 400–500 italic (EB Garamond 460 · 115.5%) ── */
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGWmQSNjdsmc35JDF1K5GRweDY1ZyHKpWiGIg.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: italic;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -885,7 +729,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGWmQSNjdsmc35JDF1K5GRweD81ZyHKpWiGIg.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: italic;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -898,7 +742,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGWmQSNjdsmc35JDF1K5GRweDg1ZyHKpWiGIg.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: italic;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -911,7 +755,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGWmQSNjdsmc35JDF1K5GRweDQ1ZyHKpWiGIg.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: italic;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -925,7 +769,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGWmQSNjdsmc35JDF1K5GRweDU1ZyHKpWiGIg.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: italic;
     font-display: swap;
     font-variation-settings: "wght" 460;
@@ -939,7 +783,7 @@
 @font-face {
     font-family: "QuizSerif";
     src: url(https://fonts.gstatic.com/s/ebgaramond/v33/SlGWmQSNjdsmc35JDF1K5GRweDs1ZyHKpWg.woff2) format("woff2");
-    font-weight: 500;
+    font-weight: 400 500;
     font-style: italic;
     font-display: swap;
     font-variation-settings: "wght" 460;

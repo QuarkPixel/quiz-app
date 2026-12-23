@@ -18,7 +18,9 @@ const FONT_STYLESHEETS: Record<FontFamily, readonly string[]> = {
     `${GOOGLE_FONTS_BASE}?family=Noto+Sans+SC:wght@400;500;600;700&display=swap`,
   ],
   serif: [
-    `${GOOGLE_FONTS_BASE}?family=Noto+Serif+SC:wght@400;500;600;700&display=swap`,
+    // 不请求 400：按 CSS Fonts 4 匹配规则，400 会向上命中 500，
+    // 仅加粗衬线正文，不改动共用的 Syne 装饰字体字重。
+    `${GOOGLE_FONTS_BASE}?family=Noto+Serif+SC:wght@500;600;700&display=swap`,
   ],
 };
 
