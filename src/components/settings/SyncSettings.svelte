@@ -952,7 +952,7 @@
                                     {:else}
                                         <IconArrowUpRight
                                             size={12}
-                                            class="group-hover:inline-block hidden shrink-0"
+                                            class="hidden size-3 shrink-0 group-hover:inline-block"
                                         />
                                     {/if}
                                 </Button>
