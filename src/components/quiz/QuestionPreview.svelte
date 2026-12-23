@@ -32,6 +32,8 @@
         expanded?: boolean;
         /** 切换展开 / 收起回调 */
         onToggleExpand?: () => void;
+        /** 跳转落地后的短时高亮光环 */
+        highlighted?: boolean;
     }
 
     let {
@@ -44,12 +46,25 @@
         collapsible = false,
         expanded = false,
         onToggleExpand,
+        highlighted = false,
         class: className,
         ...rest
     }: Props = $props();
 
     const ReviewComponent = $derived(QUESTION_TYPES[question.type].Review);
-    const showBody = $derived(!collapsible || expanded);
+    const isCollapsed = $derived(collapsible && !expanded);
+    const showBody = $derived(!isCollapsed);
+
+    /** 收起态将多行/代码块题干压平为单行摘要，配合 `h-6 truncate` 保证所有收起卡片严格等高。 */
+    const collapsedStem = $derived(
+        isCollapsed
+            ? question.question
+                  .replace(/```[^\n`]*/g, "")
+                  .replace(/\r\n?|\n/g, " ")
+                  .replace(/\s+/g, " ")
+                  .trim()
+            : "",
+    );
 
     function handleCardClick(e: MouseEvent): void {
         const target = e.target as Element | null;
@@ -82,6 +97,7 @@
         !selectable && collapsible && "hover:border-foreground/20 cursor-pointer",
         selectable && checked && "border-primary/40 bg-primary/5",
         selectable && !checked && "hover:border-foreground/25",
+        highlighted && "border-foreground/20 ring-2 ring-foreground/20",
         className,
     )}
     {...rest}
@@ -92,7 +108,7 @@
         class="text-muted -z-1"
     />
     <!-- 第一行：左（滑入式复选框 + 题号 + 状态），右（操作 + 展开按钮） -->
-    <div class="flex min-h-6 items-center justify-between gap-2">
+    <div class="flex h-6 items-center justify-between gap-2">
         <div class="flex min-w-0 items-center">
             <div
                 class={cn("select-checkbox-slot", selectable && "open")}
@@ -173,15 +189,25 @@
         {/if}
     </div>
 
-    <!-- 第二行：题干（独占整行，自然换行、支持多段 / 列表 / 代码块） -->
-    <RichText
-        text={question.question}
-        class="text-foreground mt-2.5 text-sm leading-relaxed font-medium"
-    />
+    <!-- 第二行：收起态固定单行截断保证严格等高，展开态展示完整多段/列表/代码块题干 -->
+    {#if isCollapsed}
+        <div
+            data-preview-stem="collapsed"
+            class="text-foreground mt-2.5 h-6 truncate text-sm leading-6 font-medium"
+        >
+            <RichText text={collapsedStem} inline class="whitespace-nowrap" />
+        </div>
+    {:else}
+        <RichText
+            text={question.question}
+            class="text-foreground mt-2.5 text-sm leading-6 font-medium"
+        />
+    {/if}
 
     <!-- 第三行：答案 / 选项预览（总览默认收起，带平滑展开/收起动画） -->
     {#if showBody}
         <div
+            data-preview-body
             transition:slide={{
                 duration: prefersReducedMotion ? 0 : 200,
                 easing: circOut,

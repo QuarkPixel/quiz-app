@@ -50,6 +50,7 @@
 
     interface OverviewListConfig {
         groups: QuestionGroup[];
+        expandedIds?: ReadonlySet<string>;
         withHeaders: boolean;
         jumpTarget: string | null;
         onJumpHandled: () => void;
@@ -114,6 +115,7 @@
 
     <OverviewList
         grouped={list.groups}
+        expandedIds={list.expandedIds}
         withHeaders={list.withHeaders}
         jumpTarget={list.jumpTarget}
         onJumpHandled={list.onJumpHandled}

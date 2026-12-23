@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { Snippet } from "svelte";
+    import { onDestroy, type Snippet } from "svelte";
     import IconFishBoneFilled from "@tabler/icons-svelte/icons/fish-bone-filled";
     import { cn } from "$lib/utils";
     import { ScrollEdges } from "@/lib/scrollEdges.svelte";
@@ -14,15 +14,15 @@
      *
      * 只做布局与虚拟滚动，**不认识任何模式**：行由调用方的 `row` snippet 画
      * （刷题模式是 `QuizOverviewRow`，记忆模式是「状态 + 题号」那张卡）。
-     * 以前这里还带一个「不传 row 就画刷题卡片」的兜底，于是组件必须去取
-     * `QuizSession`——记忆模式没有 provide 它，硬取会直接抛错。现在两个调用方
-     * 都必须给 `row`，依赖方向干净了。
-     *
-     * 行根节点要自己打 `data-review-question-id={question.id}`：虚拟滚动的跳转
-     * 收敛靠它认「已挂载的行」。
+     * 高度跟踪与跳转收敛由 `VirtualScroll` 通过 `use:vs.measureHeight` 直接维护，
+     * 同时接收 `expandedIds` 以区分收起态与已展开卡片的实时/缓存高度。
      */
+    const EMPTY_EXPANDED: ReadonlySet<string> = new Set();
+
     interface Props {
         grouped: QuestionGroup[];
+        /** 当前处于展开态的题目 ID 集合（默认空集，卡片全收起）。 */
+        expandedIds?: ReadonlySet<string>;
         jumpTarget: string | null;
         onJumpHandled: () => void;
         /**
@@ -40,6 +40,7 @@
 
     let {
         grouped,
+        expandedIds = EMPTY_EXPANDED,
         jumpTarget = null,
         onJumpHandled,
         withHeaders = true,
@@ -48,34 +49,46 @@
         emptyText = "当前筛选条件下没有题目",
     }: Props = $props();
 
-    // 版面选择取构造时的值就够（两个调用方都传常量，中途不会变）
+    // 版面选择取构造时的值就够（两个调用方都传常量，中途不会变）；
+    // grouped 与 expandedIds 通过 getter 注入，让 layouts 在同一渲染轮次同步更新。
     // svelte-ignore state_referenced_locally
-    const vs = new VirtualScroll({ withHeaders });
+    const vs = new VirtualScroll({
+        withHeaders,
+        getGrouped: () => grouped,
+        getExpandedIds: () => expandedIds,
+    });
     const edges = new ScrollEdges("y");
 
     // 复用 ScrollFade 的单一 scroll + ResizeObserver 读数喂给虚拟列表
+    // 分开监听 pos 与 viewport，避免 viewport 变化时用尚未同步的旧 edges.pos 覆写刚跳完的 vs.scrollTop
     $effect(() => {
         vs.scrollTop = edges.pos;
+    });
+    $effect(() => {
         if (edges.viewport > 0) vs.viewportHeight = edges.viewport;
     });
 
-    // 把响应式 prop 喂给控制器，触发其内部 layouts 重算
-    $effect(() => {
-        vs.grouped = grouped;
-    });
-
-    // 防快速连点竞态：新跳转取代旧的时，旧的不清 jumpTarget
+    // 防快速连点与卸载竞态：新跳转或卸载都会使旧跳转失效，不再误清 jumpTarget
     let jumpSeq = 0;
     $effect(() => {
         const id = jumpTarget;
         if (!id) return;
         const seq = ++jumpSeq;
-        requestAnimationFrame(() => {
+        const rafId = requestAnimationFrame(() => {
             if (seq !== jumpSeq) return;
             vs.performJump(id, () => seq === jumpSeq).then(() => {
                 if (seq === jumpSeq) onJumpHandled();
             });
         });
+        return () => {
+            cancelAnimationFrame(rafId);
+            if (seq === jumpSeq) jumpSeq++;
+        };
+    });
+
+    onDestroy(() => {
+        jumpSeq++;
+        vs.destroy();
     });
 </script>
 
@@ -89,8 +102,9 @@
         {edges}
         fadeStart={!withHeaders}
         bind:viewport={vs.listEl}
+        viewportAction={vs.observeViewport}
         class="-mr-3 -ml-1 min-h-0 flex-1"
-        viewportClass="relative pr-1 pl-1"
+        viewportClass="relative pr-1 pl-1 [overflow-anchor:none]"
         contentClass="pb-6"
     >
         {#if withHeaders}
@@ -107,7 +121,7 @@
                 <div
                     class={cn(
                         "bg-card border-foreground/10 sticky top-1 z-(--z-local) flex items-center gap-2 rounded-full border py-1.5 pr-3 pl-3",
-                        sectionIndex > 0 && "mt-3",
+                        section.gapBefore > 0 && "mt-3",
                     )}
                     use:vs.measureHeight={section.header.id}
                 >
@@ -125,20 +139,28 @@
                 section,
                 vs.scrollTop,
                 vs.viewportHeight,
-                vs.resolveHeight,
             )}
 
-            <!-- 题目区域：相对定位容器，高度撑开，内部 absolute 定位 -->
-            <div
-                style="position: relative; height: {section.questionsTotalHeight}px; width: 100%;"
-            >
+            <!-- 题目区域：上下占位块 + 中间可见切片走正常文档流，真实布局坐标与视觉坐标一致，
+                 既避免 Chromium overflow-anchor 与 transform 冲突，又保证展开/收起过渡物理零重叠 -->
+            <div class="w-full">
                 {#if range && section.questionItems.length > 0}
-                    {#each section.questionItems.slice(range.start, range.end + 1) as qItem, i (qItem.id)}
-                        {@const idx = range.start + i}
+                    {@const sliceTop = section.questionOffsets[range.start]}
+                    {@const sliceEndBottom =
+                        section.questionOffsets[range.end] +
+                        section.questionHeights[range.end]}
+                    {@const sliceBottom = Math.max(
+                        0,
+                        section.questionsTotalHeight - sliceEndBottom,
+                    )}
+                    {#if sliceTop > 0}
                         <div
-                            style="position: absolute; left: 0; right: 0; top: {section.questionOffsets[idx]}px;"
-                            use:vs.measureHeight={qItem.id}
-                        >
+                            style="height: {sliceTop}px;"
+                            aria-hidden="true"
+                        ></div>
+                    {/if}
+                    {#each section.questionItems.slice(range.start, range.end + 1) as qItem (qItem.id)}
+                        <div use:vs.measureHeight={qItem.id}>
                             <div class="pt-2.5">
                                 {@render row({
                                     question: qItem.question,
@@ -147,6 +169,17 @@
                             </div>
                         </div>
                     {/each}
+                    {#if sliceBottom > 0}
+                        <div
+                            style="height: {sliceBottom}px;"
+                            aria-hidden="true"
+                        ></div>
+                    {/if}
+                {:else}
+                    <div
+                        style="height: {section.questionsTotalHeight}px;"
+                        aria-hidden="true"
+                    ></div>
                 {/if}
             </div>
         {/each}

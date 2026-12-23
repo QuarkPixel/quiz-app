@@ -63,8 +63,13 @@ export interface QuestionRowContext {
 
 /** 带绝对布局信息的 section，用于虚拟滚动定位。 */
 export interface SectionLayout extends Section {
+  /** 该 section 顶部（分组头顶边；无头时为首题顶边）在滚动内容中的 Y 坐标。 */
   y: number;
+  /** 该 section 顶部的段间留白（像素，非首段且有分组头时对应 `mt-3`）。 */
+  gapBefore: number;
   headerHeight: number;
   questionsTotalHeight: number;
   questionOffsets: number[];
+  /** 每道题在本次布局中的解析高度，供视口裁切与跳转定位直接复用（单一真相）。 */
+  questionHeights: number[];
 }

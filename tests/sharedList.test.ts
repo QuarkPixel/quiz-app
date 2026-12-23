@@ -195,6 +195,11 @@ describe("虚拟列表：无分组头模式", () => {
     const rows = host.querySelectorAll('[data-testid="custom-row"]');
     expect(rows).toHaveLength(1);
     expect(rows[0].getAttribute("data-highlight")).toBe("false");
+
+    const viewport = host.querySelector<HTMLElement>(
+      '[data-scroll-fade-axis="y"] > div',
+    )!;
+    expect(viewport.className).toContain("[overflow-anchor:none]");
   });
 
   it("列表为空时用调用方给的空态文案", () => {

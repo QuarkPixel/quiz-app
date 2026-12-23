@@ -1,45 +1,70 @@
 import type { Question } from "@/types";
 import type {
-  FlatItem,
   FlatHeader,
+  FlatItem,
   FlatQuestion,
   QuestionGroup,
   Section,
   SectionLayout,
 } from "./types";
 
-/** sticky 题型头的估算高度（未测量时用）。 */
-export const ESTIMATED_HEADER_HEIGHT = 41;
+/** 吸顶题型分组头的估算高度（border 2 + py-1.5 12 + text-xs 16 = 30px）。 */
+export const ESTIMATED_HEADER_HEIGHT = 30;
+
+/** 非首个分组头顶部的段间留白（对应 `OverviewList` 中的 `mt-3` = 12px）。 */
+export const SECTION_GAP_PX = 12;
+
+/** 吸顶分组头距视口顶边的偏移（对应 `OverviewList` 中的 `top-1` = 4px）。 */
+export const STICKY_HEADER_TOP_PX = 4;
 
 /** 视口上下额外预渲染的缓冲像素。 */
 export const BUFFER_PX = 400;
 
 /**
- * 按题型与文本长度估算题目高度（未测量时用）。
- * 缩小估算值与真实渲染高度的偏差，能显著减轻快速滚动时的布局跳动。
+ * 收起态卡片的严格固定高度（像素）：
+ * 外层 `pt-2.5`(10) + 卡片 `border`(2) + `py-3.5`(28) + 元数据行 `h-6`(24)
+ * + 题干 `mt-2.5`(10) + 单行截断题干 `h-6`(24) = 98px。
+ * 运行时可由首张挂载的收起态卡片实测校准，以适配浏览器字号缩放。
  */
-export function estimateQuestionHeight(question: Question): number {
-  const stemLines = Math.max(
-    1,
-    Math.ceil((question.question?.length ?? 0) / 30),
-  );
-  const extraStemPx = Math.min(stemLines - 1, 6) * 20;
+export const COLLAPSED_ITEM_HEIGHT = 98;
+
+/** 展开态估算用的题干单行高度（`leading-6` = 24px）与折行参考字数。 */
+const EXPANDED_STEM_LINE_HEIGHT = 24;
+const EXPANDED_STEM_CHARS_PER_LINE = 44;
+
+/**
+ * 估算展开态题目卡片高度（仅在卡片已加入 `expandedIds`、但尚未挂载实测时兜底；
+ * 挂载后立即由 ResizeObserver 实时测量接管）。
+ */
+export function estimateExpandedQuestionHeight(
+  question: Question,
+  collapsedHeight = COLLAPSED_ITEM_HEIGHT,
+): number {
+  let stemLines = 0;
+  for (const line of (question.question ?? "").split("\n")) {
+    stemLines += Math.max(
+      1,
+      Math.ceil(line.length / EXPANDED_STEM_CHARS_PER_LINE),
+    );
+  }
+  const extraStemPx =
+    Math.min(Math.max(0, stemLines - 1), 12) * EXPANDED_STEM_LINE_HEIGHT;
 
   switch (question.type) {
     case "single":
     case "multiple": {
       const n = question.options?.length ?? 4;
-      return 98 + n * 31.25 + extraStemPx;
+      return collapsedHeight + extraStemPx + 10 + n * 38;
     }
     case "memory": {
       const answerLen =
         typeof question.answer === "string" ? question.answer.length : 0;
-      const answerLines = Math.max(1, Math.ceil(answerLen / 34));
-      return 102 + extraStemPx + Math.min(answerLines, 4) * 18;
+      const answerLines = Math.max(1, Math.ceil(answerLen / 38));
+      return collapsedHeight + extraStemPx + 34 + Math.min(answerLines, 6) * 22;
     }
     case "judgment":
     case "blank":
-      return 122 + extraStemPx;
+      return collapsedHeight + extraStemPx + 46;
   }
 }
 
@@ -95,30 +120,48 @@ export function buildSections(flatItems: FlatItem[]): Section[] {
 }
 
 /**
- * 高度解析函数：优先用真实测量值，缺失时回退到 fallback。
- * 由控制器注入，封装 actualHeights / measuredHeights / 估算的优先级。
+ * 高度解析函数：由控制器注入。
+ * - 对分组头：返回实测头高或 `ESTIMATED_HEADER_HEIGHT`；
+ * - 对收起态题目：绝大多数直接返回固定 `collapsedHeight`（O(1) 常数）；
+ * - 对展开态 / 正在收起过渡中的题目：返回实时测量高度或展开态缓存/估算。
  */
 export type ResolveHeight = (id: string, fallback: number) => number;
+
+export interface BuildSectionLayoutsOptions {
+  expandedIds?: ReadonlySet<string>;
+  collapsedHeight?: number;
+}
 
 /** 计算每个 section 的绝对位置与内部题目偏移。 */
 export function buildSectionLayouts(
   sections: Section[],
   resolveHeight: ResolveHeight,
+  options: BuildSectionLayoutsOptions = {},
 ): SectionLayout[] {
+  const expandedIds = options.expandedIds;
+  const collapsedHeight = options.collapsedHeight ?? COLLAPSED_ITEM_HEIGHT;
+
   let y = 0;
-  return sections.map((section) => {
+  return sections.map((section, sectionIndex) => {
+    // 非首段且存在吸顶分组头时，DOM 上有 `mt-3` (12px) 段间留白，必须计入绝对 Y 坐标
+    const gapBefore =
+      sectionIndex > 0 && section.header !== null ? SECTION_GAP_PX : 0;
+    y += gapBefore;
+
     // 没有分组头 → 高度 0，题目区直接从 section 顶部开始
     const headerHeight = section.header
       ? resolveHeight(section.header.id, ESTIMATED_HEADER_HEIGHT)
       : 0;
-    const questionHeights = section.questionItems.map((q) =>
-      resolveHeight(q.id, estimateQuestionHeight(q.question)),
-    );
-    const questionsTotalHeight = questionHeights.reduce((a, b) => a + b, 0);
 
+    const questionHeights: number[] = [];
     const questionOffsets: number[] = [];
     let offset = 0;
-    for (const h of questionHeights) {
+    for (const q of section.questionItems) {
+      const fallback = expandedIds?.has(q.id)
+        ? estimateExpandedQuestionHeight(q.question, collapsedHeight)
+        : collapsedHeight;
+      const h = resolveHeight(q.id, fallback);
+      questionHeights.push(h);
       questionOffsets.push(offset);
       offset += h;
     }
@@ -126,87 +169,95 @@ export function buildSectionLayouts(
     const layout: SectionLayout = {
       ...section,
       y,
+      gapBefore,
       headerHeight,
-      questionsTotalHeight,
+      questionsTotalHeight: offset,
       questionOffsets,
+      questionHeights,
     };
-    y += headerHeight + questionsTotalHeight;
+    y += headerHeight + offset;
     return layout;
   });
 }
 
 /**
- * 计算某个 section 内当前应渲染的题目下标范围。
+ * 计算某个 section 内当前应渲染的题目下标范围（二分查找 O(log N)）。
  * 不在视口（含缓冲）内返回 null。
  */
 export function getVisibleRange(
   section: SectionLayout,
   scrollTop: number,
   viewportHeight: number,
-  resolveHeight: ResolveHeight,
 ): { start: number; end: number } | null {
+  const count = section.questionItems.length;
+  if (count === 0) return null;
+
   const qStart = section.y + section.headerHeight;
   const qEnd = qStart + section.questionsTotalHeight;
-
-  if (
-    qEnd <= scrollTop - BUFFER_PX ||
-    qStart >= scrollTop + viewportHeight + BUFFER_PX
-  ) {
-    return null;
-  }
-
-  if (section.questionItems.length === 0) return null;
-
   const viewStart = scrollTop - BUFFER_PX;
   const viewEnd = scrollTop + viewportHeight + BUFFER_PX;
 
-  let startIdx = section.questionItems.length;
-  let endIdx = -1;
+  if (qEnd <= viewStart || qStart >= viewEnd) {
+    return null;
+  }
 
-  for (let i = 0; i < section.questionItems.length; i++) {
-    const qItem = section.questionItems[i];
-    const itemTop = qStart + section.questionOffsets[i];
-    const itemH = resolveHeight(
-      qItem.id,
-      estimateQuestionHeight(qItem.question),
-    );
-    const itemBottom = itemTop + itemH;
+  const relStart = viewStart - qStart;
+  const relEnd = viewEnd - qStart;
+  const offsets = section.questionOffsets;
+  const heights = section.questionHeights;
 
-    if (itemBottom > viewStart && itemTop < viewEnd) {
-      if (i < startIdx) startIdx = i;
-      if (i > endIdx) endIdx = i;
+  // 第一个底部 > relStart 的下标
+  let lo = 0;
+  let hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (offsets[mid] + heights[mid] > relStart) {
+      hi = mid;
+    } else {
+      lo = mid + 1;
     }
   }
+  const startIdx = lo;
+
+  // 第一个顶部 >= relEnd 的下标，其前一项即最后一个顶部 < relEnd 的下标
+  lo = startIdx;
+  hi = count;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (offsets[mid] >= relEnd) {
+      hi = mid;
+    } else {
+      lo = mid + 1;
+    }
+  }
+  const endIdx = lo - 1;
 
   if (startIdx > endIdx) return null;
   return { start: startIdx, end: endIdx };
 }
 
-/** 某道题在滚动容器中的目标 scrollTop（让其落在视口中央）。 */
+/**
+ * 某道题在滚动容器中的目标 scrollTop（优先落在视口中央；
+ * 展开后的高卡片若居中会把顶部挤到吸顶分组头/视口顶边之上，则退回顶对齐）。
+ */
 export function findQuestionTop(
   layouts: SectionLayout[],
   id: string,
   viewportHeight: number,
-  resolveHeight: ResolveHeight,
 ): number | null {
   for (const section of layouts) {
     const qIdx = section.questionItems.findIndex((q) => q.id === id);
     if (qIdx === -1) continue;
 
-    const height = resolveHeight(
-      id,
-      estimateQuestionHeight(section.questionItems[qIdx].question),
-    );
+    const height = section.questionHeights[qIdx];
     const questionY =
       section.y + section.headerHeight + section.questionOffsets[qIdx];
-    return questionY - viewportHeight / 2 + height / 2;
+    const centered = questionY - viewportHeight / 2 + height / 2;
+    const topInset = section.header
+      ? section.headerHeight + STICKY_HEADER_TOP_PX
+      : 0;
+    const maxTopToKeepHeaderVisible = questionY - topInset;
+    return Math.min(centered, maxTopToKeepHeaderVisible);
   }
   return null;
-}
-
-/** 题目全局序号：跳转收敛时用「真实挂载顺序」判断方向，绕开累积估算误差。 */
-export function buildIdToRank(flatItems: FlatItem[]): Map<string, number> {
-  const map = new Map<string, number>();
-  flatItems.forEach((item, i) => map.set(item.id, i));
-  return map;
 }

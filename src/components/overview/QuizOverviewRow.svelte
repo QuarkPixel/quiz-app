@@ -23,7 +23,7 @@
         question: Question;
         indicator: ReviewIndicator | null;
         mastered?: boolean;
-        selected: boolean;
+        highlighted?: boolean;
         copyStatus: CopyQuestionStatus;
         onCopy: (event: MouseEvent, question: Question) => void;
         onEdit?: (question: Question) => void;
@@ -44,7 +44,7 @@
         question,
         indicator,
         mastered = false,
-        selected,
+        highlighted = false,
         copyStatus,
         onCopy,
         onEdit,
@@ -69,12 +69,9 @@
     collapsible
     {expanded}
     {onToggleExpand}
+    {highlighted}
     data-review-question-id={question.id}
-    class={cn(
-        selected &&
-            "border-foreground/20 bg-background ring-4 ring-foreground/5",
-        className,
-    )}
+    class={className}
 >
     {#snippet status()}
         {#if indicator}

@@ -1,6 +1,5 @@
 <script lang="ts">
-    import { onDestroy, tick } from "svelte";
-    import { SvelteSet } from "svelte/reactivity";
+    import { onDestroy } from "svelte";
     import type { Question, QuestionType } from "@/types";
     import { getRequiredStreak } from "@/features/quiz";
     import { getAvailableQuestionTypes } from "@/features/quiz/filters";
@@ -52,7 +51,7 @@
     import QuizOverviewRow from "@/components/overview/QuizOverviewRow.svelte";
     import QuizOverviewCards from "@/components/overview/QuizOverviewCards.svelte";
     import QuestionEditorDialog from "@/components/overview/QuestionEditorDialog.svelte";
-    import { OVERVIEW_CARD_HIGHLIGHT_MS } from "@/components/overview/constants";
+    import { OverviewFocusController } from "@/components/overview/useOverviewFocus.svelte";
     import { QuestionCopyStatusStore } from "../quiz/useQuestionCopyStatus.svelte";
 
     /**
@@ -99,13 +98,17 @@
         return loadStoredState(session.bank.id);
     });
     const selection = new OverviewSelection();
-    const expandedIds = new SvelteSet<string>();
     let searchTerm = $state(initialUi.overviewSearch ?? "");
 
-    function toggleExpandQuestion(id: string): void {
-        if (expandedIds.has(id)) expandedIds.delete(id);
-        else expandedIds.add(id);
-    }
+    const focus = new OverviewFocusController({
+        onBeforeJump: () => {
+            searchTerm = "";
+            filter = createReviewFilterState();
+        },
+        isCurrentUnanswered: (id) =>
+            session.currentQuestion?.id === id && !session.showResult,
+    });
+    onDestroy(() => focus.destroy());
 
     $effect(() => {
         uiStateStore.updateBankState(session.bank.id, {
@@ -114,12 +117,6 @@
             quizOverviewFilter: serializeQuizFilter(filter),
         });
     });
-    let selectedQuestionId = $state<string | null>(null);
-    let highlightTimer: ReturnType<typeof setTimeout> | null = null;
-    onDestroy(() => {
-        if (highlightTimer) clearTimeout(highlightTimer);
-    });
-    let jumpTargetId = $state<string | null>(null);
     let editorModal = $state<EditorModalState>({ kind: "closed" });
 
     // 收起管理面板时同步清空勾选，避免隐藏态下残留已选项
@@ -250,37 +247,10 @@
         };
     }
 
-    async function jumpToQuestion(id: string): Promise<void> {
-        // 跳转前先清筛选：虚拟列表只认识「当前结果里的题」，
-        // 目标要是被筛掉了就永远滚不到
-        searchTerm = "";
-        filter = createReviewFilterState();
-        // 当前正在作答且尚未提交的题目：跳转过来保持收起，避免提前剧透答案
-        const isCurrentUnanswered =
-            session.currentQuestion?.id === id && !session.showResult;
-        if (isCurrentUnanswered) {
-            expandedIds.delete(id);
-        } else {
-            expandedIds.add(id);
-        }
-        selectedQuestionId = id;
-        if (highlightTimer) clearTimeout(highlightTimer);
-        highlightTimer = setTimeout(
-            () => (selectedQuestionId = null),
-            OVERVIEW_CARD_HIGHLIGHT_MS,
-        );
-        await tick();
-        jumpTargetId = id;
-    }
-
-    function onJumpHandled(): void {
-        jumpTargetId = null;
-    }
-
     $effect(() => {
         const id = focusId;
         if (id === null) return;
-        void jumpToQuestion(id);
+        void focus.jumpTo(id);
         onFocusHandled?.();
     });
 
@@ -340,9 +310,7 @@
             noun: "题目",
         });
         if (error === null) {
-            if (selectedQuestionId && ids.includes(selectedQuestionId)) {
-                selectedQuestionId = null;
-            }
+            focus.prune(ids);
             selection.clear();
         }
     }
@@ -366,8 +334,8 @@
             id,
             noun: "题目",
         });
-        if (error === null && selectedQuestionId === id) {
-            selectedQuestionId = null;
+        if (error === null) {
+            focus.prune([id]);
         }
         return error;
     }
@@ -384,7 +352,7 @@
             backupOriginal: options.backupOriginal,
         });
         if (error === null) {
-            selectedQuestionId = null;
+            focus.reset();
             selection.clear();
         }
         return error;
@@ -418,16 +386,17 @@
     }}
     list={{
         groups: grouped,
+        expandedIds: focus.expandedIds,
         withHeaders: true,
-        jumpTarget: jumpTargetId,
-        onJumpHandled,
-        highlightId: selectedQuestionId,
+        jumpTarget: focus.jumpTargetId,
+        onJumpHandled: focus.onJumpHandled,
+        highlightId: focus.highlightedId,
         emptyText: "当前筛选条件下没有题目",
     }}
 >
     <!-- 顶部那一排卡片：三张统计卡 + 热力图，都在同一个文件里 -->
     {#snippet cards()}
-        <QuizOverviewCards onJump={jumpToQuestion} />
+        <QuizOverviewCards onJump={(id) => void focus.jumpTo(id)} />
     {/snippet}
 
     {#snippet row({ question, highlight })}
@@ -435,7 +404,7 @@
             {question}
             indicator={getQuestionIndicator(question)}
             mastered={masteredSet.has(question.id)}
-            selected={selectedQuestionId === question.id}
+            highlighted={highlight}
             copyStatus={copy.get(question.id)}
             onCopy={(e, q) => copy.copy(e, q)}
             onEdit={(q) => (editorModal = { kind: "edit", question: q })}
@@ -448,9 +417,8 @@
             selectable={manageOpen}
             checked={selection.has(question.id)}
             onToggleSelect={() => toggleSelectQuestion(question.id)}
-            expanded={expandedIds.has(question.id)}
-            onToggleExpand={() => toggleExpandQuestion(question.id)}
-            class={highlight ? "ring-2 ring-foreground/20" : undefined}
+            expanded={focus.expandedIds.has(question.id)}
+            onToggleExpand={() => focus.toggleExpand(question.id)}
         />
     {/snippet}
 </OverviewLayout>

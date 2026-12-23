@@ -1,6 +1,5 @@
 <script lang="ts">
-    import { onDestroy, tick } from "svelte";
-    import { SvelteSet } from "svelte/reactivity";
+    import { onDestroy } from "svelte";
     import { useMemorySession } from "@/features/memory/context";
     import { studyDay } from "@/features/memory/algorithm";
     import {
@@ -33,7 +32,6 @@
     import { loadStoredState } from "@/store";
     import { OverviewSelection } from "@/features/overview/useOverviewSelection.svelte";
     import BankVersionImportDialog from "./BankVersionImportDialog.svelte";
-    import { cn } from "$lib/utils";
     import { Button } from "$lib/components/ui/button";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
@@ -53,7 +51,7 @@
     import MemoryOverviewCards from "@/components/overview/MemoryOverviewCards.svelte";
     import OverviewLayout from "./OverviewLayout.svelte";
     import QuestionEditorDialog from "./QuestionEditorDialog.svelte";
-    import { OVERVIEW_CARD_HIGHLIGHT_MS } from "./constants";
+    import { OverviewFocusController } from "./useOverviewFocus.svelte";
 
     /**
      * 记忆模式的总览：只准备数据 + 画每一行。
@@ -103,13 +101,17 @@
         return loadStoredState(session.bank.id);
     });
     const selection = new OverviewSelection<MemoryQuestion>();
-    const expandedIds = new SvelteSet<string>();
     let searchTerm = $state(initialUi.overviewSearch ?? "");
 
-    function toggleExpandCard(id: string): void {
-        if (expandedIds.has(id)) expandedIds.delete(id);
-        else expandedIds.add(id);
-    }
+    const focus = new OverviewFocusController({
+        onBeforeJump: () => {
+            searchTerm = "";
+            filter = createMemoryFilterState();
+        },
+        isCurrentUnanswered: (id) =>
+            session.currentQuestion?.id === id && !session.showResult,
+    });
+    onDestroy(() => focus.destroy());
 
     $effect(() => {
         uiStateStore.updateBankState(session.bank.id, {
@@ -119,21 +121,12 @@
             memoryOverviewSort: sort,
         });
     });
-    /** 交给虚拟列表去收敛的跳转目标（`null` = 当前没有待处理的跳转） */
-    let jumpTargetId = $state<string | null>(null);
     let editorModal = $state<EditorModalState>({ kind: "closed" });
 
     $effect(() => {
         if (!manageOpen) {
             selection.clear();
         }
-    });
-
-    /** 点热力图的小方块时，把列表里对应那道卡滚动到视野中央并高亮一下 */
-    let highlightedId = $state<string | null>(null);
-    let highlightTimer: ReturnType<typeof setTimeout> | null = null;
-    onDestroy(() => {
-        if (highlightTimer) clearTimeout(highlightTimer);
     });
 
     const copy = new QuestionCopyStatusStore(session);
@@ -232,46 +225,13 @@
     });
 
     /**
-     * 跳转前先清掉筛选与搜索词：虚拟列表只认识「当前结果里的题」，
-     * 目标要是被筛掉了就永远滚不到。
-     */
-    async function jumpToCard(id: string): Promise<void> {
-        searchTerm = "";
-        filter = createMemoryFilterState();
-        // 当前正在作答且尚未翻开答案的卡片：跳转过来保持收起，避免提前剧透答案
-        const isCurrentUnanswered =
-            session.currentQuestion?.id === id && !session.showResult;
-        if (isCurrentUnanswered) {
-            expandedIds.delete(id);
-        } else {
-            expandedIds.add(id);
-        }
-        highlightedId = id;
-        if (highlightTimer) clearTimeout(highlightTimer);
-        highlightTimer = setTimeout(
-            () => (highlightedId = null),
-            OVERVIEW_CARD_HIGHLIGHT_MS,
-        );
-
-        // 等清筛选后的列表渲染出来，再把目标交给虚拟列表去收敛
-        await tick();
-        jumpTargetId = id;
-    }
-
-    function onJumpHandled(): void {
-        jumpTargetId = null;
-    }
-
-    /**
      * 首页热力图点了一格：先把总览打开，再把那张卡滚到眼前。
-     *
-     * 只在 `open` 为真时处理；`onFocusHandled` 立刻把父层的 `focusId` 清掉，
-     * 由 `jumpTargetId` 自己走完「等筛选清空 → 交给虚拟列表」的两步。
+     * `onFocusHandled` 立刻把父层的 `focusId` 清掉，由 `focus` 控制器走完清筛选与定位。
      */
     $effect(() => {
         const id = focusId;
         if (id === null) return;
-        void jumpToCard(id);
+        void focus.jumpTo(id);
         onFocusHandled?.();
     });
 
@@ -332,9 +292,7 @@
             noun: "卡片",
         });
         if (error === null) {
-            if (highlightedId && ids.includes(highlightedId)) {
-                highlightedId = null;
-            }
+            focus.prune(ids);
             selection.clear();
         }
     }
@@ -358,8 +316,8 @@
             id,
             noun: "卡片",
         });
-        if (error === null && highlightedId === id) {
-            highlightedId = null;
+        if (error === null) {
+            focus.prune([id]);
         }
         return error;
     }
@@ -376,7 +334,7 @@
             backupOriginal: options.backupOriginal,
         });
         if (error === null) {
-            highlightedId = null;
+            focus.reset();
             selection.clear();
         }
         return error;
@@ -411,36 +369,33 @@
     }}
     list={{
         groups: grouped,
+        expandedIds: focus.expandedIds,
         withHeaders: false,
-        jumpTarget: jumpTargetId,
-        onJumpHandled,
-        highlightId: highlightedId,
+        jumpTarget: focus.jumpTargetId,
+        onJumpHandled: focus.onJumpHandled,
+        highlightId: focus.highlightedId,
         emptyText: "当前筛选条件下没有卡片",
     }}
 >
     <!-- 顶部那一排卡片：两张统计卡 + 热力图，都在同一个文件里（与首页共用） -->
     {#snippet cards()}
-        <MemoryOverviewCards onJump={jumpToCard} />
+        <MemoryOverviewCards onJump={(id) => void focus.jumpTo(id)} />
     {/snippet}
 
     {#snippet row({ question, highlight })}
         {@const item = session.progress[question.id]}
         {@const memoryQuestion = question as MemoryQuestion}
-        <!-- data-review-question-id 是虚拟滚动跳转时认行的标记，
-             自定义行必须自己打上 -->
+        <!-- data-review-question-id 标记卡片行身份（便于定位与测试断言） -->
         <QuestionPreview
             question={memoryQuestion}
             selectable={manageOpen}
             checked={selection.has(question.id)}
             onToggleSelect={() => toggleSelectCard(question.id)}
             collapsible
-            expanded={expandedIds.has(question.id)}
-            onToggleExpand={() => toggleExpandCard(question.id)}
+            expanded={focus.expandedIds.has(question.id)}
+            onToggleExpand={() => focus.toggleExpand(question.id)}
+            highlighted={highlight}
             data-review-question-id={question.id}
-            class={cn(
-                "transition-shadow duration-300",
-                highlight && "ring-2 ring-foreground/20",
-            )}
         >
             {#snippet status()}
                 <!-- 状态文字本身就是「标熟 / 重学」按钮：点两下确认 -->
