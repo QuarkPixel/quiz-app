@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 
-import SingleInput from "../src/quiz/types/single/Input.svelte";
-import MultipleInput from "../src/quiz/types/multiple/Input.svelte";
-import JudgmentInput from "../src/quiz/types/judgment/Input.svelte";
-import { appSound } from "../src/sound";
-import type { Question } from "../src/types";
-import type { ShuffledOption } from "../src/quiz/types/types";
+import SingleInput from "@/quiz/types/single/Input.svelte";
+import MultipleInput from "@/quiz/types/multiple/Input.svelte";
+import JudgmentInput from "@/quiz/types/judgment/Input.svelte";
+import { appSound } from "@/sound";
+import type { Question } from "@/types";
+import type { ShuffledOption } from "@/quiz/types/types";
 
 /**
  * 选择题选项的两种反馈。

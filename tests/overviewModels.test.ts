@@ -1,19 +1,19 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { QuizSession } from "../src/quiz/session/QuizSession.svelte";
-import { MemorySession } from "../src/features/memory/MemorySession.svelte";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
+import { QuizSession } from "@/quiz/session/QuizSession.svelte";
+import { MemorySession } from "@/features/memory/MemorySession.svelte";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import {
   computeQuizAccuracy,
   quizHeatmapCells,
-} from "../src/features/quiz/overview";
-import { memoryHeatmapCells } from "../src/features/memory/overview";
-import { createActivePoolItem, saveState } from "../src/store";
+} from "@/features/quiz/overview";
+import { memoryHeatmapCells } from "@/features/memory/overview";
+import { createActivePoolItem, saveState } from "@/store";
 import type {
   MemoryProgressMap,
   MemoryQuestion,
   Question,
   StoredState,
-} from "../src/types";
+} from "@/types";
 
 /**
  * 两个模式的总览视图模型（纯函数）。
@@ -87,7 +87,7 @@ const MEMORY_QUESTIONS: MemoryQuestion[] = [
   mq("m-done"),
 ];
 
-import { graduateDaysForSettings } from "../src/features/memory/algorithm";
+import { graduateDaysForSettings } from "@/features/memory/algorithm";
 
 const MEMORY_GRADUATE_REVIEWS = 4;
 const MEMORY_GRADUATE_DAYS = graduateDaysForSettings(MEMORY_GRADUATE_REVIEWS, 0.9);

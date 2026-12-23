@@ -20,7 +20,6 @@ import type { MemoryBank } from "@/source/types";
 import type { MemoryQuestion, StoredState } from "@/types";
 
 export const BASE_TIME = FIXED_NOW;
-export const DAY = 86_400_000;
 
 export function mq(id: string): MemoryQuestion {
   return makeMemoryQuestion(id);

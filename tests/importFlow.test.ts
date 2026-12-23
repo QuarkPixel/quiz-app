@@ -7,7 +7,7 @@ import {
   settleOverwrite,
   type ImportResolveRequest,
   type ImportSessionPhase,
-} from "../src/features/bankFiles";
+} from "@/features/bankFiles";
 
 function request(fileName: string): ImportResolveRequest {
   return {

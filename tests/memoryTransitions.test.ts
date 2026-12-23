@@ -1,13 +1,17 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+} from "vitest";
 import { flushSync } from "svelte";
-import { MemorySession } from "@/features/memory/MemorySession.svelte";
+
 import {
   addDays,
   advanceReview,
-  createLearningProgress,
   createReviewProgress,
-  diffDays,
   effectiveDifficulty,
   effectiveStability,
   graduateDaysForSettings,
@@ -18,36 +22,19 @@ import {
   previewMemoryPlan,
   resetReview,
   reviewProgress,
-  startOfDay,
   stateOf,
   studyDay,
 } from "@/features/memory/algorithm";
-import {
-  createDefaultMemorySettings,
-  sanitizeMemorySettings,
-} from "@/features/memory/settings";
+import { createDefaultMemorySettings, sanitizeMemorySettings } from "@/features/memory/settings";
 import { normalizeMemoryProgress } from "@/features/memory/normalize";
-import { dayKeyOf, addDayKeys } from "@/features/memory/day";
-import { createReviewSession } from "@/features/memory/session";
-import { MEMORY_ANSWER_CODE } from "@/quiz/types/memory/logic";
-import { loadStoredState, saveState } from "@/store";
-import { memoryStatusLabel } from "@/features/memory/status";
-import { STORAGE_PREFIX_STATE } from "@/config";
-import { exportProgress } from "@/features/importExport";
-import { readProgressFromClipboard } from "@/features/quiz/progressActions";
-import { GlobalSettingsStore, globalSettingsStore } from "@/features/globalSettings.svelte";
-import { devNow } from "@/features/memory/devClock";
-import type { MemoryBank } from "@/source/types";
-import type { MemoryProgressMap, MemoryQuestion, StoredState } from "@/types";
+
+import { saveState } from "@/store";
+
+import type { MemoryProgressMap } from "@/types";
 import {
   BASE_TIME,
-  DAY,
-  answer,
-  answerKind,
   emptyState,
-  makeBank,
   makeSession,
-  mq,
 } from "./helpers/memorySessionHelper";
 
 beforeEach(() => {
@@ -92,7 +79,7 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
       state: "reviewing" as const,
       level: 5,
       streak: 0,
-      nextDue: addDays(startOfDay(BASE_TIME), 16),
+      nextDue: addDays(studyDay(BASE_TIME), 16),
       lapses: 2,
     };
     expect(effectiveStability(legacyCard)).toBe(16);
@@ -100,13 +87,13 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
   });
 
   it("日期推进按本地自然日计算", () => {
-    const jan1 = startOfDay(new Date(2025, 0, 1, 23, 59).getTime());
+    const jan1 = studyDay(new Date(2025, 0, 1, 23, 59).getTime());
     expect(new Date(addDays(jan1, 31)).getDate()).toBe(1);
     expect(new Date(addDays(jan1, 32)).getMonth()).toBe(1);
   });
 
   it("一天从凌晨 5 点开始：5 点前算前一天，5 点后算次日", () => {
-    const jan10 = startOfDay(new Date(2025, 0, 10, 12, 0).getTime());
+    const jan10 = studyDay(new Date(2025, 0, 10, 12, 0).getTime());
     // 凌晨 4:59 还是 1 月 9 日
     expect(studyDay(jan10 + 4 * 3600_000 + 59 * 60_000)).toBe(
       addDays(jan10, -1),
@@ -120,9 +107,9 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
     // nextDue = 1 月 10 日（日期锚点）
     const item = {
       ...createReviewProgress(BASE_TIME),
-      nextDue: startOfDay(new Date(2025, 0, 10, 12, 0).getTime()),
+      nextDue: studyDay(new Date(2025, 0, 10, 12, 0).getTime()),
     };
-    const jan10 = startOfDay(new Date(2025, 0, 10, 12, 0).getTime());
+    const jan10 = studyDay(new Date(2025, 0, 10, 12, 0).getTime());
 
     // 1 月 10 日凌晨 3 点：还算 1 月 9 日 → 没到期
     expect(isDue(item, jan10 + 3 * 3600_000)).toBe(false);
@@ -137,7 +124,7 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
   });
 
   it("凌晨 2 点学出来的卡：那还算「昨天」，所以凌晨 5 点就到期", () => {
-    const jan10 = startOfDay(new Date(2025, 0, 10, 12, 0).getTime());
+    const jan10 = studyDay(new Date(2025, 0, 10, 12, 0).getTime());
     // 1 月 11 日凌晨 2 点（学习日仍是 1 月 10 日）
     const lateNight = jan10 + 24 * 3600_000 + 2 * 3600_000;
     const item = createReviewProgress(lateNight);
@@ -157,7 +144,7 @@ describe("记忆模式：状态流转", () => {
     const progress = createReviewProgress(BASE_TIME);
     expect(progress.state).toBe("reviewing");
     expect(progress.level).toBe(1);
-    expect(progress.nextDue).toBe(addDays(startOfDay(BASE_TIME), 1));
+    expect(progress.nextDue).toBe(addDays(studyDay(BASE_TIME), 1));
     expect(stateOf(progress)).toBe("reviewing");
   });
 
@@ -182,7 +169,7 @@ describe("记忆模式：状态流转", () => {
 
   it("逾期后答对获得更大的稳定性增益（间隔效应）", () => {
     const start = createReviewProgress(BASE_TIME);
-    const day1 = addDays(startOfDay(BASE_TIME), 1) + 6 * 3600_000;
+    const day1 = addDays(studyDay(BASE_TIME), 1) + 6 * 3600_000;
     const after1 = advanceReview(start, 90, day1, 0.9);
     const onTime = advanceReview(
       after1,
@@ -206,11 +193,11 @@ describe("记忆模式：状态流转", () => {
       state: "reviewing" as const,
       level: 4,
       streak: 0,
-      nextDue: startOfDay(BASE_TIME),
+      nextDue: studyDay(BASE_TIME),
       lapses: 0,
       stability: 45,
       difficulty: 5.28,
-      lastReview: addDays(startOfDay(BASE_TIME), -45),
+      lastReview: addDays(studyDay(BASE_TIME), -45),
     };
     const failed = resetReview(mature, BASE_TIME);
     expect(failed.state).toBe("reviewing");
@@ -230,9 +217,11 @@ describe("记忆模式：状态流转", () => {
 
   it("未到期不算 due，逾期天数可算", () => {
     const progress = createReviewProgress(BASE_TIME, 1);
+    const day1 = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const day3 = addDays(studyDay(BASE_TIME), 3) + 6 * 60 * 60_000;
     expect(isDue(progress, BASE_TIME)).toBe(false);
-    expect(isDue(progress, BASE_TIME + DAY)).toBe(true);
-    expect(overdueDays(progress, BASE_TIME + 3 * DAY)).toBe(2);
+    expect(isDue(progress, day1)).toBe(true);
+    expect(overdueDays(progress, day3)).toBe(2);
   });
 
   it("复习进度按对数稳定性单调递增并趋近 1", () => {
@@ -352,13 +341,13 @@ describe("记忆模式：复习间隔预览（reviewIntervalPreview）", () => {
 
     const hash = "memory_preview_review";
     const card = {
-      ...createReviewProgress(BASE_TIME - 10 * DAY),
+      ...createReviewProgress(addDays(BASE_TIME, -10)),
       level: 3,
       stability: 10,
       difficulty: 5,
       reps: 3,
-      lastReview: BASE_TIME - 10 * DAY,
-      nextDue: startOfDay(BASE_TIME),
+      lastReview: addDays(BASE_TIME, -10),
+      nextDue: studyDay(BASE_TIME),
     };
     saveState(hash, {
       ...emptyState(),
@@ -395,13 +384,13 @@ describe("记忆模式：复习间隔预览（reviewIntervalPreview）", () => {
   it("本轮已因「模糊」降级并重新入队后，知道 / 模糊预览保持已结算间隔，忘记仍按入轮基准重算", () => {
     const hash = "memory_preview_requeued";
     const card = {
-      ...createReviewProgress(BASE_TIME - 15 * DAY),
+      ...createReviewProgress(addDays(BASE_TIME, -15)),
       level: 4,
       stability: 15,
       difficulty: 5,
       reps: 4,
-      lastReview: BASE_TIME - 15 * DAY,
-      nextDue: startOfDay(BASE_TIME),
+      lastReview: addDays(BASE_TIME, -15),
+      nextDue: studyDay(BASE_TIME),
     };
     saveState(hash, {
       ...emptyState(),

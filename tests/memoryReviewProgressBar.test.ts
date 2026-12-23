@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import ViewHarness from "./harnesses/ViewHarness.svelte";
-import { BankStore } from "../src/source/bankStore";
+import { BankStore } from "@/source/bankStore";
 import {
   createDefaultSettings,
   createDefaultUiPreferences,
   saveState,
-} from "../src/store";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
+} from "@/store";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
 import {
   addDays,
   createReviewProgress,
-  startOfDay,
-} from "../src/features/memory/algorithm";
-import type { Bank } from "../src/source/types";
-import type { StoredState } from "../src/types";
+  studyDay,
+} from "@/features/memory/algorithm";
+import type { Bank } from "@/source/types";
+import type { StoredState } from "@/types";
 
 /**
  * 记忆模式：复习轮进度条跨会话（曾经退出 / 刷新后从 0 / N 重来）。
@@ -28,7 +28,7 @@ import type { StoredState } from "../src/types";
 const IDS = "abcdefghij".split("");
 const BASE_TIME = new Date(2025, 0, 1, 10, 30, 0).getTime();
 /** 「今天」= 次日 06:00（一天从凌晨 5 点开始算） */
-const DAY_AFTER_BASE = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+const DAY_AFTER_BASE = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
 
 const MEMORY_BANK = JSON.stringify({
   mode: "memory",

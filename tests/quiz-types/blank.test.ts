@@ -1,13 +1,13 @@
 import { afterEach, describe, it, expect } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import { blankType } from "../../src/quiz/types/blank";
-import BlankInput from "../../src/quiz/types/blank/Input.svelte";
-import type { Question } from "../../src/types";
+import { blankType } from "@/quiz/types/blank";
+import BlankInput from "@/quiz/types/blank/Input.svelte";
+import type { Question } from "@/types";
 import {
   QuestionCopyPattern,
   type QuestionCopyContext,
   type QuestionInputProps,
-} from "../../src/quiz/types/types";
+} from "@/quiz/types/types";
 
 describe("blankType 元信息", () => {
   it("id / name 正确", () => {

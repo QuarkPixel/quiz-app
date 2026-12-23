@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { globalSettingsDialog } from "../src/features/globalSettingsDialog.svelte";
-import { ViewModalController } from "../src/features/viewModal.svelte";
+import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
+import { ViewModalController } from "@/features/viewModal.svelte";
 
 describe("ViewModalController", () => {
     beforeEach(() => {

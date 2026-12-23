@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import ProgressBarHarness from "./harnesses/ProgressBarHarness.svelte";
-import MemoryProgressBar from "../src/components/memory/MemoryProgressBar.svelte";
-import { MASTERED_CELEBRATE_DURATION_MS } from "../src/components/quiz/ProgressBar.svelte";
+import MemoryProgressBar from "@/components/memory/MemoryProgressBar.svelte";
+import { MASTERED_CELEBRATE_DURATION_MS } from "@/components/quiz/ProgressBar.svelte";
 
 /**
  * 进度条。

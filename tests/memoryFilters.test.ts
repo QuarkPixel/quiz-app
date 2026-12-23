@@ -10,8 +10,8 @@ import {
   type MemoryFilterState,
   type MemoryLearningStatus,
   type SortableMemoryRow,
-} from "../src/features/memory/filters";
-import type { MemoryProgress } from "../src/types";
+} from "@/features/memory/filters";
+import type { MemoryProgress } from "@/types";
 
 function filter(
   learning: MemoryLearningStatus[] = [],

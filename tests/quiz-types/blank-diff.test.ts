@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { computeBlankDiff } from "../../src/quiz/types/blank/diff";
-import type { BlankDiffSegment } from "../../src/quiz/types/blank/diff";
+import { computeBlankDiff } from "@/quiz/types/blank/diff";
+import type { BlankDiffSegment } from "@/quiz/types/blank/diff";
 
 /** 渲染必须逐字还原用户原始输入：equal + extra 拼起来 === userInput。 */
 function visibleUserText(segs: BlankDiffSegment[]): string {

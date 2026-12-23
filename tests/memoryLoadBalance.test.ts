@@ -2,24 +2,25 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  diffDays,
   advanceReview,
   fuzzyReview,
   reviewLoadWindow,
   scheduleReviewOffsets,
   studyDay,
-} from "../src/features/memory/algorithm";
-import { applyMemoryAnswerTransition } from "../src/features/memory/answer";
-import { IDLE_FLOW, startReview as beginReviewRun } from "../src/features/memory/flow";
-import { normalizeMemoryProgress } from "../src/features/memory/normalize";
+} from "@/features/memory/algorithm";
+import { applyMemoryAnswerTransition } from "@/features/memory/answer";
+import { IDLE_FLOW, startReview as beginReviewRun } from "@/features/memory/flow";
+import { normalizeMemoryProgress } from "@/features/memory/normalize";
 import {
   createReviewSession,
   mergeReviewSession,
   normalizeReviewSession,
-} from "../src/features/memory/session";
-import { reviewForecastOf, dueCountOf, reviewQueueTodayOf } from "../src/features/memory/sessionQueries";
-import { dayKeyOf } from "../src/features/memory/day";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
-import type { MemoryProgress, RuntimeState } from "../src/types";
+} from "@/features/memory/session";
+import { reviewForecastOf, dueCountOf, reviewQueueTodayOf } from "@/features/memory/sessionQueries";
+import { dayKeyOf } from "@/features/memory/day";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
+import type { MemoryProgress, RuntimeState } from "@/types";
 
 const BASE_TIME = new Date(2025, 0, 10, 12, 0).getTime();
 const TODAY = studyDay(BASE_TIME);
@@ -265,7 +266,7 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
       const today = studyDay(now);
       const map = new Map<number, number>();
       for (const off of scheduleReviewOffsets(p, now, occupied).values()) {
-        const abs = Math.round((addDays(today, off) - TODAY) / 86_400_000);
+        const abs = diffDays(TODAY, addDays(today, off));
         map.set(abs, (map.get(abs) ?? 0) + 1);
       }
       return [map.get(3) ?? 0, map.get(4) ?? 0, map.get(5) ?? 0];
@@ -453,7 +454,7 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
     expect(afterFuzzy.fuzzy).toBe(true);
 
     // 与同日新学的 4 张「一路知道」卡放在一起排班：模糊卡必须优先留在自身锚点日，不向后让位
-    const anchorOffset = Math.round((afterFuzzy.nextDue - day1) / 86_400_000);
+    const anchorOffset = diffDays(day1, afterFuzzy.nextDue);
     const day2 = addDays(TODAY, 2);
     const progress: Record<string, MemoryProgress> = {
       a_clean1: { ...firstClean, nextDue: day2, lastReview: day1 },

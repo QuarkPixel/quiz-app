@@ -4,9 +4,9 @@ import {
   canSubmitCurrentAnswer,
   evaluateAnswer,
   getCorrectChoiceLetters,
-} from "../src/features/quiz/answer";
-import { findNextEmptyBlankIndex } from "../src/quiz/types/blank/logic";
-import type { Question, QuestionType } from "../src/types";
+} from "@/features/quiz/answer";
+import { findNextEmptyBlankIndex } from "@/quiz/types/blank/logic";
+import type { Question, QuestionType } from "@/types";
 
 // ---------------------------------------------------------------------------
 // Fixture

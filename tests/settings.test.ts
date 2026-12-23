@@ -3,21 +3,21 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   getVisibleQuizBehaviorSettings,
   reconcileAfterSettingsChange,
-} from "../src/features/quiz/settings";
+} from "@/features/quiz/settings";
 import {
   ACTIVE_POOL_SIZE,
   CORRECT_STREAK_TO_MASTER,
   CORRECT_STREAK_AFTER_MISTAKE,
   sanitizeBankSettings,
-} from "../src/bankSettings";
-import { createActivePoolItem, createDefaultSettings } from "../src/store";
+} from "@/bankSettings";
+import { createActivePoolItem, createDefaultSettings } from "@/store";
 import type {
   Question,
   RuntimeState,
   ActivePoolItem,
   QuestionType,
   BankSettings,
-} from "../src/types";
+} from "@/types";
 
 afterEach(() => {
   vi.restoreAllMocks();

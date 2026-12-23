@@ -1,17 +1,17 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { exportProgress, importProgress } from "../src/features/importExport";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
+import { exportProgress, importProgress } from "@/features/importExport";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
 import {
   addDays,
   createLearningProgress,
   createReviewProgress,
-} from "../src/features/memory/algorithm";
+} from "@/features/memory/algorithm";
 import type {
   MemoryQuestion,
   MemoryStoredState,
   StoredState,
-} from "../src/types";
+} from "@/types";
 
 const HASH = "mem0abcdef123456";
 const BASE_TIME = new Date(2025, 2, 10, 8, 0, 0).getTime();

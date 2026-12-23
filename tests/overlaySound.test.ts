@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import OverlaySoundHarness from "./harnesses/OverlaySoundHarness.svelte";
-import { appSound } from "../src/sound";
+import { appSound } from "@/sound";
 
 /**
  * 浮层开合音的「不要叠音」规则。

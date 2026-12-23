@@ -1,29 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { MemorySession } from "../src/features/memory/MemorySession.svelte";
+import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import {
   reviewForecastOf,
   todayReviewSummaryOf,
   type MemoryQueryInput,
-} from "../src/features/memory/sessionQueries";
-import { IDLE_FLOW } from "../src/features/memory/flow";
-import { addDays, studyDay } from "../src/features/memory/algorithm";
-import { dayKeyOf } from "../src/features/memory/day";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
+} from "@/features/memory/sessionQueries";
+import { IDLE_FLOW } from "@/features/memory/flow";
+import { addDays, studyDay } from "@/features/memory/algorithm";
+import { dayKeyOf } from "@/features/memory/day";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import {
   buildRuntimeState,
   createDefaultSettings,
   createDefaultUiPreferences,
   saveState,
-} from "../src/store";
-import { MEMORY_ANSWER_CODE } from "../src/quiz/types/memory/logic";
-import type { MemoryBank } from "../src/source/types";
+} from "@/store";
+import { MEMORY_ANSWER_CODE } from "@/quiz/types/memory/logic";
+import type { MemoryBank } from "@/source/types";
 import type {
   MemoryProgress,
   MemoryProgressMap,
   MemoryQuestion,
   StoredState,
-} from "../src/types";
+} from "@/types";
 
 // 2026-12-13 10:00（周日，weekday = 0）
 const SUNDAY_MORNING = new Date(2026, 11, 13, 10, 0, 0).getTime();

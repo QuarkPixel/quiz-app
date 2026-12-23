@@ -5,7 +5,7 @@ import {
   isPlainAnswer,
   extractLetters,
   expandAnswerCandidates,
-} from "../src/features/quiz/answerMatcher";
+} from "@/features/quiz/answerMatcher";
 
 describe("括号可选 (xxx)", () => {
   it("括号内容存在时匹配", () => {

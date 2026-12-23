@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import ToolbarIconButtonHarness from "./harnesses/ToolbarIconButtonHarness.svelte";
-import { APP_SHORTCUTS } from "../src/config";
-import { modKeyLabel } from "../src/lib/platform";
+import { APP_SHORTCUTS } from "@/config";
+import { modKeyLabel } from "@/lib/platform";
 
 /**
  * 底部工具栏上的圆图标按钮（设置 / 总览 / 活动池）。

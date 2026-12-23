@@ -9,23 +9,23 @@ import {
   hasReviewScope,
   isFilterEmpty,
   type ReviewFilterState,
-} from "../src/features/quiz/reviewFilters";
+} from "@/features/quiz/reviewFilters";
 import type {
   Correctness,
   LearningStatus,
-} from "../src/features/quiz/questionClassification";
+} from "@/features/quiz/questionClassification";
 import {
   createActivePoolItem,
   createDefaultSettings,
   createDefaultUiPreferences,
-} from "../src/store";
+} from "@/store";
 import type {
   ActivePoolItem,
   Question,
   QuestionType,
   RuntimeState,
   UserSettings,
-} from "../src/types";
+} from "@/types";
 
 function makeQuestion(id: string, type: QuestionType = "judgment"): Question {
   switch (type) {

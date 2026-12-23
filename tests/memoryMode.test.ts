@@ -1,17 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { memoryModeDef } from "../src/quiz/modes/memory";
+import { memoryModeDef } from "@/quiz/modes/memory";
 import {
   MEMORY_ANSWER_CODE,
   memoryAnswerDowngrades,
   memoryAnswerKind,
   memoryLogic,
-} from "../src/quiz/types/memory/logic";
-import { BANK_MODES } from "../src/quiz/modes";
-import { QUESTION_TYPES } from "../src/quiz/types/registry";
-import { MemorySession } from "../src/features/memory/MemorySession.svelte";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
-import type { MemoryBank } from "../src/source/types";
-import { parseBankFile, parseBankFileJson, formatBankFile } from "../src/lib/bankFile";
+} from "@/quiz/types/memory/logic";
+import { BANK_MODES } from "@/quiz/modes";
+import { QUESTION_TYPES } from "@/quiz/types/registry";
+import { MemorySession } from "@/features/memory/MemorySession.svelte";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
+import type { MemoryBank } from "@/source/types";
+import { parseBankFile, parseBankFileJson, formatBankFile } from "@/lib/bankFile";
 
 describe("记忆模式：模式注册", () => {
   it("BANK_MODES 里注册的是 memoryModeDef", () => {

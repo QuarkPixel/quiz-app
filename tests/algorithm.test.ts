@@ -6,25 +6,25 @@ import {
   processAnswer,
   applyAnswer,
   getRequiredStreak,
-} from "../src/algorithm";
-import { computeLearningSegments } from "../src/features/quiz/learningProgress";
+} from "@/algorithm";
+import { computeLearningSegments } from "@/features/quiz/learningProgress";
 import {
   debug,
   installDebugConsoleCommands,
   setDebug,
-} from "../src/lib/debug";
+} from "@/lib/debug";
 import {
   createActivePoolItem,
   createDefaultSettings,
   createDefaultUiPreferences,
-} from "../src/store";
+} from "@/store";
 import type {
   Question,
   RuntimeState,
   ActivePoolItem,
   QuestionType,
   UserSettings,
-} from "../src/types";
+} from "@/types";
 
 // ---------------------------------------------------------------------------
 // Fixture 构造

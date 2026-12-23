@@ -3,12 +3,12 @@ import { flushSync, mount, unmount } from "svelte";
 import {
   handleGlobalSettingsShortcut,
   isGlobalSettingsShortcut,
-} from "../src/features/globalSettingsShortcut";
-import { globalSettingsDialog } from "../src/features/globalSettingsDialog.svelte";
-import { syncConfigStore } from "../src/features/sync/config.svelte";
-import { syncEngine } from "../src/features/sync/engine.svelte";
-import { installStorageHook } from "../src/features/sync/storage";
-import { SHORTCUTS } from "../src/config";
+} from "@/features/globalSettingsShortcut";
+import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
+import { syncConfigStore } from "@/features/sync/config.svelte";
+import { syncEngine } from "@/features/sync/engine.svelte";
+import { installStorageHook } from "@/features/sync/storage";
+import { SHORTCUTS } from "@/config";
 import SidebarHarness from "./harnesses/SidebarHarness.svelte";
 // 全局设置对话框是按需加载的（首屏不为它买单）。vitest 的 SSR 运行器里，
 // 动态 import 一个「图里有 bits-ui 根入口」的模块会一直挂着（`import("bits-ui")`

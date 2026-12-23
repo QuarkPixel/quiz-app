@@ -11,13 +11,13 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 
-import Identicon from "../src/components/Identicon.svelte";
+import Identicon from "@/components/Identicon.svelte";
 import {
   identiconReady,
   preloadIdenticon,
   renderIdenticon,
-} from "../src/lib/identicon";
-import { getLearningColorPaletteHex } from "../src/features/quiz/learningProgress";
+} from "@/lib/identicon";
+import { getLearningColorPaletteHex } from "@/features/quiz/learningProgress";
 
 let target: HTMLElement;
 const mounted: ReturnType<typeof mount>[] = [];

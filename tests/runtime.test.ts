@@ -6,25 +6,25 @@ import {
   rebuildRuntimeStateForFilterChange,
   createResetRuntimeState,
   hasShownActivePoolOutsideFilter,
-} from "../src/features/quiz/runtime";
+} from "@/features/quiz/runtime";
 import {
   createActivePoolItem,
   createDefaultSettings,
   createDefaultUiPreferences,
   saveState,
-} from "../src/store";
+} from "@/store";
 import {
   ACTIVE_POOL_SIZE,
   CORRECT_STREAK_TO_MASTER,
   CORRECT_STREAK_AFTER_MISTAKE,
-} from "../src/bankSettings";
-import { STORAGE_PREFIX_STATE } from "../src/config";
+} from "@/bankSettings";
+import { STORAGE_PREFIX_STATE } from "@/config";
 import type {
   Question,
   QuestionType,
   RuntimeState,
   StoredState,
-} from "../src/types";
+} from "@/types";
 
 beforeEach(() => {
   localStorage.clear();

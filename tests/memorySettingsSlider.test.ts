@@ -1,24 +1,24 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import MemorySettingsHarness from "./harnesses/MemorySettingsHarness.svelte";
-import { BankStore } from "../src/source/bankStore";
-import { MemorySession } from "../src/features/memory/MemorySession.svelte";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
-import { appSound } from "../src/sound";
+import { BankStore } from "@/source/bankStore";
+import { MemorySession } from "@/features/memory/MemorySession.svelte";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
+import { appSound } from "@/sound";
 import {
     MEMORY_DEFAULT_GRADUATE_REVIEWS,
     MEMORY_DEFAULT_RETENTION,
     MEMORY_GRADUATE_REVIEWS_BOUNDS as REVIEWS_BOUNDS,
     previewMemoryPlan,
-} from "../src/features/memory/algorithm";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
+} from "@/features/memory/algorithm";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
 import {
     createDefaultSettings,
     createDefaultUiPreferences,
     loadStoredState,
     saveState,
-} from "../src/store";
-import type { StoredState } from "../src/types";
+} from "@/store";
+import type { StoredState } from "@/types";
 
 /**
  * 「复习计划」两颗滑块（目标记忆留存率 + 掌握稳定性阈值）与「每轮限定题数」开关的组件测试。

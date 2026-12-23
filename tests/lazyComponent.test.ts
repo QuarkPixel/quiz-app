@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Component } from "svelte";
-import { LazyComponent } from "../src/lib/lazyComponent.svelte";
+import { LazyComponent } from "@/lib/lazyComponent.svelte";
 
 const FakeComponent = (() => null) as unknown as Component<Record<string, never>>;
 

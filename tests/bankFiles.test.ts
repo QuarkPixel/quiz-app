@@ -3,18 +3,18 @@ import { describe, expect, it, vi } from "vitest";
 import {
   BankImportSession,
   computeBankProgressPercent,
-} from "../src/features/bankFiles";
-import { createDefaultBankSettings } from "../src/bankSettings";
-import { graduateDaysForSettings } from "../src/features/memory/algorithm";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
-import type { StoredState } from "../src/types";
+} from "@/features/bankFiles";
+import { createDefaultBankSettings } from "@/bankSettings";
+import { graduateDaysForSettings } from "@/features/memory/algorithm";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
+import type { StoredState } from "@/types";
 import type {
   ApplyStateResult,
   BankContentMatch,
   BankSummary,
   ImportBankResult,
   QuizSource,
-} from "../src/source/types";
+} from "@/source/types";
 
 const VALID_BANK_JSON = JSON.stringify({
   mode: "quiz",

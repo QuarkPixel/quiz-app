@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import ScrollFade from "../src/components/shared/ScrollFade.svelte";
+import ScrollFade from "@/components/shared/ScrollFade.svelte";
 import { createRawSnippet } from "svelte";
 
 const mounted: Array<() => void> = [];

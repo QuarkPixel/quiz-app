@@ -1,19 +1,19 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
-import { BankStore } from "../src/source/bankStore";
-import { BankImportSession } from "../src/features/bankFiles";
+import { BankStore } from "@/source/bankStore";
+import { BankImportSession } from "@/features/bankFiles";
 import {
   createLocalBackup,
   LOCAL_BACKUP_KIND,
   LOCAL_BACKUP_VERSION,
   parseLocalBackup,
   restoreLocalBackup,
-} from "../src/features/sync/localBackup";
-import { exportProgress } from "../src/features/importExport";
-import { hashQuestionsJson } from "../src/lib/hash";
-import { STORAGE_PREFIX_STATE } from "../src/config";
-import { loadStoredState } from "../src/store";
-import type { Question, StoredState } from "../src/types";
+} from "@/features/sync/localBackup";
+import { exportProgress } from "@/features/importExport";
+import { hashQuestionsJson } from "@/lib/hash";
+import { STORAGE_PREFIX_STATE } from "@/config";
+import { loadStoredState } from "@/store";
+import type { Question, StoredState } from "@/types";
 
 function writeState(hash: string, state: StoredState): void {
   localStorage.setItem(STORAGE_PREFIX_STATE + hash, JSON.stringify(state));

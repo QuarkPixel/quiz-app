@@ -265,7 +265,7 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
   });
 
   it("applyStateToBank 覆盖进度时递增 resetRev 并通过 storageBus 广播", async () => {
-    const { subscribeStorageWrite } = await import("../src/lib/storageBus");
+    const { subscribeStorageWrite } = await import("@/lib/storageBus");
     const source = new BankStore();
     await source.importBank(
       "记忆题库",

@@ -1,52 +1,34 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  vi,
+} from "vitest";
 import { flushSync } from "svelte";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import {
   addDays,
-  advanceReview,
   createLearningProgress,
   createReviewProgress,
-  diffDays,
-  effectiveDifficulty,
-  effectiveStability,
-  graduateDaysForSettings,
-  isDue,
-  legacyGraduateLevelToReviews,
-  legacyIntervalDays,
-  overdueDays,
-  previewMemoryPlan,
-  resetReview,
-  reviewProgress,
-  startOfDay,
-  stateOf,
   studyDay,
 } from "@/features/memory/algorithm";
-import {
-  createDefaultMemorySettings,
-  sanitizeMemorySettings,
-} from "@/features/memory/settings";
-import { normalizeMemoryProgress } from "@/features/memory/normalize";
+import { createDefaultMemorySettings, sanitizeMemorySettings } from "@/features/memory/settings";
+
 import { dayKeyOf, addDayKeys } from "@/features/memory/day";
-import { createReviewSession } from "@/features/memory/session";
-import { MEMORY_ANSWER_CODE } from "@/quiz/types/memory/logic";
+
 import { loadStoredState, saveState } from "@/store";
 import { memoryStatusLabel } from "@/features/memory/status";
 import { STORAGE_PREFIX_STATE } from "@/config";
 import { exportProgress } from "@/features/importExport";
-import { readProgressFromClipboard } from "@/features/quiz/progressActions";
-import { GlobalSettingsStore, globalSettingsStore } from "@/features/globalSettings.svelte";
-import { devNow } from "@/features/memory/devClock";
-import type { MemoryBank } from "@/source/types";
-import type { MemoryProgressMap, MemoryQuestion, StoredState } from "@/types";
+
 import {
   BASE_TIME,
-  DAY,
   answer,
-  answerKind,
   dueCard,
   emptyState,
-  makeBank,
   makeSession,
   mq,
 } from "./helpers/memorySessionHelper";
@@ -85,14 +67,14 @@ describe("记忆模式：学习流", () => {
     expect(session.progress.b.state).toBe("reviewing");
     // 两道一路知道的卡在 [1, 3] 窗口内（锚点第 1 天），两道都会落在 [1, 3] 天内
     expect([
-      addDays(startOfDay(BASE_TIME), 1),
-      addDays(startOfDay(BASE_TIME), 2),
-      addDays(startOfDay(BASE_TIME), 3),
+      addDays(studyDay(BASE_TIME), 1),
+      addDays(studyDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 3),
     ]).toContain(session.progress.a.nextDue);
     expect([
-      addDays(startOfDay(BASE_TIME), 1),
-      addDays(startOfDay(BASE_TIME), 2),
-      addDays(startOfDay(BASE_TIME), 3),
+      addDays(studyDay(BASE_TIME), 1),
+      addDays(studyDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 3),
     ]).toContain(session.progress.b.nextDue);
   });
 
@@ -423,7 +405,7 @@ describe("记忆模式：每轮限定题数", () => {
     const ids = ["a", "b", "c", "d", "e", "f"];
     await session.exportProgress();
     // 导出前缀应为题目内容哈希，而非随机题库 ID
-    const { hashQuestionsJson } = await import("../src/lib/hash");
+    const { hashQuestionsJson } = await import("@/lib/hash");
     const expectedContentHash = await hashQuestionsJson(
       JSON.stringify(ids.map(mq)),
     );
@@ -560,7 +542,7 @@ describe("记忆模式：今天是否学过一轮（首页学习按钮的配色�
       memory: {
         // 今天到期，方便验证「复习一遍也不会把 learnedDay 抹掉」
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), nextDue: startOfDay(BASE_TIME) },
+          a: { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) },
         },
         settings: createDefaultMemorySettings(),
         learnedDay: dayKeyOf(BASE_TIME),

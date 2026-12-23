@@ -1,5 +1,12 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  vi,
+} from "vitest";
 import { flushSync } from "svelte";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import {
@@ -7,43 +14,23 @@ import {
   advanceReview,
   createLearningProgress,
   createReviewProgress,
-  diffDays,
-  effectiveDifficulty,
-  effectiveStability,
-  graduateDaysForSettings,
-  isDue,
-  legacyGraduateLevelToReviews,
-  legacyIntervalDays,
-  overdueDays,
-  previewMemoryPlan,
-  resetReview,
-  reviewProgress,
-  startOfDay,
-  stateOf,
   studyDay,
 } from "@/features/memory/algorithm";
-import {
-  createDefaultMemorySettings,
-  sanitizeMemorySettings,
-} from "@/features/memory/settings";
-import { normalizeMemoryProgress } from "@/features/memory/normalize";
-import { dayKeyOf, addDayKeys } from "@/features/memory/day";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
+
+import { dayKeyOf } from "@/features/memory/day";
 import { createReviewSession } from "@/features/memory/session";
-import { MEMORY_ANSWER_CODE } from "@/quiz/types/memory/logic";
+
 import { loadStoredState, saveState } from "@/store";
-import { memoryStatusLabel } from "@/features/memory/status";
+
 import { STORAGE_PREFIX_STATE } from "@/config";
 import { exportProgress } from "@/features/importExport";
-import { readProgressFromClipboard } from "@/features/quiz/progressActions";
-import { GlobalSettingsStore, globalSettingsStore } from "@/features/globalSettings.svelte";
-import { devNow } from "@/features/memory/devClock";
-import type { MemoryBank } from "@/source/types";
-import type { MemoryProgressMap, MemoryQuestion, StoredState } from "@/types";
+
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
+
 import {
   BASE_TIME,
-  DAY,
   answer,
-  answerKind,
   dueCard,
   emptyState,
   makeBank,
@@ -328,7 +315,7 @@ describe("记忆模式：持久化", () => {
         progress: {
           z: {
             ...createReviewProgress(BASE_TIME),
-            nextDue: startOfDay(BASE_TIME),
+            nextDue: studyDay(BASE_TIME),
           },
         },
         settings: createDefaultMemorySettings(),
@@ -377,7 +364,7 @@ describe("记忆模式：持久化", () => {
     });
 
     // 「今天」= 次日 06:00（一天从凌晨 5 点开始算，所以 00:01 还算前一天）
-    const now = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const now = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
     const session = makeSession(["a", "b", "c"], { hash, now });
     session.startReview();
     expect(session.reviewTotal).toBe(3);
@@ -422,7 +409,7 @@ describe("记忆模式：持久化", () => {
       },
     });
 
-    const now = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const now = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
     const toasts: { title: string; description?: string }[] = [];
     const toast = (title: string, description?: string) =>
       toasts.push({ title, description });
@@ -620,7 +607,7 @@ describe("记忆模式：进度变更的落盘时机", () => {
       },
     });
 
-    const now = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const now = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
     const session = makeSession(["a", "b"], { hash, now });
     session.startReview();
     const answeredId = session.currentQuestion!.id;
@@ -638,7 +625,7 @@ describe("记忆模式：进度变更的落盘时机", () => {
     const stored = loadStoredState(hash);
     expect(stored.memory?.progress[answeredId].level).toBe(2);
     expect(stored.memory?.progress[answeredId].nextDue).toBeGreaterThan(
-      addDays(startOfDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 2),
     );
   });
 
@@ -779,7 +766,7 @@ describe("记忆模式：总览里「标熟」", () => {
 
   it("「答错后重新连对」的待办跟着一起清掉（它已经毕业了）", () => {
     const hash = "memory_master_retry_hash";
-    const dayAfterBase = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const dayAfterBase = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
     saveState(hash, {
       ...emptyState(),
       memory: {
@@ -872,8 +859,8 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
   it("复习中：远端已做到下一题 → 重读后屏上立刻切到下一题并同步计数", () => {
     const hash = "memory_reload_review_next";
     const today = dayKeyOf(BASE_TIME);
-    const dueYesterday = studyDay(BASE_TIME - DAY);
-    const dueTomorrow = studyDay(BASE_TIME + DAY);
+    const dueYesterday = addDays(studyDay(BASE_TIME), -1);
+    const dueTomorrow = addDays(studyDay(BASE_TIME), 1);
 
     // 初始盘上：a、b 两张卡今天到期
     localStorage.setItem(
@@ -938,8 +925,8 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
   it("复习中：远端已完成今日整轮复习 → 重读后立刻收尾回首页", () => {
     const hash = "memory_reload_review_done";
     const today = dayKeyOf(BASE_TIME);
-    const dueYesterday = studyDay(BASE_TIME - DAY);
-    const dueTomorrow = studyDay(BASE_TIME + DAY);
+    const dueYesterday = addDays(studyDay(BASE_TIME), -1);
+    const dueTomorrow = addDays(studyDay(BASE_TIME), 1);
     const toasts: string[] = [];
 
     localStorage.setItem(
@@ -1004,7 +991,7 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
   it("学习中：远端已学完本轮 → 重读后立刻收尾回首页", () => {
     const hash = "memory_reload_learning_done";
     const today = dayKeyOf(BASE_TIME);
-    const dueTomorrow = studyDay(BASE_TIME + DAY);
+    const dueTomorrow = addDays(studyDay(BASE_TIME), 1);
 
     const session = makeSession(["a", "b"], { hash });
     session.startLearning();

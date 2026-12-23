@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { diffChars, similarityRatio } from "../../src/lib/textDiff";
-import type { DiffOp } from "../../src/lib/textDiff";
+import { diffChars, similarityRatio } from "@/lib/textDiff";
+import type { DiffOp } from "@/lib/textDiff";
 
 /** equal+delete 应还原 from；equal+insert 应还原 to。任意 diff 都满足。 */
 function assertReconstructs(from: string, to: string): void {

@@ -1437,9 +1437,9 @@ describe("本地改动时间", () => {
   });
 
   test("activeBank 是设备本地字段：仅切换当前题库不算设置变动也不触发推送", async () => {
-    const { sameSettings } = await import("../src/features/sync/general");
-    const { syncableGeneralHash } = await import("../src/features/sync/collect");
-    const { activeWork } = await import("../src/features/sync/activeWork.svelte");
+    const { sameSettings } = await import("@/features/sync/general");
+    const { syncableGeneralHash } = await import("@/features/sync/collect");
+    const { activeWork } = await import("@/features/sync/activeWork.svelte");
 
     const g1 = normalizeGeneralSnapshot({
       activeBank: HASH_A,

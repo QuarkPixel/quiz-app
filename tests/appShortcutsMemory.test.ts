@@ -2,11 +2,11 @@ import { describe, it, expect, vi } from "vitest";
 import {
   createAppKeyboardHandler,
   type KeyboardSession,
-} from "../src/features/appShortcuts";
-import type { KeyboardUiActions } from "../src/quiz/session/types";
-import { SHORTCUTS } from "../src/config";
-import type { Question } from "../src/types";
-import { MEMORY_ANSWER_CODE } from "../src/quiz/types/memory/logic";
+} from "@/features/appShortcuts";
+import type { KeyboardUiActions } from "@/quiz/session/types";
+import { SHORTCUTS } from "@/config";
+import type { Question } from "@/types";
+import { MEMORY_ANSWER_CODE } from "@/quiz/types/memory/logic";
 
 /**
  * 记忆模式走**与刷题模式同一个**键盘分发（`features/appShortcuts.ts`）。

@@ -5,7 +5,7 @@ import {
   reconcileSidebarSelection,
   selectSidebarItem,
   selectSidebarItemFromContextMenu,
-} from "../src/features/sidebarSelection";
+} from "@/features/sidebarSelection";
 
 const ORDER = ["a", "b", "c", "d"];
 

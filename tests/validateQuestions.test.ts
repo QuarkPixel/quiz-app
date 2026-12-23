@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { validateQuizQuestions } from "../src/lib/validateQuestions";
-import { formatBankFile, parseBankFile, parseBankFileJson } from "../src/lib/bankFile";
+import { validateQuizQuestions } from "@/lib/validateQuestions";
+import { formatBankFile, parseBankFile, parseBankFileJson } from "@/lib/bankFile";
 
 /** 一个最小合法的多题型题库，用于做正向测试与作为「合法基线」克隆。 */
 function validBank(): unknown[] {

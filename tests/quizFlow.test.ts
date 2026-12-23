@@ -15,8 +15,8 @@ import {
   rewindOf,
   showsAnswer,
   type QuizFlow,
-} from "../src/quiz/session/quizFlow";
-import type { Question, RuntimeState } from "../src/types";
+} from "@/quiz/session/quizFlow";
+import type { Question, RuntimeState } from "@/types";
 
 function q(id: string): Question {
   return { id, type: "judgment", question: `题-${id}`, answer: true };

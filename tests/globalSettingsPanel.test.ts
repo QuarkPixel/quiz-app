@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 
 import GlobalSettings from "./harnesses/GlobalSettingsHarness.svelte";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
-import { appSound } from "../src/sound";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
+import { appSound } from "@/sound";
 
 /**
  * 全局设置面板里「音效」这一组的行为：

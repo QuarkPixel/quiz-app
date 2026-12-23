@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import ViewShellHarness from "./harnesses/ViewShellHarness.svelte";
-import { SCROLL_TOP_THRESHOLD_PX } from "../src/components/layout/ViewShell.svelte";
+import { SCROLL_TOP_THRESHOLD_PX } from "@/components/layout/ViewShell.svelte";
 
 /**
  * 答题视图的公共外壳。

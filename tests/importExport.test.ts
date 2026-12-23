@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { exportProgress, importProgress } from "../src/features/importExport";
+import { exportProgress, importProgress } from "@/features/importExport";
 import type {
   Question,
   QuestionType,
   RuntimeState,
   StoredState,
-} from "../src/types";
+} from "@/types";
 
 const HASH = "abcdef0123456789";
 

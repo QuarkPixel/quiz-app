@@ -1,26 +1,26 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import MemoryOverviewHarness from "./harnesses/MemoryOverviewHarness.svelte";
-import { BankStore } from "../src/source/bankStore";
-import { MemorySession } from "../src/features/memory/MemorySession.svelte";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
-import { startOfDay } from "../src/features/memory/algorithm";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
+import { BankStore } from "@/source/bankStore";
+import { MemorySession } from "@/features/memory/MemorySession.svelte";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
+import { studyDay } from "@/features/memory/algorithm";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
 import {
   createDefaultSettings,
   createDefaultUiPreferences,
   loadStoredState,
   saveState,
-} from "../src/store";
-import { STORAGE_PREFIX_QUESTIONS } from "../src/config/storage";
+} from "@/store";
+import { STORAGE_PREFIX_QUESTIONS } from "@/config/storage";
 import { uiStateStore } from "@/features/uiState/uiStateStore";
-import { appSound } from "../src/sound";
-import type { MemoryBank } from "../src/source/types";
+import { appSound } from "@/sound";
+import type { MemoryBank } from "@/source/types";
 import type {
   MemoryProgress,
   MemoryProgressMap,
   StoredState,
-} from "../src/types";
+} from "@/types";
 
 /**
  * 记忆模式总览（`MemoryOverview.svelte`）的组件测试。
@@ -69,7 +69,7 @@ function dueToday(): MemoryProgress {
     state: "reviewing",
     level: 1,
     streak: 0,
-    nextDue: startOfDay(BASE_TIME),
+    nextDue: studyDay(BASE_TIME),
     lapses: 0,
   };
 }

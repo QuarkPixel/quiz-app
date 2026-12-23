@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mount, unmount } from "svelte";
 import PointerBlurButton, {
     blurPointerActivatedButton,
-} from "../src/lib/components/PointerBlurButton.svelte";
-import CopyQuestionButton from "../src/components/quiz/CopyQuestionButton.svelte";
-import * as Tooltip from "../src/lib/components/ui/tooltip";
+} from "@/lib/components/PointerBlurButton.svelte";
+import CopyQuestionButton from "@/components/quiz/CopyQuestionButton.svelte";
+import * as Tooltip from "@/lib/components/ui/tooltip";
 
 let mounted: Array<Record<string, unknown>> = [];
 let containers: HTMLElement[] = [];

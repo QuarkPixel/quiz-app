@@ -7,7 +7,7 @@ import {
   LEARNING_COLOR_HEX,
   getLearningColorPaletteHex,
   mixLearningColorHex,
-} from "../src/features/quiz/learningProgress";
+} from "@/features/quiz/learningProgress";
 
 // vitest 跑在项目根目录
 const appCss = readFileSync(resolve("src/app.css"), "utf8");

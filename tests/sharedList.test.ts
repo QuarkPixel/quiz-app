@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import SharedListHarness from "./harnesses/SharedListHarness.svelte";
-import type { FilterGroupDef } from "../src/components/shared/FilterBar.svelte";
-import type { QuestionGroup } from "../src/components/overview/list/types";
-import type { Question } from "../src/types";
-import { appSound } from "../src/sound";
+import type { FilterGroupDef } from "@/components/shared/FilterBar.svelte";
+import type { QuestionGroup } from "@/components/overview/list/types";
+import type { Question } from "@/types";
+import { appSound } from "@/sound";
 
 /**
  * 两个模式共用的筛选栏外壳，以及虚拟列表的「无分组头」模式。

@@ -3,13 +3,13 @@ import {
   applySoundEnabledPreference,
   setSoundVolumePreference,
   toggleSoundPreference,
-} from "../src/features/globalSettingsActions";
-import { GlobalSettingsStore } from "../src/features/globalSettings.svelte";
-import { QuizSession } from "../src/quiz/session/QuizSession.svelte";
-import { MemorySession } from "../src/features/memory/MemorySession.svelte";
-import { STORAGE_KEY_GENERAL, SOUND_VOLUME_DEFAULT } from "../src/config";
-import type { QuizBank, MemoryBank } from "../src/source/types";
-import type { SoundService } from "../src/sound/types";
+} from "@/features/globalSettingsActions";
+import { GlobalSettingsStore } from "@/features/globalSettings.svelte";
+import { QuizSession } from "@/quiz/session/QuizSession.svelte";
+import { MemorySession } from "@/features/memory/MemorySession.svelte";
+import { STORAGE_KEY_GENERAL, SOUND_VOLUME_DEFAULT } from "@/config";
+import type { QuizBank, MemoryBank } from "@/source/types";
+import type { SoundService } from "@/sound/types";
 
 /**
  * 全局偏好开关（音效 / 音量 / 答对自动下一题）的统一实现。

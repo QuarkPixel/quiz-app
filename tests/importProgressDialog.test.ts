@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import ImportProgressDialog from "../src/components/settings/ImportProgressDialog.svelte";
+import ImportProgressDialog from "@/components/settings/ImportProgressDialog.svelte";
 
 /**
  * 「导入进度」二次确认弹窗（刷题 / 记忆两个模式共用）。

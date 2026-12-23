@@ -9,14 +9,14 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { flushSync } from "svelte";
-import { NO_REV, REV_COUNTER_EPOCH, nextRev, revOf } from "../src/lib/rev";
-import { normalizeMemoryProgress } from "../src/features/memory/normalize";
-import { MemorySession } from "../src/features/memory/MemorySession.svelte";
-import { loadStoredState } from "../src/store";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
-import { MEMORY_ANSWER_CODE } from "../src/quiz/types/memory/logic";
-import type { MemoryBank } from "../src/source/types";
-import type { StoredState } from "../src/types";
+import { NO_REV, REV_COUNTER_EPOCH, nextRev, revOf } from "@/lib/rev";
+import { normalizeMemoryProgress } from "@/features/memory/normalize";
+import { MemorySession } from "@/features/memory/MemorySession.svelte";
+import { loadStoredState } from "@/store";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
+import { MEMORY_ANSWER_CODE } from "@/quiz/types/memory/logic";
+import type { MemoryBank } from "@/source/types";
+import type { StoredState } from "@/types";
 
 const BASE_TIME = new Date(2025, 0, 1, 10, 30, 0).getTime();
 

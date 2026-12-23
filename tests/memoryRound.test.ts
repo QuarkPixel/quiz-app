@@ -12,11 +12,11 @@ import {
   migrateLegacyMemoryRound,
   normalizeMemoryRound,
   pruneMemoryRound,
-} from "../src/features/memory/round";
+} from "@/features/memory/round";
 import {
   learningCooldown,
   pickNextLearningQueue,
-} from "../src/features/memory/flow";
+} from "@/features/memory/flow";
 
 /**
  * 学习轮模型的三条不变式（`src/features/memory/round.ts` 文件头）：

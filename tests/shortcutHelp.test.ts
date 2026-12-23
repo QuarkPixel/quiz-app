@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import ShortcutHelp from "../src/components/settings/ShortcutHelp.svelte";
-import { APP_SHORTCUTS, LISTED_SHORTCUTS } from "../src/config";
-import { formatAppShortcut } from "../src/lib/platform";
+import ShortcutHelp from "@/components/settings/ShortcutHelp.svelte";
+import { APP_SHORTCUTS, LISTED_SHORTCUTS } from "@/config";
+import { formatAppShortcut } from "@/lib/platform";
 
 /**
  * 设置面板底部的「快捷键」表。

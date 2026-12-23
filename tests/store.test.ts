@@ -16,17 +16,17 @@ import {
   getActivePoolItem,
   shouldRequeueActivePoolItem,
   stageOf,
-} from "../src/store";
+} from "@/store";
 import {
   ACTIVE_POOL_SIZE,
   CORRECT_STREAK_TO_MASTER,
   CORRECT_STREAK_AFTER_MISTAKE,
-} from "../src/bankSettings";
+} from "@/bankSettings";
 import {
   STORAGE_PREFIX_STATE,
   STORAGE_KEY_GENERAL,
-} from "../src/config";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
+} from "@/config";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
 import type {
   MemoryQuestion,
   Question,
@@ -34,7 +34,7 @@ import type {
   RuntimeState,
   StoredState,
   ActivePoolItem,
-} from "../src/types";
+} from "@/types";
 
 beforeEach(() => {
   localStorage.clear();

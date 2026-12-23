@@ -7,13 +7,13 @@ import {
   type UISFXPlayer,
 } from "uisfx";
 
-import { SOUND_CUES, SOUND_PACK } from "../src/sound/cues";
-import { createSoundService } from "../src/sound/service";
+import { SOUND_CUES, SOUND_PACK } from "@/sound/cues";
+import { createSoundService } from "@/sound/service";
 import type {
   SoundGestureTarget,
   SoundPreferences,
   SoundService,
-} from "../src/sound/types";
+} from "@/sound/types";
 
 /**
  * 音效服务守这几件事：

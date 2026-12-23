@@ -2,10 +2,10 @@ import { describe, it, expect, vi } from "vitest";
 import {
   createAppKeyboardHandler,
   type KeyboardSession,
-} from "../src/features/appShortcuts";
-import type { KeyboardUiActions } from "../src/quiz/session/types";
-import { SHORTCUTS } from "../src/config";
-import type { Question } from "../src/types";
+} from "@/features/appShortcuts";
+import type { KeyboardUiActions } from "@/quiz/session/types";
+import { SHORTCUTS } from "@/config";
+import type { Question } from "@/types";
 
 // 分发层只依赖 `KeyboardSession` 这个结构化接口（上面那几个方法 + 几个字段），
 // 所以用最小 stub 模拟即可，不必把真实的 QuizSession / svelte 运行时拖进来。

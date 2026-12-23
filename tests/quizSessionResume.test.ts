@@ -9,15 +9,15 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import { QuizSession } from "../src/quiz/session/QuizSession.svelte";
-import type { QuizBank } from "../src/source/types";
-import type { Question, QuestionType, StoredState } from "../src/types";
+import { QuizSession } from "@/quiz/session/QuizSession.svelte";
+import type { QuizBank } from "@/source/types";
+import type { Question, QuestionType, StoredState } from "@/types";
 import {
   createActivePoolItem,
   createDefaultSettings,
   saveState,
-} from "../src/store";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
+} from "@/store";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
 
 const HASH = "quiz_session_resume_hash";
 

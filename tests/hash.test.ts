@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { createHash } from "node:crypto";
-import { hashQuestionsJson } from "../src/lib/hash";
+import { hashQuestionsJson } from "@/lib/hash";
 
 function nodeHash(input: string): string {
   return createHash("sha1").update(input).digest("hex").slice(0, 16);

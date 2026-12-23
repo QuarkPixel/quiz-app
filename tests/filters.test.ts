@@ -5,8 +5,8 @@ import {
   getAvailableQuestionTypes,
   buildFilterOptions,
   normalizeFilterType,
-} from "../src/features/quiz/filters";
-import type { Question, QuestionType } from "../src/types";
+} from "@/features/quiz/filters";
+import type { Question, QuestionType } from "@/types";
 
 function makeQuestion(id: string, type: QuestionType): Question {
   return { id, type, question: `q-${id}`, answer: true };

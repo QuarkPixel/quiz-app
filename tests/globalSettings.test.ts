@@ -3,9 +3,9 @@ import {
   applyFontFamily,
   createDefaultGlobalSettings,
   sanitizeGlobalSettings,
-} from "../src/globalSettings";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
-import { SOUND_VOLUME_DEFAULT, STORAGE_KEY_GENERAL } from "../src/config";
+} from "@/globalSettings";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
+import { SOUND_VOLUME_DEFAULT, STORAGE_KEY_GENERAL } from "@/config";
 
 beforeEach(() => {
   localStorage.clear();

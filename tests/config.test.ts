@@ -7,7 +7,7 @@ import {
   SHORTCUT_IDS,
   UNLISTED_SHORTCUTS,
   Z_LAYER,
-} from "../src/config";
+} from "@/config";
 
 /**
  * 配置层的护栏。

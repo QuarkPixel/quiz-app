@@ -1,53 +1,36 @@
 // @vitest-environment node
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+} from "vitest";
 import { flushSync } from "svelte";
-import { MemorySession } from "@/features/memory/MemorySession.svelte";
+
 import {
   addDays,
   advanceReview,
-  createLearningProgress,
   createReviewProgress,
   diffDays,
-  effectiveDifficulty,
   effectiveStability,
-  graduateDaysForSettings,
-  isDue,
-  legacyGraduateLevelToReviews,
-  legacyIntervalDays,
-  overdueDays,
-  previewMemoryPlan,
   resetReview,
-  reviewProgress,
-  startOfDay,
-  stateOf,
   studyDay,
 } from "@/features/memory/algorithm";
-import {
-  createDefaultMemorySettings,
-  sanitizeMemorySettings,
-} from "@/features/memory/settings";
-import { normalizeMemoryProgress } from "@/features/memory/normalize";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
+
 import { dayKeyOf, addDayKeys } from "@/features/memory/day";
 import { createReviewSession } from "@/features/memory/session";
 import { MEMORY_ANSWER_CODE } from "@/quiz/types/memory/logic";
 import { loadStoredState, saveState } from "@/store";
-import { memoryStatusLabel } from "@/features/memory/status";
-import { STORAGE_PREFIX_STATE } from "@/config";
-import { exportProgress } from "@/features/importExport";
-import { readProgressFromClipboard } from "@/features/quiz/progressActions";
-import { GlobalSettingsStore, globalSettingsStore } from "@/features/globalSettings.svelte";
-import { devNow } from "@/features/memory/devClock";
-import type { MemoryBank } from "@/source/types";
-import type { MemoryProgressMap, MemoryQuestion, StoredState } from "@/types";
+
+import type { MemoryProgressMap } from "@/types";
 import {
   BASE_TIME,
-  DAY,
   answer,
   answerKind,
   emptyState,
-  makeBank,
   makeSession,
-  mq,
 } from "./helpers/memorySessionHelper";
 
 beforeEach(() => {
@@ -69,7 +52,7 @@ describe("记忆模式：复习流", () => {
     });
 
     // 「今天」= 次日 06:00（一天从凌晨 5 点开始算，所以 00:01 还算前一天）
-    const now = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const now = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
     const session = makeSession(["a"], { hash, now });
     expect(session.dueCount).toBe(1);
 
@@ -80,7 +63,7 @@ describe("记忆模式：复习流", () => {
     expect(session.progress.a.level).toBe(2);
     // 首夜 1 天答对后，FSRS-5 90% 留存率推进到约 4 天后
     expect(
-      diffDays(addDays(startOfDay(BASE_TIME), 1), session.progress.a.nextDue),
+      diffDays(addDays(studyDay(BASE_TIME), 1), session.progress.a.nextDue),
     ).toBeGreaterThanOrEqual(3);
   });
 
@@ -101,7 +84,7 @@ describe("记忆模式：复习流", () => {
     });
 
     // 「今天」= 次日 06:00（一天从凌晨 5 点开始算，所以 00:01 还算前一天）
-    const now = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const now = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
     const session = makeSession(["a"], { hash, now });
     session.startReview();
     expect(session.progress.a.level).toBe(4);
@@ -111,7 +94,7 @@ describe("记忆模式：复习流", () => {
     expect(session.progress.a.level).toBe(1);
     expect(session.progress.a.lapses).toBe(1);
     expect(session.progress.a.nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 2),
     );
     expect(session.run).toBe("reviewing");
     expect(session.requiredStreak).toBe(3);
@@ -131,7 +114,7 @@ describe("记忆模式：复习流", () => {
     expect(session.run).toBe("idle");
     expect(session.progress.a.level).toBe(1);
     expect(session.progress.a.nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 2),
     );
   });
 
@@ -146,7 +129,7 @@ describe("记忆模式：复习流", () => {
     });
 
     // 「今天」= 次日 06:00（一天从凌晨 5 点开始算，所以 00:01 还算前一天）
-    const now = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const now = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
     const session = makeSession(["a"], { hash, now });
     session.startReview();
 
@@ -156,7 +139,7 @@ describe("记忆模式：复习流", () => {
     flushSync();
     expect(session.progress.a.level).toBe(1);
     expect(session.progress.a.nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 2),
     );
 
     // 本轮再连对 3 次「复习完成」——但本轮失败过，阶梯不许被推进
@@ -169,7 +152,7 @@ describe("记忆模式：复习流", () => {
     expect(session.progress.a.streak).toBe(0);
     // 关键断言：下次复习是「明天」（BASE+2），而不是被推成 BASE+3
     expect(session.progress.a.nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 2),
     );
   });
 
@@ -187,7 +170,7 @@ describe("记忆模式：复习流", () => {
     });
 
     // 「今天」= 次日 06:00（一天从凌晨 5 点开始算，所以 00:01 还算前一天）
-    const now = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const now = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
     const session = makeSession(["a", "b"], { hash, now });
     session.startReview();
     expect(session.reviewTotal).toBe(2);
@@ -209,7 +192,7 @@ describe("记忆模式：复习流", () => {
     // 连对补完之后才真正算「过关」
     expect(session.reviewDoneCount).toBe(2);
     expect(session.progress[failedId].nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 2),
     );
   });
 
@@ -223,7 +206,7 @@ describe("记忆模式：复习流", () => {
       },
     });
     // 「今天」= 次日 06:00（一天从凌晨 5 点开始算，所以 00:01 还算前一天）
-    const now = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+    const now = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
     const session = makeSession(["a"], { hash, now });
     session.startReview();
 
@@ -245,7 +228,7 @@ describe("记忆模式：复习流", () => {
     // 本轮失败过 → 阶梯停在第 1 级（明天重来），不再往上推
     expect(session.progress.a.level).toBe(1);
     expect(session.progress.a.nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 2),
     );
   });
 
@@ -288,7 +271,7 @@ describe("记忆模式：复习流", () => {
 
 describe("记忆模式：答错后的「重新连对」跨会话", () => {
   /** 「今天」= BASE_TIME 的次日 06:00（一天从凌晨 5 点开始算） */
-  const dayAfterBase = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+  const dayAfterBase = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
 
   function saveDueCard(hash: string, ids: string[]): void {
     saveState(hash, {
@@ -313,7 +296,7 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
     // 待办同时落盘：这一步退出后不会丢
     expect(session.progress.a.level).toBe(1);
     expect(session.progress.a.nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 2),
     );
     const stored = loadStoredState(hash);
     expect(stored.memory?.sessions?.review?.day).toBe(dayKeyOf(dayAfterBase));
@@ -348,7 +331,7 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
     // 本轮失败过 → 阶梯不推进，仍是明天 1 天后再来
     expect(resumed.progress.a.level).toBe(1);
     expect(resumed.progress.a.nextDue).toBe(
-      addDays(startOfDay(BASE_TIME), 2),
+      addDays(studyDay(BASE_TIME), 2),
     );
     // 待办清空，明天不会再被拉回本轮
     expect(
@@ -369,7 +352,7 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
     first.exitSession();
 
     // 第二天：卡片今天到期，昨天的「连对 3 次」要求已经作废
-    const nextDay = addDays(startOfDay(BASE_TIME), 2) + 6 * 60 * 60_000;
+    const nextDay = addDays(studyDay(BASE_TIME), 2) + 6 * 60 * 60_000;
     const second = makeSession(["a"], { hash, now: nextDay });
     expect(second.dueCount).toBe(1);
     expect(second.pendingRetryCount).toBe(0);
@@ -411,9 +394,9 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
 
 describe("记忆模式：复习进度条的跨会话续做", () => {
   /** 「今天」= BASE_TIME 的次日 06:00（一天从凌晨 5 点开始算） */
-  const dayAfterBase = addDays(startOfDay(BASE_TIME), 1) + 6 * 60 * 60_000;
+  const dayAfterBase = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
   /** 再下一天 */
-  const twoDaysAfterBase = addDays(startOfDay(BASE_TIME), 2) + 6 * 60 * 60_000;
+  const twoDaysAfterBase = addDays(studyDay(BASE_TIME), 2) + 6 * 60 * 60_000;
 
   const ids = "abcdefghij".split("");
 
@@ -533,7 +516,7 @@ describe("记忆模式：复习进度条的跨会话续做", () => {
 
   it("线上数据复现：盘上队列 38 道、今天只到期 3 道 → 进度条 1 / 4，不是 1 / 39", () => {
     const hash = "memory_review_stale_queue_hash";
-    const today = startOfDay(dayAfterBase);
+    const today = studyDay(dayAfterBase);
     const future = addDays(today, 40);
     // a / b / c 今天到期；d…j 是被推到未来的（旧队列把它们留在盘上）；
     // z 今天已经过了一次（分子那 1 道）；m 已掌握但还赖在旧队列里
@@ -599,7 +582,7 @@ describe("记忆模式：复习进度条的跨会话续做", () => {
 
   it("跨天不把昨天队列里已经推到未来的卡带进今天", () => {
     const hash = "memory_review_rollover_future_hash";
-    const today = startOfDay(dayAfterBase);
+    const today = studyDay(dayAfterBase);
     const future = addDays(today, 40);
     const dueIds = ["a", "b"];
     const futureIds = ["c", "d", "e"];
@@ -702,7 +685,7 @@ describe("记忆模式：复习进度条的跨会话续做", () => {
       "2-19",
       "2-20",
     ];
-    const today = startOfDay(dayAfterBase);
+    const today = studyDay(dayAfterBase);
     const dueProgress = Object.fromEntries(
       dueIds.map((id) => [
         id,
@@ -816,8 +799,8 @@ describe("记忆模式：模糊", () => {
       level: 4,
       stability: 8,
       difficulty: 5.28,
-      lastReview: addDays(startOfDay(BASE_TIME), -8),
-      nextDue: startOfDay(BASE_TIME),
+      lastReview: addDays(studyDay(BASE_TIME), -8),
+      nextDue: studyDay(BASE_TIME),
     };
     saveState(hash, {
       ...emptyState(),
@@ -833,7 +816,7 @@ describe("记忆模式：模糊", () => {
 
     expect(session.progress.a.state).toBe("reviewing");
     expect(session.progress.a.difficulty).toBeGreaterThan(before.difficulty);
-    expect(session.progress.a.nextDue).toBeGreaterThan(startOfDay(BASE_TIME));
+    expect(session.progress.a.nextDue).toBeGreaterThan(studyDay(BASE_TIME));
     // 模糊比干净答对增长得明显更保守
     const goodNext = advanceReview(before, 90, BASE_TIME, 0.9);
     expect(effectiveStability(session.progress.a)).toBeLessThan(
@@ -847,8 +830,8 @@ describe("记忆模式：模糊", () => {
     const hash = "memory_fuzzy_level1_hash";
     const before = {
       ...createReviewProgress(BASE_TIME),
-      lastReview: addDays(startOfDay(BASE_TIME), -1),
-      nextDue: startOfDay(BASE_TIME),
+      lastReview: addDays(studyDay(BASE_TIME), -1),
+      nextDue: studyDay(BASE_TIME),
     };
     saveState(hash, {
       ...emptyState(),
@@ -863,7 +846,7 @@ describe("记忆模式：模糊", () => {
     answerKind(session, "fuzzy");
 
     expect(session.progress.a.level).toBe(1);
-    expect(session.progress.a.nextDue).toBeGreaterThan(startOfDay(BASE_TIME));
+    expect(session.progress.a.nextDue).toBeGreaterThan(studyDay(BASE_TIME));
     const goodNext = advanceReview(before, 90, BASE_TIME, 0.9);
     expect(session.progress.a.nextDue).toBeLessThan(goodNext.nextDue);
   });
@@ -879,8 +862,8 @@ describe("记忆模式：模糊", () => {
             level: 4,
             stability: 8,
             difficulty: 5.28,
-            lastReview: addDays(startOfDay(BASE_TIME), -8),
-            nextDue: startOfDay(BASE_TIME),
+            lastReview: addDays(studyDay(BASE_TIME), -8),
+            nextDue: studyDay(BASE_TIME),
           },
         },
         settings: createDefaultMemorySettings(),
@@ -920,8 +903,8 @@ describe("记忆模式：模糊", () => {
       level: 3,
       stability: 14,
       difficulty: 5.26,
-      lastReview: addDays(startOfDay(BASE_TIME), -14),
-      nextDue: startOfDay(BASE_TIME),
+      lastReview: addDays(studyDay(BASE_TIME), -14),
+      nextDue: studyDay(BASE_TIME),
       lapses: 0,
     };
     saveState(hash, {
@@ -972,8 +955,8 @@ describe("记忆模式：模糊", () => {
       level: 3,
       stability: 14,
       difficulty: 5.26,
-      lastReview: addDays(startOfDay(BASE_TIME), -14),
-      nextDue: startOfDay(BASE_TIME),
+      lastReview: addDays(studyDay(BASE_TIME), -14),
+      nextDue: studyDay(BASE_TIME),
       lapses: 0,
     };
     saveState(hash, {
@@ -1003,7 +986,7 @@ describe("记忆模式：模糊", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), nextDue: startOfDay(BASE_TIME) },
+          a: { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) },
         },
         settings: createDefaultMemorySettings(),
       },
@@ -1114,7 +1097,7 @@ describe("记忆模式：复习流模糊回退", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), level: 3, nextDue: startOfDay(BASE_TIME) },
+          a: { ...createReviewProgress(BASE_TIME), level: 3, nextDue: studyDay(BASE_TIME) },
         },
         settings: createDefaultMemorySettings(),
       },
@@ -1146,5 +1129,5 @@ describe("记忆模式：复习流模糊回退", () => {
 
 /** 今天到期的一张复习卡（`createReviewProgress` 排的是明天，用不了） */
 function dueCard(): MemoryProgressMap[string] {
-  return { ...createReviewProgress(BASE_TIME), nextDue: startOfDay(BASE_TIME) };
+  return { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) };
 }

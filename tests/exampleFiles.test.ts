@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseBankFileJson } from "../src/lib/bankFile";
+import { parseBankFileJson } from "@/lib/bankFile";
 
 function readExample(name: string): string {
   // vitest 的 cwd 是项目根目录

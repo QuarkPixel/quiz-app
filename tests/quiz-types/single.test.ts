@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { singleType } from "../../src/quiz/types/single";
-import type { Question } from "../../src/types";
+import { singleType } from "@/quiz/types/single";
+import type { Question } from "@/types";
 import {
   QuestionCopyPattern,
   type QuestionCopyContext,
   type ShuffledOption,
-} from "../../src/quiz/types/types";
+} from "@/quiz/types/types";
 
 describe("singleType 元信息", () => {
   it("id / name 正确", () => {

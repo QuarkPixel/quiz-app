@@ -3,18 +3,18 @@ import { flushSync } from "svelte";
 import {
   QuizSession,
   SUBMIT_COOLDOWN_MS,
-} from "../src/quiz/session/QuizSession.svelte";
-import type { QuizBank } from "../src/source/types";
-import type { Question, QuestionType, StoredState } from "../src/types";
+} from "@/quiz/session/QuizSession.svelte";
+import type { QuizBank } from "@/source/types";
+import type { Question, QuestionType, StoredState } from "@/types";
 import {
   saveState,
   loadStoredState,
   createActivePoolItem,
   createDefaultSettings,
-} from "../src/store";
-import { STORAGE_KEY_GENERAL } from "../src/config";
-import { QuestionCopyPattern } from "../src/quiz/types/types";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
+} from "@/store";
+import { STORAGE_KEY_GENERAL } from "@/config";
+import { QuestionCopyPattern } from "@/quiz/types/types";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
 
 const { writeTextMock, readTextMock } = vi.hoisted(() => ({
   writeTextMock: vi.fn(),

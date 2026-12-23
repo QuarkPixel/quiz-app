@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { createConfirmAction } from "../src/lib/hooks/createConfirmAction.svelte";
+import { createConfirmAction } from "@/lib/hooks/createConfirmAction.svelte";
 
 beforeEach(() => {
   vi.useFakeTimers();

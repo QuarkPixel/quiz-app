@@ -10,13 +10,13 @@ import {
   findQuestionTop,
   getVisibleRange,
   type ResolveHeight,
-} from "../src/components/overview/list/layout";
+} from "@/components/overview/list/layout";
 import type {
   QuestionGroup,
   Section,
   SectionLayout,
-} from "../src/components/overview/list/types";
-import type { Question } from "../src/types";
+} from "@/components/overview/list/types";
+import type { Question } from "@/types";
 
 function q(id: string, type: Question["type"] = "judgment"): Question {
   return { id, type, question: `q-${id}`, answer: true };

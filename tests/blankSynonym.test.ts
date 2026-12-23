@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildBlankSynonymUpdate,
   type BlankQuestion,
-} from "../src/features/quiz/blankSynonym";
-import { matchAnswer } from "../src/features/quiz/answerMatcher";
+} from "@/features/quiz/blankSynonym";
+import { matchAnswer } from "@/features/quiz/answerMatcher";
 
 describe("buildBlankSynonymUpdate", () => {
   it("appends trimmed user input with '=' for single-blank answer", () => {

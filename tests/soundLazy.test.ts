@@ -20,7 +20,7 @@ interface FakeService {
 
 const created: FakeService[] = [];
 
-vi.mock("../src/sound/service", () => ({
+vi.mock("@/sound/service", () => ({
   createSoundService: vi.fn(() => {
     const service: FakeService = {
       play: vi.fn(() => true),
@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 async function loadFacade() {
-  return import("../src/sound/app");
+  return import("@/sound/app");
 }
 
 describe("音效引擎懒加载", () => {

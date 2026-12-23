@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { appSound } from "../src/sound";
-import { QuizSession } from "../src/quiz/session/QuizSession.svelte";
-import { MemorySession } from "../src/features/memory/MemorySession.svelte";
-import { globalSettingsStore } from "../src/features/globalSettings.svelte";
-import type { MemoryBank, QuizBank } from "../src/source/types";
+import { appSound } from "@/sound";
+import { QuizSession } from "@/quiz/session/QuizSession.svelte";
+import { MemorySession } from "@/features/memory/MemorySession.svelte";
+import { globalSettingsStore } from "@/features/globalSettings.svelte";
+import type { MemoryBank, QuizBank } from "@/source/types";
 
 /**
  * 「业务事件 → 语义音效」的接线测试。

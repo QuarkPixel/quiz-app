@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     SCROLL_EDGE_MIN_OVERFLOW_PX,
     ScrollEdges,
-} from "../src/lib/scrollEdges.svelte";
+} from "@/lib/scrollEdges.svelte";
 
 /**
  * 一根滚动轴两端的「还能不能滚」。

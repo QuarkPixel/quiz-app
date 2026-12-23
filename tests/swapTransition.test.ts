@@ -4,7 +4,7 @@ import {
     SWAP_LEAVING_ATTR,
     swapIn,
     swapOut,
-} from "../src/lib/transitions/swap";
+} from "@/lib/transitions/swap";
 
 /**
  * 「换一屏」过渡（换题 / 换题库 / 记忆模式进出学习·复习，三处共用）。

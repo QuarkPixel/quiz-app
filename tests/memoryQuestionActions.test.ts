@@ -1,21 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import ViewHarness from "./harnesses/ViewHarness.svelte";
-import { BankStore } from "../src/source/bankStore";
+import { BankStore } from "@/source/bankStore";
 import {
   createDefaultSettings,
   createDefaultUiPreferences,
   saveState,
-} from "../src/store";
-import { createDefaultMemorySettings } from "../src/features/memory/settings";
+} from "@/store";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
 import {
   addDays,
   createReviewProgress,
   studyDay,
 } from "@/features/memory/algorithm";
 import { FIXED_NOW } from "./helpers/fixtures";
-import type { Bank } from "../src/source/types";
-import type { StoredState } from "../src/types";
+import type { Bank } from "@/source/types";
+import type { StoredState } from "@/types";
 
 const MEMORY_BANK = JSON.stringify({
   mode: "memory",
