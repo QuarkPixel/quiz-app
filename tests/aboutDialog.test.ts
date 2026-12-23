@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, tick, unmount } from "svelte";
 import { parseDocMarkdown } from "../src/lib/docMarkdown";
 import { appSound } from "../src/sound";
-import SidebarHarness from "./SidebarHarness.svelte";
-import GlobalSettingsHarness from "./GlobalSettingsHarness.svelte";
+import SidebarHarness from "./harnesses/SidebarHarness.svelte";
+import GlobalSettingsHarness from "./harnesses/GlobalSettingsHarness.svelte";
 
 // 预加载按需 chunk，避免单测在动态 import 期间超时
 import "../src/components/about/AboutDialog.svelte";

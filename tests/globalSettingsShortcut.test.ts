@@ -9,7 +9,7 @@ import { syncConfigStore } from "../src/features/sync/config.svelte";
 import { syncEngine } from "../src/features/sync/engine.svelte";
 import { installStorageHook } from "../src/features/sync/storage";
 import { SHORTCUTS } from "../src/config";
-import SidebarHarness from "./SidebarHarness.svelte";
+import SidebarHarness from "./harnesses/SidebarHarness.svelte";
 // 全局设置对话框是按需加载的（首屏不为它买单）。vitest 的 SSR 运行器里，
 // 动态 import 一个「图里有 bits-ui 根入口」的模块会一直挂着（`import("bits-ui")`
 // 直接超时），所以这里先静态引一次把它塞进模块缓存——生产构建里仍然是懒加载

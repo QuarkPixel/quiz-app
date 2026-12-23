@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { LazyComponent } from "../src/lib/lazyComponent.svelte";
 import { appSound } from "../src/sound";
-import LazyDialogHarness from "./LazyDialogHarness.svelte";
-import LazyDialogChild from "./LazyDialogChild.svelte";
+import LazyDialogHarness from "./harnesses/LazyDialogHarness.svelte";
+import LazyDialogChild from "./harnesses/LazyDialogChild.svelte";
 
 type Harness = {
     setOpen: (next: boolean) => void;

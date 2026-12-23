@@ -10,15 +10,15 @@ import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 
-import AppShellHarness from "./AppShellHarness.svelte";
-import SidebarHarness from "./SidebarHarness.svelte";
+import AppShellHarness from "./harnesses/AppShellHarness.svelte";
+import SidebarHarness from "./harnesses/SidebarHarness.svelte";
 import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
 import { preloadSound } from "@/sound/app";
 import { syncConfigStore } from "@/features/sync/config.svelte";
 import { syncEngine } from "@/features/sync/engine.svelte";
 import { installStorageHook } from "@/features/sync/storage";
-import { SyncHarness } from "./syncSupport";
+import { resetSyncSingletons, SyncHarness } from "./helpers/syncSupport";
 
 /**
  * 换掉 uisfx 的播放器：同步音效只关心「响的是哪个语义 cue」，不需要真的
@@ -147,19 +147,10 @@ function expectBreathing(tone: string): void {
 
 beforeEach(() => {
   installStorageHook();
-  localStorage.clear();
-  syncConfigStore.reload();
-  // `dispose()` 会把「配置变更订阅」也摘掉，所以每个用例都重新 init 一次；
-  // 对应地在 afterEach 里 dispose，免得轮询定时器漏在用例之间。
+  resetSyncSingletons();
   syncEngine.init();
   globalSettingsDialog.open = false;
-  // 引擎是模块级单例，会跨用例留着状态：按「刚打开页面」重置一次
   syncEngine.pendingChanges = true;
-  // 「目标还在不在」也要一起重置：上一个用例可能跑过一轮「目标 Gist 不存在」
-  // 的同步，把引擎里那份记成了 `missing`。指示点现在把这一支算作红点（目标
-  // 没了确实要用户去换一条），不重置的话它会漏到下一个用例，让「刚打开页面」
-  // 一开始就是红的。
-  syncEngine.targetMissing = false;
   syncEngine.status = {
     phase: "idle",
     message: "还没同步过",
@@ -623,6 +614,7 @@ describe("头部的云同步指示点", () => {
   test("手动点击：呼吸灯跑完还要「亮一下」（提亮 + 弹一下）", async () => {
     const h = new SyncHarness();
     await h.start();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       vi.stubEnv("VITE_GITEE_API_BASE", h.apiBase);
       h.freshDevice("A");
@@ -660,15 +652,13 @@ describe("头部的云同步指示点", () => {
         /(^|\s)scale-\d/,
       );
 
-      // 亮完自己收回来，圆点回到常态的那一色
-      await vi.waitFor(
-        () => {
-          expect(dot()?.className).not.toContain("animate-wink");
-        },
-        { timeout: 3000 },
-      );
+      // 亮完自己收回来，圆点回到常态的那一色（推进假时钟，不真实等待）
+      await vi.advanceTimersByTimeAsync(1000);
+      flushSync();
+      expect(dot()?.className).not.toContain("animate-wink");
       expect(toneColorVar()).toBe("--success");
     } finally {
+      vi.useRealTimers();
       await h.stop();
     }
   });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { flushSync, mount, tick, unmount } from "svelte";
-import SettingsPrimitivesHarness from "./SettingsPrimitivesHarness.svelte";
+import SettingsPrimitivesHarness from "./harnesses/SettingsPrimitivesHarness.svelte";
 
 /**
  * 三个共享设置基元的组件测试：`SettingsDialog` / `SettingsSection` / `SettingNumberRow`。

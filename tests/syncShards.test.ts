@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * 分片收集的测试：把真实形状的 localStorage 数据喂给 `collectLocalFiles`，
  * 验证「文件数永不超 10」这条硬约束，以及每个题库都落在它该在的片里。

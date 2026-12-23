@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, tick, unmount } from "svelte";
-import ViewHarness from "./ViewHarness.svelte";
+import ViewHarness from "./harnesses/ViewHarness.svelte";
 import { BankStore } from "../src/source/bankStore";
 import {
     createActivePoolItem,
@@ -10,7 +10,8 @@ import {
     saveState,
 } from "../src/store";
 import { createDefaultMemorySettings } from "../src/features/memory/settings";
-import { studyDay } from "../src/features/memory/algorithm";
+import { studyDay } from "@/features/memory/algorithm";
+import { FIXED_NOW } from "./helpers/fixtures";
 import type { Bank } from "../src/source/types";
 import type { MemoryProgress, StoredState } from "../src/types";
 
@@ -59,7 +60,7 @@ function dueToday(): MemoryProgress {
         state: "reviewing",
         level: 1,
         streak: 0,
-        nextDue: studyDay(Date.now()),
+        nextDue: studyDay(FIXED_NOW),
         lapses: 0,
     };
 }
@@ -369,13 +370,16 @@ describe("两个模式的其它工具栏入口", () => {
         toolbarButton("总览").click();
         await vi.waitFor(() => {
             expect(dialogTitles().join()).toContain("总览");
+            expect(
+                document.querySelector('button[aria-label="筛选与管理"]'),
+                "总览里应当有筛选按钮",
+            ).not.toBeNull();
         });
 
         // 筛选面板在总览里：展开它就等于渲染了共享 FilterBar 的全部分组
         const filterButton = document.querySelector<HTMLElement>(
             'button[aria-label="筛选与管理"]',
         );
-        expect(filterButton, "总览里应当有筛选按钮").not.toBeNull();
         filterButton!.click();
         flushSync();
         expect(document.body.textContent).toContain("学习进度");
@@ -388,6 +392,10 @@ describe("两个模式的其它工具栏入口", () => {
         toolbarButton("总览").click();
         await vi.waitFor(() => {
             expect(dialogTitles().join()).toContain("总览");
+            expect(
+                document.querySelector('button[aria-label="筛选、排序与管理"]'),
+                "记忆总览里应当有筛选按钮",
+            ).not.toBeNull();
         });
 
         const filterButton = document.querySelector<HTMLElement>(

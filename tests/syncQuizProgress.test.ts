@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * **刷题模式（quiz）的进度也必须按卡/按字段合并**。
  *
@@ -13,7 +14,7 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 
-import { SyncHarness } from "./syncSupport";
+import { SyncHarness } from "./helpers/syncSupport";
 
 const HASH_A = "aaaabbbbccccdddd";
 

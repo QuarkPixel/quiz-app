@@ -7,12 +7,13 @@
  * 而后挂载的 `Sidebar` 高亮 A。
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount, type Component } from "svelte";
 
 import App from "@/App.svelte";
 import { STORAGE_KEY_GENERAL } from "@/config";
 import { createDefaultSettings } from "@/store";
+import { activeScreenText } from "./helpers/dom";
 import { router } from "@/features/routing/context";
 
 const HASH_A = "aaaabbbbccccdddd";
@@ -57,24 +58,14 @@ function seedTwoQuizBanks(storedActive: string): void {
 
 /** 等懒加载的 `QuizView` 挂进 DOM，并跳过正在退场的过渡层。 */
 async function waitForText(expected: string): Promise<void> {
-  for (let i = 0; i < 40; i++) {
+  await vi.waitFor(() => {
     flushSync();
-    const live = document.body.cloneNode(true) as HTMLElement;
-    for (const leaving of live.querySelectorAll("[data-swap-leaving]")) {
-      leaving.remove();
-    }
-    if ((live.textContent ?? "").includes(expected)) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error(`等待主视图出现「${expected}」超时`);
+    expect(activeScreenText(document.body)).toContain(expected);
+  });
 }
 
 function liveText(): string {
-  const live = document.body.cloneNode(true) as HTMLElement;
-  for (const leaving of live.querySelectorAll("[data-swap-leaving]")) {
-    leaving.remove();
-  }
-  return live.textContent ?? "";
+  return activeScreenText(document.body);
 }
 
 function sidebarButton(name: string): HTMLButtonElement {

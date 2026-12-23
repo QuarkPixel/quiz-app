@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { exportProgress, importProgress } from "../src/features/importExport";
 import { createDefaultMemorySettings } from "../src/features/memory/settings";

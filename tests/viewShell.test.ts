@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import ViewShellHarness from "./ViewShellHarness.svelte";
+import ViewShellHarness from "./harnesses/ViewShellHarness.svelte";
 import { SCROLL_TOP_THRESHOLD_PX } from "../src/components/layout/ViewShell.svelte";
 
 /**

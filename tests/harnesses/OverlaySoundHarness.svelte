@@ -5,7 +5,7 @@
      * 只需要一个能改的 `open` 与两个一次性判断，就能覆盖 `skipOpen` / `skipClose`
      * 这两条「不要叠音」的规则；真实的 Dialog 组件在这里只会增加噪音。
      */
-    import { attachOverlaySound } from "../src/sound";
+    import { attachOverlaySound } from "@/sound";
 
     interface Props {
         open?: boolean;

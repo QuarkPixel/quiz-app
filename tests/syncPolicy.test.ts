@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * 字段归属的**覆盖性护栏**。
  *

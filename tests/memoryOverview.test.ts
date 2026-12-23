@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import MemoryOverviewHarness from "./MemoryOverviewHarness.svelte";
+import MemoryOverviewHarness from "./harnesses/MemoryOverviewHarness.svelte";
 import { BankStore } from "../src/source/bankStore";
 import { MemorySession } from "../src/features/memory/MemorySession.svelte";
 import { globalSettingsStore } from "../src/features/globalSettings.svelte";
@@ -13,6 +13,7 @@ import {
   saveState,
 } from "../src/store";
 import { STORAGE_PREFIX_QUESTIONS } from "../src/config/storage";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { appSound } from "../src/sound";
 import type { MemoryBank } from "../src/source/types";
 import type {
@@ -341,22 +342,22 @@ describe("记忆模式：总览导出为新题库", () => {
   });
 });
 
-describe("记忆模式：总览关闭后不留下上一次的搜索与筛选", () => {
+describe("记忆模式：总览关闭后保留上一次的搜索与筛选（uiStateStore 持久化）", () => {
   let view: Mounted | null = null;
 
   afterEach(() => {
     view?.destroy();
     view = null;
     localStorage.clear();
+    uiStateStore.resetCache();
     document.body.innerHTML = "";
   });
 
-  it("关掉再打开：搜索框清空、筛选回到默认、列表恢复完整", async () => {
+  it("关掉再打开：搜索框、筛选与排序状态保持一致，排序仍为必选单选", async () => {
     const mounted = await mountOverview(PROGRESS);
     view = mounted;
 
     expect(resultCountText()).toBe("6 道");
-    // 列表真的把卡片渲染出来了（虚拟列表要等布局收敛，不要拍脑袋 setTimeout）
     await vi.waitFor(() => expect(renderedRowIds()).toContain("m1"));
 
     // 收窄：勾「复习中」（m4 / m5）+ 切换排序为「下次复习」+ 输入搜索词 m4
@@ -368,7 +369,6 @@ describe("记忆模式：总览关闭后不留下上一次的搜索与筛选", (
 
     setSearch("m4");
     expect(resultCountText()).toBe("1 道");
-    // 虚拟列表是异步收敛的（布局 → 渲染窗口），等它把行渲染成筛出来的那一张
     await vi.waitFor(() => expect(renderedRowIds()).toEqual(["m4"]));
 
     // 走真实的关闭路径：点弹窗右上角的关闭按钮
@@ -380,21 +380,18 @@ describe("记忆模式：总览关闭后不留下上一次的搜索与筛选", (
     mounted.setOpen(true);
     await vi.waitFor(() => expect(dialog()).not.toBeNull());
 
-    // 搜索框已清空、结果回到全库。留着上次的条件，用户会看到一份「少了半题库」
-    // 的列表，而搜索框 / 勾选项都在看不见的地方，根本找不出原因
-    expect(searchInput().value).toBe("");
-    expect(resultCountText()).toBe("6 道");
+    // 筛选与搜索态通过 uiStateStore 保留下来
+    expect(searchInput().value).toBe("m4");
+    expect(resultCountText()).toBe("1 道");
 
-    // 结构化筛选与排序也回到默认：展开面板，筛选全关、排序回到「题号」
-    openFilterPanel();
-    expect(toggleButton("复习中").getAttribute("data-state")).toBe("off");
+    expect(toggleButton("复习中").getAttribute("data-state")).toBe("on");
     expect(toggleButton("已掌握").getAttribute("data-state")).toBe("off");
-    expect(toggleButton("题号").getAttribute("data-state")).toBe("on");
+    expect(toggleButton("下次复习").getAttribute("data-state")).toBe("on");
 
-    // 排序为必选单选：重复点击当前已选项「题号」不会取消选中
-    toggleButton("题号").click();
+    // 排序为必选单选：重复点击当前已选项「下次复习」不会取消选中
+    toggleButton("下次复习").click();
     flushSync();
-    expect(toggleButton("题号").getAttribute("data-state")).toBe("on");
+    expect(toggleButton("下次复习").getAttribute("data-state")).toBe("on");
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import MemorySettingsHarness from "./MemorySettingsHarness.svelte";
+import MemorySettingsHarness from "./harnesses/MemorySettingsHarness.svelte";
 import { BankStore } from "../src/source/bankStore";
 import { MemorySession } from "../src/features/memory/MemorySession.svelte";
 import { globalSettingsStore } from "../src/features/globalSettings.svelte";

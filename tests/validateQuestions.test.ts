@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { validateQuizQuestions } from "../src/lib/validateQuestions";
 import { formatBankFile, parseBankFile, parseBankFileJson } from "../src/lib/bankFile";

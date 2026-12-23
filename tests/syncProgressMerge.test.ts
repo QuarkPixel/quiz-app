@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * 「两台设备都做过同一份题库」不再报冲突，进度按卡合并。
  *
@@ -13,7 +14,7 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 
-import { SyncHarness } from "./syncSupport";
+import { SyncHarness } from "./helpers/syncSupport";
 import { loadSyncMeta } from "@/features/sync/storage";
 import { bankRowKey, shardFileName, shardIndexOf } from "@/features/sync/types";
 import { decodePayload, encodePayload } from "@/features/sync/payload";
@@ -890,5 +891,65 @@ describe("迁移：云端还带着老的设备本地字段", () => {
     expect("activePool" in healed, "上传一次之后云端就被洗干净了").toBe(false);
     expect("filterType" in healed).toBe(false);
     expect("ui" in healed).toBe(false);
+  });
+
+  test("记忆会话本地字段（memory.retry / memory.review）不上传、不被擦掉、也不从云端旧快照复活", async () => {
+    const { gistId } = await twoDevices();
+
+    // A 写入本机 retry / review 状态并同步：应保留在本机，但不进入云端
+    h.engine("A");
+    const raw = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
+    localStorage.setItem(
+      `quiz_app_state_${HASH_A}`,
+      JSON.stringify({
+        ...raw,
+        memory: {
+          ...(raw.memory ?? {}),
+          retry: { day: 20000, targets: { q7: 2 } },
+          review: { day: 20000, reviewedIds: ["q1", "q2"], total: 6 },
+        },
+      }),
+    );
+    h.tick();
+    await h.on("A", (engine) => engine.sync());
+
+    h.engine("A");
+    const localAfter = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}").memory;
+    expect(localAfter.retry).toEqual({ day: 20000, targets: { q7: 2 } });
+    expect(localAfter.review).toEqual({ day: 20000, reviewedIds: ["q1", "q2"], total: 6 });
+
+    const cloudState = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
+      memory?: Record<string, unknown>;
+    };
+    expect(cloudState.memory?.retry, "retry 不应上云").toBeUndefined();
+    expect(cloudState.memory?.review, "review 不应上云").toBeUndefined();
+
+    // 本机清空待补 targets 后，即使云端旧快照含历史 retry.targets 也不允许复活
+    h.engine("A");
+    const cleared = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
+    cleared.memory = { ...(cleared.memory ?? {}), retry: { day: 20000, targets: {} } };
+    localStorage.setItem(`quiz_app_state_${HASH_A}`, JSON.stringify(cleared));
+    h.tick();
+    await h.on("A", (engine) => engine.sync());
+
+    const shard = shardFileName(shardIndexOf(HASH_A));
+    const parsed = JSON.parse(
+      (await decodePayload(h.cloudFiles(gistId)[shard])) ?? "{}",
+    ) as { banks: Record<string, Record<string, unknown>> };
+    const bankState = parsed.banks[HASH_A].state as Record<string, unknown>;
+    parsed.banks[HASH_A].state = {
+      ...bankState,
+      memory: {
+        ...((bankState.memory as Record<string, unknown>) ?? {}),
+        retry: { day: 20000, targets: { q7: 2 } },
+      },
+    };
+    h.fake.put(gistId, shard, await encodePayload(parsed));
+
+    h.engine("A");
+    await h.on("A", (engine) => engine.sync());
+    h.engine("A");
+    const finalMemory = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}").memory;
+    expect(finalMemory.retry?.targets).toEqual({});
   });
 });

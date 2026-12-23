@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * 「重置进度」在合并时的传播。
  *

@@ -10,12 +10,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 
-import SyncSettings from "./SyncSettingsHarness.svelte";
+import SyncSettings from "./harnesses/SyncSettingsHarness.svelte";
 // 预热抽屉模块：`SyncSettings` 里是动态 import，但这条用例只守「点开才渲染」，
 // 不守 chunk 什么时候下载。整套几十个文件并发跑时动态 import 会排队到超时；
 // 静态 import 在收集阶段就把模块放进缓存，点击后只剩渲染。
 import "../src/components/settings/SyncGuideDrawer.svelte";
-import { SyncHarness } from "./syncSupport";
+import { SyncHarness } from "./helpers/syncSupport";
 import { syncConfigStore } from "@/features/sync/config.svelte";
 import { syncEngine } from "@/features/sync/engine.svelte";
 import { installStorageHook } from "@/features/sync/storage";
@@ -693,6 +693,7 @@ describe("云同步设置面板", () => {
   test("展示页那个小按钮：成功亮 2 秒绿勾再自己恢复，失败变红并弹提示", async () => {
     const h = new SyncHarness();
     await h.start();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       vi.stubEnv("VITE_GITEE_API_BASE", h.apiBase);
       h.freshDevice("A");
@@ -711,44 +712,35 @@ describe("云同步设置面板", () => {
 
       // 成功：图标换成绿勾（按钮本身不变色，只要「亮一下」）
       testButton().click();
-      await vi.waitFor(
-        () => {
-          expect(showsGreenCheck(), "验过要亮绿勾").toBe(true);
-        },
-        { timeout: 4000 },
-      );
+      await vi.waitFor(() => {
+        expect(showsGreenCheck(), "验过要亮绿勾").toBe(true);
+      });
       expect(
         testButton().querySelector("svg")?.getAttribute("class") ?? "",
         "绿勾是绿的那个图标",
       ).toContain("text-success");
       expect(toastStore.current, "成功不弹提示").toBeNull();
 
-      // 两秒后自己恢复：绿勾收掉，图标换回云朵勾（按钮看上去和没测过一样）。
-      // 这里用真实时间等（定时器是在真实时钟下起跳的，切假时钟推它没用）
-      await vi.waitFor(
-        () => {
-          expect(showsGreenCheck(), "闪一下就该收回去").toBe(false);
-        },
-        { timeout: 3000 },
-      );
+      // 两秒后自己恢复：用假时钟推进，无需真实等待
+      await vi.advanceTimersByTimeAsync(2100);
+      flushSync();
+      expect(showsGreenCheck(), "闪一下就该收回去").toBe(false);
       expect(testStateOf(), "只是不再亮绿勾，结果本身还记着").toBe("ok");
 
       // 令牌换成错的（保存着的配置）→ 失败要变红 + 全局提示
       syncConfigStore.update({ token: "wrong" });
       flushSync();
       testButton().click();
-      await vi.waitFor(
-        () => {
-          expect(testStateOf()).toBe("error");
-        },
-        { timeout: 4000 },
-      );
+      await vi.waitFor(() => {
+        expect(testStateOf()).toBe("error");
+      });
       expect(testButton().className, "失败要变红").toContain(
         "text-destructive",
       );
       expect(toastStore.current?.variant).toBe("destructive");
       expect(toastStore.current?.description).toBeTruthy();
     } finally {
+      vi.useRealTimers();
       await h.stop();
     }
   });

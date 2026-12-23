@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import ViewHarness from "./ViewHarness.svelte";
+import ViewHarness from "./harnesses/ViewHarness.svelte";
 import { BankStore } from "../src/source/bankStore";
 import {
   createDefaultSettings,
@@ -9,9 +9,11 @@ import {
 } from "../src/store";
 import { createDefaultMemorySettings } from "../src/features/memory/settings";
 import {
+  addDays,
   createReviewProgress,
-  startOfDay,
-} from "../src/features/memory/algorithm";
+  studyDay,
+} from "@/features/memory/algorithm";
+import { FIXED_NOW } from "./helpers/fixtures";
 import type { Bank } from "../src/source/types";
 import type { StoredState } from "../src/types";
 
@@ -79,17 +81,21 @@ describe("MemoryQuestionActions 按钮 title 间隔预览", () => {
   let cleanup: (() => void) | null = null;
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup?.();
     cleanup = null;
   });
 
   it("复习模式：题干页与答案页的所有操作按钮均展示预计间隔 title", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(FIXED_NOW);
+
     const first = await mountMemoryView();
     const bankId = first.bank.id;
     first.destroy();
 
-    const now = Date.now();
-    const tenDaysAgo = now - 10 * 86_400_000;
+    const today = studyDay(FIXED_NOW);
+    const tenDaysAgo = addDays(today, -10);
     saveState(bankId, {
       ...emptyState(),
       memory: {
@@ -101,7 +107,7 @@ describe("MemoryQuestionActions 按钮 title 间隔预览", () => {
             difficulty: 5,
             reps: 3,
             lastReview: tenDaysAgo,
-            nextDue: startOfDay(now),
+            nextDue: today,
           },
         },
         settings: createDefaultMemorySettings(),

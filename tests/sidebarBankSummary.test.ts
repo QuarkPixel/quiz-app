@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STORAGE_PREFIX_QUESTIONS, STORAGE_PREFIX_STATE } from "@/config";
 import {

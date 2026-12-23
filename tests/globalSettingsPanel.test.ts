@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 
-import GlobalSettings from "./GlobalSettingsHarness.svelte";
+import GlobalSettings from "./harnesses/GlobalSettingsHarness.svelte";
 import { globalSettingsStore } from "../src/features/globalSettings.svelte";
 import { appSound } from "../src/sound";
 

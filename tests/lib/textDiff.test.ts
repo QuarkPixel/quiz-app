@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { diffChars, similarityRatio } from "../../src/lib/textDiff";
 import type { DiffOp } from "../../src/lib/textDiff";

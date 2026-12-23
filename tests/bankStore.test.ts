@@ -1,6 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { STORAGE_KEY_GENERAL, STORAGE_PREFIX_STATE } from "../src/config";
-import { BankStore } from "../src/source/bankStore";
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  STORAGE_KEY_GENERAL,
+  STORAGE_PREFIX_QUESTIONS,
+  STORAGE_PREFIX_STATE,
+} from "@/config";
+import { BankStore } from "@/source/bankStore";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
+import { makeQuotaError } from "./helpers/fixtures";
 
 function seedGeneral(raw: unknown): void {
   localStorage.setItem(STORAGE_KEY_GENERAL, JSON.stringify(raw));
@@ -19,6 +26,8 @@ describe("BankStore", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
+    uiStateStore.resetCache();
     localStorage.clear();
   });
 
@@ -162,6 +171,12 @@ describe("BankStore", () => {
 
 describe("BankStore 导出：进度编不出来也要把题库导出去", () => {
   beforeEach(() => {
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    uiStateStore.resetCache();
     localStorage.clear();
   });
 
@@ -361,5 +376,238 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       localStorage.getItem(STORAGE_PREFIX_STATE + dup.id) ?? "{}",
     ) as { masteredIds?: string[] };
     expect(copiedState.masteredIds).toEqual(["j1"]);
+  });
+
+  it("importBank：题目写入配额满返回 quota；索引写入失败时原子回滚已写题目", async () => {
+    const source = new BankStore();
+    const rawJson = JSON.stringify({
+      mode: "quiz",
+      title: "大题库",
+      questions: [{ id: "j1", type: "judgment", question: "q1", answer: true }],
+    });
+
+    // 1. 题目写入阶段配额满
+    const origSet = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key.startsWith(STORAGE_PREFIX_QUESTIONS)) throw makeQuotaError();
+      return origSet.call(this, key, value);
+    });
+    expect(await source.importBank("大题库", rawJson)).toEqual({ kind: "quota" });
+    expect(source.listBanks()).toHaveLength(0);
+
+    // 2. 题目写成功但 general 索引写入配额满 → 原子回滚题目键
+    vi.restoreAllMocks();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === STORAGE_KEY_GENERAL) throw makeQuotaError();
+      return origSet.call(this, key, value);
+    });
+    expect(await source.importBank("大题库", rawJson)).toEqual({ kind: "quota" });
+    expect(source.listBanks()).toHaveLength(0);
+    const leftoverKeys = Array.from({ length: localStorage.length }, (_, i) =>
+      localStorage.key(i),
+    ).filter((k) => k?.startsWith(STORAGE_PREFIX_QUESTIONS));
+    expect(leftoverKeys).toEqual([]);
+  });
+
+  it("importBank：内嵌损坏 state 时题库仍入库并通过 stateError 显式回报", async () => {
+    const source = new BankStore();
+    const res = await source.importBank(
+      "带坏进度",
+      JSON.stringify({
+        mode: "quiz",
+        title: "带坏进度",
+        questions: [{ id: "j1", type: "judgment", question: "q1", answer: true }],
+        state: "invalid-progress-payload",
+      }),
+    );
+    expect(res.kind).toBe("ok");
+    if (res.kind !== "ok") return;
+    expect(res.stateError).toBeTruthy();
+    expect(source.listBanks()).toHaveLength(1);
+  });
+
+  it("duplicateBank：复制 state 或索引遇到配额满时回滚全部新键", async () => {
+    const source = new BankStore();
+    const imported = await source.importBank(
+      "源库",
+      JSON.stringify({
+        mode: "quiz",
+        questions: [{ id: "j1", type: "judgment", question: "q1", answer: true }],
+      }),
+    );
+    if (imported.kind !== "ok") throw new Error("import failed");
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + imported.id,
+      JSON.stringify({ masteredIds: ["j1"] }),
+    );
+
+    const origSet = Storage.prototype.setItem;
+    // 复制 state 失败 → 回滚新 questions 键
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key.startsWith(STORAGE_PREFIX_STATE) && key !== STORAGE_PREFIX_STATE + imported.id) {
+        throw makeQuotaError();
+      }
+      return origSet.call(this, key, value);
+    });
+    expect(await source.duplicateBank(imported.id)).toEqual({ kind: "quota" });
+    expect(source.listBanks()).toHaveLength(1);
+
+    // 复制 general 失败 → 回滚新 questions 与新 state 键
+    vi.restoreAllMocks();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === STORAGE_KEY_GENERAL) throw makeQuotaError();
+      return origSet.call(this, key, value);
+    });
+    expect(await source.duplicateBank(imported.id)).toEqual({ kind: "quota" });
+    expect(source.listBanks()).toHaveLength(1);
+    const allKeys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    expect(allKeys.filter((k) => k?.startsWith(STORAGE_PREFIX_QUESTIONS))).toEqual([
+      STORAGE_PREFIX_QUESTIONS + imported.id,
+    ]);
+    expect(allKeys.filter((k) => k?.startsWith(STORAGE_PREFIX_STATE))).toEqual([
+      STORAGE_PREFIX_STATE + imported.id,
+    ]);
+  });
+
+  it("updateBankQuestions：覆盖 not-found / invalid / quota 与索引写入失败回滚旧题目", async () => {
+    const source = new BankStore();
+    expect(source.updateBankQuestions("missing", [])).toEqual({
+      ok: false,
+      kind: "not-found",
+    });
+
+    const imported = await source.importBank(
+      "可编辑库",
+      JSON.stringify({
+        mode: "quiz",
+        questions: [{ id: "j1", type: "judgment", question: "旧题干", answer: true }],
+      }),
+    );
+    if (imported.kind !== "ok") throw new Error("import failed");
+
+    // 校验不通过
+    expect(source.updateBankQuestions(imported.id, []).kind).toBe("invalid");
+
+    // 题量变化触发索引写盘配额满 → 回滚旧题目
+    const origSet = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === STORAGE_KEY_GENERAL) throw makeQuotaError();
+      return origSet.call(this, key, value);
+    });
+    const res = source.updateBankQuestions(imported.id, [
+      { id: "j1", type: "judgment", question: "新题干", answer: true },
+      { id: "j2", type: "judgment", question: "新增题", answer: false },
+    ]);
+    expect(res).toEqual({ ok: false, kind: "quota" });
+    const rolledBack = JSON.parse(
+      localStorage.getItem(STORAGE_PREFIX_QUESTIONS + imported.id) ?? "[]",
+    ) as Array<{ question: string }>;
+    expect(rolledBack).toHaveLength(1);
+    expect(rolledBack[0].question).toBe("旧题干");
+  });
+
+  it("removeBank：删除激活库自动切到下一个库并清理 questions/state/uiState；写索引失败则不删数据", async () => {
+    const source = new BankStore();
+    const b1 = await source.importBank(
+      "库一",
+      JSON.stringify({
+        mode: "quiz",
+        questions: [{ id: "j1", type: "judgment", question: "q1", answer: true }],
+      }),
+    );
+    const b2 = await source.importBank(
+      "库二",
+      JSON.stringify({
+        mode: "quiz",
+        questions: [{ id: "j2", type: "judgment", question: "q2", answer: false }],
+      }),
+    );
+    if (b1.kind !== "ok" || b2.kind !== "ok") throw new Error("import failed");
+    uiStateStore.updateBankState(b1.id, { overviewSearch: "keep" });
+
+    // 索引写失败时不删题目键
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const origSet = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === STORAGE_KEY_GENERAL) throw makeQuotaError();
+      return origSet.call(this, key, value);
+    });
+    source.removeBank(b1.id);
+    expect(source.listBanks()).toHaveLength(2);
+    expect(localStorage.getItem(STORAGE_PREFIX_QUESTIONS + b1.id)).not.toBeNull();
+    expect(warnSpy).toHaveBeenCalled();
+
+    // 正常删除当前激活库 b1 → activeBank 切到 b2，相关键全清
+    vi.restoreAllMocks();
+    source.removeBank(b1.id);
+    expect(source.listBanks().map((b) => b.id)).toEqual([b2.id]);
+    expect(source.getActiveBank()?.id).toBe(b2.id);
+    expect(localStorage.getItem(STORAGE_PREFIX_QUESTIONS + b1.id)).toBeNull();
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + b1.id)).toBeNull();
+    expect(uiStateStore.getBankState(b1.id).overviewSearch).toBeUndefined();
+  });
+
+  it("exportBank：支持自定义文件名后缀补齐与双关返回 null；损坏题目 JSON 返回 null", async () => {
+    const source = new BankStore();
+    const imported = await source.importBank(
+      "导出库",
+      JSON.stringify({
+        mode: "quiz",
+        questions: [{ id: "j1", type: "judgment", question: "q1", answer: true }],
+      }),
+    );
+    if (imported.kind !== "ok") throw new Error("import failed");
+
+    expect(
+      await source.exportBank(imported.id, {
+        includeQuestions: false,
+        includeProgress: false,
+      }),
+    ).toBeNull();
+
+    const customTxt = await source.exportBank(imported.id, {
+      includeQuestions: false,
+      includeProgress: true,
+      filename: "my-backup",
+    });
+    expect(customTxt?.filename).toBe("my-backup.txt");
+
+    const customJson = await source.exportBank(imported.id, {
+      includeQuestions: true,
+      includeProgress: false,
+      filename: "custom.json",
+    });
+    expect(customJson?.filename).toBe("custom.json");
+
+    // 损坏题目 JSON 不崩
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    localStorage.setItem(STORAGE_PREFIX_QUESTIONS + imported.id, "{broken");
+    const freshStore = new BankStore();
+    expect(freshStore.getActiveBank()).toBeNull();
+    expect(errSpy).toHaveBeenCalled();
   });
 });

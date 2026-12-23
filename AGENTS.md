@@ -59,7 +59,7 @@ This file provides guidance to coding agents working in this repository.
 
 ### 测试与工具链规范
 
-- **状态机字段变更须同步测试夹具**：将新字段纳入状态机判定后，所有复用单例的测试夹具（如 `tests/syncIndicator.test.ts` 的 `beforeEach`）必须同步重置该字段，防止跨用例污染。
+- **改动必须配套测试，并遵循测试工程准则**：新增功能、修改状态机或修复 Bug 时必须同步补充 / 更新对应测试；分层策略、覆盖清单、夹具规范、确定性约束与避坑指南详见 [`docs/testing.md`](./docs/testing.md)。
 - **pnpm 由 Homebrew 统一管理，严禁在 `package.json` 写入 `packageManager` 字段**：
   - pnpm 12 读到 `packageManager` 会触发自动切换/下载路径，在本机曾导致进程死锁并向 `pnpm-lock.yaml` 注入大量 `packageManagerDependencies`；`.npmrc` 的 `manage-package-manager-versions=false` 在 pnpm 12 上无效。唯一可靠做法是不写该字段。
   - `brew upgrade` 在 macOS agent 沙箱中因嵌套 `sandbox-exec` 会失败，升级 pnpm 请由用户本机终端执行。
@@ -90,7 +90,7 @@ pnpm verify                    # check + test + build
 
 跑单个测试：`pnpm vitest run tests/answerMatcher.test.ts -t '<name>'`。
 
-> `vite.config.ts` 中 `testTimeout` 为 `20_000`（多文件并发时整页同步组件测试可能超过默认 5s）。同步端到端测试会在 `127.0.0.1` 起本地 mock HTTP 服务，若在无回环网络权限的沙箱中运行会出现 `connect EPERM 127.0.0.1`，需在允许本地端口的环境下执行。
+> `vite.config.ts` 中 `testTimeout` 为 `20_000`（全量并发时为重组件测试留余量）。纯逻辑单测通过文件头 `// @vitest-environment node` 跳过 DOM 环境以加速执行；云同步测试通过内存 `fetch` 拦截器运行，不绑定本地端口。
 
 ---
 

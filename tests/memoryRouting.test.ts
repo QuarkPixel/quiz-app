@@ -15,7 +15,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { flushSync, mount, unmount, type Component } from "svelte";
 
-import MemoryViewHarness from "./MemoryViewHarness.svelte";
+import MemoryViewHarness from "./harnesses/MemoryViewHarness.svelte";
 import { BankStore } from "@/source/bankStore";
 import { Router, type RouterEnv } from "@/features/routing/router.svelte";
 import { uiStateStore } from "@/features/uiState/uiStateStore";

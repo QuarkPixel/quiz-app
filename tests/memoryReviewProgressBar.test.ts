@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import ViewHarness from "./ViewHarness.svelte";
+import ViewHarness from "./harnesses/ViewHarness.svelte";
 import { BankStore } from "../src/source/bankStore";
 import {
   createDefaultSettings,

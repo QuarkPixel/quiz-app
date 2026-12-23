@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * 「这一轮同步干了什么」这句话。
  *

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { judgmentType } from "../../src/quiz/types/judgment";
 import type { Question } from "../../src/types";

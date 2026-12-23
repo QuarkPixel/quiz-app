@@ -14,7 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 
-import AppShellHarness from "./AppShellHarness.svelte";
+import AppShellHarness from "./harnesses/AppShellHarness.svelte";
 import { SHORTCUTS } from "@/config";
 import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
 import { syncConfigStore } from "@/features/sync/config.svelte";

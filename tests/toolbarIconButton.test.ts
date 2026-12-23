@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
-import ToolbarIconButtonHarness from "./ToolbarIconButtonHarness.svelte";
+import ToolbarIconButtonHarness from "./harnesses/ToolbarIconButtonHarness.svelte";
 import { APP_SHORTCUTS } from "../src/config";
 import { modKeyLabel } from "../src/lib/platform";
 

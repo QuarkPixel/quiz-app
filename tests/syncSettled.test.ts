@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * **`settledThisRound`：分片被冻结时不给别的题库写新基准。**
  *

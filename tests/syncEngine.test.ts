@@ -20,7 +20,7 @@ import {
   shardFileName,
   shardIndexOf,
 } from "@/features/sync/types";
-import { SyncHarness } from "./syncSupport";
+import { SyncHarness } from "./helpers/syncSupport";
 
 const HASH_A = "aaaabbbbccccdddd";
 const HASH_B = "eeeeffff00001111";
@@ -662,7 +662,7 @@ describe("引擎（端到端，对着替身）", () => {
     // 再对一轮账：冲突还在，但「发生时间」不能被刷成现在——
     // 否则用户继续答题，面板上那个时间就一直往前跳
     const detectedAt = first.detectedAt;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    h.tick(5);
     await b.sync();
     h.save("B");
 

@@ -16,7 +16,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import type { SyncEngine } from "@/features/sync/engine.svelte";
 import { shardFileName, shardIndexOf } from "@/features/sync/types";
 import { decodePayload, encodePayload } from "@/features/sync/payload";
-import { SyncHarness } from "./syncSupport";
+import { SyncHarness } from "./helpers/syncSupport";
 
 const HASH_A = "aaaabbbbccccdddd";
 const HASH_B = "eeeeffff00001111";
