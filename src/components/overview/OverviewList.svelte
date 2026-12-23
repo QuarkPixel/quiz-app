@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy, type Snippet } from "svelte";
+    import { onDestroy, untrack, type Snippet } from "svelte";
     import IconFishBoneFilled from "@tabler/icons-svelte/icons/fish-bone-filled";
     import { cn } from "$lib/utils";
     import { ScrollEdges } from "@/lib/scrollEdges.svelte";
@@ -51,9 +51,8 @@
 
     // 版面选择取构造时的值就够（两个调用方都传常量，中途不会变）；
     // grouped 与 expandedIds 通过 getter 注入，让 layouts 在同一渲染轮次同步更新。
-    // svelte-ignore state_referenced_locally
     const vs = new VirtualScroll({
-        withHeaders,
+        withHeaders: untrack(() => withHeaders),
         getGrouped: () => grouped,
         getExpandedIds: () => expandedIds,
     });
