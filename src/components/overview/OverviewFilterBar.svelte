@@ -1,4 +1,5 @@
 <script lang="ts">
+    import type { Snippet } from "svelte";
     import FilterBar, {
         type FilterGroupDef,
         type OverviewPanelMode,
@@ -57,6 +58,8 @@
         onBatchDelete?: () => void;
         /** 当前筛选结果数（不是分组数） */
         resultCount: number;
+        /** 顶栏最右侧附加控件（如滚动后展开/收起统计看板按钮） */
+        toolbarExtra?: Snippet;
         /** 打开总览时把焦点放到搜索框 */
         inputRef?: HTMLInputElement | null;
     }
@@ -82,6 +85,7 @@
         onBatchUnmaster,
         onBatchDelete,
         resultCount,
+        toolbarExtra,
         inputRef = $bindable<HTMLInputElement | null>(null),
     }: Props = $props();
 
@@ -99,6 +103,7 @@
     {sort}
     {scopeApplied}
     {manageLabel}
+    {toolbarExtra}
     bind:panelMode
     bind:inputRef
 >

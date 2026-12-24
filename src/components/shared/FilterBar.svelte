@@ -85,6 +85,8 @@
         managePanel?: Snippet;
         /** 紧贴折叠面板下方、列表上方的轻量工具条（例如管理态下的「全选」行） */
         belowPanels?: Snippet;
+        /** 顶栏最右侧附加控件（例如滚动收起看板后的「展开/收起看板」按钮） */
+        toolbarExtra?: Snippet;
         /** 打开总览时把焦点放到搜索框（两个模式同一套做法） */
         inputRef?: HTMLInputElement | null;
     }
@@ -103,6 +105,7 @@
         manageLabel = "管理",
         managePanel,
         belowPanels,
+        toolbarExtra,
         inputRef = $bindable<HTMLInputElement | null>(null),
     }: Props = $props();
 
@@ -272,12 +275,12 @@
                 {resultCount} 道
             </span>
         {/if}
-        <!-- 点线是装饰：窄屏把它整条收掉，宽度全让给搜索框 -->
+        <!-- 点线是装饰：窄屏把它整条收掉，中屏按剩余空间弹性收缩，保证右侧按钮组不折行 -->
         <span
-            class="dotted-leader text-muted-foreground/40 min-w-8 flex-1 max-sm:hidden"
+            class="dotted-leader text-muted-foreground/40 min-w-0 flex-1 max-sm:hidden"
         ></span>
-        <!-- 窄屏靠 flex-1 + min-w-0 与切换按钮挤在同一排；宽屏恢复固定宽度 -->
-        <div class="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+        <!-- 窄屏靠 flex-1 + min-w-0 与切换按钮挤在同一排；中屏适度收窄搜索框，宽屏恢复 w-72 -->
+        <div class="relative min-w-0 flex-1 sm:w-60 sm:flex-none md:w-72">
             <IconSearch
                 class="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
             />
@@ -334,6 +337,10 @@
                 </Tooltip.Root>
             {/if}
         </Tabs.List>
+
+        {#if toolbarExtra}
+            {@render toolbarExtra()}
+        {/if}
     </div>
 
     <div class="filter-collapsible" class:expanded={panelOpen}>

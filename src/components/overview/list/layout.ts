@@ -236,26 +236,41 @@ export function getVisibleRange(
   return { start: startIdx, end: endIdx };
 }
 
+export interface FindQuestionTopOptions {
+  /** 列表区顶边距统一滚动容器顶部的偏移量（如上方看板 + 工具栏高度）。 */
+  listOffsetTop?: number;
+  /** 滚动视口顶部固定吸顶条（如筛选工具栏）的高度。 */
+  stickyTopInset?: number;
+}
+
 /**
- * 某道题在滚动容器中的目标 scrollTop（优先落在视口中央；
- * 展开后的高卡片若居中会把顶部挤到吸顶分组头/视口顶边之上，则退回顶对齐）。
+ * 某道题在滚动容器中的目标 scrollTop（优先落在吸顶工具栏下方的视口中央；
+ * 展开后的高卡片若居中会把顶部挤到吸顶工具栏 / 吸顶分组头之上，则退回顶对齐）。
  */
 export function findQuestionTop(
   layouts: SectionLayout[],
   id: string,
   viewportHeight: number,
+  options: FindQuestionTopOptions = {},
 ): number | null {
+  const listOffsetTop = options.listOffsetTop ?? 0;
+  const stickyTopInset = options.stickyTopInset ?? 0;
+
   for (const section of layouts) {
     const qIdx = section.questionItems.findIndex((q) => q.id === id);
     if (qIdx === -1) continue;
 
     const height = section.questionHeights[qIdx];
     const questionY =
-      section.y + section.headerHeight + section.questionOffsets[qIdx];
-    const centered = questionY - viewportHeight / 2 + height / 2;
-    const topInset = section.header
-      ? section.headerHeight + STICKY_HEADER_TOP_PX
-      : 0;
+      listOffsetTop +
+      section.y +
+      section.headerHeight +
+      section.questionOffsets[qIdx];
+    const centered =
+      questionY - (viewportHeight + stickyTopInset) / 2 + height / 2;
+    const topInset =
+      stickyTopInset +
+      (section.header ? section.headerHeight + STICKY_HEADER_TOP_PX : 0);
     const maxTopToKeepHeaderVisible = questionY - topInset;
     return Math.min(centered, maxTopToKeepHeaderVisible);
   }

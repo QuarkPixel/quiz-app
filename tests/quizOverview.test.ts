@@ -13,6 +13,7 @@ import { QuizSession } from "@/quiz/session/QuizSession.svelte";
 import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { STORAGE_PREFIX_QUESTIONS } from "@/config/storage";
+import { OVERVIEW_RAIL_COLLAPSE_DISTANCE } from "@/components/overview/constants";
 import { createActivePoolItem, saveState } from "@/store";
 import {
   makeJudgmentQuestion,
@@ -162,5 +163,71 @@ describe("QuizOverview 组件交互", () => {
 
     expect(resultCountText()).toContain("1 道");
     expect(uiStateStore.getBankState(mounted.bank.id).overviewSearch).toBe("编译原理");
+  });
+
+  it("向下滚动越过看板高度时隐藏顶部看板并吸顶工具栏，支持原地展开/收起看板且滚回顶部自动还原", async () => {
+    mounted = await mountQuizOverview();
+    const viewport = dialog().querySelector<HTMLElement>(".overview-scroll-viewport")!;
+    const railSticky = dialog().querySelector<HTMLElement>('[data-slot="overview-rail-sticky"]')!;
+    const toolbarSticky = dialog().querySelector<HTMLElement>('[data-slot="overview-toolbar-sticky"]')!;
+    const topFeather = dialog().querySelector<HTMLElement>('[data-slot="overview-toolbar-top-feather"]')!;
+
+    expect(viewport).not.toBeNull();
+    expect(railSticky.dataset.collapsed).toBe("false");
+    expect(railSticky.dataset.pinned).toBe("false");
+    expect(toolbarSticky.dataset.stuck).toBe("false");
+    expect(topFeather.dataset.active).toBe("false");
+
+    Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 600 });
+    Object.defineProperty(viewport, "scrollHeight", { configurable: true, value: 1600 });
+
+    // 轻微滚动使看板显示不完整时，顶部柔边羽化立即切为激活态（布尔开关 + CSS 过渡）
+    viewport.scrollTop = 4;
+    viewport.dispatchEvent(new Event("scroll"));
+    flushSync();
+    expect(topFeather.dataset.active).toBe("true");
+    expect(railSticky.dataset.collapsed).toBe("false");
+
+    viewport.scrollTop = OVERVIEW_RAIL_COLLAPSE_DISTANCE + 200;
+    viewport.dispatchEvent(new Event("scroll"));
+    flushSync();
+
+    expect(railSticky.dataset.collapsed).toBe("true");
+    expect(railSticky.getAttribute("aria-hidden")).toBe("true");
+    expect(toolbarSticky.dataset.stuck).toBe("true");
+
+    // 列表滚动至中间时，点击「展开统计看板」在当前位置原地显示看板，不改变 scrollTop
+    const toggleBtn = dialog().querySelector<HTMLButtonElement>('button[aria-label="展开统计看板"]')!;
+    expect(toggleBtn).not.toBeNull();
+    toggleBtn.click();
+    flushSync();
+
+    expect(viewport.scrollTop).toBe(OVERVIEW_RAIL_COLLAPSE_DISTANCE + 200);
+    expect(railSticky.dataset.pinned).toBe("true");
+    expect(railSticky.dataset.collapsed).toBe("false");
+    expect(railSticky.getAttribute("aria-hidden")).toBeNull();
+    expect(toolbarSticky.style.top).toBe(`${OVERVIEW_RAIL_COLLAPSE_DISTANCE}px`);
+
+    // 再次点击收起看板
+    dialog().querySelector<HTMLButtonElement>('button[aria-label="收起统计看板"]')!.click();
+    flushSync();
+
+    expect(railSticky.dataset.pinned).toBe("false");
+    expect(railSticky.dataset.collapsed).toBe("true");
+    expect(toolbarSticky.style.top).toBe("0px");
+
+    // 展开状态下滚回最顶部，自动解除手动钉住
+    dialog().querySelector<HTMLButtonElement>('button[aria-label="展开统计看板"]')!.click();
+    flushSync();
+    expect(railSticky.dataset.pinned).toBe("true");
+
+    viewport.scrollTop = 0;
+    viewport.dispatchEvent(new Event("scroll"));
+    flushSync();
+
+    expect(railSticky.dataset.pinned).toBe("false");
+    expect(railSticky.dataset.collapsed).toBe("false");
+    expect(railSticky.getAttribute("aria-hidden")).toBeNull();
+    expect(toolbarSticky.dataset.stuck).toBe("false");
   });
 });

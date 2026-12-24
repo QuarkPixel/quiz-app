@@ -678,6 +678,51 @@ describe("VirtualScroll 控制器：定高收起 + 稀疏展开实时追踪 + �
     act.destroy();
     vs.destroy();
   });
+
+  it("嵌入统一滚动容器时：折算 effectiveScrollTop / effectiveViewportHeight 并扣减吸顶工具栏跳转", async () => {
+    const questions = makeQuestions(60);
+    const vs = new VirtualScroll({
+      withHeaders: false,
+      getGrouped: () => makeGroups(questions),
+      reducedMotion: true,
+    });
+
+    vs.viewportHeight = 700;
+    vs.listOffsetTop = 200; // 140px rail + 60px toolbar
+    vs.stickyTopInset = 60;
+
+    // 顶部未滚时：列表占视口下方 500px，局部滚动偏移为 0
+    vs.scrollTop = 0;
+    expect(vs.effectiveScrollTop).toBe(0);
+    expect(vs.effectiveViewportHeight).toBe(500);
+
+    // 滚至 140px（看板刚好收起、工具栏吸顶）：列表可见高扩至 640px，局部偏移仍为 0
+    vs.scrollTop = 140;
+    expect(vs.effectiveScrollTop).toBe(0);
+    expect(vs.effectiveViewportHeight).toBe(640);
+
+    // 继续下滚到 500px：局部偏移为 360px，可见高保持 640px
+    vs.scrollTop = 500;
+    expect(vs.effectiveScrollTop).toBe(360);
+    expect(vs.effectiveViewportHeight).toBe(640);
+
+    // 跳转目标按吸顶工具栏下方视口居中
+    const container = createScrollContainer({
+      height: 700,
+      scrollHeight: () => 200 + 60 * COLLAPSED_ITEM_HEIGHT,
+    });
+    vs.listEl = container.el;
+
+    await vs.performJump("q30", () => true);
+    const expected = findQuestionTop(vs.layouts, "q30", 700, {
+      listOffsetTop: 200,
+      stickyTopInset: 60,
+    });
+    expect(expected).not.toBeNull();
+    expect(container.el.scrollTop).toBe(expected);
+
+    vs.destroy();
+  });
 });
 
 describe("OverviewFocusController：双模式共享展开、跳转防剧透与高亮控制", () => {

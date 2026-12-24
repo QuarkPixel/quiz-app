@@ -44,6 +44,18 @@ export const OVERVIEW_CELL_ROWS = 5;
  */
 export const OVERVIEW_RAIL_HEIGHT = 128;
 
+/** 顶部横向 rail 上方留白（像素，对应 `OverviewLayout` 中的 `pt-3`）。 */
+export const OVERVIEW_RAIL_TOP_PADDING = 12;
+
+/**
+ * 顶部横向 rail 随滚动完全收起所需的滚动距离（像素）。
+ *
+ * 等于 rail 自身高度 + 上方留白：当滚动距离达到此值时，下方的筛选工具栏
+ * 刚好上滑并吸顶到视口顶边，同时 rail 完整缩小渐隐。
+ */
+export const OVERVIEW_RAIL_COLLAPSE_DISTANCE =
+    OVERVIEW_RAIL_HEIGHT + OVERVIEW_RAIL_TOP_PADDING;
+
 /**
  * 格子正中那个「点」的图标盒子边长（像素）。
  *

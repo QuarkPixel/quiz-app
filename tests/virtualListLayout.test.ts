@@ -289,6 +289,37 @@ describe("findQuestionTop", () => {
     );
     expect(findQuestionTop(layouts, "nope", 400)).toBeNull();
   });
+
+  it("嵌入统一滚动容器时：按 listOffsetTop 累加坐标并在吸顶工具栏下方居中", () => {
+    const sections = buildSections(buildFlatItems(groups()));
+    const layouts = buildSectionLayouts(
+      sections,
+      resolveFromMap({
+        "header-judgment": 30,
+        j1: 100,
+        j2: 100,
+        "header-single": 30,
+        s1: 500,
+      }),
+    );
+    // listOffsetTop=200, stickyTopInset=60, viewportHeight=400
+    // j2: questionY = 200 + 30 + 100 = 330, height = 100
+    // centered = 330 - (400 + 60)/2 + 50 = 150
+    expect(
+      findQuestionTop(layouts, "j2", 400, {
+        listOffsetTop: 200,
+        stickyTopInset: 60,
+      }),
+    ).toBe(150);
+    // 高卡片 s1: questionY = 200 + 230 + 12 + 30 = 472, topInset = 60 + 30 + 4 = 94
+    // 居中会遮住顶部，退回顶对齐 472 - 94 = 378
+    expect(
+      findQuestionTop(layouts, "s1", 400, {
+        listOffsetTop: 200,
+        stickyTopInset: 60,
+      }),
+    ).toBe(378);
+  });
 });
 
 /** 记忆模式只有一种题型，列表不要分组标题条：整段没有 header。 */

@@ -91,6 +91,10 @@ export class VirtualScroll {
   listEl: HTMLElement | null = $state(null);
   scrollTop = $state(0);
   viewportHeight = $state(400);
+  /** 列表区顶边在滚动容器内容坐标中的偏移量（嵌入统一滚动容器时为上方看板 + 工具栏高度）。 */
+  listOffsetTop = $state(0);
+  /** 滚动视口顶部吸顶工具栏的高度（用于计算可见区与跳转居中位）。 */
+  stickyTopInset = $state(0);
 
   private readonly withHeaders: boolean;
   private readonly getGroupedProp?: () => QuestionGroup[];
@@ -121,6 +125,10 @@ export class VirtualScroll {
   readonly questionById: Map<string, Question>;
   readonly sections: Section[];
   readonly layouts: SectionLayout[];
+  /** 折算到列表局部坐标系后的可见顶部滚动偏移（供 `getVisibleRange` 使用）。 */
+  readonly effectiveScrollTop: number;
+  /** 折算到列表局部坐标系后的可见视口高度（扣除上方未滚出区域与吸顶工具栏）。 */
+  readonly effectiveViewportHeight: number;
 
   /** 高度解析：稀疏实时高度 → 展开态缓存 → 定高收起常量/展开兜底估算。 */
   resolveHeight: ResolveHeight = (id, fallback) => {
@@ -169,6 +177,16 @@ export class VirtualScroll {
         expandedIds: this.currentExpandedIds,
         collapsedHeight: this.collapsedHeight,
       }),
+    );
+    this.effectiveScrollTop = $derived(
+      Math.max(0, this.scrollTop + this.stickyTopInset - this.listOffsetTop),
+    );
+    this.effectiveViewportHeight = $derived(
+      Math.max(
+        0,
+        this.viewportHeight -
+          Math.max(this.stickyTopInset, this.listOffsetTop - this.scrollTop),
+      ),
     );
   }
 
@@ -262,7 +280,7 @@ export class VirtualScroll {
     }
     if (
       node.getBoundingClientRect().top <
-      this.listEl.getBoundingClientRect().top
+      this.listEl.getBoundingClientRect().top + this.stickyTopInset
     ) {
       const nextTop = Math.max(0, this.listEl.scrollTop + delta);
       this.listEl.scrollTop = nextTop;
@@ -392,7 +410,10 @@ export class VirtualScroll {
    * 目标尚未挂载或处于无真实布局引擎的测试环境中时，自动回退到 `findQuestionTop`。
    */
   private resolveTargetTop(id: string): number | null {
-    const layoutTop = findQuestionTop(this.layouts, id, this.viewportHeight);
+    const layoutTop = findQuestionTop(this.layouts, id, this.viewportHeight, {
+      listOffsetTop: this.listOffsetTop,
+      stickyTopInset: this.stickyTopInset,
+    });
     const listEl = this.listEl;
     const node = this.mountedNodes.get(id);
     if (!listEl || !node) return layoutTop;
@@ -409,14 +430,15 @@ export class VirtualScroll {
     const nodeRelTop = (nodeRect.top - listRect.top) / scale;
     const nodeLayoutH = nodeRect.height / scale;
     const nodeAbsY = nodeRelTop + listEl.scrollTop;
-    const centered = nodeAbsY - viewportH / 2 + nodeLayoutH / 2;
+    const centered =
+      nodeAbsY - (viewportH + this.stickyTopInset) / 2 + nodeLayoutH / 2;
 
     const section = this.layouts.find((s) =>
       s.questionItems.some((q) => q.id === id),
     );
-    const topInset = section?.header
-      ? section.headerHeight + STICKY_HEADER_TOP_PX
-      : 0;
+    const topInset =
+      this.stickyTopInset +
+      (section?.header ? section.headerHeight + STICKY_HEADER_TOP_PX : 0);
     return Math.min(centered, nodeAbsY - topInset);
   }
 
