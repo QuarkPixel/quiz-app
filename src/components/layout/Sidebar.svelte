@@ -63,6 +63,7 @@
     import IconAdjustments from "@tabler/icons-svelte/icons/adjustments";
     import IconSearch from "@tabler/icons-svelte/icons/search";
     import IconX from "@tabler/icons-svelte/icons/x";
+    import IconLayoutGrid from "@tabler/icons-svelte/icons/layout-grid";
     import { appSound, attachOverlaySound } from "@/sound";
     import { bankImportBridge } from "@/features/bankImportBridge";
 
@@ -117,6 +118,7 @@
         loadBankPrompt,
     } from "@/features/bankPrompts";
     import { BANK_MODE_META } from "@/features/bankModeMeta";
+    import type { IconComponent } from "@/quiz/types/types";
     import type { BankMode } from "@/types";
     import {
         reconcileSidebarSelection,
@@ -208,10 +210,11 @@
     const MODE_FILTER_OPTIONS: readonly {
         value: SidebarModeFilter;
         label: string;
+        icon: IconComponent;
     }[] = [
-        { value: "all", label: "全部" },
-        { value: "quiz", label: "刷题" },
-        { value: "memory", label: "记忆" },
+        { value: "all", label: "全部", icon: IconLayoutGrid },
+        { value: "quiz", label: "刷题", icon: BANK_MODE_META.quiz.icon },
+        { value: "memory", label: "记忆", icon: BANK_MODE_META.memory.icon },
     ];
     const hasQuizBank = $derived(banks.some((bank) => bank.mode === "quiz"));
     const hasMemoryBank = $derived(
@@ -1073,7 +1076,7 @@
                                                     type="button"
                                                     aria-pressed={isActive}
                                                     class={cn(
-                                                        "shrink-0 cursor-pointer rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors",
+                                                        "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors",
                                                         isActive
                                                             ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
                                                             : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
@@ -1081,7 +1084,13 @@
                                                     onclick={() =>
                                                         (modeFilter = option.value)}
                                                 >
-                                                    {option.label}
+                                                    <option.icon
+                                                        size={12}
+                                                        stroke={1.75}
+                                                        class="shrink-0"
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>{option.label}</span>
                                                 </button>
                                             {/each}
                                         </div>
