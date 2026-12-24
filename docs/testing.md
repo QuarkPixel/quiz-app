@@ -57,7 +57,7 @@
 - **音效与全局设置**：`sound.test.ts`、`soundWiring.test.ts`、`soundLazy.test.ts`、`optionFeedback.test.ts`、`overlaySound.test.ts`、`globalSettings*.test.ts`
 - **刷题与题库管理**：`algorithm.test.ts`、`answerMatcher.test.ts`、`answer.test.ts`、`store.test.ts`、`generalConfig.test.ts`、`bankStore.test.ts`、`bankFiles.test.ts`、`validateQuestions.test.ts`、`importExport.test.ts`、`quizFlow.test.ts`、`quizSession*.test.ts`、`quiz-types/*.test.ts`
 - **记忆模式（FSRS-5 & 学习轮）**：`memoryFsrs.test.ts`、`memorySessionStore.test.ts`、`memoryRound.test.ts`、`memoryReview.test.ts`、`memorySession*.test.ts`、`memoryLoadBalance.test.ts`、`memoryForecast.test.ts`、`memoryOverview.test.ts`、`memoryImportExport.test.ts`
-- **云同步**：`giteeClient.test.ts`、`sync.test.ts`、`syncEngine.test.ts`、`syncTwoDevice.test.ts`、`syncMerge*.test.ts`、`syncProgressMerge.test.ts`、`syncPolicy.test.ts`、`syncDraft.test.ts`、`syncSettings.test.ts`、`syncIndicator.test.ts`
+- **云同步**：`giteeClient.test.ts`、`sync.test.ts`、`syncEngine.test.ts`、`syncTwoDevice.test.ts`、`syncQuizProgress.test.ts`、`syncPolicy.test.ts`、`syncDraft.test.ts`、`syncSettings.test.ts`、`syncIndicator.test.ts`、`syncResilience.test.ts`、`localBackup.test.ts`
 
 ---
 
