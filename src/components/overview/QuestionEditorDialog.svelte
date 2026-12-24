@@ -458,7 +458,7 @@
                             rows={1}
                             bind:value={draft.memoryAnswer}
                             use:autoGrow={draft.memoryAnswer}
-                            placeholder="输入记忆卡片背面答案"
+                            placeholder="输入卡片答案"
                             class={cn(TEXTAREA_CLASS)}
                         ></textarea>
                     </div>
