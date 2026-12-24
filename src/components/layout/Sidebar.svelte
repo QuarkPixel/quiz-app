@@ -136,11 +136,7 @@
     const sidebar = Sidebar.useSidebar();
     const showSidebarLogo = $derived(sidebar.isMobile || sidebar.open);
     const initialGlobalUi = uiStateStore.getGlobalState();
-    let aboutOpen = $state(initialGlobalUi.aboutOpen ?? false);
-
-    $effect(() => {
-        uiStateStore.updateGlobalState({ aboutOpen });
-    });
+    let aboutOpen = $state(false);
 
     /**
      * 侧边栏开合的声音。
@@ -1325,7 +1321,9 @@
 </Sidebar.Root>
 
 <LazyDialog
-    bind:open={globalSettingsDialog.open}
+    open={globalSettingsDialog.open}
+    onOpenChange={(next) =>
+        next ? globalSettingsDialog.show() : globalSettingsDialog.close()}
     loader={globalSettingsLoader}
     shortcutId="toggleGlobalSettings"
     title="全局设置"

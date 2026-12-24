@@ -122,7 +122,6 @@ describe("uiStateStore", () => {
       sidebarOpen: true,
       sidebarSearch: "考研",
       sidebarModeFilter: "memory",
-      aboutOpen: true,
     });
 
     uiStateStore.resetCache();
@@ -152,7 +151,6 @@ describe("uiStateStore", () => {
       sidebarOpen: true,
       sidebarSearch: "考研",
       sidebarModeFilter: "memory",
-      aboutOpen: true,
     });
   });
 
@@ -193,6 +191,29 @@ describe("uiStateStore", () => {
 
   it("纯本地 UI 状态键不会被云同步追踪", () => {
     expect(isSyncableKey(STORAGE_KEY_UI_STATE)).toBe(false);
+  });
+
+  it("不持久化全局设置与关于弹窗开关，且忽略旧存储中残留字段", () => {
+    localStorage.setItem(
+      STORAGE_KEY_UI_STATE,
+      JSON.stringify({
+        banks: {},
+        global: {
+          globalSettingsOpen: true,
+          aboutOpen: true,
+          sidebarOpen: true,
+        },
+      }),
+    );
+    uiStateStore.resetCache();
+    expect(uiStateStore.getGlobalState()).toEqual({ sidebarOpen: true });
+
+    localStorage.clear();
+    uiStateStore.resetCache();
+    globalSettingsDialog.show();
+    expect(globalSettingsDialog.open).toBe(true);
+    globalSettingsDialog.close();
+    expect(localStorage.getItem(STORAGE_KEY_UI_STATE)).toBeNull();
   });
 });
 

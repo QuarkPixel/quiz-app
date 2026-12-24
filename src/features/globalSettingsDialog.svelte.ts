@@ -10,32 +10,23 @@
  * 对话框本身仍然由 `Sidebar.svelte` 渲染（它是 `<GlobalSettings>` 的宿主）。
  */
 
-import { uiStateStore } from "@/features/uiState/uiStateStore";
-
 class GlobalSettingsDialogStore {
-    open: boolean = $state(
-        uiStateStore.getGlobalState().globalSettingsOpen ?? false,
-    );
+    open: boolean = $state(false);
     /** 为真时请求全局设置弹窗内容挂载后滚动定位到云同步区域。 */
     focusSyncPending: boolean = $state(false);
     /** 因直接切换到其他面板而关闭时压制一次 `dialog-close`，避免与新面板 `dialog-open` 叠音。 */
     #skipNextCloseSound: boolean = false;
 
-    #setOpen(next: boolean): void {
-        this.open = next;
-        uiStateStore.updateGlobalState({ globalSettingsOpen: next });
-    }
-
     show(): void {
         this.#skipNextCloseSound = false;
-        this.#setOpen(true);
+        this.open = true;
     }
 
     /** 打开全局设置并定位到云同步配置区。 */
     showSync(): void {
         this.#skipNextCloseSound = false;
         this.focusSyncPending = true;
-        this.#setOpen(true);
+        this.open = true;
     }
 
     /** 消费一次云同步定位请求，避免下次常规打开重复滚动。 */
@@ -45,7 +36,7 @@ class GlobalSettingsDialogStore {
 
     close(): void {
         this.#skipNextCloseSound = false;
-        this.#setOpen(false);
+        this.open = false;
         this.focusSyncPending = false;
     }
 
@@ -53,7 +44,7 @@ class GlobalSettingsDialogStore {
     closeForSwitch(): void {
         if (!this.open) return;
         this.#skipNextCloseSound = true;
-        this.#setOpen(false);
+        this.open = false;
         this.focusSyncPending = false;
     }
 

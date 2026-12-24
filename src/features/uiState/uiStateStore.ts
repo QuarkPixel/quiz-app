@@ -4,7 +4,7 @@
  * 负责跨切库、跨刷新保留用户的页面状态，包括：
  * - 按题库：记忆模式子路由（`home | learn | review`）、视图内弹层（`closed | settings | overview`）、
  *   总览搜索词、筛选栏展开状态、筛选条件与排序方式；
- * - 全局：全局设置对话框开关、关于窗口开关、侧边栏展开态、侧边栏搜索词与模式筛选。
+ * - 全局：侧边栏展开态、侧边栏搜索词与模式筛选。
  *
  * 不变量：
  * 1. **绝不参与云同步**：独立于 `quiz_app_general` 与 `quiz_app_state_<id>`，
@@ -54,11 +54,9 @@ export interface BankUiPageState {
 }
 
 export interface GlobalUiPageState {
-  globalSettingsOpen?: boolean;
   sidebarOpen?: boolean;
   sidebarSearch?: string;
   sidebarModeFilter?: SidebarModeFilter;
-  aboutOpen?: boolean;
 }
 
 export interface PersistedUiState {
@@ -161,9 +159,6 @@ function normalizeGlobalUiState(raw: unknown): GlobalUiPageState {
   if (!isRecord(raw)) return {};
   const state: GlobalUiPageState = {};
 
-  if (typeof raw.globalSettingsOpen === "boolean") {
-    state.globalSettingsOpen = raw.globalSettingsOpen;
-  }
   if (typeof raw.sidebarOpen === "boolean") {
     state.sidebarOpen = raw.sidebarOpen;
   }
@@ -175,9 +170,6 @@ function normalizeGlobalUiState(raw: unknown): GlobalUiPageState {
     VALID_SIDEBAR_MODES.has(raw.sidebarModeFilter)
   ) {
     state.sidebarModeFilter = raw.sidebarModeFilter as SidebarModeFilter;
-  }
-  if (typeof raw.aboutOpen === "boolean") {
-    state.aboutOpen = raw.aboutOpen;
   }
 
   return state;
