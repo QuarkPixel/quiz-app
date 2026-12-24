@@ -6,9 +6,12 @@
     } from "@/components/shared/FilterBar.svelte";
     import { Button } from "$lib/components/ui/button";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
+    import { cn } from "$lib/utils";
     import IconArrowUpRight from "@tabler/icons-svelte/icons/arrow-up-right";
     import IconCheck from "@tabler/icons-svelte/icons/check";
     import IconChecks from "@tabler/icons-svelte/icons/checks";
+    import IconDatabaseExport from "@tabler/icons-svelte/icons/database-export";
+    import IconPlus from "@tabler/icons-svelte/icons/plus";
     import IconReplace from "@tabler/icons-svelte/icons/replace";
     import IconRotateClockwise from "@tabler/icons-svelte/icons/rotate-clockwise";
     import IconTrash from "@tabler/icons-svelte/icons/trash";
@@ -18,9 +21,9 @@
      *
      * 信息层级：
      * - 顶栏右侧 Tabs 互斥切换：「筛选 / 筛选与排序」（只读展现）vs「管理题目 / 管理卡片」（编辑态）
-     * - 管理面板内左右分两块：左「批量编辑」（标熟 / 重学 / 删除已选），右为独立整库入口「批量修改 ↗」大矩形按钮
+     * - 管理面板内左右分两块：左「批量编辑」（标熟 / 重学 / 删除已选），右为大矩形卡片入口（「另存为新题库 +」与整库「批量修改 ↗」）
      * - 「全选」脱离框外，紧贴列表上方作为选择条
-     * - 独立操作「添加」与「另存为新题库」由 `OverviewLayout` 悬浮在列表右下角
+     * - 独立操作「添加」由 `OverviewLayout` 悬浮在列表右下角
      */
     interface Props {
         /** 「展示题目」/「展示卡片」 */
@@ -47,6 +50,8 @@
         onClearSelection?: () => void;
         /** 打开「批量修改题库」窗口（整库级） */
         onBatchEdit?: () => void;
+        /** 将已选项目另存为新题库 */
+        onExport?: () => void;
         onBatchMaster?: () => void;
         onBatchUnmaster?: () => void;
         onBatchDelete?: () => void;
@@ -72,6 +77,7 @@
         onToggleSelectAll,
         onClearSelection,
         onBatchEdit,
+        onExport,
         onBatchMaster,
         onBatchUnmaster,
         onBatchDelete,
@@ -160,68 +166,120 @@
                 </div>
             </div>
 
-            <!-- 右区：整库级弹窗入口，矩形大按钮 + 右上角外弹箭头 -->
-            {#if onBatchEdit}
-                <Button
-                    type="button"
-                    variant="secondary"
-                    onclick={onBatchEdit}
-                    class="relative h-auto min-w-36 flex-col items-start justify-center gap-0.5 rounded-lg border border-border/60 px-3.5 py-2.5 pr-8 text-left"
-                >
-                    <IconArrowUpRight
-                        size={14}
-                        stroke={1.9}
-                        class="text-muted-foreground absolute top-2 right-2"
-                    />
-                    <span class="flex items-center gap-1.5 text-xs font-medium">
-                        <IconReplace size={14} stroke={1.75} />
-                        批量修改
-                    </span>
-                    <span class="text-muted-foreground text-[11px] font-normal">
-                        导出或导入新版本
-                    </span>
-                </Button>
+            <!-- 右区：大矩形卡片入口（「另存为新题库 +」与整库「批量修改 ↗」） -->
+            {#if onExport || onBatchEdit}
+                <div class="flex flex-wrap items-center gap-2">
+                    {#if onExport}
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={!hasSelection}
+                            onclick={onExport}
+                            class="relative h-auto min-w-36 flex-col items-start justify-center gap-0.5 rounded-lg border border-border/60 px-3.5 py-2.5 pr-8 text-left"
+                        >
+                            <IconPlus
+                                size={14}
+                                stroke={1.9}
+                                class="text-muted-foreground absolute top-2 right-2"
+                            />
+                            <span
+                                class="flex items-center gap-1.5 text-xs font-medium"
+                            >
+                                <IconDatabaseExport size={14} stroke={1.75} />
+                                另存为新题库
+                            </span>
+                            <span
+                                class="text-muted-foreground text-[11px] font-normal tabular-nums"
+                            >
+                                {#if hasSelection}
+                                    导出已选 {selectedCount} 道
+                                {:else}
+                                    勾选项目后可用
+                                {/if}
+                            </span>
+                        </Button>
+                    {/if}
+                    {#if onBatchEdit}
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onclick={onBatchEdit}
+                            class="relative h-auto min-w-36 flex-col items-start justify-center gap-0.5 rounded-lg border border-border/60 px-3.5 py-2.5 pr-8 text-left"
+                        >
+                            <IconArrowUpRight
+                                size={14}
+                                stroke={1.9}
+                                class="text-muted-foreground absolute top-2 right-2"
+                            />
+                            <span
+                                class="flex items-center gap-1.5 text-xs font-medium"
+                            >
+                                <IconReplace size={14} stroke={1.75} />
+                                批量修改
+                            </span>
+                            <span
+                                class="text-muted-foreground text-[11px] font-normal"
+                            >
+                                导出或导入新版本
+                            </span>
+                        </Button>
+                    {/if}
+                </div>
             {/if}
         </div>
     {/snippet}
 
     {#snippet belowPanels()}
-        {#if panelMode === "manage"}
-            <div class="mt-2 flex items-center justify-between gap-2 px-0.5">
-                <div class="flex items-center gap-2.5">
-                    {#if onToggleSelectAll}
+        {@const showSelectBar = panelMode === "manage"}
+        <div
+            aria-hidden={!showSelectBar}
+            inert={!showSelectBar}
+            class={cn(
+                "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-emphasized motion-reduce:transition-none",
+                showSelectBar
+                    ? "mt-1.5 grid-rows-[1fr] opacity-100"
+                    : "pointer-events-none -mt-1 grid-rows-[0fr] opacity-0",
+            )}
+        >
+            <div class="overflow-hidden">
+                <div
+                    class="flex items-center justify-between gap-2 px-0.5 py-0.5"
+                >
+                    <div class="flex items-center gap-2.5">
+                        {#if onToggleSelectAll}
+                            <Button
+                                type="button"
+                                variant={allSelected ? "secondary" : "outline"}
+                                size="xs"
+                                disabled={resultCount === 0}
+                                onclick={onToggleSelectAll}
+                                class="rounded-full tracking-normal"
+                            >
+                                <IconChecks size={14} stroke={1.75} />
+                                {allSelected ? "取消全选" : "全选"}
+                            </Button>
+                        {/if}
+                        <span class="text-muted-foreground text-xs tabular-nums">
+                            {#if hasSelection}
+                                已选 {selectedCount} / {resultCount} 道
+                            {:else}
+                                勾选项目可批量删除、调整进度或另存为新题库
+                            {/if}
+                        </span>
+                    </div>
+                    {#if hasSelection && onClearSelection}
                         <Button
                             type="button"
-                            variant={allSelected ? "secondary" : "outline"}
+                            variant="ghost"
                             size="xs"
-                            disabled={resultCount === 0}
-                            onclick={onToggleSelectAll}
-                            class="rounded-full tracking-normal"
+                            onclick={onClearSelection}
+                            class="text-muted-foreground hover:text-foreground h-6 px-2 text-xs"
                         >
-                            <IconChecks size={14} stroke={1.75} />
-                            {allSelected ? "取消全选" : "全选"}
+                            清空选择
                         </Button>
                     {/if}
-                    <span class="text-muted-foreground text-xs tabular-nums">
-                        {#if hasSelection}
-                            已选 {selectedCount} / {resultCount} 道
-                        {:else}
-                            勾选项目可批量删除、调整进度或另存为新题库
-                        {/if}
-                    </span>
                 </div>
-                {#if hasSelection && onClearSelection}
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        onclick={onClearSelection}
-                        class="text-muted-foreground hover:text-foreground h-6 px-2 text-xs"
-                    >
-                        清空选择
-                    </Button>
-                {/if}
             </div>
-        {/if}
+        </div>
     {/snippet}
 </FilterBar>

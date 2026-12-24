@@ -61,7 +61,7 @@
      * 总览筛选与管理栏的外壳：
      * - 顶栏：`图标 + 展示对象 + 结果数 + 点线 + 搜索框 + Tabs 切换（筛选 / 管理，支持再次点击取消选中）`
      * - 展开/收起：外层单一 `.filter-collapsible` 做高度过渡
-     * - 左右切换（筛选 ↔ 管理）：卡片内部做水平滑动过渡
+     * - 左右切换（筛选 ↔ 管理）：退场层脱离文档流水平滑出，舞台容器用 WAAPI 做高度 FLIP 过渡
      */
     interface Props {
         /** 「展示题目」/「展示卡片」 */
@@ -116,12 +116,87 @@
     let slideDirection = $state<1 | -1>(1);
     /** 仅在「已展开状态下左右切换」时触发水平滑入滑出，从收起态展开时只走垂直高度动画 */
     let animateHorizontal = $state(false);
+    let stageEl: HTMLDivElement | null = null;
+    let heightAnim: Animation | null = null;
+    let pendingFromHeight: number | null = null;
 
     $effect(() => {
         if (panelMode === "filter" || panelMode === "manage") {
             displayedPanel = panelMode;
         }
     });
+
+    $effect(() => {
+        // 追踪 displayedPanel 变化：新面板挂载、旧面板已脱离文档流后，用 WAAPI 做高度 FLIP 过渡
+        void displayedPanel;
+        const fromHeight = pendingFromHeight;
+        pendingFromHeight = null;
+        if (
+            fromHeight === null ||
+            !stageEl ||
+            prefersReducedMotion ||
+            typeof stageEl.animate !== "function"
+        ) {
+            return;
+        }
+        const toHeight = stageEl.getBoundingClientRect().height;
+        if (Math.abs(fromHeight - toHeight) < 0.5) return;
+
+        heightAnim = stageEl.animate(
+            [{ height: `${fromHeight}px` }, { height: `${toHeight}px` }],
+            {
+                duration: 200,
+                easing: "cubic-bezier(0.42, 0, 0, 1)",
+            },
+        );
+        const current = heightAnim;
+        current.onfinish = current.oncancel = () => {
+            if (heightAnim === current) heightAnim = null;
+        };
+    });
+
+    function clearPanelOutroStyles(node: Element): void {
+        const el = node as HTMLElement;
+        if (el.style === undefined) return;
+        el.style.position = "";
+        el.style.top = "";
+        el.style.left = "";
+        el.style.right = "";
+        el.style.pointerEvents = "";
+    }
+
+    function panelFlyIn(
+        node: Element,
+        params: { x: number; duration: number },
+    ) {
+        clearPanelOutroStyles(node);
+        return fly(node, {
+            x: params.x,
+            duration: params.duration,
+            easing: circOut,
+        });
+    }
+
+    function panelFlyOut(
+        node: Element,
+        params: { x: number; duration: number },
+    ) {
+        if (params.duration > 0) {
+            const el = node as HTMLElement;
+            if (el.style !== undefined) {
+                el.style.position = "absolute";
+                el.style.top = "0";
+                el.style.left = "0";
+                el.style.right = "0";
+                el.style.pointerEvents = "none";
+            }
+        }
+        return fly(node, {
+            x: params.x,
+            duration: params.duration,
+            easing: circOut,
+        });
+    }
 
     function handlePanelModeChange(raw: string): void {
         const next: OverviewPanelMode =
@@ -132,11 +207,22 @@
         if (prev !== "none" && next !== "none") {
             slideDirection = next === "manage" ? 1 : -1;
             animateHorizontal = true;
+            if (stageEl && !prefersReducedMotion) {
+                pendingFromHeight = stageEl.getBoundingClientRect().height;
+            }
+            heightAnim?.cancel();
+            heightAnim = null;
         } else {
             animateHorizontal = false;
+            pendingFromHeight = null;
+            heightAnim?.cancel();
+            heightAnim = null;
         }
 
         panelMode = next;
+        if (next === "filter" || next === "manage") {
+            displayedPanel = next;
+        }
         if (next === "none") {
             playSettingToggle(false);
         } else if (prev === "none") {
@@ -258,20 +344,17 @@
                 class="border-border/60 bg-muted/35 mt-1.5 border shadow-none ring-0"
             >
                 <Card.Content class="overflow-hidden">
-                    <div class="grid">
+                    <div bind:this={stageEl} class="relative">
                         {#if displayedPanel === "filter"}
                             <div
                                 data-slot="filter-tab-panel"
-                                class="col-start-1 row-start-1"
-                                in:fly={{
+                                in:panelFlyIn={{
                                     x: slideDirection * 28,
                                     duration: slideDuration,
-                                    easing: circOut,
                                 }}
-                                out:fly={{
+                                out:panelFlyOut={{
                                     x: -slideDirection * 28,
                                     duration: slideDuration,
-                                    easing: circOut,
                                 }}
                             >
                                 <div
@@ -420,16 +503,13 @@
                         {:else if managePanel}
                             <div
                                 data-slot="manage-tab-panel"
-                                class="col-start-1 row-start-1"
-                                in:fly={{
+                                in:panelFlyIn={{
                                     x: slideDirection * 28,
                                     duration: slideDuration,
-                                    easing: circOut,
                                 }}
-                                out:fly={{
+                                out:panelFlyOut={{
                                     x: -slideDirection * 28,
                                     duration: slideDuration,
-                                    easing: circOut,
                                 }}
                             >
                                 {@render managePanel()}
