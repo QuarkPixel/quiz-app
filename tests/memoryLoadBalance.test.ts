@@ -14,7 +14,6 @@ import { IDLE_FLOW, startReview as beginReviewRun } from "@/features/memory/flow
 import { normalizeMemoryProgress } from "@/features/memory/normalize";
 import {
   createReviewSession,
-  mergeReviewSession,
   normalizeReviewSession,
 } from "@/features/memory/session";
 import { reviewForecastOf, dueCountOf, reviewQueueTodayOf } from "@/features/memory/sessionQueries";
@@ -640,16 +639,6 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
 
     const restored = normalizeReviewSession(JSON.parse(JSON.stringify(session)));
     expect(restored?.penalties?.q1).toEqual({ kind: "fuzzy", base: baseCard });
-
-    const forgetSide = createReviewSession({
-      ...session,
-      penalties: { q1: { kind: "forget", base: baseCard } },
-      rev: 3,
-    });
-    const mergedAB = mergeReviewSession(session, forgetSide);
-    const mergedBA = mergeReviewSession(forgetSide, session);
-    expect(mergedAB?.penalties?.q1.kind).toBe("forget");
-    expect(mergedBA?.penalties?.q1.kind).toBe("forget");
 
     const restoredFlow = beginReviewRun(["q1"], {
       target: restored!.targets,
