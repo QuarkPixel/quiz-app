@@ -27,7 +27,7 @@
 
 ## 3. UI 共享层与关键视觉组件
 
-- **`ViewShell.svelte`**：双模式唯一版面壳——固定 `header` / `actions` / `progress` + 唯一滚动区 `children`（由 `<ScrollFade>` + `ScrollEdges` 包裹 `[data-main-scroll-viewport="true"]`，通过 CSS `mask-image` 擦淡上下 32px 边缘而非实色覆盖，确保背景光晕自然透出；`MutationObserver` 在 `SwapFade` 退场节点移除后补测 `scrollHeight` 防残留遮罩）+ 宽屏 `aside` 活动池（`0 ↔ 280px` 网格过渡，刻意不 `overflow-hidden`，内容靠右钉住，渐变 mask 挂内层）+ 底部工具栏。窄屏活动池由 `QuizView` 懒加载 `PoolDrawer.svelte` 替代。
+- **`ViewShell.svelte`**：双模式唯一版面壳——固定 `header` / `actions` / `progress` + 唯一滚动区 `children`（由 `<ScrollFade>` + `ScrollEdges` 包裹 `[data-main-scroll-viewport="true"]`，通过 CSS `mask-image` 擦淡上下 32px 边缘而非实色覆盖，确保背景光晕自然透出；`MutationObserver` 在 `SwapFade` 退场节点移除后补测 `scrollHeight` 防残留遮罩）+ 宽屏 `aside` 活动池（`0 ↔ 280px` 网格过渡，刻意不 `overflow-hidden`，内容靠右钉住，渐变 mask 挂内层）+ 底部工具栏。窄屏活动池由 `QuizView` / `MemoryView` 共用懒加载 `src/components/shared/PoolDrawer.svelte` 替代。
 - **答题背景光晕与透光表面（`FlashContainer.svelte`）**：垫在题目内容之下（`--z-flash: 0`），显式三态（`idle | entering | exiting`）单实例防抖；使用 `assets/glow/*.svg` 预模糊有机云团遮罩（`mask-image`，零实时 blur）与 `app.css` 注册的 `@property --flash-glow-base/mid` 实现连击平滑切色；`--muted` 采用低透明度纯黑 / 纯白叠加色（浅色 `oklch(0 0 0 / 4%)`、深色 `oklch(1 0 0 / 11.5%)`，按 sRGB 合成等价校准原亮度，与 `--border` / `--input` / `--sidebar-*` 同系），配合 `.surface-translucent`（`backdrop-filter: saturate(180%)`）让记忆答案卡与单选/多选/判断选项行在纯底上保持原明度阶梯、在光晕与彩色表面上通透不发灰；记忆答案卡「知道」态首帧着 `success` 绿色，随后沿 `--ease-out` 在 `FLASH_ANIMATION_DURATION` 内渐褪至中性底色，与背景光晕同步收尾。
 - **懒加载弹窗常驻外壳（`LazyDialog.svelte`）**：随首屏主包下发的统一弹窗壳，支持 `panel`（设置类，含 `ScrollFade`）、`wide`（总览类，定高非滚动外框）、`compact`（同步提示类）与 `about`（关于/说明类，`max-w-2xl` 无内边距 `ScrollFade`，供顶部全宽横幅与正文一同滚动）四种形态；承载 `Settings`、`MemorySettings`、`QuizOverview`、`MemoryOverview`、`GlobalSettings`、`SyncPromptDialog`、`AboutDialog` 七个按需弹窗。点击入口或快捷键时立即弹出窗口并触发 `attachOverlaySound` 开合音，远程内容模块就绪前在框内展示「正在加载内容…」，失败时提供就地重试按钮，关闭后内容卸载自然归零局部瞬态。
 - **关于窗口（`src/components/about/`）**：点击侧边栏左上角品牌图标弹出；顶部为全宽品牌横幅（Logo + GitHub 仓库链接），正文由 `about.md` 经 `src/lib/docMarkdown.ts`（基于 `marked.lexer()`，零 `{@html}`）解析渲染。面向用户的功能、题库格式、设置项或快捷键变更时需同步更新 `about.md`。
@@ -50,7 +50,7 @@
 | `GlobalSettings.svelte`（内容体，外壳由 `LazyDialog` 常驻） | `Sidebar` 全局设置弹窗 | 悬停/聚焦入口按钮、打开全局设置或 `⌘⇧I` |
 | `AboutDialog.svelte`（内容体 + `about.md`，外壳由 `LazyDialog` 常驻） | `Sidebar` 关于弹窗 | 悬停/聚焦侧边栏左上角图标或点击打开关于窗口 |
 | `SyncGuideDrawer.svelte` + `vaul-svelte` | `SyncSettings` | 点「云同步说明」 |
-| `PoolDrawer.svelte` + `vaul-svelte` | `QuizView` 窄屏活动池 | 窄屏进入刷题视图时 |
+| `PoolDrawer.svelte` + `vaul-svelte` | `QuizView` / `MemoryView` 窄屏活动池 | 窄屏进入刷题视图或记忆会话时 |
 | `sidebar-mobile-drawer.svelte` + `vaul-svelte` | `Sidebar` 窄屏抽屉 | 窄屏视口进入或打开移动端侧边栏时 |
 | `importExport.ts`（含 `bitset`） | `BankStore` / `progressActions` | 导入/导出题库或进度备份时 |
 | `clipboard-polyfill` & `assets/prompts/*.md?raw` | `Sidebar` / `bankFiles` / `ProgressSessionBase` / `progressActions` | 复制题目、复制 Prompt 或剪贴板导入导出时 |

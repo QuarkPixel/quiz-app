@@ -10,7 +10,7 @@
 export const SHORTCUTS = {
   /** 切换侧边栏 */
   sidebar: "b",
-  /** 切换活动池（刷题模式专属） */
+  /** 切换活动池 */
   togglePool: "p",
   /** 切换总览 */
   toggleReview: "o",
@@ -65,6 +65,7 @@ export const APP_SHORTCUTS: Record<ShortcutId, AppShortcutMeta> = {
  */
 export const LISTED_SHORTCUTS: readonly ShortcutId[] = [
   "copyQuestion",
+  "togglePool",
   "toggleReview",
   "sidebar",
   "toggleSettings",
@@ -72,7 +73,5 @@ export const LISTED_SHORTCUTS: readonly ShortcutId[] = [
   "syncNow",
 ];
 
-/** 仅刷题模式可用的应用级快捷键，不在通用「应用」清单里全局列出，由刷题设置面板按需传入。 */
-export const UNLISTED_SHORTCUTS: readonly ShortcutId[] = [
-  "togglePool",
-];
+/** 不在通用「应用」清单里全局列出的快捷键（目前无）。 */
+export const UNLISTED_SHORTCUTS: readonly ShortcutId[] = [];

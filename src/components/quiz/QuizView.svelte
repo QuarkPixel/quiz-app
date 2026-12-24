@@ -1,4 +1,5 @@
 <script lang="ts" module>
+    import type { Snippet } from "svelte";
     import { LazyComponent } from "@/lib/lazyComponent.svelte";
     import { toastStore } from "@/features/toast.svelte";
 
@@ -8,8 +9,12 @@
 
     const poolDrawerLoader = new LazyComponent<{
         open: boolean;
+        title?: string;
         onOpenChange?: (open: boolean) => void;
-    }>(() => import("./PoolDrawer.svelte"), { onError: notifyPanelError });
+        children: Snippet<[{ viewport: HTMLElement | null }]>;
+    }>(() => import("../shared/PoolDrawer.svelte"), {
+        onError: notifyPanelError,
+    });
 
     const quizSettingsLoader = new LazyComponent<{
         bankId: string;
@@ -336,7 +341,16 @@
     <PoolDrawer
         open={poolDrawerOpen}
         onOpenChange={setPoolDrawerOpen}
-    />
+    >
+        {#snippet children()}
+            <PoolPanel
+                onSelectQuestion={(id) => {
+                    setPoolDrawerOpen(false);
+                    uiActions.openReviewAt(id);
+                }}
+            />
+        {/snippet}
+    </PoolDrawer>
 {/if}
 
 <LazyDialog

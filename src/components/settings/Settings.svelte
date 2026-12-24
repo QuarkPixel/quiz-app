@@ -185,7 +185,6 @@
                 keys: [formatModCombo("Space"), formatModCombo("Enter")],
             },
         ]}
-        extraAppIds={["togglePool"]}
     />
 
     <Separator />

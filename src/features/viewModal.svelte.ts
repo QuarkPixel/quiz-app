@@ -15,7 +15,7 @@ export type ViewModalState =
     | { kind: "closed" }
     | { kind: "settings" }
     | { kind: "overview" }
-    | { kind: "overview-jump"; focusId: string | null };
+    | { kind: "overview-jump"; focusId: string | null; focusExpand?: boolean };
 
 function restoreModalState(bankId?: string): ViewModalState {
     if (!bankId) return { kind: "closed" };
@@ -59,6 +59,11 @@ export class ViewModalController {
     readonly overviewFocusId = $derived(
         this.#state.kind === "overview-jump" ? this.#state.focusId : null,
     );
+    readonly overviewFocusExpand = $derived(
+        this.#state.kind === "overview-jump"
+            ? this.#state.focusExpand
+            : undefined,
+    );
     readonly overviewOpenedByJump = $derived(
         this.#state.kind === "overview-jump",
     );
@@ -96,9 +101,15 @@ export class ViewModalController {
         }
     }
 
-    openOverviewAt(id: string): void {
+    openOverviewAt(id: string, options?: { expand?: boolean }): void {
         globalSettingsDialog.closeForSwitch();
-        this.#setState({ kind: "overview-jump", focusId: id });
+        this.#setState({
+            kind: "overview-jump",
+            focusId: id,
+            ...(options?.expand !== undefined
+                ? { focusExpand: options.expand }
+                : {}),
+        });
     }
 
     clearOverviewFocus(): void {

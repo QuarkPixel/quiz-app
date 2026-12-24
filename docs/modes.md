@@ -71,5 +71,6 @@
 ### 运行时投影、路由与调试时钟
 
 - **记忆模式 `activePool`**：仅为运行时投影，`save()` 永远写空池；出题判据（`selectNext`）看会话事实（`review.reviewed` / `round.masteredIds` / `lookupQuestion`），不以 `activePool` 为真相。
+- **记忆模式本轮题目（`src/features/memory/pool.ts` + `MemoryPoolPanel.svelte`）**：会话进行中（`learning` / `reviewing`）可见，剔除当前屏上题目；仅在点击「下一题」结算时发生变化，按「分割线上方（本轮已掌握，先掌握在上、后掌握在下）— 分割线 — 分割线下方（学习中 / 待复习，越新出现越靠上）」排列，仅两侧均有内容时显示分割线并在正常可滚动范围内尝试居中（宽屏侧栏与窄屏抽屉共用同一套居中逻辑，居中不了按默认排版）直至用户手动滚动；点击题号或题干文字不直接展示答案，而是打开总览并定位至该题，按本轮是否已掌握决定打开时展开或收起答案。
 - **查询参数路由**：`?bank=<id>&mode=learn`、`?bank=<id>&mode=review` 通过 `replaceState` 同步；`MemoryView` 的两个路由 effect 互不依赖执行顺序——`会话 → URL` 仅在从非 `idle` 退回 `idle` 时写回首页，`URL → 会话` 在 `mode=learn` 仅当 `hasOngoingRound` 为真才续学（防止刷新凭空开新轮）。
 - **调试时钟**：`src/features/memory/devClock.ts` 与时间修改控件仅在 `debugOn()` 开启时可见；重置进度、导入带进度题库或覆盖导入进度时自动清零偏移；`MemoryView` 每分钟推进 `clockTick` 使跨凌晨 5 点自动刷新。

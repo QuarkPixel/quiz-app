@@ -43,7 +43,7 @@
      *     内容，所以得跟着 footer 的高度算；现在滚动区被裁在自己的盒子里，内容
      *     根本到不了 header / footer 底下，遮罩只负责柔化**裁切边**，32px 就够。
      *  2. **活动池只在这一列里出现**（宽版面）。窄版面的池子是另一套摆法——底部
-     *     抽屉（`components/quiz/PoolDrawer.svelte`），由 `QuizView` 按同一个断点
+     *     抽屉（`components/shared/PoolDrawer.svelte`），由外层视图按同一个断点
      *     二选一，所以这里根本不会渲染它。以前窄屏是「折进滚动区、`max-height`
      *     展开」，为了那条动画要量内容高度，池子还会把题干顶走；抽屉没有这些问题。
      *     两套摆法读的是同一个状态 `ui.showPool`，不存在两份真相。
@@ -139,8 +139,8 @@
     });
 
     // ── 窄版面：活动池不在这里 ──
-    // 池子折进滚动区的那一版已经删掉了：窄屏改由 `QuizView` 挂底部抽屉
-    // （`components/quiz/PoolDrawer.svelte`）。这里顺带省掉了那次「量内容高度」
+    // 池子折进滚动区的那一版已经删掉了：窄屏改由外层视图挂底部抽屉
+    // （`components/shared/PoolDrawer.svelte`）。这里顺带省掉了那次「量内容高度」
     // 的 `ResizeObserver`——它唯一的用途就是给 `max-height` 过渡喂一个 px 值。
 
     /** 主列与池子那一列：同一条网格线上做 0px ↔ 280px 的过渡 */

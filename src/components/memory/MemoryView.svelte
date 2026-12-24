@@ -1,10 +1,20 @@
 <script lang="ts" module>
+    import type { Snippet } from "svelte";
     import { LazyComponent } from "@/lib/lazyComponent.svelte";
     import { toastStore } from "@/features/toast.svelte";
 
     const notifyPanelError = (message: string) => {
         toastStore.show("加载失败", message, "destructive");
     };
+
+    const poolDrawerLoader = new LazyComponent<{
+        open: boolean;
+        title?: string;
+        onOpenChange?: (open: boolean) => void;
+        children: Snippet<[{ viewport: HTMLElement | null }]>;
+    }>(() => import("../shared/PoolDrawer.svelte"), {
+        onError: notifyPanelError,
+    });
 
     const memorySettingsLoader = new LazyComponent<{
         bankId: string;
@@ -15,6 +25,7 @@
 
     const memoryOverviewLoader = new LazyComponent<{
         focusId?: string | null;
+        focusExpand?: boolean;
         onFocusHandled?: () => void;
     }>(() => import("@/components/overview/MemoryOverview.svelte"), {
         onError: notifyPanelError,
@@ -35,6 +46,7 @@
     import MemoryQuestionActions from "./MemoryQuestionActions.svelte";
     import MemoryRoundActions from "./MemoryRoundActions.svelte";
     import MemoryProgressBar from "./MemoryProgressBar.svelte";
+    import MemoryPoolPanel from "./MemoryPoolPanel.svelte";
     import ViewShell from "../layout/ViewShell.svelte";
     import SwapFade from "../shared/SwapFade.svelte";
     import LazyDialog from "../shared/LazyDialog.svelte";
@@ -42,10 +54,13 @@
     import BankIdFooter from "../settings/BankIdFooter.svelte";
     import { swapIn } from "@/lib/transitions/swap";
     import ToolbarIconButton from "../layout/ToolbarIconButton.svelte";
-    import { SWAP_MS } from "@/config";
+    import { COMPACT_LAYOUT_QUERY, SWAP_MS } from "@/config";
+    import { MediaQuery } from "svelte/reactivity";
+    import { appSound } from "@/sound";
     import { prefersReducedMotion } from "$lib/utils";
     import IconSettings from "@tabler/icons-svelte/icons/settings";
     import IconBook2 from "@tabler/icons-svelte/icons/book-2";
+    import IconStack2 from "@tabler/icons-svelte/icons/stack-2";
     import { createAppKeyboardHandler } from "@/features/appShortcuts";
     import { ViewModalController } from "@/features/viewModal.svelte";
     import { useRouter } from "@/features/routing/context";
@@ -135,17 +150,39 @@
         modal.syncWithGlobalSettings();
     });
 
-    /**
-     * 窗口级快捷键：**与刷题模式共用同一份分发**（`@/features/appShortcuts`）。
-     *
-     * 这里只传两个模式都没有的「视图动作」（两个 dialog 的开关）；题目级按键
-     * （知道 / 模糊 / 忘记 / 下一题）走题型注册表，应用级按键（⌘C / ⌘I / ⌘O /
-     * ⌘⇧I / ⌘Y）走快捷键注册表——所以记忆模式不会再漏键。
-     * Esc = 退出本轮由 session 的 `isSessionActive` + `exitSession` 表达。
-     */
+    const inSession = $derived(session.run !== "idle");
+
+    // ── 活动池的两种摆法（与刷题模式同构：宽屏持久化偏好，窄屏瞬态抽屉） ──
+    const compact = new MediaQuery(COMPACT_LAYOUT_QUERY);
+    let poolDrawerOpen = $state(false);
+
+    function setPoolDrawerOpen(next: boolean): void {
+        if (poolDrawerOpen === next) return;
+        poolDrawerOpen = next;
+        appSound.play(next ? "pool-expand" : "pool-collapse");
+    }
+
+    $effect(() => {
+        if (compact.current && inSession) {
+            void poolDrawerLoader.load();
+        } else {
+            poolDrawerOpen = false;
+        }
+    });
+
+    function openPoolQuestion(id: string, mastered: boolean): void {
+        setPoolDrawerOpen(false);
+        modal.openOverviewAt(id, { expand: mastered });
+    }
+
     const handleKeydown = createAppKeyboardHandler(session, {
         toggleReview: () => modal.toggleOverview(),
         toggleSettings: () => modal.toggleSettings(),
+        togglePool: () => {
+            if (!inSession) return;
+            if (compact.current) setPoolDrawerOpen(!poolDrawerOpen);
+            else session.togglePool();
+        },
     });
 
     // ── 子路径 ←→ 会话 ─────────────────────────────────────────────────
@@ -208,8 +245,6 @@
             session.exitSession({ silent: true });
         }
     });
-
-    const inSession = $derived(session.run !== "idle");
 
     /** 底部那几行的进场时长（和换屏同一个值，`SwapFade` 内部也是这个口径） */
     const swapMs = $derived(prefersReducedMotion ? 0 : SWAP_MS);
@@ -301,11 +336,50 @@
     `in:swapIn` 淡入；**只写 `in` 不写 `out`**：退场时如果让它们淡出，这两百毫秒里
     它们还占着高度，等淡完一收，刚居中的首页内容又得跳一下——不如干脆利落地消失。
 -->
+{#snippet rightControls()}
+    {#if inSession}
+        <div in:swapIn={{ duration: swapMs }}>
+            {#if compact.current}
+                <ToolbarIconButton
+                    icon={IconStack2}
+                    label="查看本轮题目"
+                    tooltip="查看本轮题目"
+                    shortcut="togglePool"
+                    rotateClass="hover:-rotate-[8deg]"
+                    onclick={() => setPoolDrawerOpen(true)}
+                />
+            {:else}
+                <ToolbarIconButton
+                    icon={IconStack2}
+                    label="查看本轮题目"
+                    tooltip="{session.appState.ui.showPool ? '收起' : '展开'}本轮题目"
+                    shortcut="togglePool"
+                    rotateClass="hover:-rotate-[8deg]"
+                    pressed={session.appState.ui.showPool}
+                    onclick={() => session.togglePool()}
+                />
+            {/if}
+        </div>
+    {/if}
+{/snippet}
+
+{#snippet poolSlot()}
+    {#if inSession}
+        <MemoryPoolPanel
+            visible={!compact.current && session.appState.ui.showPool}
+            onSelectQuestion={openPoolQuestion}
+        />
+    {/if}
+{/snippet}
+
 <ViewShell
     header={headerSlot}
     actions={actionsSlot}
     progress={progressSlot}
+    aside={poolSlot}
+    asideOpen={inSession && session.appState.ui.showPool}
     left={leftControls}
+    right={rightControls}
 >
     <SwapFade
         seq={inSession}
@@ -324,6 +398,23 @@
         {/if}
     </SwapFade>
 </ViewShell>
+
+{#if compact.current && inSession && poolDrawerLoader.current}
+    {@const PoolDrawer = poolDrawerLoader.current}
+    <PoolDrawer
+        open={poolDrawerOpen}
+        title="本轮题目"
+        onOpenChange={setPoolDrawerOpen}
+    >
+        {#snippet children({ viewport })}
+            <MemoryPoolPanel
+                visible={poolDrawerOpen}
+                externalViewport={viewport}
+                onSelectQuestion={openPoolQuestion}
+            />
+        {/snippet}
+    </PoolDrawer>
+{/if}
 
 <LazyDialog
     open={modal.showSettings}
@@ -357,6 +448,7 @@
     {#snippet children(MemoryOverview)}
         <MemoryOverview
             focusId={modal.overviewFocusId}
+            focusExpand={modal.overviewFocusExpand}
             onFocusHandled={() => modal.clearOverviewFocus()}
         />
     {/snippet}

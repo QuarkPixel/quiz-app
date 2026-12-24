@@ -64,15 +64,20 @@
      */
     interface Props {
         /**
-         * 打开后直接跳到这张卡（首页热力图点击走这里）。
+         * 打开后直接跳到这张卡（首页热力图 / 活动池点击走这里）。
          * `null` = 没有待处理的跳转。
          */
         focusId?: string | null;
+        /**
+         * 跳转后是否展开该卡答案；省略时沿用默认防剧透规则
+         * （当前未揭晓答案的题收起，其余展开）。
+         */
+        focusExpand?: boolean;
         /** 跳转已经交给列表，调用方可以把 `focusId` 清掉。 */
         onFocusHandled?: () => void;
     }
 
-    let { focusId = null, onFocusHandled }: Props = $props();
+    let { focusId = null, focusExpand, onFocusHandled }: Props = $props();
 
     const session = useMemorySession();
     const source = useQuizSource();
@@ -231,7 +236,8 @@
     $effect(() => {
         const id = focusId;
         if (id === null) return;
-        void focus.jumpTo(id);
+        const expand = focusExpand;
+        void focus.jumpTo(id, expand !== undefined ? { expand } : undefined);
         onFocusHandled?.();
     });
 

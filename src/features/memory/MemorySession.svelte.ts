@@ -68,6 +68,10 @@ import {
 import { applyMemoryAnswerTransition } from "@/features/memory/answer";
 import { dayKeyOf } from "@/features/memory/day";
 import {
+  buildMemoryPoolSnapshot,
+  type MemoryPoolSnapshot,
+} from "@/features/memory/pool";
+import {
   addMemoryRoundCards,
   createMemoryRound,
   isMemoryRoundComplete,
@@ -269,6 +273,12 @@ export class MemorySession extends ProgressSessionBase {
   round: MemoryRoundState | null = $state(null);
   /** 用户刚点的自评（表单草稿；换卡时清空）。 */
   selectedAnswers: number[] = $state([]);
+  /**
+   * 活动池回队顺序（仅运行期）：每次点「下一题」未掌握回队时递增盖戳，
+   * 让刚出现过且未掌握的卡片稳定排在分割线下方第一位。
+   */
+  private poolRequeueOrder = $state<Record<string, number>>({});
+  private poolRequeueSeq = 0;
   /** 临时调试：当前快进的天数（响应式，供 UI 与 now() 使用） */
   debugOffset = $state(0);
 
@@ -465,12 +475,18 @@ export class MemorySession extends ProgressSessionBase {
     });
   }
 
+  private resetPoolRequeueOrder(): void {
+    this.poolRequeueOrder = {};
+    this.poolRequeueSeq = 0;
+  }
+
   /** 挂载学习轮并展示首卡（供 `startLearning` 与 `reloadFromStorage` 共用）。 */
   private mountLearningRun(
     queue: string[],
     stored: MemoryLearningSession | undefined,
     options: { playStartSound: boolean; settleAnswered: boolean },
   ): void {
+    this.resetPoolRequeueOrder();
     this.flow = beginLearningRun(queue);
     this.selectedAnswers = [];
     // `selectNext()` 末尾会落盘一次，避免开轮连续双写 localStorage（重读期间 `save()` 自动跳过）
@@ -550,6 +566,7 @@ export class MemorySession extends ProgressSessionBase {
     sameDay: boolean,
     options: { playStartSound: boolean },
   ): void {
+    this.resetPoolRequeueOrder();
     this.flow = beginReviewRun(session.queue, {
       target: { ...session.targets },
       reviewed: [...session.doneIds],
@@ -1132,6 +1149,28 @@ export class MemorySession extends ProgressSessionBase {
     });
   }
 
+  /** 当前活动池投影（分割线上方已掌握，下方学习中 / 待复习，剔除当前题）。 */
+  get pool(): MemoryPoolSnapshot {
+    return buildMemoryPoolSnapshot({
+      run: this.flow.run,
+      currentId: cardIdOf(this.flow),
+      round: this.round,
+      progress: this.progress,
+      questionsById: this.questionsById,
+      streakToLearn: this.streakToLearn,
+      requeueOrder: this.poolRequeueOrder,
+    });
+  }
+
+  /** 展开 / 收起活动池（持久化到设备本地 `ui.showPool`）。 */
+  togglePool(): void {
+    this.appState.ui.showPool = !this.appState.ui.showPool;
+    this.save();
+    appSound.play(
+      this.appState.ui.showPool ? "pool-expand" : "pool-collapse",
+    );
+  }
+
   /** 回到首页。 */
   exitSession(options: { silent?: boolean } = {}): void {
     const wasActive = this.run !== "idle";
@@ -1140,6 +1179,7 @@ export class MemorySession extends ProgressSessionBase {
     // 再收掉 flow 并一次性落盘，避免先 `save()` 再 `persistOrRemove()` 连续双写。
     this.savedSessions = this.buildSessions(this.savedSessions);
     this.flow = finishRun();
+    this.resetPoolRequeueOrder();
     this.selectedAnswers = [];
     // 这一轮整个留着（`round` 不动）：下次「学习新的题目」接着这一轮继续。
     // 例外是一次自评都没提交过的一轮（`dropUntouchedRound`）。
@@ -1373,6 +1413,7 @@ export class MemorySession extends ProgressSessionBase {
     // 先记下这一批是谁：轮一丢，就只剩设置里的默认值了
     const batch = new Set(this.round?.cardIds ?? []);
     this.flow = finishRun();
+    this.resetPoolRequeueOrder();
     this.selectedAnswers = [];
     this.round = null;
     this.clearLearningSession();
@@ -1744,6 +1785,7 @@ export class MemorySession extends ProgressSessionBase {
     this.round = null;
     this.clearLearningSession();
     this.flow = finishRun();
+    this.resetPoolRequeueOrder();
     this.selectedAnswers = [];
     this.appState = {
       ...this.appState,
@@ -1782,6 +1824,14 @@ export class MemorySession extends ProgressSessionBase {
    * 队头）。以前收一个 id 却从不读它，等于留了个「传谁都行」的假参数。
    */
   private requeue(): void {
+    const head = queueOf(this.flow)[0];
+    if (head !== undefined) {
+      this.poolRequeueSeq += 1;
+      this.poolRequeueOrder = {
+        ...this.poolRequeueOrder,
+        [head]: this.poolRequeueSeq,
+      };
+    }
     this.flow = rotateQueue(this.flow);
     if (this.run === "learning" && !this.memorySettings.lockRoundPool) {
       this.flow = replaceQueue(
@@ -1920,6 +1970,7 @@ export class MemorySession extends ProgressSessionBase {
     // 先把当前 flow 收进 `savedSessions`（留住 `doneIds`），再清 flow 一次性落盘
     this.savedSessions = this.buildSessions(this.savedSessions);
     this.flow = finishRun();
+    this.resetPoolRequeueOrder();
     this.selectedAnswers = [];
     this.appState = { ...this.appState, activePool: [] };
     this.save();

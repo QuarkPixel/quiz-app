@@ -79,18 +79,18 @@ describe("应用级快捷键（读注册表）", () => {
     }
   });
 
-  it("未传入 extraAppIds 时，模式专属快捷键不出现", () => {
+  it("展开 / 收起活动池在刷题与记忆模式均可用，默认出现在应用级清单中", () => {
     const host = render();
-
-    expect(host.textContent).not.toContain(APP_SHORTCUTS.togglePool.label);
-  });
-
-  it("传入 extraAppIds 时展示对应的模式专属快捷键", () => {
-    const host = render({ extraAppIds: ["togglePool"] });
 
     expect(host.textContent).toContain(APP_SHORTCUTS.togglePool.label);
     expect(host.textContent).toContain(
       formatAppShortcut(APP_SHORTCUTS.togglePool.kbd),
     );
+  });
+
+  it("传入已列出的 extraAppIds 不会导致重复 key 报错", () => {
+    const host = render({ extraAppIds: ["togglePool"] });
+
+    expect(host.textContent).toContain(APP_SHORTCUTS.togglePool.label);
   });
 });

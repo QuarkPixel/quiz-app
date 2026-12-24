@@ -39,19 +39,19 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
   - 全局设置与提示：`globalSettings.svelte.ts`、`globalSettingsActions.ts`、`globalSettingsDialog.svelte.ts`、`globalSettingsShortcut.ts`、`sidebarSelection.ts`（侧边栏多选逻辑）、`toast.svelte.ts`（唯一全局提示单例 `toastStore`，显式三态 `idle | showing | fading`）。
   - `routing/`：`route.ts`（纯路径解析，支持 `?bank=<id>`、`?bank=<id>&mode=learn|review` 与旧版 `/<id>` / `#/...` 兼容读取）、`router.svelte.ts`（`Router`）、`context.ts`。
   - `quiz/`：`runtime.ts`、`answer.ts`、`answerMatcher.ts`、`filters.ts`、`reviewFilters.ts`、`questionClassification.ts`、`learningProgress.ts`、`overview.ts`、`progressActions.ts`、`settings.ts`、`keyboard.ts`。
-  - `memory/`：`fsrs.ts`（FSRS-5 纯数学核心）、`algorithm.ts`、`answer.ts`（纯自评状态转移）、`day.ts`、`devClock.ts`、`round.ts`、`flow.ts`、`session.ts`、`sessionStore.ts`、`sessionQueries.ts`、`MemorySession.svelte.ts`、`normalize.ts`、`settings.ts`、`filters.ts`、`overview.ts`、`status.ts`、`context.ts`。
+  - `memory/`：`fsrs.ts`（FSRS-5 纯数学核心）、`algorithm.ts`、`answer.ts`（纯自评状态转移）、`day.ts`、`devClock.ts`、`round.ts`、`flow.ts`、`pool.ts`（本轮题目活动池纯投影）、`session.ts`、`sessionStore.ts`、`sessionQueries.ts`、`MemorySession.svelte.ts`、`normalize.ts`、`settings.ts`、`filters.ts`、`overview.ts`、`status.ts`、`context.ts`。
   - `overview/`：`types.ts`（热力图 `HeatmapCell` / `HeatmapInk` / `HeatmapMark` 数据契约）、`exportBank.ts`（`exportFilteredAsNewBank`，双模式总览共享筛选导出）、`questionMutations.ts`（总览单题/批量增删改与进度同步清理）、`bankVersionImport.ts`（新版本差异分析 `analyzeBankVersionImport`、进度清理 `pruneRemovedQuestionIdsFromState` 与覆盖导入 `applyBankVersionImport`）、`useOverviewSelection.svelte.ts`。
   - `sync/`：云同步完整子系统，详见 [`sync.md`](./sync.md)。
 - **`src/sound/`** — 音效子系统：`app.ts`（懒加载门面 `appSound`）、`service.ts`（uisfx `minimal` 引擎）、`cues.ts`（唯一事件→cue 映射表）、`settings.ts`、`heatmap.ts`、`overlay.svelte.ts`、`types.ts`、`index.ts`（禁止导出 `service.ts` 避免拉回主包）。详见 [`ui-and-interactions.md`](./ui-and-interactions.md)。
 - **`src/components/`** — UI 装配与表现层：
   - `App.svelte`（根组件，通过 `<SwapFade seq={viewKey}>` 切换 `QuizView` / `MemoryView` / 空态，渲染唯一 `<AlertToast>` 与 `<SyncPromptDialog>`）。
   - `layout/`：`AppShell.svelte`、`ViewShell.svelte`、`Sidebar.svelte`、`sidebarState.ts`、`scrollMetrics.ts`、`AlertToast.svelte`、`HeaderSidebarTrigger.svelte`、`ToolbarIconButton.svelte`。
-  - `quiz/`：`QuizView.svelte`、`QuestionMeta.svelte`、`QuestionBody.svelte`、`QuestionActions.svelte`、`QuestionPreview.svelte`、`BlankField.svelte`、`CopyQuestionButton.svelte`、`FlashContainer.svelte`、`PoolPanel.svelte`、`PoolDrawer.svelte`、`ProgressBar.svelte`、`StreakIndicator.svelte`、`useQuestionCopyStatus.svelte.ts`。
-  - `memory/`：`MemoryView.svelte`、`MemoryHome.svelte`、`MemoryQuestionMeta.svelte`、`MemoryQuestionBody.svelte`、`MemoryQuestionActions.svelte`、`MemoryRoundActions.svelte`、`MemoryProgressBar.svelte`、`MemoryMasteryButton.svelte`。
+  - `quiz/`：`QuizView.svelte`、`QuestionMeta.svelte`、`QuestionBody.svelte`、`QuestionActions.svelte`、`QuestionPreview.svelte`、`BlankField.svelte`、`CopyQuestionButton.svelte`、`FlashContainer.svelte`、`PoolPanel.svelte`、`ProgressBar.svelte`、`StreakIndicator.svelte`、`useQuestionCopyStatus.svelte.ts`。
+  - `memory/`：`MemoryView.svelte`、`MemoryHome.svelte`、`MemoryQuestionMeta.svelte`、`MemoryQuestionBody.svelte`、`MemoryQuestionActions.svelte`、`MemoryRoundActions.svelte`、`MemoryProgressBar.svelte`、`MemoryMasteryButton.svelte`、`MemoryPoolPanel.svelte`。
   - `overview/`：`OverviewLayout.svelte`、`OverviewRail.svelte`、`rail.svelte.ts`、`railContext.ts`、`OverviewCard.svelte`、`HeatmapCard.svelte`、`OverviewFilterBar.svelte`、`OverviewList.svelte`、`list/`、`useOverviewFocus.svelte.ts`、`QuizOverview.svelte`、`QuizOverviewCards.svelte`、`QuizOverviewRow.svelte`、`MemoryOverview.svelte`、`MemoryOverviewCards.svelte`、`QuestionEditorDialog.svelte`、`BankVersionImportDialog.svelte`。
   - `settings/`：`SettingsSection.svelte`、`SettingNumberRow.svelte`、`Settings.svelte`、`MemorySettings.svelte`、`GlobalSettings.svelte`、`SyncSettings.svelte`、`SyncConflictPanel.svelte`、`SyncPromptDialog.svelte`、`SyncGuideDrawer.svelte`、`ImportProgressDialog.svelte`、`BankNameSetting.svelte`、`QuestionOrder.svelte`、`QuestionFilters.svelte`、`ShortcutHelp.svelte`。
   - `about/`：`AboutDialog.svelte`、`DocMarkdownInline.svelte`、`about.md`（关于窗口与使用教程数据源）。
-  - `shared/`：`LazyDialog.svelte`、`FilterBar.svelte`、`ScrollFade.svelte`、`SegmentedProgressBar.svelte`、`SwapFade.svelte`、`RichText.svelte`；以及 `Identicon.svelte`。
+  - `shared/`：`LazyDialog.svelte`、`PoolDrawer.svelte`、`FilterBar.svelte`、`ScrollFade.svelte`、`SegmentedProgressBar.svelte`、`SwapFade.svelte`、`RichText.svelte`；以及 `Identicon.svelte`。
 
 ---
 

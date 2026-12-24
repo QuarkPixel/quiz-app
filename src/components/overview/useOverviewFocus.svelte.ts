@@ -32,14 +32,15 @@ export class OverviewFocusController {
     else this.expandedIds.add(id);
   }
 
-  async jumpTo(id: string): Promise<void> {
+  async jumpTo(id: string, options?: { expand?: boolean }): Promise<void> {
     const seq = ++this.jumpSeq;
     this.onBeforeJump();
 
-    if (this.isCurrentUnanswered(id)) {
-      this.expandedIds.delete(id);
-    } else {
+    const shouldExpand = options?.expand ?? !this.isCurrentUnanswered(id);
+    if (shouldExpand) {
       this.expandedIds.add(id);
+    } else {
+      this.expandedIds.delete(id);
     }
 
     this.highlightedId = id;

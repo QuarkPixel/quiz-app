@@ -2,20 +2,30 @@
     import type { Question, ActivePoolItem } from "@/types";
     import { getRequiredStreak } from "@/features/quiz";
     import { QUESTION_TYPES_LOGIC } from "@/quiz/types/registry-logic";
-    import { cn } from "$lib/utils";
+    import { cn, prefersReducedMotion } from "$lib/utils";
     import { flip } from "svelte/animate";
     import { fly } from "svelte/transition";
     import { EASE_OUT, EASE_SPRING } from "@/config/motion";
     import { onDestroy } from "svelte";
     import { MediaQuery } from "svelte/reactivity";
     import { COMPACT_LAYOUT_QUERY } from "@/config";
+    import { Button } from "$lib/components/ui/button";
+    import * as Tooltip from "$lib/components/ui/tooltip";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import RichText from "@/components/shared/RichText.svelte";
     import StreakIndicator from "./StreakIndicator.svelte";
     import CopyQuestionButton from "./CopyQuestionButton.svelte";
     import { QuestionCopyStatusStore } from "./useQuestionCopyStatus.svelte";
     import { useQuizSession } from "@/quiz/session/context";
+    import { useQuizUiActions } from "@/quiz/session/uiContext";
     import { QuestionCopyPattern } from "@/quiz/types/types";
+
+    interface Props {
+        /** 点击题号在总览中查看该题时的可选钩子（例如窄屏抽屉先收起抽屉） */
+        onSelectQuestion?: (id: string) => void;
+    }
+
+    let { onSelectQuestion }: Props = $props();
 
     /** 活动池列表项的 flip / in 动画时长（毫秒）。 */
     const POOL_ITEM_FLIP_DURATION_MS = 420;
@@ -30,8 +40,15 @@
     const POOL_ANSWER_POINTER_TAP_TOLERANCE_PX = 10;
 
     const session = useQuizSession();
+    const uiActions = useQuizUiActions();
     const copy = new QuestionCopyStatusStore(session);
     const compact = new MediaQuery(COMPACT_LAYOUT_QUERY);
+    const flipMs = $derived(
+        prefersReducedMotion ? 0 : POOL_ITEM_FLIP_DURATION_MS,
+    );
+    const outMs = $derived(
+        prefersReducedMotion ? 0 : POOL_ITEM_OUT_DURATION_MS,
+    );
 
     const questionMap = $derived(
         new Map(session.questions.map((q) => [q.id, q])),
@@ -133,6 +150,14 @@
         pointerTapStates.clear();
     });
 
+    function jumpToQuestion(id: string): void {
+        if (onSelectQuestion) {
+            onSelectQuestion(id);
+        } else {
+            uiActions.openReviewAt(id);
+        }
+    }
+
     let entries = $derived.by<PoolEntry[]>(() => {
         const currentId = session.currentQuestion?.id ?? null;
         const visible = session.appState.activePool.filter(
@@ -180,16 +205,16 @@
         <ul class="flex flex-col gap-4 py-5 px-1">
             {#each entries as entry (entry.item.id)}
                 <li
-                    animate:flip={{ duration: POOL_ITEM_FLIP_DURATION_MS }}
+                    animate:flip={{ duration: flipMs }}
                     in:fly={{
                         y: -14,
-                        duration: POOL_ITEM_FLIP_DURATION_MS,
+                        duration: flipMs,
                         easing: EASE_SPRING,
                         opacity: 0,
                     }}
                     out:fly={{
                         x: -12,
-                        duration: POOL_ITEM_OUT_DURATION_MS,
+                        duration: outMs,
                         easing: EASE_OUT,
                         opacity: 0,
                     }}
@@ -204,7 +229,36 @@
                         class="text-muted-foreground/70 flex items-center justify-between gap-2 text-[10px]"
                     >
                         <div class="flex items-center gap-1">
-                            <span class="font-mono">{entry.item.id}</span>
+                            <Tooltip.Root delayDuration={300}>
+                                <Tooltip.Trigger>
+                                    {#snippet child({ props })}
+                                        <button
+                                            {...props}
+                                            type="button"
+                                            data-pool-id-jump={entry.item.id}
+                                            class="hover:text-foreground focus-visible:ring-ring -mx-1 cursor-pointer truncate rounded-sm px-1 py-0.5 font-mono transition-colors outline-none focus-visible:ring-2"
+                                            aria-label={`在总览中查看题目 ${entry.item.id}`}
+                                            onclick={(event) => {
+                                                event.stopPropagation();
+                                                jumpToQuestion(entry.item.id);
+                                            }}
+                                            onpointerdown={(event) =>
+                                                event.stopPropagation()}
+                                            onpointermove={(event) =>
+                                                event.stopPropagation()}
+                                            onpointerup={(event) =>
+                                                event.stopPropagation()}
+                                            onpointercancel={(event) =>
+                                                event.stopPropagation()}
+                                        >
+                                            {entry.item.id}
+                                        </button>
+                                    {/snippet}
+                                </Tooltip.Trigger>
+                                <Tooltip.Content>
+                                    <span>在总览中查看</span>
+                                </Tooltip.Content>
+                            </Tooltip.Root>
                             <CopyQuestionButton
                                 status={copy.get(entry.item.id)}
                                 onclick={(event: MouseEvent) =>
@@ -231,16 +285,28 @@
                                 ? "streak"
                                 : "label"}
                             label="NEW"
-                            onMaster={() =>
-                                session.markAsMastered(entry.item.id)}
+                            readonly
                         />
                     </div>
 
-                    <p
-                        class="text-foreground/90 line-clamp-2 text-[13px]"
+                    <Button
+                        variant="link"
+                        data-pool-stem-jump={entry.item.id}
+                        aria-label={`在总览中查看题目 ${entry.item.id}`}
+                        class="text-foreground/90 hover:text-foreground h-auto w-full justify-start border-0 p-0 text-left text-[13px] leading-normal font-normal whitespace-normal underline-offset-2"
+                        onclick={(event) => {
+                            event.stopPropagation();
+                            jumpToQuestion(entry.item.id);
+                        }}
+                        onpointerdown={(event) => event.stopPropagation()}
+                        onpointermove={(event) => event.stopPropagation()}
+                        onpointerup={(event) => event.stopPropagation()}
+                        onpointercancel={(event) => event.stopPropagation()}
                     >
-                        <RichText text={entry.question.question} inline />
-                    </p>
+                        <span class="line-clamp-2 pb-0.5">
+                            <RichText text={entry.question.question} inline />
+                        </span>
+                    </Button>
 
                     {#key revealedAnswerKeys[entry.item.id] ?? 0}
                         <p

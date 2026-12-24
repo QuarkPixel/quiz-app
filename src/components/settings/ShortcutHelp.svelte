@@ -44,7 +44,9 @@
         extraAppIds = [],
     }: Props = $props();
 
-    const appShortcutIds = $derived([...LISTED_SHORTCUTS, ...extraAppIds]);
+    const appShortcutIds = $derived([
+        ...new Set([...LISTED_SHORTCUTS, ...extraAppIds]),
+    ]);
 </script>
 
 <SettingsSection title="快捷键" class="gap-2">

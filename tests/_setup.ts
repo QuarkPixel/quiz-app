@@ -77,7 +77,7 @@ function installAnimationPolyfill(): void {
         queueMicrotask(() => animation.onfinish?.());
         return animation;
     };
-    delete proto.getAnimations;
+    proto.getAnimations = () => [];
 }
 
 installAnimationPolyfill();
