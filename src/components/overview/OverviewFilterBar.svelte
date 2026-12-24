@@ -168,19 +168,31 @@
 
             <!-- 右区：大矩形卡片入口（「另存为新题库 +」与整库「批量修改 ↗」） -->
             {#if onExport || onBatchEdit}
-                <div class="flex flex-wrap items-center gap-2">
+                <div
+                    class="ml-auto flex flex-wrap items-center justify-end gap-2"
+                >
                     {#if onExport}
                         <Button
                             type="button"
-                            variant="secondary"
+                            variant={hasSelection ? "default" : "outline"}
                             disabled={!hasSelection}
                             onclick={onExport}
-                            class="relative h-auto min-w-36 flex-col items-start justify-center gap-0.5 rounded-lg border border-border/60 px-3.5 py-2.5 pr-8 text-left"
+                            class={cn(
+                                "relative h-auto min-w-36 flex-col items-start justify-center gap-0.5 rounded-lg border px-3.5 py-2.5 pr-8 text-left",
+                                hasSelection
+                                    ? "border-transparent hover:bg-primary/90"
+                                    : "border-border/60",
+                            )}
                         >
                             <IconPlus
                                 size={14}
                                 stroke={1.9}
-                                class="text-muted-foreground absolute top-2 right-2"
+                                class={cn(
+                                    "absolute top-2 right-2",
+                                    hasSelection
+                                        ? "text-primary-foreground/75"
+                                        : "text-muted-foreground",
+                                )}
                             />
                             <span
                                 class="flex items-center gap-1.5 text-xs font-medium"
@@ -189,7 +201,12 @@
                                 另存为新题库
                             </span>
                             <span
-                                class="text-muted-foreground text-[11px] font-normal tabular-nums"
+                                class={cn(
+                                    "text-[11px] font-normal tabular-nums",
+                                    hasSelection
+                                        ? "text-primary-foreground/75"
+                                        : "text-muted-foreground",
+                                )}
                             >
                                 {#if hasSelection}
                                     导出已选 {selectedCount} 道
