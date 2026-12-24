@@ -325,7 +325,7 @@ describe("记忆模式：总览导出为新题库", () => {
 
     expect(resultCountText()).toBe("2 道");
 
-    // 切换到管理模式（互斥关闭筛选面板），未勾选时「另存为新题库」悬浮按钮禁用
+    // 切换到管理模式（互斥关闭筛选面板），未勾选时「另存为新题库」按钮禁用
     openManagePanel();
     expect(exportDisabled()).toBe(true);
 
@@ -535,12 +535,13 @@ describe("记忆总览：近 7 日预计待复习日历条", () => {
     expect(items).toHaveLength(7);
 
     // 2025-01-01 是周三：WED THU FRI SAT SUN MON TUE
+    // m4 今天（WED）待复习，按「知道」顺延 4 天后在 SUN 再次出现；m5 明天（THU）待复习
     expect(items.map((el) => el.textContent?.replace(/\s+/g, " ").trim())).toEqual([
       "WED 1",
       "THU 1",
       "FRI 0",
       "SAT 0",
-      "SUN 0",
+      "SUN 1",
       "MON 0",
       "TUE 0",
     ]);

@@ -28,7 +28,10 @@ import {
   studyDay,
   type MemoryReviewIntervalPreviews,
 } from "./algorithm";
-import { createMemorySchedule } from "./schedule";
+import {
+  createMemorySchedule,
+  projectFutureReviewBuckets,
+} from "./schedule";
 import { addDayKeys, dayAnchor, dayKeyOf } from "./day";
 import { memoryRoundDone, memoryRoundRemaining } from "./round";
 import { queueOf, reviewOf, type MemoryFlow } from "./flow";
@@ -263,7 +266,8 @@ export function todayReviewSummaryOf(
  * 近 `days` 日（默认 7 日，含今天）的每日预计待复习量。
  *
  * - 第 0 天（今天）：取 `todayReviewSummaryOf`，保留今日原本总数，不扣除今天已复习的题；
- * - 第 1..days-1 天：经统一排班接口 `createMemorySchedule` 读取两阶段负载均衡后的未来题量；
+ * - 第 1..days-1 天：经 `projectFutureReviewBuckets` 按「每日将当日待复习卡片标为『知道』」
+ *   沿 FSRS-5 与全局负载均衡逐日顺延推算，包含窗口内再次到期的后续复习；
  * - 每天的星期由 `dayAnchor(addDayKeys(dayKeyOf(now), offset))` 计算，严格遵守凌晨 5 点换日。
  */
 export function reviewForecastOf(
@@ -278,7 +282,14 @@ export function reviewForecastOf(
   const count = Math.max(1, Math.floor(days));
   const todayKey = dayKeyOf(input.now);
 
-  const buckets = schedule.futureBuckets(input.questions, count);
+  const buckets = projectFutureReviewBuckets(
+    progressOf(input),
+    input.questions,
+    input.now,
+    count,
+    settingsOf(input),
+    schedule,
+  );
   const todaySummary = todayReviewSummaryOf(input, schedule);
   buckets[0] = todaySummary.total;
 

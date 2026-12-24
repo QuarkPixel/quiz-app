@@ -39,13 +39,31 @@ function makeQuestions(ids: string[]): MemoryQuestion[] {
   }));
 }
 
-function reviewingAt(now: number, offsetDays: number): MemoryProgress {
+function reviewingAt(
+  now: number,
+  offsetDays: number,
+  options?: {
+    level?: number;
+    stability?: number;
+    lastReviewOffset?: number;
+  },
+): MemoryProgress {
+  const today = studyDay(now);
+  const stability = options?.stability ?? 2;
+  const level = options?.level ?? 2;
+  const lastReview = addDays(
+    today,
+    options?.lastReviewOffset ?? offsetDays - stability,
+  );
   return {
     state: "reviewing",
-    level: 2,
+    level,
     streak: 0,
-    nextDue: addDays(studyDay(now), offsetDays),
+    nextDue: addDays(today, offsetDays),
     lapses: 0,
+    stability,
+    difficulty: 5.28,
+    lastReview,
   };
 }
 
@@ -58,6 +76,7 @@ function makeQueryInput(
       ? S
       : never
     : never,
+  memorySettings = createDefaultMemorySettings(),
 ): MemoryQueryInput {
   const questions = makeQuestions(ids);
   const stored: StoredState = {
@@ -70,7 +89,7 @@ function makeQueryInput(
     ui: createDefaultUiPreferences(),
     memory: {
       progress,
-      settings: createDefaultMemorySettings(),
+      settings: memorySettings,
       ...(savedSessions ? { sessions: savedSessions } : {}),
     },
   };
@@ -101,7 +120,12 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
     ];
     const progress: MemoryProgressMap = {
       overdue: reviewingAt(SUNDAY_MORNING, -2),
-      today: reviewingAt(SUNDAY_MORNING, 0),
+      // lastReviewOffset=-2 固定锚在今天，stability=14 确保今日复习后下次间隔 > 7 天，本用例专注基础分桶统计
+      today: reviewingAt(SUNDAY_MORNING, 0, {
+        level: 3,
+        stability: 14,
+        lastReviewOffset: -2,
+      }),
       d1a: reviewingAt(SUNDAY_MORNING, 1),
       d1b: reviewingAt(SUNDAY_MORNING, 1),
       d2: reviewingAt(SUNDAY_MORNING, 2),
@@ -139,8 +163,8 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
     const ids = ["q1", "q2", "q3", "q4"];
     // 假设 q1 / q2 今天已经复习完（nextDue 被推到 4 天后），q3 / q4 仍待复习
     const progress: MemoryProgressMap = {
-      q1: reviewingAt(SUNDAY_MORNING, 4),
-      q2: reviewingAt(SUNDAY_MORNING, 4),
+      q1: reviewingAt(SUNDAY_MORNING, 4, { level: 2, stability: 4, lastReviewOffset: 0 }),
+      q2: reviewingAt(SUNDAY_MORNING, 4, { level: 2, stability: 4, lastReviewOffset: 0 }),
       q3: reviewingAt(SUNDAY_MORNING, 0),
       q4: reviewingAt(SUNDAY_MORNING, 0),
     };
@@ -225,5 +249,101 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
     expect(session.run).toBe("idle");
     expect(session.reviewableCount).toBe(0);
     expect(session.reviewForecast[0]).toMatchObject({ count: 3, done: 3 });
+  });
+
+  it("明天待复习的卡按「知道」顺延推算，窗口内再次到期日也计入预计待复习量", () => {
+    // q1 今天刚学完出池（S=1，明天首夜验货）；明天标「知道」后基准间隔 4 天 → 第 5 天再次出现
+    const progress: MemoryProgressMap = {
+      q1: reviewingAt(SUNDAY_MORNING, 1, { level: 1, stability: 1, lastReviewOffset: 0 }),
+    };
+    const forecast = reviewForecastOf(
+      makeQueryInput(["q1"], progress, SUNDAY_MORNING),
+      7,
+    );
+
+    expect(forecast.map((d) => d.count)).toEqual([0, 1, 0, 0, 0, 1, 0]);
+  });
+
+  it("今天尚未复习的卡按「知道」顺延推算，实际完成前后未来柱条保持一致", () => {
+    const today = studyDay(SUNDAY_MORNING);
+    const progress: MemoryProgressMap = {
+      q1: reviewingAt(SUNDAY_MORNING, 0, { level: 1, stability: 1, lastReviewOffset: -1 }),
+    };
+
+    const before = reviewForecastOf(
+      makeQueryInput(["q1"], progress, SUNDAY_MORNING),
+      7,
+    );
+    // 第 0 天复习标「知道」→ 第 4 天再次出现
+    expect(before.map((d) => d.count)).toEqual([1, 0, 0, 0, 1, 0, 0]);
+
+    // 模拟今天实际完成 q1（标「知道」后 nextDue = 第 4 天，lastReview = 今天）
+    const afterProgress: MemoryProgressMap = {
+      q1: {
+        state: "reviewing",
+        level: 2,
+        streak: 0,
+        nextDue: addDays(today, 4),
+        lapses: 0,
+        stability: 4,
+        difficulty: 5.28,
+        lastReview: today,
+      },
+    };
+    const after = reviewForecastOf(
+      makeQueryInput(["q1"], afterProgress, SUNDAY_MORNING, {
+        review: {
+          day: dayKeyOf(SUNDAY_MORNING),
+          queue: [],
+          currentId: null,
+          answered: false,
+          doneIds: ["q1"],
+          touchedIds: ["q1"],
+          targets: {},
+          failed: [],
+          streaks: {},
+          rev: 1,
+        },
+      }),
+      7,
+    );
+    expect(after.map((d) => d.count)).toEqual([1, 0, 0, 0, 1, 0, 0]);
+    expect(after[0].done).toBe(1);
+  });
+
+  it("高留存率下间隔更短时，同一张卡在 7 日窗口内可连续多次计入", () => {
+    const progress: MemoryProgressMap = {
+      q1: reviewingAt(SUNDAY_MORNING, 0, { level: 1, stability: 1, lastReviewOffset: -1 }),
+    };
+    const highRetention = {
+      ...createDefaultMemorySettings(),
+      targetRetention: 0.95,
+    };
+    const forecast = reviewForecastOf(
+      makeQueryInput(["q1"], progress, SUNDAY_MORNING, undefined, highRetention),
+      7,
+    );
+
+    // 95% 留存率下，第 0 天标「知道」后约 2 天后（第 2 天）再审，第 2 天再标「知道」后约 4 天后（第 6 天）再审
+    expect(forecast[0].count).toBe(1);
+    const futureTotal = forecast.slice(1).reduce((sum, d) => sum + d.count, 0);
+    expect(futureTotal).toBeGreaterThanOrEqual(2);
+  });
+
+  it("复习后达到毕业稳定性的卡片不会在后续日期重复计入", () => {
+    // graduateReviews = 2，默认 90% 留存率；S=4 的卡再标一次「知道」即毕业
+    const fastGraduate = {
+      ...createDefaultMemorySettings(),
+      graduateReviews: 2,
+    };
+    const progress: MemoryProgressMap = {
+      q1: reviewingAt(SUNDAY_MORNING, 1, { level: 2, stability: 4, lastReviewOffset: -3 }),
+    };
+    const forecast = reviewForecastOf(
+      makeQueryInput(["q1"], progress, SUNDAY_MORNING, undefined, fastGraduate),
+      7,
+    );
+
+    expect(forecast.map((d) => d.count)).toEqual([0, 1, 0, 0, 0, 0, 0]);
   });
 });
