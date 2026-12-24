@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appSound } from "@/sound";
 import { QuizSession } from "@/quiz/session/QuizSession.svelte";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
+import { createReviewProgress } from "@/features/memory/algorithm";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
+import {
+  createDefaultSettings,
+  createDefaultUiPreferences,
+  saveState,
+} from "@/store";
 import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import type { MemoryBank, QuizBank } from "@/source/types";
 
@@ -196,6 +203,45 @@ describe("记忆模式", () => {
     session.startLearning();
     expect(session.run).toBe("idle");
     expect(play).not.toHaveBeenCalledWith("session-start");
+  });
+
+  it("静默恢复学习 / 复习会话时不响 session-start", () => {
+    const learnSession = new MemorySession(MEMORY_BANK, {
+      flash: () => {},
+      toast: () => {},
+    });
+
+    learnSession.startLearning({ silent: true });
+    expect(learnSession.run).toBe("learning");
+    expect(play).not.toHaveBeenCalledWith("session-start");
+
+    localStorage.clear();
+    saveState(MEMORY_BANK.id, {
+      masteredIds: [],
+      masteredMistakes: {},
+      activePool: [],
+      currentRound: 0,
+      filterType: "all",
+      settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
+      memory: {
+        progress: { m1: createReviewProgress(1, 1) },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+    const reviewSession = new MemorySession(MEMORY_BANK, {
+      flash: () => {},
+      toast: () => {},
+    });
+    play.mockClear();
+
+    reviewSession.startReview({ silent: true });
+    expect(reviewSession.run).toBe("reviewing");
+    expect(play).not.toHaveBeenCalledWith("session-start");
+
+    reviewSession.exitSession({ silent: true });
+    expect(reviewSession.run).toBe("idle");
+    expect(play).not.toHaveBeenCalledWith("session-end");
   });
 
   it("三档自评三种反馈：知道 / 模糊 / 忘记各有各的声音", () => {

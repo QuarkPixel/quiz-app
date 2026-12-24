@@ -12,7 +12,7 @@
  * 检查兜底，写错就是「刷新回来还在首页」这个原始 bug。
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount, type Component } from "svelte";
 
 import MemoryViewHarness from "./harnesses/MemoryViewHarness.svelte";
@@ -20,9 +20,11 @@ import { BankStore } from "@/source/bankStore";
 import { Router, type RouterEnv } from "@/features/routing/router.svelte";
 import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { toastStore } from "@/features/toast.svelte";
+import { appSound } from "@/sound";
 import { STORAGE_KEY_GENERAL } from "@/config";
 import { createDefaultSettings, createDefaultUiPreferences } from "@/store";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
+import { createReviewProgress } from "@/features/memory/algorithm";
 import type { MemoryBank } from "@/source/types";
 import type { StoredState } from "@/types";
 
@@ -193,11 +195,34 @@ function clickButton(text: string): void {
 }
 
 describe("地址 → 会话", () => {
-  it("mode=learn：学到一半的那一轮接着学（刷新回来直接落在答题区）", () => {
-    mounted = openAt(`/?bank=${HASH}&mode=learn`, memoryState(["m1", "m2"]));
+  it("mode=learn：学到一半的那一轮接着学（刷新回来直接落在答题区），不补响 session-start", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    try {
+      mounted = openAt(`/?bank=${HASH}&mode=learn`, memoryState(["m1", "m2"]));
 
-    expect(questionOnScreen()).toBe(true);
-    expect(mounted.env.url.search).toBe(`?bank=${HASH}&mode=learn`);
+      expect(questionOnScreen()).toBe(true);
+      expect(mounted.env.url.search).toBe(`?bank=${HASH}&mode=learn`);
+      expect(play).not.toHaveBeenCalledWith("session-start");
+    } finally {
+      play.mockRestore();
+    }
+  });
+
+  it("mode=review：有到期卡片时直接恢复复习态，不补响 session-start（避免与切题库音重叠）", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    try {
+      const state = memoryState();
+      state.memory!.progress = {
+        m1: createReviewProgress(1, 1),
+      };
+      mounted = openAt(`/?bank=${HASH}&mode=review`, state);
+
+      expect(questionOnScreen()).toBe(true);
+      expect(mounted.env.url.search).toBe(`?bank=${HASH}&mode=review`);
+      expect(play).not.toHaveBeenCalledWith("session-start");
+    } finally {
+      play.mockRestore();
+    }
   });
 
   it("mode=learn 但没有半轮可续：退回首页，不硬开一轮新的", () => {
@@ -228,15 +253,21 @@ describe("地址 → 会话", () => {
 });
 
 describe("会话 → 地址", () => {
-  it("首页点「学习新的题目」：地址跟着变成 mode=learn", () => {
-    mounted = openAt(`/?bank=${HASH}`);
-    expect(mounted.router.route.mode).toBe("home");
+  it("首页点「学习新的题目」：地址跟着变成 mode=learn，并响 session-start", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    try {
+      mounted = openAt(`/?bank=${HASH}`);
+      expect(mounted.router.route.mode).toBe("home");
 
-    clickButton("学习新的题目");
+      clickButton("学习新的题目");
 
-    expect(questionOnScreen()).toBe(true);
-    expect(mounted.router.route).toEqual({ bank: HASH, mode: "learn" });
-    expect(mounted.env.url.search).toBe(`?bank=${HASH}&mode=learn`);
+      expect(questionOnScreen()).toBe(true);
+      expect(mounted.router.route).toEqual({ bank: HASH, mode: "learn" });
+      expect(mounted.env.url.search).toBe(`?bank=${HASH}&mode=learn`);
+      expect(play).toHaveBeenCalledWith("session-start");
+    } finally {
+      play.mockRestore();
+    }
   });
 
   it("退出本轮（Esc）：地址跟着回到题库首页", () => {
@@ -251,5 +282,22 @@ describe("会话 → 地址", () => {
     expect(questionOnScreen()).toBe(false);
     expect(mounted.router.route).toEqual({ bank: HASH, mode: "home" });
     expect(mounted.env.url.search).toBe(`?bank=${HASH}`);
+  });
+
+  it("路由直接切回 home：退出会话但不补响 session-end", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    try {
+      mounted = openAt(`/?bank=${HASH}&mode=learn`, memoryState(["m1", "m2"]));
+      expect(questionOnScreen()).toBe(true);
+      play.mockClear();
+
+      mounted.router.setMode("home");
+      flushSync();
+
+      expect(questionOnScreen()).toBe(false);
+      expect(play).not.toHaveBeenCalledWith("session-end");
+    } finally {
+      play.mockRestore();
+    }
   });
 });

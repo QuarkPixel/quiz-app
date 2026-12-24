@@ -164,7 +164,7 @@
     let previousRun = session.run;
     $effect(() => {
         if (router.activeBank !== bank.id) return;
-        const mode = router.mode;
+        const mode = untrack(() => router.mode);
         if (session.run === "idle") {
             // 会话已经收尾，URL 还停在子路径上 → 跟回首页
             if (previousRun !== "idle" && mode !== "home") router.setMode("home");
@@ -195,16 +195,18 @@
         const run = untrack(() => session.run);
 
         if (mode === "learn" && run === "idle") {
-            if (session.hasOngoingRound) session.startLearning();
+            if (session.hasOngoingRound) session.startLearning({ silent: true });
             if (session.run === "idle") router.setMode("home");
             return;
         }
         if (mode === "review" && run === "idle") {
-            session.startReview();
+            session.startReview({ silent: true });
             if (session.run === "idle") router.setMode("home");
             return;
         }
-        if (mode === "home" && run !== "idle") session.exitSession();
+        if (mode === "home" && run !== "idle") {
+            session.exitSession({ silent: true });
+        }
     });
 
     const inSession = $derived(session.run !== "idle");

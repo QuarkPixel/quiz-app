@@ -1002,7 +1002,7 @@ export class MemorySession extends ProgressSessionBase {
    *
    * 会话默认不存在，只有开过一轮才会写；学完 / 结束本轮时删掉。
    */
-  startLearning(): void {
+  startLearning(options: { silent?: boolean } = {}): void {
     // 同 `startReview`：进入前以盘上为准，别拿构造时那份快照决定「有没有一轮可续」
     this.reloadFromStorage();
     const stored = this.savedSessions?.learning;
@@ -1062,7 +1062,7 @@ export class MemorySession extends ProgressSessionBase {
     }
 
     this.mountLearningRun(queue, stored, {
-      playStartSound: true,
+      playStartSound: !options.silent,
       settleAnswered: resumable,
     });
   }
@@ -1110,7 +1110,7 @@ export class MemorySession extends ProgressSessionBase {
    *
    * 出题顺序：同一天续做保留原顺序；新的一天 / 新开一轮打散。
    */
-  startReview(): void {
+  startReview(options: { silent?: boolean } = {}): void {
     // 进入前先以盘上为准：同步可能刚把另一台设备的进度写下来，而这里的
     // `savedSessions` 还是构造时那份（订阅通知能覆盖绝大多数情况，但「同步在
     // 视图挂载之前就完成了」这类时序只能靠入口这一次重读兜住）。
@@ -1127,11 +1127,13 @@ export class MemorySession extends ProgressSessionBase {
     }
 
     this.savedSessions = buildSessions(this.savedSessions?.learning, session);
-    this.mountReviewRun(session, stored, sameDay, { playStartSound: true });
+    this.mountReviewRun(session, stored, sameDay, {
+      playStartSound: !options.silent,
+    });
   }
 
   /** 回到首页。 */
-  exitSession(): void {
+  exitSession(options: { silent?: boolean } = {}): void {
     const wasActive = this.run !== "idle";
     const wasLearning = this.run === "learning";
     // 先把当前 flow 投影进内存中的 `savedSessions`（保留队列与当前题），
@@ -1144,7 +1146,7 @@ export class MemorySession extends ProgressSessionBase {
     if (wasLearning) this.dropUntouchedRound();
     this.persistOrRemove();
 
-    if (wasActive) appSound.play("session-end");
+    if (wasActive && !options.silent) appSound.play("session-end");
   }
 
   /**
