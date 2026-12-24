@@ -8,15 +8,13 @@
      * 同步提示弹窗的内容区（外层 Dialog 壳、标题与说明由 `App.svelte` 的 `LazyDialog` 承担）：
      *
      *   - `conflict`：复用 `SyncConflictPanel`（设置面板里也是它）让用户决定保留哪一边；
-     *   - `remote-write`：提供「稍后 / 立即合并·更新·删除」操作按钮。
+     *   - `remote-write`：提供「稍后 / 现在更新·现在删除」操作按钮。
      */
     const prompt = $derived(syncEngine.prompt);
 
     const confirmLabel = $derived.by(() => {
         if (prompt?.kind !== "remote-write") return "";
         switch (prompt.operation) {
-            case "merge":
-                return "现在合并";
             case "remove":
                 return "现在删除";
             case "replace":

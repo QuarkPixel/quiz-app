@@ -113,8 +113,6 @@ function actionOf(params: {
     localHash: local?.contentHash,
     remoteHash: remote?.contentHash,
     localAt: local?.localAt ?? 0,
-    ...(decision.merged === undefined ? {} : { merged: decision.merged }),
-    ...(decision.progressMerged ? { progressMerged: true } : {}),
     reason: decision.reason,
   };
 }
@@ -323,7 +321,7 @@ function emptyRemoteFiles(
       .filter((action) => action.kind === "conflict")
       .map((action) => action.bankId),
   );
-  // 「这一轮结束后还会留在云端」的题库：in-sync / upload / download / reconcile。
+  // 「这一轮结束后还会留在云端」的题库：in-sync / upload / download。
   // `remove-*` 都不留（一个删本地、一个删云端），冲突由上面单独冻结。
   const alive = new Set(
     actions
@@ -331,8 +329,7 @@ function emptyRemoteFiles(
         (action) =>
           action.kind === "in-sync" ||
           action.kind === "upload" ||
-          action.kind === "download" ||
-          action.kind === "reconcile",
+          action.kind === "download",
       )
       .map((action) => action.bankId),
   );
@@ -384,13 +381,11 @@ export function applyResolution(
       ? {
           ...action,
           kind: "upload" as const,
-          merged: undefined,
           reason: "用户选择保留本地",
         }
       : {
           ...action,
           kind: "download" as const,
-          merged: undefined,
           reason: "用户选择保留云端",
         };
   });

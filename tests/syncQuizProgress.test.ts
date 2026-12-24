@@ -94,8 +94,8 @@ async function twoDevices(): Promise<string> {
   return gistId;
 }
 
-describe("刷题模式的进度分叉要合并，不能整份盖掉", () => {
-  test("A 掌握 q1、B 掌握 q2 → 两边都该在（本地与云端）", async () => {
+describe("刷题模式的进度同步：单边直接覆盖，双边改动报冲突", () => {
+  test("A 掌握 q1、B 掌握 q2 → 报冲突，用户选保留哪边就整份覆盖另一边", async () => {
     const gistId = await twoDevices();
 
     h.engine("A");
@@ -105,26 +105,31 @@ describe("刷题模式的进度分叉要合并，不能整份盖掉", () => {
     patchState(HASH_A, { masteredIds: ["q2"] });
     h.save("B");
 
-    // B 先同步（把 q2 推上去），A 再同步
+    // B 先同步（把 q2 推上去），A 再同步 → 两边都改了进度，报冲突
     h.engine("B");
     await h.on("B", (engine) => engine.sync());
     h.engine("A");
-    await h.on("A", (engine) => engine.sync());
+    const first = await h.on("A", (engine) => engine.sync());
+    expect(first.conflicts).toEqual([HASH_A]);
+
+    // A 决定保留云端（整份覆盖本地）
+    const resolved = await h.on("A", (engine) =>
+      engine.resolveConflict(HASH_A, "keepRemote"),
+    );
+    expect(resolved.conflicts).toEqual([]);
+    expect(resolved.pulled).toBe(1);
 
     h.engine("A");
-    expect(
-      [...(localState(HASH_A).masteredIds as string[])].sort(),
-      "A 自己掌握的 q1 被云端那份盖掉了",
-    ).toEqual(["q1", "q2"]);
+    expect(localState(HASH_A).masteredIds).toEqual(["q2"]);
 
     const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
       masteredIds: string[];
     };
-    expect([...cloud.masteredIds].sort(), "云端也该是并集").toEqual(["q1", "q2"]);
+    expect(cloud.masteredIds).toEqual(["q2"]);
   });
 
-  test("`currentRound` 取两边最大值（不是谁在本地谁赢）", async () => {
-    await twoDevices();
+  test("双边都改了 `currentRound` → 报冲突，选保留本地后整份推向云端", async () => {
+    const gistId = await twoDevices();
 
     h.engine("A");
     patchState(HASH_A, { currentRound: 12 });
@@ -136,42 +141,50 @@ describe("刷题模式的进度分叉要合并，不能整份盖掉", () => {
     h.engine("B");
     await h.on("B", (engine) => engine.sync());
     h.engine("A");
-    await h.on("A", (engine) => engine.sync());
+    const first = await h.on("A", (engine) => engine.sync());
+    expect(first.conflicts).toEqual([HASH_A]);
 
+    await h.on("A", (engine) => engine.resolveConflict(HASH_A, "keepLocal"));
     h.engine("A");
-    expect(localState(HASH_A).currentRound, "取大的那个").toBe(12);
+    expect(localState(HASH_A).currentRound).toBe(12);
+    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
+      currentRound: number;
+    };
+    expect(cloud.currentRound).toBe(12);
   });
 
-  test("`masteredMistakes` 逐键取大（两边的键都留着）", async () => {
-    await twoDevices();
+  test("单边改动 `masteredMistakes` → 直接上传覆盖云端，不报冲突", async () => {
+    const gistId = await twoDevices();
 
     h.engine("A");
     patchState(HASH_A, { masteredMistakes: { q1: 2 } });
     h.save("A");
-    h.engine("B");
-    patchState(HASH_A, { masteredMistakes: { q2: 5 } });
-    h.save("B");
 
-    h.engine("B");
-    await h.on("B", (engine) => engine.sync());
-    h.engine("A");
-    await h.on("A", (engine) => engine.sync());
+    const outcome = await h.on("A", (engine) => engine.sync());
+    expect(outcome.conflicts).toEqual([]);
+    expect(outcome.pushed).toBe(1);
 
-    h.engine("A");
-    expect(localState(HASH_A).masteredMistakes, "两边的键都要在").toEqual({
-      q1: 2,
-      q2: 5,
-    });
+    // B 未改本地，同步后直接用云端覆盖本地
+    h.engine("B");
+    const pulled = await h.on("B", (engine) => engine.sync());
+    expect(pulled.pulled).toBe(1);
+    h.engine("B");
+    expect(localState(HASH_A).masteredMistakes).toEqual({ q1: 2 });
+
+    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
+      masteredMistakes: Record<string, number>;
+    };
+    expect(cloud.masteredMistakes).toEqual({ q1: 2 });
   });
 
-  test("两边都没从云端拿到新东西时**不算合并**（别虚报「合并进度」）", async () => {
+  test("单边改动直接上传（不报冲突、不写本地）", async () => {
     await twoDevices();
 
     h.engine("A");
     patchState(HASH_A, { currentRound: 3 });
     h.save("A");
     const outcome = await h.on("A", (engine) => engine.sync());
-    expect(outcome.progressMerged, "只是上传自己的改动，不该报合并").toBe(0);
+    expect(outcome.conflicts).toEqual([]);
     expect(outcome.pushed).toBe(1);
   });
 });

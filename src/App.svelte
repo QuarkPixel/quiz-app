@@ -118,15 +118,10 @@
             return {
                 title: "题库冲突",
                 description:
-                    "这些题库本机和云端改的不是同一份内容，需要你决定保留哪一边。",
+                    "这些题库在本机和云端均有改动，请选择保留哪一边（将整份覆盖另一边）。",
             };
         }
         switch (syncPrompt.operation) {
-            case "merge":
-                return {
-                    title: "云端存在新进度",
-                    description: `「${syncPrompt.name}」在云端存在本机缺失的新进度。合并会将结果写回本地，当前轮次将重新载入。`,
-                };
             case "remove":
                 return {
                     title: "题库已在云端删除",
@@ -135,7 +130,7 @@
             case "replace":
                 return {
                     title: "云端存在更新内容",
-                    description: `「${syncPrompt.name}」在云端存在比本机更新的进度。更新将覆盖本地数据，当前轮次将重新载入。`,
+                    description: `「${syncPrompt.name}」在云端存在更新的进度或内容。更新将用云端数据覆盖本地，当前轮次将重新载入。`,
                 };
         }
     });

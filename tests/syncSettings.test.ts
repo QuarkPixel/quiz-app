@@ -428,7 +428,6 @@ describe("云同步设置面板", () => {
     const resolveSpy = vi
       .spyOn(syncEngine, "resolveConflict")
       .mockResolvedValue({
-        progressMerged: 0,
         pushed: 0,
         pulled: 0,
         newOnCloud: 0,
@@ -439,7 +438,6 @@ describe("云同步设置面板", () => {
         awaiting: [],
       });
     const keepLocalSpy = vi.spyOn(syncEngine, "keepLocal").mockResolvedValue({
-      progressMerged: 0,
       pushed: 0,
       pulled: 0,
       newOnCloud: 0,
@@ -512,7 +510,6 @@ describe("云同步设置面板", () => {
     const reopenSpy = vi
       .spyOn(syncEngine, "reopenPendingPrompt")
       .mockResolvedValue({
-        progressMerged: 0,
         pushed: 0,
         pulled: 0,
         newOnCloud: 0,

@@ -151,6 +151,7 @@ import {
   saveSyncMeta,
 } from "./storage";
 import { resolveSyncTarget } from "./target";
+import { savePreSyncBackup } from "./localBackup";
 
 /**
  * 本地改动后，等这么久没有新改动就自动上传（毫秒）。
@@ -195,7 +196,6 @@ export interface SyncOutcome extends SyncTransferSummary {
 }
 
 const IDLE_OUTCOME: SyncOutcome = {
-  progressMerged: 0,
   pushed: 0,
   pulled: 0,
   newOnCloud: 0,
@@ -1319,6 +1319,14 @@ export class SyncEngine {
     /** 账本有没有记成功。失败时收尾**不能用成功状态盖掉那个错误**（见第 ⑤ 步）。 */
     let metaWritten = true;
 
+    // ── ⓪ 远程即将改写本地前，自动留一份同步前存档供全局设置回退 ──
+    const willOverwriteLocal =
+      plan.generalChangedLocal ||
+      plan.actions.some((action) => actionWritesLocal(action));
+    if (willOverwriteLocal) {
+      savePreSyncBackup(new Date(now));
+    }
+
     // ── ① general 先落地，再落题库 ──
     //
     // 顺序不能反：题库列表在 general 里，先落题库会出现「内容在、列表里没有」
@@ -1327,19 +1335,12 @@ export class SyncEngine {
       applyRemoteValue(STORAGE_KEY_GENERAL, JSON.stringify(plan.general));
     }
 
-    // ── ② 只有这三种 kind 会写本机的题库存储 ──
+    // ── ② 只有这两种 kind 会写本机的题库存储 ──
     //
     // `upload` / `in-sync` 到这里**什么都不做**：上传是只读本地的操作，
     // 这一支就是"本地进度已经是最新的，只把云端补上"的落点。
     for (const action of plan.actions) {
-      if (action.kind === "reconcile") {
-        // 两边都做过这同一个题库、题目却一样：合并出来的那一份**先落到本地**，
-        // 后面第 ③ 步再从本地重建分片推上去——于是两台设备的进度都在，
-        // 不需要用户去「保留本地 / 保留云端」里二选一。
-        const merged = action.merged as { questions: unknown[]; state?: unknown };
-        writeBankLocally({ bankId: action.bankId, snapshot: merged });
-        outcome.progressMerged += action.progressMerged === true ? 1 : 0;
-      } else if (action.kind === "download") {
+      if (action.kind === "download") {
         const bank = remote.banks.get(action.bankId);
         if (!bank) continue;
         writeBankLocally(bank);
@@ -1427,7 +1428,6 @@ export class SyncEngine {
           outcome.removed += 1;
           break;
         case "in-sync":
-        case "reconcile":
         case "conflict":
           break;
       }
@@ -1479,8 +1479,7 @@ export class SyncEngine {
       outcome.pushed > 0 ||
       outcome.pulled > 0 ||
       outcome.removed > 0 ||
-      outcome.settingsChanged ||
-      outcome.progressMerged > 0
+      outcome.settingsChanged
     ) {
       this.emit({
         kind: "synced",
@@ -1516,12 +1515,8 @@ export class SyncEngine {
     remoteBanks: number,
   ): void {
     const action = actions[0];
-    const operation: "replace" | "merge" | "remove" =
-      action.kind === "reconcile"
-        ? "merge"
-        : action.kind === "remove-local"
-          ? "remove"
-          : "replace";
+    const operation: "replace" | "remove" =
+      action.kind === "remove-local" ? "remove" : "replace";
 
     this.prompt = {
       kind: "remote-write",

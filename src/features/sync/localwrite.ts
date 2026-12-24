@@ -79,7 +79,6 @@ export function settledThisRound(plan: SyncPlan, action: BankAction): boolean {
       return plan.pushShards.includes(shardIndexOf(action.bankId));
     case "in-sync":
     case "download":
-    case "reconcile":
     case "remove-local":
       return true;
   }
@@ -307,11 +306,9 @@ export function nextMeta(params: {
     const bank = state.banks.get(action.bankId);
     switch (action.kind) {
       // 这一轮结束后本地与云端都是 `bank.snapshot`（download 是云端那份、
-      // reconcile 是合并出来的那份、upload / in-sync 是本地那份），
-      // 所以基准记的就是它——下一轮它就是三方合并的参照。
+      // upload / in-sync 是本地那份），下一轮以此作为单边改动判定的基准。
       case "download":
       case "upload":
-      case "reconcile":
       case "in-sync":
         if (!settledThisRound(plan, action)) break; // 分片被冲突冻住了，保持旧基准
         if (bank === undefined) {

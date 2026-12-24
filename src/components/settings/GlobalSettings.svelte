@@ -13,12 +13,13 @@
 
     import { Separator } from "$lib/components/ui/separator";
     import { prefersReducedMotion } from "$lib/utils";
-    import { formatAbsoluteTime } from "$lib/time";
+    import { formatAbsoluteTime, formatRelativeTime } from "$lib/time";
     import { slide } from "svelte/transition";
     import { EASE_OUT } from "@/config/motion";
     import SyncSettings from "./SyncSettings.svelte";
     import IconDownload from "@tabler/icons-svelte/icons/download";
     import IconUpload from "@tabler/icons-svelte/icons/upload";
+    import IconHistory from "@tabler/icons-svelte/icons/history";
     import IconTrashX from "@tabler/icons-svelte/icons/trash-x";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import AnimatedNumber from "$lib/components/AnimatedNumber.svelte";
@@ -32,9 +33,12 @@
     import {
         clearAllLocalStorage,
         createLocalBackup,
+        getPreSyncBackupMeta,
         parseLocalBackup,
         restoreLocalBackup,
+        restorePreSyncBackup,
         type LocalBackupData,
+        type PreSyncBackupMeta,
     } from "@/features/sync/localBackup";
     import {
         applySoundEnabledPreference,
@@ -160,21 +164,53 @@
         }
     }
 
-    function applyPendingBackup(strategy: "merge" | "overwrite"): void {
+    let preSyncBackup = $state<PreSyncBackupMeta | null>(getPreSyncBackupMeta());
+
+    $effect(() => {
+        preSyncBackup = getPreSyncBackupMeta();
+        return syncEngine.subscribe(() => {
+            preSyncBackup = getPreSyncBackupMeta();
+        });
+    });
+
+    function applyPendingBackup(): void {
         if (!pendingBackup) return;
         const { data } = pendingBackup;
         pendingBackup = null;
         try {
-            const summary = restoreLocalBackup(data, strategy);
+            const summary = restoreLocalBackup(data);
             appSound.play("data-imported");
-            const desc =
-                strategy === "merge"
-                    ? `新增 ${summary.addedBanks} 个题库，合并 ${summary.mergedBanks} 个题库进度。`
-                    : `已恢复 ${summary.totalBanks} 个题库与全局设置。`;
-            showToast("备份恢复完成", desc, "success");
+            showToast(
+                "备份恢复完成",
+                `已恢复 ${summary.totalBanks} 个题库与全局设置。`,
+                "success",
+            );
         } catch (e) {
             showToast(
                 "恢复备份失败",
+                e instanceof Error ? e.message : "未知错误",
+                "destructive",
+            );
+        }
+    }
+
+    function handleRestorePreSyncBackup(): void {
+        try {
+            const summary = restorePreSyncBackup();
+            if (!summary) {
+                preSyncBackup = null;
+                showToast("暂无可恢复的同步前备份", undefined, "destructive");
+                return;
+            }
+            appSound.play("data-imported");
+            showToast(
+                "已恢复同步前备份",
+                `已恢复 ${summary.totalBanks} 个题库与全局设置。`,
+                "success",
+            );
+        } catch (e) {
+            showToast(
+                "恢复同步前备份失败",
                 e instanceof Error ? e.message : "未知错误",
                 "destructive",
             );
@@ -332,6 +368,33 @@
                         从备份恢复
                     </Button>
                 </div>
+                {#if preSyncBackup}
+                    {@const backup = preSyncBackup}
+                    <ConfirmActionButton
+                        variant="outline"
+                        size="sm"
+                        class="w-full gap-1.5"
+                        title={formatAbsoluteTime(backup.savedAt)}
+                        onConfirm={handleRestorePreSyncBackup}
+                    >
+                        {#snippet children({ confirming })}
+                            <IconHistory size={14} stroke={1.75} />
+                            {confirming
+                                ? "再次点击以覆盖当前本地数据"
+                                : `恢复上次同步前备份（${formatRelativeTime(backup.savedAt, Date.now())} · ${backup.bankCount} 个题库）`}
+                        {/snippet}
+                    </ConfirmActionButton>
+                {:else}
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        class="w-full gap-1.5"
+                        disabled
+                    >
+                        <IconHistory size={14} stroke={1.75} />
+                        恢复上次同步前备份
+                    </Button>
+                {/if}
                 <ConfirmActionButton
                     variant="outline"
                     size="sm"
@@ -367,7 +430,7 @@
             <Dialog.Title>从备份恢复</Dialog.Title>
             <Dialog.Description>
                 {#if pendingBackup}
-                    备份文件「{pendingBackup.fileName}」包含 {pendingBackup.bankCount} 个题库{#if pendingBackup.data.exportedAt > 0}（导出于 {formatAbsoluteTime(pendingBackup.data.exportedAt)}）{/if}。请选择恢复方式：
+                    备份文件「{pendingBackup.fileName}」包含 {pendingBackup.bankCount} 个题库{#if pendingBackup.data.exportedAt > 0}（导出于 {formatAbsoluteTime(pendingBackup.data.exportedAt)}）{/if}。恢复将以备份内容整体覆盖当前本地数据。
                 {/if}
             </Dialog.Description>
         </Dialog.Header>
@@ -382,15 +445,9 @@
             <Button
                 variant="destructive"
                 size="sm"
-                onclick={() => applyPendingBackup("overwrite")}
+                onclick={applyPendingBackup}
             >
                 覆盖本地
-            </Button>
-            <Button
-                size="sm"
-                onclick={() => applyPendingBackup("merge")}
-            >
-                智能合并
             </Button>
         </Dialog.Footer>
     </Dialog.Content>

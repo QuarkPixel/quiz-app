@@ -39,7 +39,7 @@
  * localStorage 里的进度（见 `engine` 的 `execute` 与 `BankAction` 的说明）。
  */
 
-import { planProgressMerge, sameProgress } from "./progressMerge";
+import { sameProgress } from "./model/policy";
 import type { BankSyncKind } from "./types";
 
 /** 决定要看的那一侧。 */
@@ -85,10 +85,6 @@ export interface DecideBankParams {
 
 export interface BankDecision {
   kind: BankSyncKind;
-  /** `reconcile` 时合并出来的快照（写回本地，随后从本地重建上传）。 */
-  merged?: unknown;
-  /** 这次合并是不是真的从云端取到了新东西（给用户报"已合并进度"）。 */
-  progressMerged?: boolean;
   /** 给人看 / 排查用的理由，UI 的冲突说明直接用它。 */
   reason: string;
 }
@@ -99,64 +95,43 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
   // ── 两边都有 ──
   if (local !== undefined && remote !== undefined) {
     if (local.contentHash === remote.contentHash) {
-      // 题目是同一份，只有进度可能分叉。完全一致时直接收工——
-      // 不这么判的话，下面 `planProgressMerge` 的 "skip" 会被读成 `upload`，
-      // 每一轮都报一次"上传 1"（内容没变、实际也没传）。
       if (local.progressHash === remote.progressHash) {
         return { kind: "in-sync", reason: "内容与进度都一致" };
       }
 
-      // ── 先问「云端相对基准改过没有」 ──
-      //
-      // 这不是可选优化，是**唯一能保证「单设备不被云端覆盖」的地方**：
-      // 后面 `planProgressMerge` 是靠「合并结果是否等于只有本地那份」**反推**
-      // 方向的，只要三方合并里任何一处对「同一份数据出现在几侧」敏感（形状归一、
-      // 排序、缺省字段补齐……），就会得出"两边各有一份" ⇒ `reconcile` ⇒
-      // 弹「云端也有新进度」并把结果写回本地。也就是说：**推断错了就会写用户
-      // 正在做的那份**。云端的快照与基准一致时，它根本没有新东西可给，此时
-      // 写本地在语义上就是错的——所以在这里直接掐死，不依赖推断。
-      //
-      // 比较用 `sameProgress`：只比 `state` 且剥掉设备本地字段，与 `progressHash`
-      // 同一套口径；基准里没有 `state`（老记账）时它自然判"变了"，退回下面的
-      // 三方推断。
-      //
-      // **只做这一半。**「本地 == 基准 ⇒ download」看着对称，其实是错的：
-      // 远端是个哑 blob，B 可以拿着旧副本把云端**覆盖**掉（设计说明 §4 的竞态），
-      // 那时 A 本地虽然没动，云端那份却不包含 A 的内容，判 download 就把 A
-      // 仅存的改动永久盖掉。本地没动 ≠ 云端装着本地的东西。"本地落后"只能由
-      // 三方合并去证明（`merged == remoteOnly`），不能由"我没动"直接推。
+      // 绝不做进度逐字段合并：单边相对基准改动直接整份覆盖，两边都改动则交由用户二选一。
       const hasBaseState =
         params.baseSnapshot !== undefined && params.baseSnapshot !== null;
-      if (hasBaseState && sameProgress(params.baseSnapshot, remote.snapshot)) {
-        // 云端没动：写本地在语义上就是错的，只能是上传或什么都不做
-        const localChanged = !sameProgress(params.baseSnapshot, local.snapshot);
-        return localChanged
-          ? { kind: "upload", reason: "云端没动，本地有云端没有的进度" }
-          : { kind: "in-sync", reason: "云端与上次同步一致" };
+      const localChanged =
+        !hasBaseState || !sameProgress(params.baseSnapshot, local.snapshot);
+      const remoteChanged =
+        !hasBaseState || !sameProgress(params.baseSnapshot, remote.snapshot);
+
+      if (!localChanged && !remoteChanged) {
+        return { kind: "in-sync", reason: "内容与进度都一致" };
+      }
+      if (localChanged && !remoteChanged) {
+        return { kind: "upload", reason: "本地进度已更新，云端未改动" };
+      }
+      if (!localChanged && remoteChanged) {
+        return { kind: "download", reason: "云端进度已更新，本地未改动" };
       }
 
-      const plan = planProgressMerge({
-        base: params.baseSnapshot,
-        local: local.snapshot,
-        remote: remote.snapshot,
-      });
-
-      switch (plan.kind) {
-        case "merge":
-          return {
-            kind: "reconcile",
-            merged: plan.snapshot,
-            progressMerged: true,
-            reason: "两边各有一份对方没有的进度",
-          };
-        case "pull":
-          // 云端那份已经包含本地全部内容 → 本地是"落后"的一侧。
-          // 这是**唯一**允许被云端覆盖的进度分支。
-          return { kind: "download", reason: "云端有本地没有的进度" };
-        case "skip":
-          // 本地是云端的超集（或云端压根没有进度）→ 只上传，本地一个字都不改。
-          return { kind: "upload", reason: "本地有云端没有的进度" };
+      if (!hasBaseState) {
+        if (!local.hasState && remote.hasState) {
+          return { kind: "download", reason: "云端已有进度，本机无进度" };
+        }
+        if (local.hasState && !remote.hasState) {
+          return { kind: "upload", reason: "本地已有进度，云端无进度" };
+        }
       }
+
+      return {
+        kind: "conflict",
+        reason: hasBaseState
+          ? "进度两边都改过"
+          : "进度不一致，且没有上次同步的基准",
+      };
     }
 
     // 内容分叉（题目 / 模式不一样）。按"相对上次同步谁改过"判。

@@ -21,6 +21,9 @@ export const STORAGE_KEY_SYNC_CONFIG = "quiz_app_sync_config";
 /** 云同步元数据：各题库的同步基准线、上次同步时间。 */
 export const STORAGE_KEY_SYNC_META = "quiz_app_sync_meta";
 
+/** 最近一次远程同步覆盖本地前自动保留的本地存档快照（不上传）。 */
+export const STORAGE_KEY_SYNC_PRE_BACKUP = "quiz_app_sync_pre_backup";
+
 /**
  * 页面与视图的纯本地 UI 状态（按题库子模式、弹层开关、总览筛选/搜索、侧边栏状态等）。
  *

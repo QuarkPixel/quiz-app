@@ -4,10 +4,13 @@ import { BankStore } from "@/source/bankStore";
 import { BankImportSession } from "@/features/bankFiles";
 import {
   createLocalBackup,
+  getPreSyncBackupMeta,
   LOCAL_BACKUP_KIND,
   LOCAL_BACKUP_VERSION,
   parseLocalBackup,
   restoreLocalBackup,
+  restorePreSyncBackup,
+  savePreSyncBackup,
 } from "@/features/sync/localBackup";
 import { exportProgress } from "@/features/importExport";
 import { hashQuestionsJson } from "@/lib/hash";
@@ -93,7 +96,7 @@ describe("本地完整备份与恢复（localBackup）", () => {
     expect(parsed.data.general.library[0]?.id).toBe("0123456789abcdef");
     expect("hash" in (parsed.data.general.library[0] ?? {})).toBe(false);
 
-    const summary = restoreLocalBackup(parsed.data, "overwrite");
+    const summary = restoreLocalBackup(parsed.data);
     expect(summary.totalBanks).toBe(1);
     const store = new BankStore();
     expect(store.listBanks().map((b) => b.id)).toEqual(["0123456789abcdef"]);
@@ -113,52 +116,7 @@ describe("本地完整备份与恢复（localBackup）", () => {
     expect(invalid.ok).toBe(false);
   });
 
-  it("智能合并（merge）保留双方已掌握进度并补齐缺失题库", async () => {
-    const store = new BankStore();
-    const resA = await store.importBank(
-      "题库A",
-      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_A }),
-    );
-    const resB = await store.importBank(
-      "题库B",
-      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_B }),
-    );
-    expect(resA.kind).toBe("ok");
-    expect(resB.kind).toBe("ok");
-    if (resA.kind !== "ok" || resB.kind !== "ok") return;
-
-    // 备份快照里：A 掌握了 q1，且包含 B
-    const stateA = loadStoredState(resA.id);
-    stateA.masteredIds = ["q1"];
-    writeState(resA.id, stateA);
-    const backup = createLocalBackup();
-    const parsed = parseLocalBackup(backup.content);
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
-
-    // 模拟另一台设备：拥有同一个题库 A（同一随机 ID），但掌握了 q2，没有 B
-    localStorage.clear();
-    restoreLocalBackup(parsed.data, "overwrite");
-    const localStore = new BankStore();
-    localStore.removeBank(resB.id);
-    const localStateA = loadStoredState(resA.id);
-    localStateA.masteredIds = ["q2"];
-    delete localStateA.resetRev;
-    writeState(resA.id, localStateA);
-
-    const summary = restoreLocalBackup(parsed.data, "merge");
-    expect(summary.addedBanks).toBe(1);
-    expect(summary.mergedBanks).toBe(1);
-    expect(summary.removedBanks).toBe(0);
-
-    const mergedA = loadStoredState(resA.id);
-    expect(mergedA.masteredIds.sort()).toEqual(["q1", "q2"]);
-    expect(localStore.listBanks().map((b) => b.id).sort()).toEqual(
-      [resA.id, resB.id].sort(),
-    );
-  });
-
-  it("覆盖恢复（overwrite）移除备份中不存在的本地题库", async () => {
+  it("覆盖恢复移除备份中不存在的本地题库并替换已有题库进度", async () => {
     const store = new BankStore();
     const resA = await store.importBank(
       "题库A",
@@ -167,22 +125,63 @@ describe("本地完整备份与恢复（localBackup）", () => {
     expect(resA.kind).toBe("ok");
     if (resA.kind !== "ok") return;
 
+    const stateA = loadStoredState(resA.id);
+    stateA.masteredIds = ["q1"];
+    writeState(resA.id, stateA);
+
     const backup = createLocalBackup();
     const parsed = parseLocalBackup(backup.content);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    // 本地新增了 B
+    // 本地修改了 A 的进度并新增了 B
+    const localStateA = loadStoredState(resA.id);
+    localStateA.masteredIds = ["q2"];
+    writeState(resA.id, localStateA);
     const resB = await store.importBank(
       "题库B",
       JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_B }),
     );
     expect(resB.kind).toBe("ok");
 
-    const summary = restoreLocalBackup(parsed.data, "overwrite");
+    const summary = restoreLocalBackup(parsed.data);
     expect(summary.removedBanks).toBe(1);
     expect(summary.totalBanks).toBe(1);
     expect(store.listBanks().map((b) => b.id)).toEqual([resA.id]);
+    expect(loadStoredState(resA.id).masteredIds).toEqual(["q1"]);
+  });
+
+  it("同步前自动备份：有题库时可保存并一键恢复，空库时不写入", async () => {
+    expect(getPreSyncBackupMeta()).toBeNull();
+    expect(savePreSyncBackup(new Date(1_700_000_000_000))).toBe(false);
+    expect(getPreSyncBackupMeta()).toBeNull();
+
+    const store = new BankStore();
+    const resA = await store.importBank(
+      "题库A",
+      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_A }),
+    );
+    expect(resA.kind).toBe("ok");
+    if (resA.kind !== "ok") return;
+
+    const beforeState = loadStoredState(resA.id);
+    beforeState.masteredIds = ["q1"];
+    writeState(resA.id, beforeState);
+
+    expect(savePreSyncBackup(new Date(1_700_000_000_000))).toBe(true);
+    expect(getPreSyncBackupMeta()).toEqual({
+      savedAt: 1_700_000_000_000,
+      bankCount: 1,
+    });
+
+    // 模拟被云端改写
+    const afterState = loadStoredState(resA.id);
+    afterState.masteredIds = ["q2"];
+    writeState(resA.id, afterState);
+
+    const summary = restorePreSyncBackup();
+    expect(summary).toEqual({ totalBanks: 1, addedBanks: 0, removedBanks: 0 });
+    expect(loadStoredState(resA.id).masteredIds).toEqual(["q1"]);
   });
 });
 
@@ -317,7 +316,7 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    restoreLocalBackup(parsed.data, "overwrite");
+    restoreLocalBackup(parsed.data);
     expect(loadStoredState(res.id).resetRev).toBeGreaterThan(3);
   });
 });

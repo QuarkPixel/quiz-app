@@ -155,12 +155,14 @@ describe("云端损坏停手与账本体积", () => {
     study({ q1: card(5, 222, 6000) });
     h.save("B");
 
+    // 验证瘦身后的单边/双边判定：两边都改时进入 conflict，选保留云端后整份覆盖
     h.engine("B");
     await h.on("B", (engine) => engine.sync());
     h.engine("A");
-    const merged = await h.on("A", (engine) => engine.sync());
-    expect(merged.conflicts).toEqual([]);
+    const conflicted = await h.on("A", (engine) => engine.sync());
+    expect(conflicted.conflicts).toEqual([HASH_A]);
 
+    await h.on("A", (engine) => engine.resolveConflict(HASH_A, "keepRemote"));
     h.engine("A");
     const state = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
     expect(state.memory.progress.q1.level).toBe(5);

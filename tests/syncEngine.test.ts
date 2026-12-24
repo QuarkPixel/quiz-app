@@ -501,9 +501,12 @@ describe("引擎（端到端，对着替身）", () => {
     h.tick();
     h.save("A");
 
-    // 本地改了进度：老格式下应当判成「上传」
+    // 本地改了进度且没有题库行基准：进入冲突，用户选保留本地后上传并升级为题库行
     h.studyBank(HASH_A, 6);
-    const outcome = await engine.sync();
+    const first = await engine.sync();
+    expect(first.conflicts).toEqual([HASH_A]);
+
+    const outcome = await engine.resolveConflict(HASH_A, "keepLocal");
     h.save("A");
 
     expect(outcome.pushed).toBe(1);
@@ -912,6 +915,57 @@ describe("引擎（端到端，对着替身）", () => {
     const done = await b.resolveConflict(HASH_B, "keepRemote");
     expect(done.conflicts).toEqual([]);
     expect(b.status.conflicts).toEqual([]);
+  });
+
+  test("远程同步覆盖本地前自动留一份同步前备份，且纯上传不会冲掉这份备份", async () => {
+    const { getPreSyncBackupMeta, restorePreSyncBackup } = await import(
+      "@/features/sync/localBackup"
+    );
+
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "题库一", "first");
+    h.studyBank(HASH_A, 2);
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+    h.tick();
+    h.save("A");
+
+    h.freshDevice("B");
+    const b = h.open("B", { gistId });
+    await b.sync();
+    h.tick();
+    h.save("B");
+
+    // B 推进到 round 5 并上传
+    h.engine("B");
+    h.studyBank(HASH_A, 5);
+    await b.sync();
+    h.save("B");
+
+    // A 同步：云端覆盖本地前，应自动保存 A 同步前（round 2）的备份
+    h.engine("A");
+    const pulled = await a.sync();
+    expect(pulled.pulled).toBe(1);
+    expect(
+      JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}"),
+    ).toMatchObject({ currentRound: 5 });
+
+    const backupMeta = getPreSyncBackupMeta();
+    expect(backupMeta?.bankCount).toBe(1);
+
+    // 之后 A 本地继续推进并纯上传：不应覆盖上次远程同步前保留的备份
+    h.studyBank(HASH_A, 7);
+    const pushed = await a.sync();
+    expect(pushed.pushed).toBe(1);
+    expect(getPreSyncBackupMeta()?.savedAt).toBe(backupMeta?.savedAt);
+
+    // 一键恢复同步前备份 → 回到 round 2
+    const restored = restorePreSyncBackup();
+    expect(restored?.totalBanks).toBe(1);
+    expect(
+      JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}"),
+    ).toMatchObject({ currentRound: 2 });
   });
 });
 

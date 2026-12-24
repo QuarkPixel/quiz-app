@@ -1,5 +1,5 @@
 /**
- * 本地全量备份与恢复：与云同步共享同一套快照数据模型与进度合并算子。
+ * 本地全量备份与恢复：与云同步共享同一套快照数据模型。
  *
  * 格式（`LocalBackupFile`）：
  *   {
@@ -10,14 +10,13 @@
  *     "banks": Record<hash, BankSnapshot>
  *   }
  *
- * 恢复提供两种策略：
- *   - `merge`（推荐）：保留本地已有题库，新增备份里的题库，双方都有的题库走
- *     `mergeBankState` 无损合并进度；
- *   - `overwrite`：以备份为准整体覆盖本地题库与进度，保留设备本地字段。
+ * 恢复始终以备份为准整体覆盖本地题库与进度，并保留设备本地字段。
+ * 此外，每次远程同步即将改写本地前会自动保留一份快照，供用户在全局设置中一键回退。
  */
 
 import {
   STORAGE_KEY_GENERAL,
+  STORAGE_KEY_SYNC_PRE_BACKUP,
   STORAGE_PREFIX_QUESTIONS,
   STORAGE_PREFIX_STATE,
 } from "@/config";
@@ -28,7 +27,6 @@ import { memoryModeDef } from "@/quiz/modes/memory";
 import { quizModeDef } from "@/quiz/modes/quiz";
 import { collectLocalState } from "./collect";
 import { attachDeviceLocal } from "./model/policy";
-import { mergeBankState } from "./model/merge";
 import { mtimeOf } from "./storage";
 import {
   normalizeGeneralSnapshot,
@@ -54,11 +52,14 @@ export type ParseLocalBackupResult =
   | { ok: false; error: string };
 
 export interface RestoreLocalBackupSummary {
-  strategy: "merge" | "overwrite";
   totalBanks: number;
   addedBanks: number;
-  mergedBanks: number;
   removedBanks: number;
+}
+
+export interface PreSyncBackupMeta {
+  savedAt: number;
+  bankCount: number;
 }
 
 function formatTimestamp(now: Date): string {
@@ -251,13 +252,12 @@ function buildLibraryEntry(
 }
 
 /**
- * 将本地备份恢复到 `localStorage`，并通过 `storageBus` 通知所有挂载视图刷新。
+ * 将本地备份以覆盖方式恢复到 `localStorage`，并通过 `storageBus` 通知所有挂载视图刷新。
  *
  * 写入走 `localStorage.setItem`，若开启了云同步会自动被感知为本地改动并排队上传。
  */
 export function restoreLocalBackup(
   backup: LocalBackupData,
-  strategy: "merge" | "overwrite",
 ): RestoreLocalBackupSummary {
   const local = collectLocalState(mtimeOf);
   const currentGeneral = normalizeGeneralSnapshot(
@@ -265,126 +265,103 @@ export function restoreLocalBackup(
   );
 
   let addedBanks = 0;
-  let mergedBanks = 0;
   let removedBanks = 0;
 
-  if (strategy === "overwrite") {
-    for (const bankId of local.banks.keys()) {
-      if (!(bankId in backup.banks)) {
-        removeAndNotify(STORAGE_PREFIX_QUESTIONS + bankId);
-        removeAndNotify(STORAGE_PREFIX_STATE + bankId);
-        removedBanks += 1;
-      }
+  for (const bankId of local.banks.keys()) {
+    if (!(bankId in backup.banks)) {
+      removeAndNotify(STORAGE_PREFIX_QUESTIONS + bankId);
+      removeAndNotify(STORAGE_PREFIX_STATE + bankId);
+      removedBanks += 1;
     }
-
-    for (const [bankId, bank] of Object.entries(backup.banks)) {
-      if (!local.banks.has(bankId)) addedBanks += 1;
-      writeAndNotify(
-        STORAGE_PREFIX_QUESTIONS + bankId,
-        JSON.stringify(bank.questions),
-      );
-      writeBankStatePreservingLocal(bankId, bank.state, true);
-    }
-
-    const library: LibraryEntry[] = [];
-    const seen = new Set<string>();
-    for (const entry of backup.general.library) {
-      const bank = backup.banks[entry.id];
-      if (!bank || seen.has(entry.id)) continue;
-      seen.add(entry.id);
-      library.push(buildLibraryEntry(entry.id, bank, backup.general.library));
-    }
-    for (const [bankId, bank] of Object.entries(backup.banks)) {
-      if (seen.has(bankId)) continue;
-      seen.add(bankId);
-      library.push(buildLibraryEntry(bankId, bank, backup.general.library));
-    }
-
-    const activeBank =
-      currentGeneral.activeBank && currentGeneral.activeBank in backup.banks
-        ? currentGeneral.activeBank
-        : library[0]?.id ?? null;
-
-    const nextGeneral: GeneralSnapshot = {
-      activeBank,
-      defaultSettings: backup.general.defaultSettings,
-      globalSettings: backup.general.globalSettings,
-      library,
-    };
-    writeAndNotify(STORAGE_KEY_GENERAL, JSON.stringify(nextGeneral));
-
-    return {
-      strategy,
-      totalBanks: library.length,
-      addedBanks,
-      mergedBanks,
-      removedBanks,
-    };
   }
 
-  // ── merge（智能合并） ────────────────────────────────────────────────────
-  const nextLibrary: LibraryEntry[] = [...currentGeneral.library];
-  const localIds = new Set(nextLibrary.map((entry) => entry.id));
-
   for (const [bankId, bank] of Object.entries(backup.banks)) {
-    const localRecord = local.banks.get(bankId);
-    if (!localRecord) {
-      addedBanks += 1;
-      writeAndNotify(
-        STORAGE_PREFIX_QUESTIONS + bankId,
-        JSON.stringify(bank.questions),
-      );
-      writeBankStatePreservingLocal(bankId, bank.state, true);
-      if (!localIds.has(bankId)) {
-        nextLibrary.push(
-          buildLibraryEntry(bankId, bank, backup.general.library),
-        );
-        localIds.add(bankId);
-      }
-      continue;
-    }
+    if (!local.banks.has(bankId)) addedBanks += 1;
+    writeAndNotify(
+      STORAGE_PREFIX_QUESTIONS + bankId,
+      JSON.stringify(bank.questions),
+    );
+    writeBankStatePreservingLocal(bankId, bank.state, true);
+  }
 
-    mergedBanks += 1;
-    const mergedState = mergeBankState({
-      local: localRecord.snapshot.state,
-      remote: bank.state,
-      mode: bank.mode,
-    });
-    writeBankStatePreservingLocal(bankId, mergedState);
+  const library: LibraryEntry[] = [];
+  const seen = new Set<string>();
+  for (const entry of backup.general.library) {
+    const bank = backup.banks[entry.id];
+    if (!bank || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    library.push(buildLibraryEntry(entry.id, bank, backup.general.library));
+  }
+  for (const [bankId, bank] of Object.entries(backup.banks)) {
+    if (seen.has(bankId)) continue;
+    seen.add(bankId);
+    library.push(buildLibraryEntry(bankId, bank, backup.general.library));
   }
 
   const activeBank =
-    currentGeneral.activeBank &&
-    nextLibrary.some((entry) => entry.id === currentGeneral.activeBank)
+    currentGeneral.activeBank && currentGeneral.activeBank in backup.banks
       ? currentGeneral.activeBank
-      : nextLibrary[0]?.id ?? null;
-
-  const hasLocalSettings =
-    isRecord(currentGeneral.globalSettings) &&
-    Object.keys(currentGeneral.globalSettings).length > 0;
-  const hasLocalDefaults =
-    isRecord(currentGeneral.defaultSettings) &&
-    Object.keys(currentGeneral.defaultSettings).length > 0;
+      : library[0]?.id ?? null;
 
   const nextGeneral: GeneralSnapshot = {
     activeBank,
-    defaultSettings: hasLocalDefaults
-      ? currentGeneral.defaultSettings
-      : backup.general.defaultSettings,
-    globalSettings: hasLocalSettings
-      ? currentGeneral.globalSettings
-      : backup.general.globalSettings,
-    library: nextLibrary,
+    defaultSettings: backup.general.defaultSettings,
+    globalSettings: backup.general.globalSettings,
+    library,
   };
   writeAndNotify(STORAGE_KEY_GENERAL, JSON.stringify(nextGeneral));
 
   return {
-    strategy,
-    totalBanks: nextLibrary.length,
+    totalBanks: library.length,
     addedBanks,
-    mergedBanks,
     removedBanks,
   };
+}
+
+/**
+ * 远程同步改写本地前自动保留一份本地快照（仅当本地至少有一份题库时写入）。
+ * 写入失败（如配额不足）仅记录告警，不阻塞同步主流程。
+ */
+export function savePreSyncBackup(now = new Date()): boolean {
+  try {
+    const backup = createLocalBackup(now);
+    if (backup.bankCount === 0) return false;
+    localStorage.setItem(STORAGE_KEY_SYNC_PRE_BACKUP, backup.content);
+    return true;
+  } catch (error) {
+    console.warn("[sync] 保留同步前备份失败（可能存储空间不足）", error);
+    return false;
+  }
+}
+
+/** 读取最近一次同步前自动保留的备份元信息；不存在或损坏时返回 `null`。 */
+export function getPreSyncBackupMeta(): PreSyncBackupMeta | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SYNC_PRE_BACKUP);
+    if (raw === null) return null;
+    const parsed = parseLocalBackup(raw);
+    if (!parsed.ok) return null;
+    return {
+      savedAt: parsed.data.exportedAt,
+      bankCount: parsed.bankCount,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** 恢复最近一次同步前自动保留的本地快照（整份覆盖当前本地数据）。 */
+export function restorePreSyncBackup(): RestoreLocalBackupSummary | null {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY_SYNC_PRE_BACKUP);
+  } catch {
+    return null;
+  }
+  if (raw === null) return null;
+  const parsed = parseLocalBackup(raw);
+  if (!parsed.ok) return null;
+  return restoreLocalBackup(parsed.data);
 }
 
 /** 清除本应用在 localStorage 中写入的所有键值（`quiz_app_*`），使本地回到首次访问状态。 */

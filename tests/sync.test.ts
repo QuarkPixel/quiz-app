@@ -433,9 +433,7 @@ describe("逐题库三方合并", () => {
     ).toBe("conflict");
   });
 
-  test("题目一样、两边各做了一部分 → reconcile（合并结果写本地并推上去）", () => {
-    // 这是最日常的用法：手机上做了 a、电脑上做了 b。旧版判成冲突，
-    // 而裁决是整库二选一 —— 无论选哪边都要丢掉另一边的进度。
+  test("题目一样、两边各做了一部分 → conflict（绝不合并进度，交由用户二选一）", () => {
     const card = (rev: number) => ({
       state: "reviewing",
       level: 2,
@@ -457,13 +455,13 @@ describe("逐题库三方合并", () => {
         baseContentHash: remote.contentHash,
         baseSnapshot: { mode: "memory", state: {} },
       }),
-    ).toBe("reconcile");
+    ).toBe("conflict");
   });
 
-  test("题目一样、云端那份更新 → download（本地没有云端没有的东西）", () => {
+  test("题目一样、仅云端改了进度（本地等于基准）→ download", () => {
     const local = localBank(HASH_A, "题库", {
       localAt: 100,
-      state: { currentRound: 2 },
+      state: { currentRound: 1 },
     });
     const remote = remoteBank(HASH_A, "题库", { state: { currentRound: 3 } });
     expect(
@@ -517,11 +515,10 @@ describe("逐题库三方合并", () => {
     expect(decide({ local, remote })).toBe("upload");
   });
 
-  test("没有基准、两边都有进度但不一样：题目一样 → 按内容合（不由 mtime 猜方向）", () => {
+  test("没有基准、两边都有进度但不一样：题目一样 → conflict（不合并、不由 mtime 猜方向）", () => {
     const local = localBank(HASH_A, "题库", { state: { currentRound: 2 } });
     const remote = remoteBank(HASH_A, "题库", { state: { currentRound: 3 } });
-    // 合并结果就是云端那份（计数器取大）→ 本地没有云端没有的东西
-    expect(decide({ local, remote })).toBe("download");
+    expect(decide({ local, remote })).toBe("conflict");
   });
 
   test("没有基准、**题目**也不一样、两边都有进度 → 还是冲突（题目没法自动合）", () => {

@@ -122,6 +122,7 @@ export function stripDeviceLocalGeneral(
 }
 
 import { asRecord } from "./operators";
+import { same } from "./same";
 
 type Json = Record<string, unknown>;
 
@@ -184,6 +185,16 @@ export function attachDeviceLocal(
   // 以前无条件写 `next.memory = {...}` 会把「没有 memory 键」变成空壳 `memory: {}`，
   // 导致下游 `hasMemory` 之类判断翻面。
   return next;
+}
+
+/**
+ * 两份快照的可同步进度是否一致（只比 `state` 并剥掉设备本地字段）。
+ */
+export function sameProgress(a: unknown, b: unknown): boolean {
+  return same(
+    stripDeviceLocal(asRecord(a)?.state) ?? null,
+    stripDeviceLocal(asRecord(b)?.state) ?? null,
+  );
 }
 
 // ── 编译期穷尽护栏 ──────────────────────────────────────────────────────────

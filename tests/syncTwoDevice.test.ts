@@ -672,26 +672,22 @@ test("并发写同一个分片：赢家覆盖了输家，输家下次同步要�
     }),
   );
 
-  // A 再同步：本地那份就是"云端没有的东西" → 必须合并并推回去，不许盲目下载
+  // A 再同步：A 本地与上次同步基准一致而云端变了 → 下载云端并覆盖本地，同时自动保留同步前备份
   h.engine("A");
-  const healed = await h.on("A", (engine) => engine.sync());
-  expect(healed.conflicts, "两边改的是不同的卡，不该报冲突").toEqual([]);
+  const synced = await h.on("A", (engine) => engine.sync());
+  expect(synced.conflicts).toEqual([]);
+  expect(synced.pulled).toBe(1);
 
   h.engine("A");
   const aState = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
-  expect(aState.memory?.progress?.q1, "A 自己的改动被静默丢了").toBeDefined();
-  expect(aState.memory?.progress?.q2, "B 的改动也该被合进来").toBeDefined();
+  expect(aState.memory?.progress?.q2).toBeDefined();
 
-  // 云端也得是两边都有的那一份，否则下一轮又被拉取盖掉
-  const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
-    memory: { progress: Record<string, unknown> };
-  };
-  expect(Object.keys(cloud.memory.progress).sort(), "恢复结果没推回云端").toEqual(["q1", "q2"]);
-
-  // 再同步一次也不该被拽回去
-  h.engine("A");
-  await h.on("A", (engine) => engine.sync());
-  h.engine("A");
-  const again = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
-  expect(again.memory?.progress?.q1, "再同步一次又被拽回去了").toBeDefined();
+  // 同步前自动保留的备份完整保存了 A 同步前的 q1 进度，可一键恢复
+  const { getPreSyncBackupMeta, restorePreSyncBackup } = await import(
+    "@/features/sync/localBackup"
+  );
+  expect(getPreSyncBackupMeta()?.bankCount).toBe(1);
+  expect(restorePreSyncBackup()?.totalBanks).toBe(1);
+  const restored = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
+  expect(restored.memory?.progress?.q1).toBeDefined();
 });

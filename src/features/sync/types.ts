@@ -357,7 +357,7 @@ export type SyncPromptState =
       bankId: string;
       name: string;
       /** 这次写本地会做什么（决定文案） */
-      operation: "replace" | "merge" | "remove";
+      operation: "replace" | "remove";
     };
 
 /** 同步引擎对外暴露的状态。 */
@@ -508,13 +508,11 @@ export interface RemoteState {
 export type BankSyncKind =
   /** 两边一致，什么都不用做 */
   | "in-sync"
-  /** 本地是云端的超集：**只上传，本地只读** */
+  /** 本地已更新、云端未改：只上传覆盖云端，本地只读 */
   | "upload"
-  /** 云端是本地的超集：用云端那份覆盖本地 */
+  /** 云端已更新、本地未改：用云端整份覆盖本地 */
   | "download"
-  /** 两边各有一份对方没有的：合并结果写回本地，再推上去 */
-  | "reconcile"
-  /** 需要用户裁决（题目分叉且两边都改过 / 没有基准） */
+  /** 需要用户裁决（题目或进度两边都改过 / 没有基准） */
   | "conflict"
   /** 云端删掉了这个题库：本地跟着删 */
   | "remove-local"
@@ -533,15 +531,6 @@ export interface BankAction {
   remoteHash?: string;
   /** 本地最后改动时间（毫秒）——只用于展示，不参与判定 */
   localAt: number;
-  /**
-   * `reconcile` 时合出来的那份快照（见 `mergeBankSnapshots`）。
-   *
-   * 有它就说明这一轮不需要人裁决：引擎会把它**同时**写到本地与云端，
-   * 两台设备的进度都保住。题目真的分叉了才是 `conflict`，那时没有这个字段。
-   */
-  merged?: unknown;
-  /** 这次合并是不是只有进度不同（用于给用户报一句「已合并进度」） */
-  progressMerged?: boolean;
   /** 判定理由（冲突面板的说明、排查日志都用它）。 */
   reason: string;
 }
@@ -555,7 +544,6 @@ export interface BankAction {
 export function actionUploads(action: BankAction): boolean {
   return (
     action.kind === "upload" ||
-    action.kind === "reconcile" ||
     action.kind === "remove-remote"
   );
 }
@@ -564,7 +552,6 @@ export function actionUploads(action: BankAction): boolean {
 export function actionWritesLocal(action: BankAction): boolean {
   return (
     action.kind === "download" ||
-    action.kind === "reconcile" ||
     action.kind === "remove-local"
   );
 }
