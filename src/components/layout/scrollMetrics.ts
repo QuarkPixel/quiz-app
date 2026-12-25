@@ -83,10 +83,3 @@ export function scrollOffset(reading: ScrollReading): number {
 export function pinnedToTop(reading: ScrollReading): boolean {
   return reading.kind === "still" || reading.offset <= EDGE_SLACK_PX;
 }
-
-/** 是否贴着底（下方没有「被切掉的内容」）。滚不动时也算贴着。 */
-export function pinnedToBottom(reading: ScrollReading): boolean {
-  return (
-    reading.kind === "still" || reading.offset >= reading.max - EDGE_SLACK_PX
-  );
-}

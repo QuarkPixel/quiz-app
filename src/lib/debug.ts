@@ -132,36 +132,6 @@ export function sessionSummary(state: unknown): string {
   return parts.length > 0 ? parts.join(" ") : "-";
 }
 
-function isPlainRecord(value: unknown): value is UnknownRecord {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function sameJson(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-}
-
-/**
- * 两棵树**结构上**的差异（只往下走三层，够覆盖 `memory.sessions.review.*`）。
- *
- * 用来回答"合并结果到底哪个字段与本地/云端不一样"——判定层说"两边各有一份"
- * 时，这一行直接点名是 `targets` 还是 `queue` 还是 `settings`。
- */
-export function diffSummary(a: unknown, b: unknown, depth = 0, prefix = ""): string {
-  if (sameJson(a, b)) return "";
-  if (depth >= 3 || !isPlainRecord(a) || !isPlainRecord(b)) {
-    return prefix || "(root)";
-  }
-  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
-  const parts: string[] = [];
-  for (const key of keys) {
-    if (sameJson(a[key], b[key])) continue;
-    const path = prefix === "" ? key : `${prefix}.${key}`;
-    const nested = diffSummary(a[key], b[key], depth + 1, path);
-    parts.push(nested === "" ? path : nested);
-  }
-  return parts.join(", ");
-}
-
 /** 只读地拼一份「本地 vs 上次同步基准」，给 `quizDump()` 用。 */
 export function dumpSyncDebug(): string {
   const lines: string[] = [];
