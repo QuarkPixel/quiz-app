@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 @import "./composite-fonts.css";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
@@ -614,9 +615,45 @@
     animation: overlay-fade-out 120ms var(--ease-emphasized) both;
 }
 
+/* ── tw-animate-css 浮层统一收口（对齐 --ease-emphasized 与时长阶梯） ── */
+:is(
+        [data-slot="dropdown-menu-content"],
+        [data-slot="dropdown-menu-sub-content"],
+        [data-slot="context-menu-content"],
+        [data-slot="tooltip-content"],
+        [data-slot="drawer-overlay"]
+    ) {
+    animation-timing-function: var(--ease-emphasized);
+}
+
+:is(
+        [data-slot="dropdown-menu-content"],
+        [data-slot="dropdown-menu-sub-content"],
+        [data-slot="context-menu-content"],
+        [data-slot="tooltip-content"],
+        [data-slot="drawer-overlay"]
+    ):is([data-state="open"], [data-state="delayed-open"]) {
+    animation-duration: 150ms;
+}
+
+:is(
+        [data-slot="dropdown-menu-content"],
+        [data-slot="dropdown-menu-sub-content"],
+        [data-slot="context-menu-content"],
+        [data-slot="tooltip-content"],
+        [data-slot="drawer-overlay"]
+    )[data-state="closed"] {
+    animation-duration: 120ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
     [data-slot="dialog-content"][data-state],
     [data-slot="dialog-overlay"][data-state],
+    [data-slot="dropdown-menu-content"][data-state],
+    [data-slot="dropdown-menu-sub-content"][data-state],
+    [data-slot="context-menu-content"][data-state],
+    [data-slot="tooltip-content"][data-state],
+    [data-slot="drawer-overlay"][data-state],
     .animate-breathe,
     .animate-wink,
     .animate-wink-ring,
