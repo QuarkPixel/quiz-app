@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { exportProgress, importProgress } from "@/features/importExport";
+import { deflateRaw, toBase64url } from "@/lib/compression";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 import {
   addDays,
@@ -318,5 +319,114 @@ describe("记忆模式进度：大进度也不会卡住", () => {
     const decoded = await importProgress(encoded, HASH, bigQuestions);
     expect(Object.keys(decoded.memory!.progress)).toHaveLength(2000);
     expect(decoded.memory!.progress.m1999).toEqual(progress.m1999);
+  });
+});
+
+async function encodeRawPayload(compact: unknown[]): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(compact));
+  const compressed = await deflateRaw(bytes);
+  return `${HASH}.${toBase64url(compressed)}`;
+}
+
+describe("严格解码校验（防畸形或重复索引静默覆盖）", () => {
+  it("活动池存在重复题目索引时报错", async () => {
+    const token = await encodeRawPayload([
+      10,
+      QUESTIONS.length,
+      "0",
+      [
+        [0, 1, 0, 1, 1],
+        [0, 2, 0, 2, 1],
+      ],
+      3,
+      0,
+      [25, 3, 2, 0, 1],
+      [0, 0],
+      "0",
+    ]);
+    await expect(importProgress(token, HASH, QUESTIONS)).rejects.toThrow(
+      /活动池存在重复题目索引/,
+    );
+  });
+
+  it("记忆模式进度存在重复题目索引时报错", async () => {
+    const token = await encodeRawPayload([
+      10,
+      QUESTIONS.length,
+      "",
+      [],
+      0,
+      0,
+      [25, 3, 2, 0, 1],
+      [0, 0],
+      "",
+      [
+        [
+          [0, 0, 0, 1, 0, 0],
+          [0, 2, 0, 0, 0, 0],
+        ],
+        [6, 10, 0, 0.9],
+        [],
+      ],
+    ]);
+    await expect(importProgress(token, HASH, QUESTIONS)).rejects.toThrow(
+      /记忆模式存在重复题目索引/,
+    );
+  });
+
+  it("v10 条目长度与状态不匹配（如 learning 携带 9 元组）时报错", async () => {
+    const token = await encodeRawPayload([
+      10,
+      QUESTIONS.length,
+      "",
+      [],
+      0,
+      0,
+      [25, 3, 2, 0, 1],
+      [0, 0],
+      "",
+      [
+        [[0, 0, 0, 1, 0, 0, 3.2, 5.0, BASE_TIME]],
+        [6, 10, 0, 0.9],
+        [],
+      ],
+    ]);
+    await expect(importProgress(token, HASH, QUESTIONS)).rejects.toThrow(
+      /长度与状态不匹配/,
+    );
+  });
+
+  it("记忆模式设置字段类型非法时报错", async () => {
+    const badGraduate = await encodeRawPayload([
+      10,
+      QUESTIONS.length,
+      "",
+      [],
+      0,
+      0,
+      [25, 3, 2, 0, 1],
+      [0, 0],
+      "",
+      [[], ["bad", 10, 0, 0.9], []],
+    ]);
+    await expect(importProgress(badGraduate, HASH, QUESTIONS)).rejects.toThrow(
+      /毕业参数格式错误/,
+    );
+
+    const badRetention = await encodeRawPayload([
+      10,
+      QUESTIONS.length,
+      "",
+      [],
+      0,
+      0,
+      [25, 3, 2, 0, 1],
+      [0, 0],
+      "",
+      [[], [6, 10, 0, "0.9"], []],
+    ]);
+    await expect(importProgress(badRetention, HASH, QUESTIONS)).rejects.toThrow(
+      /目标留存率格式错误/,
+    );
   });
 });

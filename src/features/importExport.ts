@@ -11,15 +11,18 @@
  *   刷题模式：[version, questionCount, masteredBitmapHex, activePool[][], currentRound,
  *              filterTypeCode, settings[], ui[], masteredMistakesBitmapHex]
  *
- *   记忆模式：[version, questionCount, 0, [], currentRound, 0, defaultSettings[],
+ *   记忆模式：[version, questionCount, "", [], currentRound, 0, defaultSettings[],
  *              ui[], masteredMistakesBitmapHex, memoryPayload]
  *     - 前 9 项保持同一套结构（刷题专属字段填空值），这样两种模式可以共用
  *       `StoredState` 的骨架，也方便将来加第三种模式
  *     - memoryPayload = [progress[][], memorySettings[], trailing]
  *       - progress 每项（v10）：
  *         - 6 元（learning / mastered / 未迁移旧卡）：[index, stateCode, level, streak, nextDue, lapses]
+ *         - 7 元（learning + fuzzy）：[index, stateCode, level, streak, nextDue, lapses, fuzzy(0|1)]
  *         - 9 元（FSRS reviewing）：[index, stateCode, level, streak, nextDue, lapses,
  *           stability, difficulty, lastReview]
+ *         - 10 元（FSRS reviewing + fuzzy）：[index, stateCode, level, streak, nextDue, lapses,
+ *           stability, difficulty, lastReview, fuzzy(0|1)]
  *       - memorySettings（v10）：[graduateReviews, roundTarget, lockRoundPool(0|1), targetRetention]
  *       - memorySettings（v9 历史格式）：[graduateLevel, roundTarget, lockRoundPool(0|1)?]
  *         —— 解码时由 `sanitizeMemorySettings` 无损迁移到 `graduateReviews` + 默认 `targetRetention`
@@ -279,6 +282,7 @@ function decodeActivePool(
     throw new Error("数据格式无效：活动池格式错误。");
   }
 
+  const seenIndices = new Set<number>();
   return raw.map((item) => {
     if (!Array.isArray(item) || item.length !== 5) {
       throw new Error("数据格式无效：活动池条目格式错误。");
@@ -300,6 +304,10 @@ function decodeActivePool(
     ) {
       throw new Error("数据格式无效：活动池题目索引错误。");
     }
+    if (seenIndices.has(questionIndex)) {
+      throw new Error("数据格式无效：活动池存在重复题目索引。");
+    }
+    seenIndices.add(questionIndex);
 
     return {
       id: questionIds[questionIndex],
@@ -731,6 +739,7 @@ function decodeMemoryPayload(
   }
 
   const progress: MemoryProgressMap = {};
+  const seenIndices = new Set<number>();
   for (const entry of progressRaw) {
     const validLength =
       version >= 10
@@ -763,6 +772,11 @@ function decodeMemoryPayload(
     ) {
       throw new Error("数据格式无效：记忆模式题目索引错误。");
     }
+    if (seenIndices.has(indexRaw)) {
+      throw new Error("数据格式无效：记忆模式存在重复题目索引。");
+    }
+    seenIndices.add(indexRaw);
+
     const stateCode = requireNonNegativeInteger(
       stateRaw,
       "数据格式无效：记忆模式状态格式错误。",
@@ -770,6 +784,13 @@ function decodeMemoryPayload(
     const state = CODE_TO_MEMORY_STATE[stateCode];
     if (!state) {
       throw new Error("数据格式无效：记忆模式状态不支持。");
+    }
+
+    if (
+      (entry.length === 7 && state !== "learning") ||
+      ((entry.length === 9 || entry.length === 10) && state !== "reviewing")
+    ) {
+      throw new Error("数据格式无效：记忆模式进度条目长度与状态不匹配。");
     }
 
     const item: MemoryProgress = {
@@ -838,21 +859,45 @@ function decodeMemoryPayload(
     progress[questionIds[indexRaw]] = item;
   }
 
+  const graduateParam = requireNonNegativeInteger(
+    settingsRaw[0],
+    "数据格式无效：记忆模式毕业参数格式错误。",
+  );
+  const roundTarget = requireNonNegativeInteger(
+    settingsRaw[1],
+    "数据格式无效：记忆模式每轮题数格式错误。",
+  );
+  const lockRoundPool =
+    settingsRaw[2] !== undefined
+      ? decodeFlag(
+          settingsRaw[2],
+          "数据格式无效：记忆模式每轮限定题数格式错误。",
+        )
+      : undefined;
+  let targetRetention: number | undefined;
+  if (version >= 10 && settingsRaw[3] !== undefined) {
+    if (
+      typeof settingsRaw[3] !== "number" ||
+      !Number.isFinite(settingsRaw[3])
+    ) {
+      throw new Error("数据格式无效：记忆模式目标留存率格式错误。");
+    }
+    targetRetention = settingsRaw[3];
+  }
+
   const settingsInput =
     version >= 10
       ? {
-          graduateReviews: settingsRaw[0],
-          roundTarget: settingsRaw[1],
-          ...(settingsRaw[2] === 1 ? { lockRoundPool: true } : {}),
-          ...(settingsRaw[3] !== undefined
-            ? { targetRetention: settingsRaw[3] }
-            : {}),
+          graduateReviews: graduateParam,
+          roundTarget,
+          ...(lockRoundPool ? { lockRoundPool: true } : {}),
+          ...(targetRetention !== undefined ? { targetRetention } : {}),
         }
       : {
           // v9 历史格式：settingsRaw[0] 为旧版 graduateLevel，由 sanitizeMemorySettings 无损迁移
-          graduateLevel: settingsRaw[0],
-          roundTarget: settingsRaw[1],
-          ...(settingsRaw[2] === 1 ? { lockRoundPool: true } : {}),
+          graduateLevel: graduateParam,
+          roundTarget,
+          ...(lockRoundPool ? { lockRoundPool: true } : {}),
         };
 
   return {
