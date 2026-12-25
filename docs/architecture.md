@@ -24,7 +24,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 - **`src/generalConfig.ts` / `src/bankSettings.ts` / `src/globalSettings.ts`** — `general` 配置与两层设置默认值及净化。
 - **`src/store.ts`** — 按题库 `id` 的状态读写、重置、未动存档判定（`isUntouchedStoredState` / `removeStoredState`）、阶段判据（`stageOf`）、`buildRuntimeState`（读盘收敛已删题目 ID）及外部写入订阅转发（`subscribeStoredStateWrite`）。
 - **`src/algorithm.ts`** — 刷题模式核心算法：`fillActivePool`、`selectNextFromPool`、`processAnswer`、`applyAnswer`。
-- **`src/source/`** — 题库仓库：`bankStore.ts`（import / export / rename / remove / moveToTop / 导出降级 warning）、`types.ts`（`Bank` 判别联合、`BankSummary`、`QuizSource`）、`context.ts`。
+- **`src/source/`** — 题库仓库：`bankStore.ts`（import / export / rename / remove / moveToTop / 导出降级 warning / 内容哈希缓存）、`bankExportMeta.ts`（加权进度百分比与导出文件名纯函数）、`types.ts`（`Bank` 判别联合、`BankSummary`、`QuizSource`）、`context.ts`。
 - **`src/lib/`** — 通用基础设施：
   - 数据与工具：`bankFile.ts`、`validateQuestions.ts`、`compression.ts`（`importExport` 与 `sync/payload` 共用压缩与 Base64url 编解码）、`hash.ts`、`rev.ts`、`storageBus.ts`、`debug.ts`、`time.ts`、`platform.ts`、`textDiff.ts`、`richText.ts`、`docMarkdown.ts`、`utils.ts`。
   - 懒加载与 DOM 观察：`lazyComponent.svelte.ts`（显式三态按需组件加载器 `LazyComponent`）、`identicon.ts`（DiceBear `slice` 异步加载唯一入口）、`numberFlow.ts`（`@number-flow/svelte` 异步加载入口）、`scrollEdges.svelte.ts`（`<ScrollFade>` 共用边缘状态，`ResizeObserver` + `MutationObserver`）。
@@ -45,7 +45,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 - **`src/sound/`** — 音效子系统：`app.ts`（懒加载门面 `appSound`）、`service.ts`（uisfx `minimal` 引擎）、`cues.ts`（唯一事件→cue 映射表）、`settings.ts`、`heatmap.ts`、`overlay.svelte.ts`、`types.ts`、`index.ts`（禁止导出 `service.ts` 避免拉回主包）。详见 [`ui-and-interactions.md`](./ui-and-interactions.md)。
 - **`src/components/`** — UI 装配与表现层：
   - `App.svelte`（根组件，通过 `<SwapFade seq={viewKey}>` 切换 `QuizView` / `MemoryView` / 空态，渲染唯一 `<AlertToast>` 与 `<SyncPromptDialog>`）。
-  - `layout/`：`AppShell.svelte`、`ViewShell.svelte`、`Sidebar.svelte`、`SidebarBankItem.svelte`、`SidebarFilterBar.svelte`、`SidebarImportMenu.svelte`、`SidebarImportReportDialog.svelte`、`sidebarState.ts`、`scrollMetrics.ts`、`AlertToast.svelte`、`HeaderSidebarTrigger.svelte`、`ToolbarIconButton.svelte`。
+  - `layout/`：`AppShell.svelte`、`ViewShell.svelte`、`Sidebar.svelte`、`SidebarBankItem.svelte`、`SidebarFilterBar.svelte`、`SidebarImportMenu.svelte`、`SidebarImportReportDialog.svelte`、`sidebarBanksController.svelte.ts`、`sidebarImportController.svelte.ts`、`sidebarState.ts`、`scrollMetrics.ts`、`AlertToast.svelte`、`HeaderSidebarTrigger.svelte`、`ToolbarIconButton.svelte`。
   - `quiz/`：`QuizView.svelte`、`QuestionMeta.svelte`、`QuestionBody.svelte`、`QuestionActions.svelte`、`QuestionPreview.svelte`、`BlankField.svelte`、`CopyQuestionButton.svelte`、`FlashContainer.svelte`、`PoolPanel.svelte`、`ProgressBar.svelte`、`StreakIndicator.svelte`、`useQuestionCopyStatus.svelte.ts`。
   - `memory/`：`MemoryView.svelte`、`MemoryHome.svelte`、`MemoryQuestionMeta.svelte`、`MemoryQuestionBody.svelte`、`MemoryQuestionActions.svelte`、`MemoryRoundActions.svelte`、`MemoryProgressBar.svelte`、`MemoryMasteryButton.svelte`、`MemoryPoolPanel.svelte`。
   - `overview/`：`OverviewLayout.svelte`、`OverviewRail.svelte`、`rail.svelte.ts`、`railContext.ts`、`OverviewCard.svelte`、`HeatmapCard.svelte`、`OverviewFilterBar.svelte`、`OverviewList.svelte`、`list/`、`useOverviewFocus.svelte.ts`、`QuizOverview.svelte`、`QuizOverviewCards.svelte`、`QuizOverviewRow.svelte`、`MemoryOverview.svelte`、`MemoryOverviewCards.svelte`、`QuestionEditorDialog.svelte`、`BankVersionImportDialog.svelte`。
