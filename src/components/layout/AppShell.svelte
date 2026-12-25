@@ -2,7 +2,6 @@
     import { untrack, type Snippet } from "svelte";
 
     import { useSidebar } from "$lib/components/ui/sidebar";
-    // @ts-ignore
     import logoRaw from "/assets/icons/logo.svg?raw";
 
     import { cn } from "$lib/utils";
@@ -164,7 +163,11 @@
         }
         const wasDanger = settledTone === "danger";
         pendingManualTrigger = true;
-        await syncEngine.sync();
+        try {
+            await syncEngine.sync();
+        } finally {
+            pendingManualTrigger = false;
+        }
         if (wasDanger && toneOf(syncEngine.indicator) === "danger") {
             globalSettingsDialog.showSync();
         }

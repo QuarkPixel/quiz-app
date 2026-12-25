@@ -3,7 +3,7 @@ import { QUESTION_TYPES_LOGIC } from "@/quiz/types/registry-logic";
 import type { Correctness, LearningStatus } from "./questionClassification";
 
 /**
- * 复习页的两层筛选状态。
+ * 复习页的三层筛选状态。
  *
  * - `learning`：第一层（学习进度）多选，空集 = 全部。
  * - `correctness`：第二层（正误）两个独立开关。
@@ -32,7 +32,7 @@ function correctnessMode(state: ReviewFilterState): "all" | Correctness {
 }
 
 /**
- * 应用两层筛选。
+ * 应用三层筛选。
  *
  * 严格 AND 模型（已与用户确认）：
  * 1. 第一层非空时，仅保留选中的学习状态；空集 = 全部。
@@ -129,7 +129,11 @@ export function applyReviewScope(
 
 /** 筛选是否处于「无任何过滤」的初始状态。 */
 export function isFilterEmpty(state: ReviewFilterState): boolean {
-  return Object.values(state).every((filter: Set<any>) => filter.size === 0);
+  return (
+    state.learning.size === 0 &&
+    state.correctness.size === 0 &&
+    state.types.size === 0
+  );
 }
 
 /** 复习页当前是否收窄了题目范围（搜索和结构化筛选算同一级别）。 */
@@ -140,46 +144,46 @@ export function hasReviewScope(
   return !isFilterEmpty(state) || normalizeReviewSearchTerm(searchTerm) !== "";
 }
 
+function collectLabels<T extends string, K extends T>(
+  filterSet: ReadonlySet<T>,
+  order: readonly K[],
+  labels: Record<K, string>,
+  parts: string[],
+): void {
+  for (const key of order) {
+    if (filterSet.has(key)) parts.push(labels[key]);
+  }
+}
+
 /**
- * 生成用于导出题库名的筛选描述后缀，如「已掌握 学习中 正确」。
+ * 生成用于导出题库名的筛选描述后缀，如「已掌握+学习中+正确」。
  * 无任何筛选时返回空串。
  */
 export function describeFilter(state: ReviewFilterState): string {
   const parts: string[] = [];
-  {
-    const labelMap: [
-      Set<LearningStatus | Correctness | Question["type"]>,
-      Record<string, string>,
-      string[],
-    ][] = [
-      [
-        state.learning,
-        { mastered: "已掌握", learning: "学习中", unlearned: "未学习" },
-        ["mastered", "learning", "unlearned"],
-      ],
-      [
-        state.correctness,
-        { correct: "正确", incorrect: "错误", none: "" },
-        ["correct", "incorrect", "none"],
-      ],
-      [
-        state.types,
-        {
-          judgment: "判断题",
-          single: "单选题",
-          multiple: "多选题",
-          blank: "填空题",
-        },
-        ["single", "multiple", "judgment", "blank"],
-      ],
-    ];
-    for (const [filterSet, labels, order] of labelMap) {
-      for (const key of order) {
-        if (filterSet.has(key as any)) parts.push(labels[key]);
-      }
-    }
-  }
-
+  collectLabels(
+    state.learning,
+    ["mastered", "learning", "unlearned"],
+    { mastered: "已掌握", learning: "学习中", unlearned: "未学习" },
+    parts,
+  );
+  collectLabels(
+    state.correctness,
+    ["correct", "incorrect"],
+    { correct: "正确", incorrect: "错误" },
+    parts,
+  );
+  collectLabels(
+    state.types,
+    ["single", "multiple", "judgment", "blank"],
+    {
+      judgment: "判断题",
+      single: "单选题",
+      multiple: "多选题",
+      blank: "填空题",
+    },
+    parts,
+  );
   return parts.join("+");
 }
 
