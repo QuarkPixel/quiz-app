@@ -967,6 +967,117 @@ describe("引擎（端到端，对着替身）", () => {
       JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}"),
     ).toMatchObject({ currentRound: 2 });
   });
+
+  test("单设备竞态：GET /gists 飞行期间继续答题，本轮直接上传，下轮绝不误判为云端更新", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "云开计基概念", "CPU 组成");
+    h.studyBank(HASH_A, 1);
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+    h.tick();
+    h.save("A");
+
+    const leave = activeWork.enter(HASH_A);
+    activeWork.setBusy(HASH_A, true);
+
+    const originalFetch = globalThis.fetch;
+    let injected = false;
+    let sawNoStore = false;
+    vi.stubGlobal(
+      "fetch",
+      (async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.cache === "no-store") sawNoStore = true;
+        const method = (init?.method ?? "GET").toUpperCase();
+        const res = await originalFetch(input, init);
+        // 模拟 4G 网络下 GET /gists/{id} 飞行期间用户答了新题（round 1 → round 2）
+        if (!injected && method === "GET") {
+          injected = true;
+          h.studyBank(HASH_A, 2);
+        }
+        return res;
+      }) as typeof globalThis.fetch,
+    );
+
+    try {
+      const r1 = await a.sync();
+      expect(sawNoStore).toBe(true);
+      expect(injected).toBe(true);
+      expect(r1.pushed).toBe(1);
+      expect(r1.pulled).toBe(0);
+      expect(a.prompt).toBeNull();
+
+      // 下一轮同步：两边一致，绝不弹出「云端存在更新内容」
+      const r2 = await a.sync();
+      expect(r2.pushed).toBe(0);
+      expect(r2.pulled).toBe(0);
+      expect(r2.awaiting).toEqual([]);
+      expect(a.prompt).toBeNull();
+
+      const cloud = await h.cloudShard(gistId, HASH_A);
+      expect(cloud?.banks[HASH_A]?.state).toMatchObject({ currentRound: 2 });
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+      leave();
+    }
+  });
+
+  test("单设备竞态：PATCH 上传飞行期间继续答题，基准只记已上传版本，下轮继续上传而不误判下载", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "云开计基概念", "CPU 组成");
+    h.studyBank(HASH_A, 1);
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+    h.tick();
+    h.save("A");
+
+    // 推进到 round 2 准备上传
+    h.studyBank(HASH_A, 2);
+
+    const leave = activeWork.enter(HASH_A);
+    activeWork.setBusy(HASH_A, true);
+
+    const originalFetch = globalThis.fetch;
+    let injectedDuringPatch = false;
+    vi.stubGlobal(
+      "fetch",
+      (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (init?.method ?? "GET").toUpperCase();
+        // 模拟 PATCH 飞行期间用户又推进到 round 3
+        if (!injectedDuringPatch && method === "PATCH") {
+          injectedDuringPatch = true;
+          h.studyBank(HASH_A, 3);
+        }
+        return await originalFetch(input, init);
+      }) as typeof globalThis.fetch,
+    );
+
+    try {
+      const r1 = await a.sync();
+      expect(injectedDuringPatch).toBe(true);
+      expect(r1.pushed).toBe(1);
+      expect(a.prompt).toBeNull();
+      // round 3 尚未上传：基准仍应记录已上传的 round 2，pendingChanges 保持为 true
+      expect(a.pendingChanges).toBe(true);
+      const rowAfterR1 = loadSyncMeta().rows[bankRowKey(HASH_A)];
+      expect((rowAfterR1?.snapshot as { state?: { currentRound?: number } })?.state?.currentRound).toBe(2);
+
+      // 下一轮同步：应判为 upload 上传 round 3，绝不误判为 download 弹窗
+      const r2 = await a.sync();
+      expect(r2.pushed).toBe(1);
+      expect(r2.pulled).toBe(0);
+      expect(r2.awaiting).toEqual([]);
+      expect(a.prompt).toBeNull();
+      expect(a.pendingChanges).toBe(false);
+
+      const cloud = await h.cloudShard(gistId, HASH_A);
+      expect(cloud?.banks[HASH_A]?.state).toMatchObject({ currentRound: 3 });
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+      leave();
+    }
+  });
 });
 
 // 让类型检查知道 SyncEngine 被用到了（同时钉住导出形状）

@@ -46,7 +46,7 @@
 
 - **分片与压缩**：`_general.json`（题库列表、顺序、默认与全局设置）+ `banks-0.json`..`banks-8.json`（按 `shardIndexOf(id)` 归类的 9 个分片，空分片自动回收）。每个文件经 `deflateRaw` + base64url 压缩为 `{ "v": 1, "d": "..." }`。
 - **不上传的本地键**：`quiz_app_sync_config`（令牌与 Gist ID）、`quiz_app_sync_meta`（本地同步基准账本）、`quiz_app_sync_pre_backup`（最近一次远程同步覆盖本地前的自动存档快照）、`quiz_app_sync_mtime:*`（本地修改时间戳）。
-- **鉴权与识别**：请求同时携带 `Authorization: Bearer <token>` 与 `?access_token=<token>`（兼容官方 OpenAPI spec）；识别同步 Gist 的判据是 `description === "quiz-app sync"` 且包含 `_general.json`（`looksLikeSyncGist`）。
+- **鉴权与识别**：请求同时携带 `Authorization: Bearer <token>` 与 `?access_token=<token>`（兼容官方 OpenAPI spec），并显式设置 `cache: "no-store"` 防止浏览器缓存返回陈旧 Gist 快照；识别同步 Gist 的判据是 `description === "quiz-app sync"` 且包含 `_general.json`（`looksLikeSyncGist`）。
 - **CORS 与限流**：Gitee CORS 放行任意源并仅暴露 `Etag, total_count, total_page`；限流由 403/429 状态码反推。
 
 ## 4. 执行、交互与调试取证
@@ -54,7 +54,7 @@
 - **打断控制与并发约束（`engine.svelte.ts` + `activeWork.svelte.ts`）**：
   - 只有两种情况弹 `SyncPromptDialog`：`conflict`（题目或进度双边改动）与 `remote-write`（要写本地且 `activeWork.isBusy(id)` 为真，即刷题有已判分/草稿或记忆不在首页，提供「稍后 / 现在更新·现在删除」）。
   - 存在未裁决冲突时整轮中止；含冲突分片整片冻结。云同步关闭时不启动轮询定时器，也不在启动时扫描全部本地题库。
-  - 写本地唯一入口为 `localwrite.ts` 的 `applyRemoteState`（不写 mtime，用 `attachDeviceLocal` 贴回本机设备本地字段，并通过 `storageBus` 广播键名供会话重载，不做整页刷新）。远程即将改写本地前由 `localBackup.ts` 的 `savePreSyncBackup` 自动留档；纯上传不冲掉既有同步前备份。上传前须在落盘完成后重新 `collectLocalState()`；文件编解码通过 `Promise.all` 并发执行。
+  - 写本地唯一入口为 `localwrite.ts` 的 `applyRemoteState`（不写 mtime，用 `attachDeviceLocal` 贴回本机设备本地字段，并通过 `storageBus` 广播键名供会话重载，不做整页刷新）。远程即将改写本地前由 `localBackup.ts` 的 `savePreSyncBackup` 自动留档；纯上传不冲掉既有同步前备份。已有 `gistId` 时先拉取并解包远端再采集本地快照；上传前须在落盘完成后重新 `collectLocalState()`，但基准账本（`nextMeta`）只记录本轮确认与云端对齐的快照（`settled`），绝不把网络飞行期间未上传的本地新改动写入基准；若收尾检测到同步期间产生了新改动则补排防抖上传；文件编解码通过 `Promise.all` 并发执行。
 - **存储健康探针（`probeStorageHealth`）**：启动探测 `localStorage` 钩子状态（`ok` / `hook-silent` 装 5s 内容哈希兜底轮询 / `blocked` 标红提示）。
 - **指示点（`indicator.ts` + `AppShell.svelte`）**：所有同步事实收敛为 `SyncIndicator` 判别联合，经 `toneOf` / `labelOf` 映射为绿（`ok`）/ 黄（`pending`）/ 红（`danger`，点开全局设置）。离线标黄不标红；手动同步跑完播放 `animate-wink`，成功追加 `sync-succeeded`（`reaction`）。
 - **编辑态草稿（`draft.ts` + `SyncSettings.svelte`）**：纯草稿态 `TokenDraft`（`idle | editing | testing | verified | failed`），仅「保存」落盘并立即 `syncNow()`；编辑态测试连接仅验令牌不带旧 `gistId`；展示页自检亮绿勾 `SYNC_VERIFIED_FLASH_MS`（2s）。`status.lastSyncAt` 仅在真实同步完成时更新。

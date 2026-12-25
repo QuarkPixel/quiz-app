@@ -32,8 +32,10 @@ import {
 } from "./types";
 import {
   bankFullHash,
+  type BankRecord,
   type CollectedState,
 } from "./collect";
+import type { GeneralSnapshot } from "./types";
 import { attachDeviceLocal } from "./model/policy";
 import {
   applyRemoteValue,
@@ -188,7 +190,7 @@ export function writeBankLocally(bank: {
   applyRemoteValue(questionsKey, JSON.stringify(bank.snapshot.questions));
   // `state == null` = 云端这份没有进度 = 就是没有进度（跟着云端走，别留一份孤儿进度）。
   // `== null` 而不是 `=== undefined`：两者是同一个意思，原样写下去会在盘上留下
-  // 字符串 `"null"`，然后被当成「有进度」一路传（见 `merge.ts` 的 `hasNoState`）。
+  // 字符串 `"null"`，然后被下游 `hasState` 误判成「有进度」。
   applyRemoteState(bank.bankId, bank.snapshot.state);
   clearMtime(questionsKey);
   clearMtime(stateKey);
@@ -269,8 +271,8 @@ export function baselineMeta(state: CollectedState, remoteUpdatedAt: number): Sy
  * 实测 200 题的题库：`quiz_app_questions_X` 37 071 B，而 `quiz_app_sync_meta`
  * 37 532 B——本地占用直接翻倍，而它正是最容易先撞上 localStorage 配额的那个键。
  *
- * 真正读它的只有一处：`buildSyncPlan` 把它当**三方参照**交给 `decideBank`，
- * 而 `mergeBankState` 只从里面读 `state`（`stateOf`）。所以 `mode` + `state` 就够，
+ * 真正读它的只有一处：`buildSyncPlan` 把它当**三方参照**交给 `decideBankSync`，
+ * 而 `sameProgress` 只从里面读 `state`。所以 `mode` + `state` 就够，
  * 题目数组是纯粹的冗余。
  *
  * 老账本里带 `questions` 也能照常读（多出来的字段没人看），下一轮同步顺手被这份瘦身版覆盖。
@@ -284,29 +286,37 @@ function ledgerSnapshot(snapshot: {
     : { mode: snapshot.mode, state: snapshot.state };
 }
 
+/** 本轮结束后确认与云端一致的快照（记账用，不含未上传的并发本地改动）。 */
+export interface SettledState {
+  general: GeneralSnapshot;
+  banks: ReadonlyMap<string, Pick<BankRecord, "shard" | "contentHash" | "snapshot">>;
+}
+
 /**
  * 同步成功之后更新基准线。
  *
- * 只给「这次真的对齐了的」题库写新基准：冲突中的题库保持旧基准，
- * 否则下一次同步会误判成「云端改过」而把本地改动悄悄拉掉。
+ * 只给「这次真的对齐了的」题库写新基准，且**只记本轮确认与云端一致的快照**
+ * （`settled`）：冲突中的题库保持旧基准；在网络请求期间本地新产生的、尚未上传
+ * 的改动绝不能混进基准，否则下一轮会把云端旧数据误判成「云端有更新」覆盖回来。
  * 已经删掉的题库连同它的行一起清掉。
  */
 export function nextMeta(params: {
   previous: SyncMeta;
-  state: CollectedState;
+  settled: SettledState;
   plan: SyncPlan;
   remoteUpdatedAt: number;
   now: number;
 }): SyncMeta {
-  const { previous, state, plan, remoteUpdatedAt, now } = params;
+  const { previous, settled, plan, remoteUpdatedAt, now } = params;
   const rows: Record<string, SyncRowMeta> = { ...previous.rows };
 
   for (const action of plan.actions) {
     const key = bankRowKey(action.bankId);
-    const bank = state.banks.get(action.bankId);
+    const bank = settled.banks.get(action.bankId);
     switch (action.kind) {
-      // 这一轮结束后本地与云端都是 `bank.snapshot`（download 是云端那份、
-      // upload / in-sync 是本地那份），下一轮以此作为单边改动判定的基准。
+      // 这一轮结束后本地与云端确认一致的快照（download 是刚落盘的云端快照、
+      // upload 是本次实际上传成功的分片快照、in-sync 是规划时确认一致的那份），
+      // 下一轮以此作为单边改动判定的基准。
       case "download":
       case "upload":
       case "in-sync":
@@ -339,15 +349,22 @@ export function nextMeta(params: {
   }
 
   // 旧版记账里没有 `snapshot` 的行：这一轮没被上面几个分支更新到的，借着
-  // 本地现成的那份补上——下一轮合并进度时才有三方参照可用。
+  // 已确认对齐的那份补上——下一轮比对进度时才有三方参照可用。
   for (const [key, row] of Object.entries(rows)) {
     const bankId = bankIdFromRowKey(key);
     if (bankId === null) continue;
-    const local = state.banks.get(bankId);
-    if (local === undefined) continue;
-    if (row.snapshot === undefined) row.snapshot = ledgerSnapshot(local.snapshot);
-    row.mode ??= local.snapshot.mode;
+    const aligned = settled.banks.get(bankId);
+    if (aligned === undefined) continue;
+    if (row.snapshot === undefined) row.snapshot = ledgerSnapshot(aligned.snapshot);
+    row.mode ??= aligned.snapshot.mode;
   }
+
+  // 处于冲突或同分片被冲突冻结的题库必须保留旧基准行
+  const unsettledIds = new Set(
+    plan.actions
+      .filter((action) => !settledThisRound(plan, action))
+      .map((action) => action.bankId),
+  );
 
   // 本地已经不存在的题库（以及老格式遗留的分片行）不再留着
   for (const key of Object.keys(rows)) {
@@ -361,7 +378,7 @@ export function nextMeta(params: {
       delete rows[key];
       continue;
     }
-    if (!state.banks.has(bankId) && !plan.conflicts.some((c) => c.bankId === bankId)) {
+    if (!settled.banks.has(bankId) && !unsettledIds.has(bankId)) {
       delete rows[key];
     }
   }
@@ -370,7 +387,7 @@ export function nextMeta(params: {
     lastSyncedAt: now,
     bootstrapped: true,
     rows,
-    generalBaseline: state.general,
+    generalBaseline: settled.general,
     // 「第一次看到冲突」的记录原样带过去，再按**新的**基准线过一遍：这一轮
     // 裁决掉的冲突，基准线就比记录新了，那条记录当场作废（接着写回盘上）。
     // 不能整个丢掉：冲突还在的那些题库，下一轮对账得拿到原来那个时间。

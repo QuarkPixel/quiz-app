@@ -135,6 +135,7 @@ export class GiteeClient {
   ): Promise<Response> {
     try {
       return await fetch(this.url(path), {
+        cache: "no-store",
         ...init,
         headers: this.headers(init.body !== undefined),
       });

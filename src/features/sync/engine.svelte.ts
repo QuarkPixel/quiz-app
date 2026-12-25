@@ -13,7 +13,7 @@
  * ── 同步单元是「题库」──────────────────────────────────────────────────────
  *
  * 分片文件（`_general.json` + `banks-0..8.json`）只是绕开 Gitee「一条 Gist 最多
- * 10 个文件」的容器。合并、冲突、删除全部按题库逐条判定（见 `merge.ts`），
+ * 10 个文件」的容器。覆盖、冲突、删除全部按题库逐条判定（见 `decision.ts`），
  * 所以同一片里的题库互不牵连。
  *
  * ── 几条不能违反的规矩 ─────────────────────────────────────────────────────
@@ -22,7 +22,7 @@
  *    收集的旧快照去推——线上真出过：新设备把「空壳 general」推上云端，
  *    于是所有设备的题库列表都被清空了。
  * 2. **本地默认是只读的**：只有"云端确实包含本地没有的内容"时才写本地
- *    （`BankSyncKind` 里的 `download` / `reconcile` / `remove-local`）。
+ *    （`BankSyncKind` 里的 `download` / `remove-local`）。
  *    `upload` 那一支不许碰进度——这正是"我在同一台设备上做题，云端不该反过来
  *    覆盖我"的落点。判定只看内容，不看 mtime（见 `decision.ts`）。
  * 3. **冲突绝不自动选一边**：题目分叉且两边都改过时进入 conflict，弹窗 + 设置
@@ -76,6 +76,7 @@ import {
   filesOfState,
   stableHash,
   syncableGeneralHash,
+  type BankRecord,
   type CollectedState,
   type LocalFile,
 } from "./collect";
@@ -96,6 +97,7 @@ import {
   shardFileName,
   type BankAction,
   type ConflictResolution,
+  type GeneralSnapshot,
   type RemoteFile,
   type RemoteState,
   type SyncConfig,
@@ -1095,11 +1097,11 @@ export class SyncEngine {
       if (!target) return IDLE_OUTCOME;
 
       const client = new GiteeClient(target);
-      const local = this.collectLocal();
-      debugLog("sync:run", `${mode} · 本地 ${local.banks.size} 个题库`);
 
       // ── 还没有云端：建一条，把本地推上去 ──
       if (!client.id) {
+        const local = this.collectLocal();
+        debugLog("sync:run", `${mode} · 本地 ${local.banks.size} 个题库`);
         if (local.banks.size === 0 && !local.generalHasEdits) {
           this.setStatus("idle", "本地暂无题库");
           return IDLE_OUTCOME;
@@ -1153,6 +1155,10 @@ export class SyncEngine {
       }
 
       const remote = buildRemoteState(await this.readRemoteFiles(gist.files));
+      // 拿到并解包远端之后再同步采集本地：消除 `getGist()` 网络耗时期间继续答题
+      // 导致的旧快照竞态，让请求飞行期间的新进度直接在本轮识别为 `upload`。
+      const local = this.collectLocal();
+      debugLog("sync:run", `${mode} · 本地 ${local.banks.size} 个题库`);
       const meta = loadSyncMeta();
 
       // ── 远端有读不出来的文件 → **整轮停手**，一个字节都不动 ──
@@ -1215,7 +1221,7 @@ export class SyncEngine {
       // ── 云端要写本地，但用户正在做这个题库 → 先问一句 ──
       //
       // 判定完全来自计划里的 `kind`（`actionWritesLocal`），不再看 mtime：
-      // 只有 download / reconcile / remove-local 会碰本机进度。上传（`upload`）
+      // 只有 download / remove-local 会碰本机进度。上传（`upload`）
       // 无论用户是否在做都不需要问——它对本地是只读的。
       //
       // 这一轮**不执行**（连别的题库也不动）：和冲突同一条规矩，宁可停一轮，
@@ -1259,6 +1265,7 @@ export class SyncEngine {
 
       const outcome = await this.execute({
         client,
+        local,
         plan,
         remote,
         meta,
@@ -1305,13 +1312,14 @@ export class SyncEngine {
    */
   private async execute(ctx: {
     client: GiteeClient;
+    local: CollectedState;
     plan: SyncPlan;
     remote: RemoteState;
     meta: SyncMeta;
     remoteUpdatedAt: number;
     remoteFileCount: number;
   }): Promise<SyncOutcome> {
-    const { client, plan, remote, meta } = ctx;
+    const { client, local, plan, remote, meta } = ctx;
     const now = Date.now();
     // 走到这里说明**所有**冲突都已裁决（没裁决的在上一步就 return 了），
     // 所以不会出现「一边有冲突一边还在写数据」的情况。
@@ -1352,34 +1360,71 @@ export class SyncEngine {
 
     // ── ③ 回收云端的垃圾文件（空分片 / 旧格式残留）──
     let fileCount = ctx.remoteFileCount;
+    let remoteUpdatedAt = ctx.remoteUpdatedAt;
     if (plan.deleteRemoteFiles.length > 0) {
       await client.deleteFiles(plan.deleteRemoteFiles);
       fileCount -= plan.deleteRemoteFiles.length;
     }
 
     // ── ④ 按「拉取之后」的本地状态重建要上传的分片 ──
+    //
+    // 单独维护 `settledBanks` / `settledGeneral`：只记录本轮**真实与云端对齐**的
+    // 快照。绝不能直接拿 `after` 去记账——如果异步间隙里用户又答了新题但该分片
+    // 本轮并未上传，把 `after` 写进基准会让下一轮误判「本地没改、云端变了」而
+    // 用云端旧进度覆盖本地。
+    const settledBanks = new Map<
+      string,
+      Pick<BankRecord, "shard" | "contentHash" | "snapshot">
+    >();
+    for (const action of plan.actions) {
+      if (action.kind === "in-sync") {
+        const aligned = local.banks.get(action.bankId);
+        if (aligned !== undefined) settledBanks.set(action.bankId, aligned);
+      } else if (action.kind === "download") {
+        const aligned = remote.banks.get(action.bankId);
+        if (aligned !== undefined) settledBanks.set(action.bankId, aligned);
+      }
+    }
+
     const after = this.collectLocal();
     const uploads: Record<string, string> = {};
+    const pendingUploadedBanks = new Map<string, BankRecord>();
     for (const index of plan.pushShards) {
       const name = shardFileName(index);
       const banks = [...after.banks.values()].filter((bank) => bank.shard === index);
       if (banks.length === 0) continue;
       const snapshot = buildShardSnapshot(banks);
       const remoteFile = remote.files.find((file) => file.name === name);
-      // 内容没变就不传（同片的别的题库可能刚好把内容凑回原样）
+      // 内容没变就不传（同片的别的题库可能刚好把内容凑回原样），此时云端即与 `banks` 一致
       if (remoteFile !== undefined && stableHash(snapshot) === remoteFile.hash) {
+        for (const bank of banks) settledBanks.set(bank.bankId, bank);
         continue;
       }
       uploads[name] = await encodePayload(snapshot);
+      for (const bank of banks) pendingUploadedBanks.set(bank.bankId, bank);
     }
+
+    let uploadedGeneral: GeneralSnapshot | null = null;
     if (plan.generalPush) {
-      uploads[GIST_GENERAL_FILE] = await encodePayload(after.general);
+      uploadedGeneral = after.general;
+      uploads[GIST_GENERAL_FILE] = await encodePayload(uploadedGeneral);
     }
 
     if (Object.keys(uploads).length > 0) {
       const gist = await client.updateFiles(uploads);
       fileCount = gist.files.size;
+      if (gist.updatedAt > 0) remoteUpdatedAt = gist.updatedAt;
+      for (const [bankId, bank] of pendingUploadedBanks) {
+        settledBanks.set(bankId, bank);
+      }
     }
+
+    const settledGeneral: GeneralSnapshot =
+      uploadedGeneral !== null
+        ? uploadedGeneral
+        : plan.generalChangedLocal
+          ? plan.general
+          : (remote.general ?? local.general);
 
     // ── ⑤ 记基准线 ──
     //
@@ -1390,9 +1435,9 @@ export class SyncEngine {
     const metaSaved = saveSyncMeta(
       nextMeta({
         previous: meta,
-        state: after,
+        settled: { general: settledGeneral, banks: settledBanks },
         plan,
-        remoteUpdatedAt: ctx.remoteUpdatedAt,
+        remoteUpdatedAt,
         now,
       }),
     );
@@ -1407,9 +1452,6 @@ export class SyncEngine {
 
     // 这一轮到底动了什么——四个数互斥：新题库只算「新增」，不算「上传 / 下载」。
     // 冲突冻住的分片不算（`settledThisRound`），和基准线的写法保持一致。
-    //
-    // `reconcile` 只报「合并进度」：它合并的是进度，不是题目内容；再算一次
-    // 「上传」会让一句「上传 1 · 合并进度 1」看起来像动了两件不同的事。
     for (const action of plan.actions) {
       if (!settledThisRound(plan, action)) continue;
       switch (action.kind) {
@@ -1453,7 +1495,13 @@ export class SyncEngine {
     options: { syncedMessage?: string; alwaysEmit?: boolean } = {},
   ): void {
     // 走到这里说明这一轮正常收尾了：按真实数据重算「还有没有没推上去的东西」
-    this.markDelta(deltaAfterCheck(this.computePendingChanges()));
+    const hasPending = this.computePendingChanges();
+    this.markDelta(deltaAfterCheck(hasPending));
+    // 同步执行期间本地若又产生了新改动，而先前的防抖定时器恰好在 `running` 期间
+    // 被复用消耗掉了，则补排一次上传，避免改动干等 3 分钟定时轮询。
+    if (hasPending && this.pushTimer === null) {
+      this.schedulePush({ force: true });
+    }
 
     const summary = describeSyncResult(outcome);
 
