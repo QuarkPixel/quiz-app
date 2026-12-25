@@ -886,7 +886,7 @@
                     {#snippet syncCardStats()}
                         <span
                             data-slot="sync-card-stats"
-                            class="text-muted-foreground text-[11px]"
+                            class="text-muted-foreground text-[11px] tabular-nums"
                         >
                             <!-- 整句写在一行里：中间换行会让 textContent 里多出空白 -->
                             {#if syncEngine.targetMissing}

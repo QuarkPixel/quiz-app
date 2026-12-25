@@ -82,7 +82,7 @@
          斜杠用更淡的 foreground 色，和刷题模式的行内多数字写法一致。
          「学习中」与「复习中」合并成一个数（橙色），三个数加起来是总数 -->
     <span
-        class="*:font-display-accent text-2xl font-semibold text-foreground/10"
+        class="*:font-display-accent text-2xl font-semibold text-foreground/10 tabular-nums"
     >
         <span class="text-foreground/40">{session.newCount}</span
         >&thinsp;/&thinsp;<span class="text-warning"
@@ -154,7 +154,7 @@
 
                 <span
                     class={[
-                        "font-display-accent text-sm leading-none font-semibold",
+                        "font-display-accent text-sm leading-none font-semibold tabular-nums",
                         isToday
                             ? todayDone
                                 ? "text-success"

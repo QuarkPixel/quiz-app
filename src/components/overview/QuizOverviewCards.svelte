@@ -58,7 +58,7 @@
     {/snippet}
 
     <span
-        class="*:font-display-accent text-2xl font-semibold text-foreground/10"
+        class="*:font-display-accent text-2xl font-semibold text-foreground/10 tabular-nums"
     >
         <span class="text-success">{mastered}</span>&thinsp;/&thinsp;<span
             class="text-warning">{active}</span
@@ -75,14 +75,14 @@
     {/snippet}
 
     <span
-        class="font-display-accent text-foreground/40 text-2xl font-semibold"
+        class="font-display-accent text-foreground/40 text-2xl font-semibold tabular-nums"
         style:color={accuracy === null
             ? undefined
             : getLearningLevelColor(100 - accuracy, 100)}
     >
         {accuracy === null ? "--" : `${accuracy}%`}
     </span>
-    <span class="text-muted-foreground font-display-accent text-xs">
+    <span class="text-muted-foreground font-display-accent text-xs tabular-nums">
         {correct} 正确 / {mistaken} 错误
     </span>
 </OverviewCard>
@@ -97,7 +97,7 @@
     {/snippet}
 
     <span
-        class="font-display-accent text-2xl font-semibold text-foreground/60"
+        class="font-display-accent text-2xl font-semibold text-foreground/60 tabular-nums"
     >
         {session.appState.currentRound}
     </span>

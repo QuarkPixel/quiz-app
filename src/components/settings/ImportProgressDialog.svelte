@@ -1,6 +1,7 @@
 <script lang="ts">
     import * as Dialog from "$lib/components/ui/dialog";
     import { Button } from "$lib/components/ui/button";
+    import { attachOverlaySound } from "@/sound";
 
     /**
      * 「导入进度」的二次确认。
@@ -18,6 +19,8 @@
     }
 
     let { text, onCancel, onConfirm }: Props = $props();
+
+    attachOverlaySound(() => text !== null);
 </script>
 
 <Dialog.Root
