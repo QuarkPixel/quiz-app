@@ -32,7 +32,7 @@
         | { kind: "text"; text: string }
         | { kind: "file"; filename: string; size: number; text: string };
 
-    interface Props {
+    type Props = {
         open: boolean;
         onOpenChange: (open: boolean) => void;
         mode: BankMode;
@@ -44,7 +44,7 @@
             analysis: Extract<BankVersionAnalysis, { ok: true }>,
             options: { backupOriginal: boolean },
         ) => string | null | Promise<string | null>;
-    }
+    };
 
     let {
         open,
@@ -70,7 +70,8 @@
 
     let inputSource = $state<ImportInputSource>({ kind: "text", text: "" });
     let submitError = $state<string | null>(null);
-    let isDragging = $state(false);
+    let dragDepth = $state(0);
+    const isDragging = $derived(dragDepth > 0);
     let activeTab = $state<DiffTab | null>(null);
     let backupOriginal = $state(true);
     let isSubmitting = $state(false);
@@ -114,10 +115,14 @@
         if (!open) return;
         inputSource = { kind: "text", text: "" };
         submitError = null;
-        isDragging = false;
+        dragDepth = 0;
         activeTab = null;
         backupOriginal = true;
         isSubmitting = false;
+        if (copyTimer) {
+            clearTimeout(copyTimer);
+            copyTimer = null;
+        }
         copied = false;
     });
 
@@ -143,7 +148,8 @@
                     | MemoryQuestion[],
                 includePrompt: true,
             });
-            await navigator.clipboard.writeText(text);
+            const clipboard = await import("clipboard-polyfill");
+            await clipboard.writeText(text);
             appSound.play("clipboard-copy");
             copied = true;
             if (copyTimer) clearTimeout(copyTimer);
@@ -184,7 +190,7 @@
 
     function handleDrop(event: DragEvent): void {
         event.preventDefault();
-        isDragging = false;
+        dragDepth = 0;
         const file = event.dataTransfer?.files?.[0];
         if (file) {
             void readDroppedFile(file);
@@ -215,6 +221,49 @@
         }
     }
 </script>
+
+{#snippet diffList(
+    items: readonly {
+        id: string;
+        question: string;
+        tag?: { label: string; className: string };
+    }[],
+    emptyText: string,
+)}
+    <div
+        class="border-border/60 bg-muted/20 flex h-40 w-full flex-col divide-y overflow-y-auto rounded-lg border"
+    >
+        {#if items.length === 0}
+            <p
+                class="text-muted-foreground flex flex-1 items-center justify-center px-3 text-xs"
+            >
+                {emptyText}
+            </p>
+        {:else}
+            {#each items as item (item.id)}
+                <div
+                    class="border-border/40 flex items-center gap-2 px-3 py-1.5 text-xs"
+                >
+                    <span
+                        class="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px]"
+                    >
+                        {item.id}
+                    </span>
+                    <span class="text-foreground min-w-0 flex-1 truncate">
+                        {item.question}
+                    </span>
+                    {#if item.tag}
+                        <span
+                            class={cn("shrink-0 text-[11px]", item.tag.className)}
+                        >
+                            {item.tag.label}
+                        </span>
+                    {/if}
+                </div>
+            {/each}
+        {/if}
+    </div>
+{/snippet}
 
 <Dialog.Root {open} {onOpenChange}>
     <Dialog.Content
@@ -349,11 +398,16 @@
                                 ? "border-primary bg-primary/5 border-dashed"
                                 : "border-input",
                         )}
+                        ondragenter={(e) => {
+                            e.preventDefault();
+                            dragDepth += 1;
+                        }}
                         ondragover={(e) => {
                             e.preventDefault();
-                            isDragging = true;
                         }}
-                        ondragleave={() => (isDragging = false)}
+                        ondragleave={() => {
+                            dragDepth = Math.max(0, dragDepth - 1);
+                        }}
                         ondrop={handleDrop}
                     >
                         <textarea
@@ -488,115 +542,49 @@
                         </Tabs.List>
 
                         <Tabs.Content value="added" class="w-full">
-                            <div
-                                class="border-border/60 bg-muted/20 flex h-40 w-full flex-col divide-y overflow-y-auto rounded-lg border"
-                            >
-                                {#if analysis.added.length === 0}
-                                    <p
-                                        class="text-muted-foreground flex flex-1 items-center justify-center px-3 text-xs"
-                                    >
-                                        没有新增{subjectLabel}
-                                    </p>
-                                {:else}
-                                    {#each analysis.added as item (item.id)}
-                                        <div
-                                            class="border-border/40 flex items-center gap-2 px-3 py-1.5 text-xs"
-                                        >
-                                            <span
-                                                class="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px]"
-                                            >
-                                                {item.id}
-                                            </span>
-                                            <span
-                                                class="text-foreground min-w-0 flex-1 truncate"
-                                            >
-                                                {item.question}
-                                            </span>
-                                            <span
-                                                class="text-success shrink-0 text-[11px]"
-                                            >
-                                                新增
-                                            </span>
-                                        </div>
-                                    {/each}
-                                {/if}
-                            </div>
+                            {@render diffList(
+                                analysis.added.map((item) => ({
+                                    id: item.id,
+                                    question: item.question,
+                                    tag: {
+                                        label: "新增",
+                                        className: "text-success",
+                                    },
+                                })),
+                                `没有新增${subjectLabel}`,
+                            )}
                         </Tabs.Content>
 
                         <Tabs.Content value="kept" class="w-full">
-                            <div
-                                class="border-border/60 bg-muted/20 flex h-40 w-full flex-col divide-y overflow-y-auto rounded-lg border"
-                            >
-                                {#if analysis.kept.length === 0}
-                                    <p
-                                        class="text-muted-foreground flex flex-1 items-center justify-center px-3 text-xs"
-                                    >
-                                        没有可保留进度的{subjectLabel}
-                                    </p>
-                                {:else}
-                                    {#each analysis.kept as item (item.id)}
-                                        <div
-                                            class="border-border/40 flex items-center gap-2 px-3 py-1.5 text-xs"
-                                        >
-                                            <span
-                                                class="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px]"
-                                            >
-                                                {item.id}
-                                            </span>
-                                            <span
-                                                class="text-foreground min-w-0 flex-1 truncate"
-                                            >
-                                                {item.question}
-                                            </span>
-                                            {#if item.modified}
-                                                <span
-                                                    class="text-warning shrink-0 text-[11px]"
-                                                >
-                                                    内容已改
-                                                </span>
-                                            {/if}
-                                        </div>
-                                    {/each}
-                                {/if}
-                            </div>
+                            {@render diffList(
+                                analysis.kept.map((item) => ({
+                                    id: item.id,
+                                    question: item.question,
+                                    tag: item.modified
+                                        ? {
+                                              label: "内容已改",
+                                              className: "text-warning",
+                                          }
+                                        : undefined,
+                                })),
+                                `没有可保留进度的${subjectLabel}`,
+                            )}
                         </Tabs.Content>
 
                         <Tabs.Content value="removed" class="w-full">
-                            <div
-                                class="border-border/60 bg-muted/20 flex h-40 w-full flex-col divide-y overflow-y-auto rounded-lg border"
-                            >
-                                {#if analysis.removed.length === 0}
-                                    <p
-                                        class="text-muted-foreground flex flex-1 items-center justify-center px-3 text-xs"
-                                    >
-                                        没有被移除的{subjectLabel}
-                                    </p>
-                                {:else}
-                                    {#each analysis.removed as item (item.id)}
-                                        <div
-                                            class="border-border/40 flex items-center gap-2 px-3 py-1.5 text-xs"
-                                        >
-                                            <span
-                                                class="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px]"
-                                            >
-                                                {item.id}
-                                            </span>
-                                            <span
-                                                class="text-foreground min-w-0 flex-1 truncate"
-                                            >
-                                                {item.question}
-                                            </span>
-                                            {#if item.hasProgress}
-                                                <span
-                                                    class="text-destructive shrink-0 text-[11px]"
-                                                >
-                                                    有进度
-                                                </span>
-                                            {/if}
-                                        </div>
-                                    {/each}
-                                {/if}
-                            </div>
+                            {@render diffList(
+                                analysis.removed.map((item) => ({
+                                    id: item.id,
+                                    question: item.question,
+                                    tag: item.hasProgress
+                                        ? {
+                                              label: "有进度",
+                                              className: "text-destructive",
+                                          }
+                                        : undefined,
+                                })),
+                                `没有被移除的${subjectLabel}`,
+                            )}
                         </Tabs.Content>
                     </Tabs.Root>
                 </div>
@@ -633,7 +621,7 @@
                 >
                     <div
                         class={cn(
-                            "h-full rounded-full transition-[width] duration-200",
+                            "h-full rounded-full transition-[width] duration-200 ease-emphasized motion-reduce:transition-none",
                             similarityBarClass,
                         )}
                         style="width: {analysis.similarity}%"

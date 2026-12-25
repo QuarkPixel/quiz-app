@@ -32,17 +32,34 @@ const EMPTY_PROGRESS: SegmentedProgress = {
   segments: [],
 };
 
+const parsedQuestionsCache = new Map<
+  string,
+  { raw: string; questions: Question[] | MemoryQuestion[] }
+>();
+
 export function readBankQuestions(
   bankId: string,
 ): Question[] | MemoryQuestion[] | null {
   try {
     const raw = localStorage.getItem(STORAGE_PREFIX_QUESTIONS + bankId);
-    if (!raw) return null;
+    if (!raw) {
+      parsedQuestionsCache.delete(bankId);
+      return null;
+    }
+    const cached = parsedQuestionsCache.get(bankId);
+    if (cached && cached.raw === raw) {
+      return cached.questions;
+    }
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? (parsed as Question[] | MemoryQuestion[])
-      : null;
+    if (!Array.isArray(parsed)) {
+      parsedQuestionsCache.delete(bankId);
+      return null;
+    }
+    const questions = parsed as Question[] | MemoryQuestion[];
+    parsedQuestionsCache.set(bankId, { raw, questions });
+    return questions;
   } catch {
+    parsedQuestionsCache.delete(bankId);
     return null;
   }
 }

@@ -1,5 +1,18 @@
+<script lang="ts" module>
+    import type { ComponentProps } from "svelte";
+    import { LazyComponent } from "$lib/lazyComponent.svelte";
+    import { toastStore } from "@/features/toast.svelte";
+    import type BankVersionImportDialogType from "@/components/overview/BankVersionImportDialog.svelte";
+
+    const bankVersionImportDialogLoader = new LazyComponent<
+        ComponentProps<typeof BankVersionImportDialogType>
+    >(() => import("@/components/overview/BankVersionImportDialog.svelte"), {
+        onError: (message) => toastStore.show("加载失败", message, "destructive"),
+    });
+</script>
+
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, untrack } from "svelte";
     import type { Question, QuestionType } from "@/types";
     import { getRequiredStreak } from "@/features/quiz";
     import { getAvailableQuestionTypes } from "@/features/quiz/filters";
@@ -38,7 +51,6 @@
     } from "@/features/overview/questionMutations";
     import { loadStoredState } from "@/store";
     import { OverviewSelection } from "@/features/overview/useOverviewSelection.svelte";
-    import BankVersionImportDialog from "@/components/overview/BankVersionImportDialog.svelte";
     import type {
         FilterGroupDef,
         OverviewPanelMode,
@@ -357,6 +369,11 @@
         }
         return error;
     }
+    $effect(() => {
+        if (versionImportOpen) {
+            untrack(() => void bankVersionImportDialogLoader.load());
+        }
+    });
 </script>
 
 <OverviewLayout
@@ -436,12 +453,15 @@
     onDelete={deleteQuestion}
 />
 
-<BankVersionImportDialog
-    open={versionImportOpen}
-    onOpenChange={(nextOpen) => (versionImportOpen = nextOpen)}
-    mode="quiz"
-    bankTitle={session.bank.name}
-    currentQuestions={session.questions}
-    currentState={versionImportState}
-    onConfirmImport={importNewVersion}
-/>
+{#if bankVersionImportDialogLoader.current}
+    {@const BankVersionImportDialog = bankVersionImportDialogLoader.current}
+    <BankVersionImportDialog
+        open={versionImportOpen}
+        onOpenChange={(nextOpen) => (versionImportOpen = nextOpen)}
+        mode="quiz"
+        bankTitle={session.bank.name}
+        currentQuestions={session.questions}
+        currentState={versionImportState}
+        onConfirmImport={importNewVersion}
+    />
+{/if}

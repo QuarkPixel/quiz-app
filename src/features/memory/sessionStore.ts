@@ -283,9 +283,13 @@ export function planLearningQueueFromDisk(params: {
   let queue: string[];
   if (resumable && stored) {
     queue = stored.queue.filter((id) => remaining.has(id));
+    const inQueue = new Set(queue);
     // 补上这一轮还没学、但队列里没有的卡（老数据 / 被剪枝过）
     for (const id of memoryRoundRemaining(round)) {
-      if (remaining.has(id) && !queue.includes(id)) queue.push(id);
+      if (remaining.has(id) && !inQueue.has(id)) {
+        queue.push(id);
+        inQueue.add(id);
+      }
     }
   } else {
     queue = shuffle([...activePoolIds]);
@@ -359,7 +363,8 @@ export function planReviewSessionFromDisk(params: {
   const prevQueue = sameDay ? (stored.queue ?? []) : [];
   const prevCurrentId = sameDay ? (stored.currentId ?? null) : null;
   const queue = prevQueue.filter((id) => allowed.has(id));
-  const fresh = todayIds.filter((id) => !queue.includes(id));
+  const inQueue = new Set(queue);
+  const fresh = todayIds.filter((id) => !inQueue.has(id));
   const orderedFresh = sameDay
     ? fresh
     : progress && now !== undefined

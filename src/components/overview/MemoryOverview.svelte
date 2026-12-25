@@ -1,5 +1,18 @@
+<script lang="ts" module>
+    import type { ComponentProps } from "svelte";
+    import { LazyComponent } from "$lib/lazyComponent.svelte";
+    import { toastStore } from "@/features/toast.svelte";
+    import type BankVersionImportDialogType from "./BankVersionImportDialog.svelte";
+
+    const bankVersionImportDialogLoader = new LazyComponent<
+        ComponentProps<typeof BankVersionImportDialogType>
+    >(() => import("./BankVersionImportDialog.svelte"), {
+        onError: (message) => toastStore.show("加载失败", message, "destructive"),
+    });
+</script>
+
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, untrack } from "svelte";
     import { useMemorySession } from "@/features/memory/context";
     import { studyDay } from "@/features/memory/algorithm";
     import {
@@ -31,7 +44,6 @@
     } from "@/features/overview/questionMutations";
     import { loadStoredState } from "@/store";
     import { OverviewSelection } from "@/features/overview/useOverviewSelection.svelte";
-    import BankVersionImportDialog from "./BankVersionImportDialog.svelte";
     import { Button } from "$lib/components/ui/button";
     import * as Tooltip from "$lib/components/ui/tooltip";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
@@ -345,6 +357,11 @@
         }
         return error;
     }
+    $effect(() => {
+        if (versionImportOpen) {
+            untrack(() => void bankVersionImportDialogLoader.load());
+        }
+    });
 </script>
 
 <OverviewLayout
@@ -488,12 +505,15 @@
     onDelete={deleteCard}
 />
 
-<BankVersionImportDialog
-    open={versionImportOpen}
-    onOpenChange={(nextOpen) => (versionImportOpen = nextOpen)}
-    mode="memory"
-    bankTitle={session.bank.name}
-    currentQuestions={session.questions}
-    currentState={versionImportState}
-    onConfirmImport={importNewVersion}
-/>
+{#if bankVersionImportDialogLoader.current}
+    {@const BankVersionImportDialog = bankVersionImportDialogLoader.current}
+    <BankVersionImportDialog
+        open={versionImportOpen}
+        onOpenChange={(nextOpen) => (versionImportOpen = nextOpen)}
+        mode="memory"
+        bankTitle={session.bank.name}
+        currentQuestions={session.questions}
+        currentState={versionImportState}
+        onConfirmImport={importNewVersion}
+    />
+{/if}

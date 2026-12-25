@@ -148,9 +148,39 @@ function mapTokensToBlocks(tokens: readonly Token[]): RichBlockNode[] {
   return blocks;
 }
 
+const MAX_CACHE_ENTRIES = 512;
+const INLINE_MARKDOWN_HINT = /[\r\n\\*_~`<\[!&]/;
+const inlineCache = new Map<string, RichInlineNode[]>();
+const blockCache = new Map<string, RichBlockNode[]>();
+
+function cacheGet<T>(cache: Map<string, T>, key: string): T | undefined {
+  const hit = cache.get(key);
+  if (hit !== undefined) {
+    // LRU 刷新：把命中的键移到末尾
+    cache.delete(key);
+    cache.set(key, hit);
+  }
+  return hit;
+}
+
+function cacheSet<T>(cache: Map<string, T>, key: string, value: T): T {
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+  return value;
+}
+
 /** 将文本解析为行内富文本节点（适用于选项、填空答案、活动池等紧凑场景）。 */
 export function parseRichInline(text: string): RichInlineNode[] {
   if (!text) return [];
+  if (!INLINE_MARKDOWN_HINT.test(text)) {
+    return [{ kind: "text", text }];
+  }
+  const cached = cacheGet(inlineCache, text);
+  if (cached) return cached;
+
   const normalized = text.replace(/\r\n?/g, "\n");
   const lines = normalized.split("\n");
   const result: RichInlineNode[] = [];
@@ -162,12 +192,15 @@ export function parseRichInline(text: string): RichInlineNode[] {
       result.push({ kind: "br" });
     }
   }
-  return result;
+  return cacheSet(inlineCache, text, result);
 }
 
 /** 将文本解析为块级富文本节点（适用于题干、记忆答案、总览预览等完整展示场景）。 */
 export function parseRichBlocks(text: string): RichBlockNode[] {
   if (!text) return [];
+  const cached = cacheGet(blockCache, text);
+  if (cached) return cached;
+
   const normalized = text.replace(/\r\n?/g, "\n");
-  return mapTokensToBlocks(md.lexer(normalized));
+  return cacheSet(blockCache, text, mapTokensToBlocks(md.lexer(normalized)));
 }
