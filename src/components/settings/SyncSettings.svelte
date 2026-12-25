@@ -707,6 +707,10 @@
         >
             {#if syncEngine.storageBlocked}
                 <p
+                    transition:slide={{
+                        duration: prefersReducedMotion ? 0 : 180,
+                        easing: EASE_OUT,
+                    }}
                     class="border-destructive/40 bg-destructive/5 text-destructive rounded-lg border p-2.5 text-[11px]"
                 >
                     本地存储<strong>不可写</strong>（隐私模式？），进度无法保存
@@ -1033,6 +1037,10 @@
                 {#if status.phase === "awaiting"}
                     <div
                         data-slot="sync-awaiting-bar"
+                        transition:slide={{
+                            duration: prefersReducedMotion ? 0 : 180,
+                            easing: EASE_OUT,
+                        }}
                         class="border-warning/40 bg-warning/5 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2"
                     >
                         <span class="text-xs font-medium">有云端更新待确认</span>
@@ -1049,7 +1057,14 @@
 
                 <!-- ── 冲突：同一个题库两边都改过，等用户拍板 ─────────────── -->
                 {#if status.conflicts.length > 0}
-                    <SyncConflictPanel conflicts={status.conflicts} />
+                    <div
+                        transition:slide={{
+                            duration: prefersReducedMotion ? 0 : 180,
+                            easing: EASE_OUT,
+                        }}
+                    >
+                        <SyncConflictPanel conflicts={status.conflicts} />
+                    </div>
                 {/if}
 
                 <!--
@@ -1063,13 +1078,16 @@
                         size="sm"
                         class="p-0 bg-transparent! w-full justify-start"
                         aria-expanded={detailsOpen}
-                        onclick={() => (detailsOpen = !detailsOpen)}
+                        onclick={() => {
+                            detailsOpen = !detailsOpen;
+                            playSettingToggle(detailsOpen);
+                        }}
                     >
                         <IconChevronDown
                             size={15}
                             stroke={1.5}
                             class={cn(
-                                "transition-transform duration-200",
+                                "transition-transform duration-200 ease-emphasized motion-reduce:transition-none",
                                 detailsOpen && "rotate-180",
                             )}
                         />

@@ -11,7 +11,7 @@
     } from "@/features/quiz/blankSynonym";
     import { appSound } from "@/sound";
     import { useQuizSession } from "@/quiz/session/context";
-    import { slide } from "svelte/transition";
+    import { fade, slide } from "svelte/transition";
     import { EASE_OUT } from "@/config/motion";
     import IconCircleCheck from "@tabler/icons-svelte/icons/circle-check";
     import IconCircleCheckFilled from "@tabler/icons-svelte/icons/circle-check-filled";
@@ -146,74 +146,84 @@
     </div>
 
     <div class="flex min-h-11 items-center justify-end gap-2">
-        {#if previewing}
-            <PointerBlurButton
-                size="lg"
-                class="px-8"
-                onclick={nextQuestion}
-            >
-                我知道了
-            </PointerBlurButton>
-        {:else if session.showResult}
-            {#if canAddBlankSynonym}
-                <Tooltip.Root delayDuration={200}>
-                    <Tooltip.Trigger>
-                        {#snippet child({ props })}
-                            <PointerBlurButton
-                                {...props}
-                                variant="outline"
-                                size="icon-lg"
-                                aria-label="将我的作答加为等价答案"
-                                title="将我的作答加为等价答案"
-                                onclick={() => onOpenBlankSynonym?.()}
-                            >
-                                <IconPlus stroke={1.75} />
-                            </PointerBlurButton>
-                        {/snippet}
-                    </Tooltip.Trigger>
-                    <Tooltip.Content>
-                        <span>将我的作答加为等价答案</span>
-                    </Tooltip.Content>
-                </Tooltip.Root>
-            {/if}
-            {#if !session.isCorrect && session.canTreatAsCorrect}
-                <ConfirmActionButton
-                    variant="outline"
-                    size="icon-lg"
-                    onConfirm={() => session.treatLastAnswerAsCorrect()}
-                    idleTitle="视作正确"
-                    confirmTitle="再次点击确认"
-                    idleAriaLabel="视作正确"
-                    confirmAriaLabel="再次点击确认"
-                    confirmClass="border-success text-success ring-success/30 ring-2"
-                >
-                    {#snippet children({ confirming })}
-                        {#if confirming}
-                            <IconCircleCheckFilled stroke={1.75} />
-                        {:else}
-                            <IconCircleCheck stroke={1.75} />
-                        {/if}
-                    {/snippet}
-                </ConfirmActionButton>
-            {/if}
-            <PointerBlurButton
-                size="lg"
-                class="px-8"
-                onclick={nextQuestion}
-            >
-                {session.needsBlankRetry ? "继续" : "下一题"}
-            </PointerBlurButton>
-        {:else}
-            <PointerBlurButton
-                size="lg"
-                class="px-8"
-                onclick={() => {
-                    if (!session.isSubmitCoolingDown()) session.submit();
+        {#key previewing ? "preview" : session.showResult ? "result" : "asking"}
+            <div
+                class="flex items-center justify-end gap-2"
+                in:fade={{
+                    duration: prefersReducedMotion ? 0 : 140,
+                    easing: EASE_OUT,
                 }}
             >
-                提交答案
-            </PointerBlurButton>
-        {/if}
+                {#if previewing}
+                    <PointerBlurButton
+                        size="lg"
+                        class="px-8"
+                        onclick={nextQuestion}
+                    >
+                        我知道了
+                    </PointerBlurButton>
+                {:else if session.showResult}
+                    {#if canAddBlankSynonym}
+                        <Tooltip.Root delayDuration={200}>
+                            <Tooltip.Trigger>
+                                {#snippet child({ props })}
+                                    <PointerBlurButton
+                                        {...props}
+                                        variant="outline"
+                                        size="icon-lg"
+                                        aria-label="将我的作答加为等价答案"
+                                        title="将我的作答加为等价答案"
+                                        onclick={() => onOpenBlankSynonym?.()}
+                                    >
+                                        <IconPlus stroke={1.75} />
+                                    </PointerBlurButton>
+                                {/snippet}
+                            </Tooltip.Trigger>
+                            <Tooltip.Content>
+                                <span>将我的作答加为等价答案</span>
+                            </Tooltip.Content>
+                        </Tooltip.Root>
+                    {/if}
+                    {#if !session.isCorrect && session.canTreatAsCorrect}
+                        <ConfirmActionButton
+                            variant="outline"
+                            size="icon-lg"
+                            onConfirm={() => session.treatLastAnswerAsCorrect()}
+                            idleTitle="视作正确"
+                            confirmTitle="再次点击确认"
+                            idleAriaLabel="视作正确"
+                            confirmAriaLabel="再次点击确认"
+                            confirmClass="border-success text-success ring-success/30 ring-2"
+                        >
+                            {#snippet children({ confirming })}
+                                {#if confirming}
+                                    <IconCircleCheckFilled stroke={1.75} />
+                                {:else}
+                                    <IconCircleCheck stroke={1.75} />
+                                {/if}
+                            {/snippet}
+                        </ConfirmActionButton>
+                    {/if}
+                    <PointerBlurButton
+                        size="lg"
+                        class="px-8"
+                        onclick={nextQuestion}
+                    >
+                        {session.needsBlankRetry ? "继续" : "下一题"}
+                    </PointerBlurButton>
+                {:else}
+                    <PointerBlurButton
+                        size="lg"
+                        class="px-8"
+                        onclick={() => {
+                            if (!session.isSubmitCoolingDown()) session.submit();
+                        }}
+                    >
+                        提交答案
+                    </PointerBlurButton>
+                {/if}
+            </div>
+        {/key}
     </div>
 {/if}
 

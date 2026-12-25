@@ -93,12 +93,16 @@
         };
     });
 
-    /** 换题（或进出预览态）才播过渡；同一道题里从「答题」到「出结果」不算换题 */
-    const swapKey = $derived(`${session.presentationSeq}:${previewing}`);
+    /** 换题（或进出预览态、进入完成/空态）才播过渡；同一道题里从「答题」到「出结果」不算换题 */
+    const swapKey = $derived(
+        question && typeDef && inputProps
+            ? `q:${session.presentationSeq}:${previewing}`
+            : `empty:${session.stats.total}:${session.stats.mastered}:${session.allMastered}`,
+    );
 </script>
 
-{#if question && typeDef && inputProps}
-    <SwapFade seq={swapKey}>
+<SwapFade seq={swapKey} class="flex flex-1 flex-col">
+    {#if question && typeDef && inputProps}
         <RichText
             text={question.question}
             class="text-foreground text-lg leading-relaxed font-medium"
@@ -115,50 +119,50 @@
                 <InputComponent {...inputProps} />
             {/key}
         </div>
-    </SwapFade>
-{:else}
-    <div
-        class="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-4 text-center"
-    >
-        {#if session.stats.total === 0}
-            <span class="text-base">当前筛选条件下没有题目</span>
-        {:else if session.stats.mastered === session.stats.total}
-            {#if session.allMastered}
-                <IconConfetti size={64} class="text-foreground/30" />
-                <span class="text-foreground text-lg font-bold">
-                    所有题目已掌握
-                </span>
-                <!-- 与总览同一排统计卡 + 热力图：宽度不够时横向滚动，点击热力图打开总览并定位到该题 -->
-                <OverviewRail label="统计卡片" bleed class="my-2">
-                    <QuizOverviewCards onJump={uiActions.openReviewAt} />
-                </OverviewRail>
-                <PointerBlurButton onclick={uiActions.openReview}>
-                    <IconCircleArrowUpRightFilled size={14} stroke={1.75} />
-                    查看总览</PointerBlurButton
-                >
-                <ConfirmActionButton
-                    variant="destructive"
-                    size="xs"
-                    onConfirm={() => session.reset()}
-                    confirmClass="ring-destructive/40 ring-2"
-                >
-                    {#snippet children({ confirming })}
-                        <IconRefresh size={14} stroke={1.75} />
-                        {confirming ? "再次点击以清空进度" : "重新开始"}
-                    {/snippet}
-                </ConfirmActionButton>
+    {:else}
+        <div
+            class="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-4 text-center"
+        >
+            {#if session.stats.total === 0}
+                <span class="text-base">当前筛选条件下没有题目</span>
+            {:else if session.stats.mastered === session.stats.total}
+                {#if session.allMastered}
+                    <IconConfetti size={64} class="text-foreground/30" />
+                    <span class="text-foreground text-lg font-bold">
+                        所有题目已掌握
+                    </span>
+                    <!-- 与总览同一排统计卡 + 热力图：宽度不够时横向滚动，点击热力图打开总览并定位到该题 -->
+                    <OverviewRail label="统计卡片" bleed class="my-2">
+                        <QuizOverviewCards onJump={uiActions.openReviewAt} />
+                    </OverviewRail>
+                    <PointerBlurButton onclick={uiActions.openReview}>
+                        <IconCircleArrowUpRightFilled size={14} stroke={1.75} />
+                        查看总览</PointerBlurButton
+                    >
+                    <ConfirmActionButton
+                        variant="destructive"
+                        size="xs"
+                        onConfirm={() => session.reset()}
+                        confirmClass="ring-destructive/40 ring-2"
+                    >
+                        {#snippet children({ confirming })}
+                            <IconRefresh size={14} stroke={1.75} />
+                            {confirming ? "再次点击以清空进度" : "重新开始"}
+                        {/snippet}
+                    </ConfirmActionButton>
+                {:else}
+                    <IconInputCheck size={64} class="text-foreground/30" />
+                    <span class="text-foreground text-lg font-bold mb-3">
+                        当前题型筛选下所有题目已掌握
+                    </span>
+                    <PointerBlurButton onclick={() => session.setFilter("all")}>
+                        <IconFilterMinus size={14} stroke={1.75} />
+                        切换到全部题型
+                    </PointerBlurButton>
+                {/if}
             {:else}
-                <IconInputCheck size={64} class="text-foreground/30" />
-                <span class="text-foreground text-lg font-bold mb-3">
-                    当前题型筛选下所有题目已掌握
-                </span>
-                <PointerBlurButton onclick={() => session.setFilter("all")}>
-                    <IconFilterMinus size={14} stroke={1.75} />
-                    切换到全部题型
-                </PointerBlurButton>
+                <span class="text-sm">正在加载...</span>
             {/if}
-        {:else}
-            <span class="text-sm">正在加载...</span>
-        {/if}
-    </div>
-{/if}
+        </div>
+    {/if}
+</SwapFade>

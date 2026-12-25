@@ -1,10 +1,12 @@
 <script lang="ts">
+    import { fade, slide } from "svelte/transition";
+    import { EASE_IN, EASE_OUT } from "@/config/motion";
+    import { cn, prefersReducedMotion } from "$lib/utils";
     import { Button } from "$lib/components/ui/button";
     import { Input } from "$lib/components/ui/input";
     import { BANK_MODE_META } from "@/features/bankModeMeta";
     import type { IconComponent } from "@/quiz/types/types";
     import type { SidebarModeFilter } from "./sidebarBankSummary";
-    import { cn } from "$lib/utils";
     import IconLayoutGrid from "@tabler/icons-svelte/icons/layout-grid";
     import IconSearch from "@tabler/icons-svelte/icons/search";
     import IconX from "@tabler/icons-svelte/icons/x";
@@ -42,6 +44,10 @@
 
 {#if showFilters}
     <div
+        transition:slide={{
+            duration: prefersReducedMotion ? 0 : 180,
+            easing: EASE_OUT,
+        }}
         class="mb-2 grid min-w-0 grid-rows-[1fr] transition-[grid-template-rows,opacity,margin] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:mb-0 group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0"
     >
         <div class="min-h-0 overflow-hidden">
@@ -64,6 +70,14 @@
                     {#if searchQuery.length > 0}
                         <button
                             type="button"
+                            in:fade={{
+                                duration: prefersReducedMotion ? 0 : 120,
+                                easing: EASE_OUT,
+                            }}
+                            out:fade={{
+                                duration: prefersReducedMotion ? 0 : 100,
+                                easing: EASE_IN,
+                            }}
                             class="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 -translate-y-1/2 rounded-sm p-0.5 transition-colors"
                             aria-label="清除搜索"
                             onclick={() => (searchQuery = "")}
@@ -110,6 +124,10 @@
 
 {#if showEmptyState}
     <div
+        transition:slide={{
+            duration: prefersReducedMotion ? 0 : 180,
+            easing: EASE_OUT,
+        }}
         class="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0"
     >
         <div

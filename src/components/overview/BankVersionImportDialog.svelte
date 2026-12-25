@@ -1,5 +1,7 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
+    import { fade, slide } from "svelte/transition";
+    import { EASE_OUT } from "@/config/motion";
     import * as Dialog from "$lib/components/ui/dialog";
     import * as Alert from "$lib/components/ui/alert";
     import * as Tabs from "$lib/components/ui/tabs";
@@ -13,7 +15,7 @@
     } from "@/features/overview/bankVersionImport";
     import { toastStore } from "@/features/toast.svelte";
     import { attachOverlaySound, appSound } from "@/sound";
-    import { cn } from "$lib/utils";
+    import { cn, prefersReducedMotion } from "$lib/utils";
     import type {
         BankMode,
         MemoryQuestion,
@@ -359,6 +361,10 @@
                 {#if inputSource.kind === "file"}
                     <div
                         data-testid="bank-version-uploaded-file"
+                        in:fade={{
+                            duration: prefersReducedMotion ? 0 : 140,
+                            easing: EASE_OUT,
+                        }}
                         class="border-border bg-muted/35 flex items-center justify-between gap-3 rounded-lg border px-3.5 py-3"
                     >
                         <div class="flex min-w-0 items-center gap-2.5">
@@ -431,19 +437,32 @@
 
             <!-- 解析结果 -->
             {#if analysis && !analysis.ok}
-                <Alert.Root variant="destructive">
-                    <IconAlertCircle size={16} stroke={1.75} />
-                    <Alert.Title>无法解析新版本</Alert.Title>
-                    <Alert.Description>
-                        <ul class="list-disc space-y-0.5 pl-4 text-xs">
-                            {#each analysis.errors as err, idx (idx)}
-                                <li>{err}</li>
-                            {/each}
-                        </ul>
-                    </Alert.Description>
-                </Alert.Root>
+                <div
+                    transition:slide={{
+                        duration: prefersReducedMotion ? 0 : 180,
+                        easing: EASE_OUT,
+                    }}
+                >
+                    <Alert.Root variant="destructive">
+                        <IconAlertCircle size={16} stroke={1.75} />
+                        <Alert.Title>无法解析新版本</Alert.Title>
+                        <Alert.Description>
+                            <ul class="list-disc space-y-0.5 pl-4 text-xs">
+                                {#each analysis.errors as err, idx (idx)}
+                                    <li>{err}</li>
+                                {/each}
+                            </ul>
+                        </Alert.Description>
+                    </Alert.Root>
+                </div>
             {:else if analysis && analysis.ok}
-                <div class="flex flex-col gap-3">
+                <div
+                    class="flex flex-col gap-3"
+                    transition:slide={{
+                        duration: prefersReducedMotion ? 0 : 180,
+                        easing: EASE_OUT,
+                    }}
+                >
                     <!-- 三类变更 Tabs（明确可点击切换明细） -->
                     <Tabs.Root
                         value={effectiveTab}
@@ -591,18 +610,29 @@
             {/if}
 
             {#if submitError}
-                <Alert.Root variant="destructive">
-                    <IconAlertCircle size={16} stroke={1.75} />
-                    <Alert.Description class="text-xs">
-                        {submitError}
-                    </Alert.Description>
-                </Alert.Root>
+                <div
+                    transition:slide={{
+                        duration: prefersReducedMotion ? 0 : 180,
+                        easing: EASE_OUT,
+                    }}
+                >
+                    <Alert.Root variant="destructive">
+                        <IconAlertCircle size={16} stroke={1.75} />
+                        <Alert.Description class="text-xs">
+                            {submitError}
+                        </Alert.Description>
+                    </Alert.Root>
+                </div>
             {/if}
         </ScrollFade>
 
         {#if analysis && analysis.ok}
             <!-- 固定在底部、脱离滚动流：随时可见与原题库的编号相似度 -->
             <div
+                transition:slide={{
+                    duration: prefersReducedMotion ? 0 : 180,
+                    easing: EASE_OUT,
+                }}
                 class="bg-muted/20 flex shrink-0 flex-col gap-1.5 border-t px-5 py-2.5"
             >
                 <div class="flex items-center justify-between text-xs">

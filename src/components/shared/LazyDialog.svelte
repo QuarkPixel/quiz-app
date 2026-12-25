@@ -4,6 +4,9 @@
 
 <script lang="ts" generics="P extends Record<string, unknown>">
     import { untrack, type Component, type Snippet } from "svelte";
+    import { fade } from "svelte/transition";
+    import { EASE_OUT } from "@/config/motion";
+    import { prefersReducedMotion } from "$lib/utils";
     import * as Dialog from "$lib/components/ui/dialog";
     import { Button } from "$lib/components/ui/button";
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
@@ -168,27 +171,35 @@
 
         {#if loader.current}
             {@const Loaded = loader.current}
-            {#if variant === "panel"}
-                <!-- 滚动只发生在内容区：标题栏钉在原地，与外层 overflow-hidden 成对 -->
-                <ScrollFade
-                    class="min-h-0 flex-1"
-                    viewportClass="px-5 py-4"
-                    contentClass="flex flex-col gap-4"
-                >
+            <div
+                class="flex min-h-0 flex-1 flex-col"
+                in:fade={{
+                    duration: prefersReducedMotion ? 0 : 150,
+                    easing: EASE_OUT,
+                }}
+            >
+                {#if variant === "panel"}
+                    <!-- 滚动只发生在内容区：标题栏钉在原地，与外层 overflow-hidden 成对 -->
+                    <ScrollFade
+                        class="min-h-0 flex-1"
+                        viewportClass="px-5 py-4"
+                        contentClass="flex flex-col gap-4"
+                    >
+                        {@render children(Loaded)}
+                    </ScrollFade>
+                {:else if variant === "about"}
+                    <!-- 关于页顶部横幅需贴边占满窗口宽度，由内容组件自行管理正文内边距 -->
+                    <ScrollFade
+                        class="min-h-0 flex-1"
+                        viewportClass="p-0"
+                        contentClass="flex flex-col"
+                    >
+                        {@render children(Loaded)}
+                    </ScrollFade>
+                {:else}
                     {@render children(Loaded)}
-                </ScrollFade>
-            {:else if variant === "about"}
-                <!-- 关于页顶部横幅需贴边占满窗口宽度，由内容组件自行管理正文内边距 -->
-                <ScrollFade
-                    class="min-h-0 flex-1"
-                    viewportClass="p-0"
-                    contentClass="flex flex-col"
-                >
-                    {@render children(Loaded)}
-                </ScrollFade>
-            {:else}
-                {@render children(Loaded)}
-            {/if}
+                {/if}
+            </div>
         {:else}
             {@render statusBody()}
         {/if}

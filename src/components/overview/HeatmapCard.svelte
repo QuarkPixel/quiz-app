@@ -14,6 +14,9 @@
     import IconCheck from "@tabler/icons-svelte/icons/check";
     import IconCircleFilled from "@tabler/icons-svelte/icons/circle-filled";
     import { untrack } from "svelte";
+    import { fade } from "svelte/transition";
+    import { EASE_IN, EASE_OUT } from "@/config/motion";
+    import { prefersReducedMotion } from "$lib/utils";
     import OverviewCard from "./OverviewCard.svelte";
     import { useOverviewRail } from "./railContext";
 
@@ -504,6 +507,14 @@
     <div
         use:portal
         data-slot="overview-heatmap-tooltip"
+        in:fade={{
+            duration: prefersReducedMotion ? 0 : 120,
+            easing: EASE_OUT,
+        }}
+        out:fade={{
+            duration: prefersReducedMotion ? 0 : 100,
+            easing: EASE_IN,
+        }}
         class="pointer-events-none fixed z-(--z-tooltip) -translate-x-1/2 -translate-y-full rounded-md bg-foreground px-2.5 py-1 text-xs whitespace-nowrap text-background"
         style="left: {hovered.x}px; top: {hovered.y}px;"
     >

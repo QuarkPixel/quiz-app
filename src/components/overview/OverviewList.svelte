@@ -1,5 +1,8 @@
 <script lang="ts">
     import { onDestroy, untrack, type Snippet } from "svelte";
+    import { fade } from "svelte/transition";
+    import { EASE_OUT } from "@/config/motion";
+    import { prefersReducedMotion } from "$lib/utils";
     import IconFishBoneFilled from "@tabler/icons-svelte/icons/fish-bone-filled";
     import { cn } from "$lib/utils";
     import { ScrollEdges } from "@/lib/scrollEdges.svelte";
@@ -203,7 +206,13 @@
 {/snippet}
 
 {#if grouped.length === 0}
-    <div class="flex min-h-48 flex-1 flex-col items-center px-3 py-10">
+    <div
+        class="flex min-h-48 flex-1 flex-col items-center px-3 py-10"
+        in:fade={{
+            duration: prefersReducedMotion ? 0 : 140,
+            easing: EASE_OUT,
+        }}
+    >
         <IconFishBoneFilled size={64} class="text-muted-foreground" />
         <span class="text-muted-foreground ml-2">{emptyText}</span>
     </div>

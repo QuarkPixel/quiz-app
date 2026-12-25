@@ -1,10 +1,12 @@
 <script lang="ts">
     import { untrack, type Snippet } from "svelte";
+    import { scale } from "svelte/transition";
+    import { EASE_OUT } from "@/config/motion";
 
     import { useSidebar } from "$lib/components/ui/sidebar";
     import logoRaw from "/assets/icons/logo.svg?raw";
 
-    import { cn } from "$lib/utils";
+    import { cn, prefersReducedMotion } from "$lib/utils";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
     import { syncConfigStore } from "@/features/sync/config.svelte";
     import { syncEngine } from "@/features/sync/engine.svelte";
@@ -231,6 +233,13 @@
 
             <div class="flex size-8 items-center justify-end">
                 {#if syncEnabled}
+                    <div
+                        transition:scale={{
+                            start: 0.75,
+                            duration: prefersReducedMotion ? 0 : 160,
+                            easing: EASE_OUT,
+                        }}
+                    >
                     <Tooltip.Root>
                         <Tooltip.Trigger>
                             {#snippet child({ props })}
@@ -328,6 +337,7 @@
                             {/if}
                         </Tooltip.Content>
                     </Tooltip.Root>
+                    </div>
                 {/if}
             </div>
         </div>

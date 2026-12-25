@@ -52,12 +52,14 @@
 
 <script lang="ts">
     import { onDestroy, untrack } from "svelte";
+    import { fade } from "svelte/transition";
+    import { EASE_IN, EASE_OUT } from "@/config/motion";
+    import { cn, prefersReducedMotion } from "$lib/utils";
     import * as Sidebar from "$lib/components/ui/sidebar";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import { formatAppShortcut } from "$lib/platform";
     import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
     import logoRaw from "/assets/icons/logo.svg?raw";
-    import { cn } from "$lib/utils";
     import IconAdjustments from "@tabler/icons-svelte/icons/adjustments";
     import { appSound, attachOverlaySound } from "@/sound";
     import { bankImportBridge } from "@/features/bankImportBridge";
@@ -346,6 +348,14 @@
 {#if importCtrl.isDraggingFile}
     <!-- 拖入文件时的投放提示：纯提示层，不拦截鼠标事件 -->
     <div
+        in:fade={{
+            duration: prefersReducedMotion ? 0 : 160,
+            easing: EASE_OUT,
+        }}
+        out:fade={{
+            duration: prefersReducedMotion ? 0 : 120,
+            easing: EASE_IN,
+        }}
         class="pointer-events-none fixed inset-0 z-(--z-blocker) flex items-center justify-center bg-background/70 backdrop-blur-[2px]"
     >
         <div class="text-center">

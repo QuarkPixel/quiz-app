@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { fade } from "svelte/transition";
+    import { EASE_OUT } from "@/config/motion";
+    import { prefersReducedMotion } from "$lib/utils";
     import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import { useMemorySession } from "@/features/memory/context";
     import { appSound } from "@/sound";
@@ -48,73 +51,83 @@
 <!-- 最多会同时出现三个按钮（记错了 / 模糊 / 下一题），所以窄屏用更小的
      内边距，并允许换行兜底，免得在 320px 宽的手机上溢出 -->
 <div class="flex min-h-11 flex-wrap items-center justify-end gap-2">
-    {#if !session.showResult}
-        <PointerBlurButton
-            variant="outline"
-            size="lg"
-            class="px-5 sm:px-8"
-            title={formatPreviewTitle("忘记", intervalPreview?.forget)}
-            onclick={() => pick("forget")}
+    {#key session.showResult ? "result" : "asking"}
+        <div
+            class="flex flex-wrap items-center justify-end gap-2"
+            in:fade={{
+                duration: prefersReducedMotion ? 0 : 140,
+                easing: EASE_OUT,
+            }}
         >
-            <IconX size={16} stroke={2} />
-            忘记
-        </PointerBlurButton>
-        <PointerBlurButton
-            variant="outline"
-            size="lg"
-            class="px-5 sm:px-8"
-            title={formatPreviewTitle("模糊", intervalPreview?.fuzzy)}
-            onclick={() => pick("fuzzy")}
-        >
-            <IconCircleHalf2 size={16} stroke={2} />
-            模糊
-        </PointerBlurButton>
-        <PointerBlurButton
-            size="lg"
-            class="px-5 sm:px-8"
-            title={formatPreviewTitle("知道", intervalPreview?.know)}
-            onclick={() => pick("know")}
-        >
-            <IconCheck size={16} stroke={2} />
-            知道
-        </PointerBlurButton>
-    {:else}
-        {#if downgrades.wrong}
-            <!-- 反悔入口（一步到位、不叠加）：知道 / 模糊 → 记错了 -->
-            <PointerBlurButton
-                variant="outline"
-                size="icon-lg"
-                onclick={() => session.markAsWrong()}
-                title={formatPreviewTitle("记错了", intervalPreview?.forget) ??
-                    "记错了"}
-                aria-label="记错了"
-            >
-                <IconX size={16} stroke={2} />
-            </PointerBlurButton>
-        {/if}
-        {#if downgrades.fuzzy}
-            <!-- 刚选了「知道」才给这一档：其实只是模糊 -->
-            <PointerBlurButton
-                variant="outline"
-                size="icon-lg"
-                onclick={() => session.markAsFuzzy()}
-                title={formatPreviewTitle("模糊", intervalPreview?.fuzzy) ??
-                    "模糊"}
-                aria-label="模糊"
-            >
-                <IconCircleHalf2 size={16} stroke={2} />
-            </PointerBlurButton>
-        {/if}
-        <PointerBlurButton
-            size="lg"
-            class="px-5 sm:px-8"
-            title={formatPreviewTitle(
-                "下一题",
-                intervalPreview?.[session.answerKind],
-            )}
-            onclick={nextQuestion}
-        >
-            下一题
-        </PointerBlurButton>
-    {/if}
+            {#if !session.showResult}
+                <PointerBlurButton
+                    variant="outline"
+                    size="lg"
+                    class="px-5 sm:px-8"
+                    title={formatPreviewTitle("忘记", intervalPreview?.forget)}
+                    onclick={() => pick("forget")}
+                >
+                    <IconX size={16} stroke={2} />
+                    忘记
+                </PointerBlurButton>
+                <PointerBlurButton
+                    variant="outline"
+                    size="lg"
+                    class="px-5 sm:px-8"
+                    title={formatPreviewTitle("模糊", intervalPreview?.fuzzy)}
+                    onclick={() => pick("fuzzy")}
+                >
+                    <IconCircleHalf2 size={16} stroke={2} />
+                    模糊
+                </PointerBlurButton>
+                <PointerBlurButton
+                    size="lg"
+                    class="px-5 sm:px-8"
+                    title={formatPreviewTitle("知道", intervalPreview?.know)}
+                    onclick={() => pick("know")}
+                >
+                    <IconCheck size={16} stroke={2} />
+                    知道
+                </PointerBlurButton>
+            {:else}
+                {#if downgrades.wrong}
+                    <!-- 反悔入口（一步到位、不叠加）：知道 / 模糊 → 记错了 -->
+                    <PointerBlurButton
+                        variant="outline"
+                        size="icon-lg"
+                        onclick={() => session.markAsWrong()}
+                        title={formatPreviewTitle("记错了", intervalPreview?.forget) ??
+                            "记错了"}
+                        aria-label="记错了"
+                    >
+                        <IconX size={16} stroke={2} />
+                    </PointerBlurButton>
+                {/if}
+                {#if downgrades.fuzzy}
+                    <!-- 刚选了「知道」才给这一档：其实只是模糊 -->
+                    <PointerBlurButton
+                        variant="outline"
+                        size="icon-lg"
+                        onclick={() => session.markAsFuzzy()}
+                        title={formatPreviewTitle("模糊", intervalPreview?.fuzzy) ??
+                            "模糊"}
+                        aria-label="模糊"
+                    >
+                        <IconCircleHalf2 size={16} stroke={2} />
+                    </PointerBlurButton>
+                {/if}
+                <PointerBlurButton
+                    size="lg"
+                    class="px-5 sm:px-8"
+                    title={formatPreviewTitle(
+                        "下一题",
+                        intervalPreview?.[session.answerKind],
+                    )}
+                    onclick={nextQuestion}
+                >
+                    下一题
+                </PointerBlurButton>
+            {/if}
+        </div>
+    {/key}
 </div>

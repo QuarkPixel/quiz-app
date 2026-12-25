@@ -21,7 +21,9 @@
         type QuestionDraft,
     } from "@/features/overview/questionEditor";
     import { attachOverlaySound } from "@/sound";
-    import { cn } from "$lib/utils";
+    import { fade, slide } from "svelte/transition";
+    import { EASE_OUT } from "@/config/motion";
+    import { cn, prefersReducedMotion } from "$lib/utils";
     import IconAlertCircle from "@tabler/icons-svelte/icons/alert-circle";
     import IconCheck from "@tabler/icons-svelte/icons/check";
     import IconPlus from "@tabler/icons-svelte/icons/plus";
@@ -55,7 +57,14 @@
         onDelete,
     }: Props = $props();
 
-    attachOverlaySound(() => open);
+    let skipNextCloseSound = false;
+    attachOverlaySound(() => open, {
+        skipClose: () => {
+            const skip = skipNextCloseSound;
+            skipNextCloseSound = false;
+            return skip;
+        },
+    });
 
     const isEditing = $derived(question !== null);
     const subjectLabel = $derived(mode === "memory" ? "卡片" : "题目");
@@ -216,6 +225,7 @@
             errorMessage = err;
             return;
         }
+        skipNextCloseSound = true;
         onOpenChange(false);
     }
 
@@ -226,6 +236,7 @@
             errorMessage = err;
             return;
         }
+        skipNextCloseSound = true;
         onOpenChange(false);
     }
 </script>
@@ -251,10 +262,17 @@
                 contentClass="flex flex-col gap-4"
             >
                 {#if errorMessage}
-                    <Alert.Root variant="destructive">
-                        <IconAlertCircle size={16} stroke={1.75} />
-                        <Alert.Description>{errorMessage}</Alert.Description>
-                    </Alert.Root>
+                    <div
+                        transition:slide={{
+                            duration: prefersReducedMotion ? 0 : 180,
+                            easing: EASE_OUT,
+                        }}
+                    >
+                        <Alert.Root variant="destructive">
+                            <IconAlertCircle size={16} stroke={1.75} />
+                            <Alert.Description>{errorMessage}</Alert.Description>
+                        </Alert.Root>
+                    </div>
                 {/if}
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -311,7 +329,13 @@
                 </div>
 
                 {#if draft.type === "judgment"}
-                    <div class="flex flex-col gap-1.5">
+                    <div
+                        class="flex flex-col gap-1.5"
+                        in:fade={{
+                            duration: prefersReducedMotion ? 0 : 150,
+                            easing: EASE_OUT,
+                        }}
+                    >
                         <Label class="text-xs">正确答案</Label>
                         <ToggleGroup.Root
                             type="single"
@@ -333,7 +357,13 @@
                         </ToggleGroup.Root>
                     </div>
                 {:else if draft.type === "single" || draft.type === "multiple"}
-                    <div class="flex flex-col gap-2">
+                    <div
+                        class="flex flex-col gap-2"
+                        in:fade={{
+                            duration: prefersReducedMotion ? 0 : 150,
+                            easing: EASE_OUT,
+                        }}
+                    >
                         <div class="flex items-center justify-between">
                             <Label class="text-xs">
                                 选项与正确答案（{draft.type === "single"
@@ -355,7 +385,13 @@
                                 {@const letter = String.fromCharCode(65 + index)}
                                 {@const selected =
                                     draft.choiceAnswer.includes(index)}
-                                <div class="flex items-center gap-2">
+                                <div
+                                    class="flex items-center gap-2"
+                                    transition:slide={{
+                                        duration: prefersReducedMotion ? 0 : 160,
+                                        easing: EASE_OUT,
+                                    }}
+                                >
                                     <Button
                                         type="button"
                                         variant={selected
@@ -419,7 +455,13 @@
                         </div>
                         <div class="flex flex-col gap-2">
                             {#each draft.blankAnswers as blankText, index (index)}
-                                <div class="flex items-center gap-2">
+                                <div
+                                    class="flex items-center gap-2"
+                                    transition:slide={{
+                                        duration: prefersReducedMotion ? 0 : 160,
+                                        easing: EASE_OUT,
+                                    }}
+                                >
                                     <span class="text-muted-foreground w-6 shrink-0 text-right font-mono text-xs">
                                         {index + 1}.
                                     </span>

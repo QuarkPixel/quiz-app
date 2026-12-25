@@ -5,6 +5,9 @@
         type OverviewPanelMode,
         type SortGroupDef,
     } from "@/components/shared/FilterBar.svelte";
+    import { fade } from "svelte/transition";
+    import { EASE_OUT } from "@/config/motion";
+    import { prefersReducedMotion } from "$lib/utils";
     import { Button } from "$lib/components/ui/button";
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import { cn } from "$lib/utils";
@@ -290,15 +293,22 @@
                         </span>
                     </div>
                     {#if hasSelection && onClearSelection}
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="xs"
-                            onclick={onClearSelection}
-                            class="text-muted-foreground hover:text-foreground h-6 px-2 text-xs"
+                        <div
+                            in:fade={{
+                                duration: prefersReducedMotion ? 0 : 140,
+                                easing: EASE_OUT,
+                            }}
                         >
-                            清空选择
-                        </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                onclick={onClearSelection}
+                                class="text-muted-foreground hover:text-foreground h-6 px-2 text-xs"
+                            >
+                                清空选择
+                            </Button>
+                        </div>
                     {/if}
                 </div>
             </div>

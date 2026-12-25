@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { slide } from "svelte/transition";
+    import { EASE_OUT } from "@/config/motion";
+    import { prefersReducedMotion } from "$lib/utils";
     import * as Dialog from "$lib/components/ui/dialog";
     import * as Alert from "$lib/components/ui/alert";
     import { Button } from "$lib/components/ui/button";
@@ -104,10 +107,17 @@
         </Dialog.Header>
 
         {#if errorMessage}
-            <Alert.Root variant="destructive">
-                <IconAlertCircle size={16} stroke={1.75} />
-                <Alert.Description>{errorMessage}</Alert.Description>
-            </Alert.Root>
+            <div
+                transition:slide={{
+                    duration: prefersReducedMotion ? 0 : 180,
+                    easing: EASE_OUT,
+                }}
+            >
+                <Alert.Root variant="destructive">
+                    <IconAlertCircle size={16} stroke={1.75} />
+                    <Alert.Description>{errorMessage}</Alert.Description>
+                </Alert.Root>
+            </div>
         {/if}
 
         {#if preview && preview.additions.length > 0}

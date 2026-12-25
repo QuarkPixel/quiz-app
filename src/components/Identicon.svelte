@@ -15,7 +15,9 @@
         preloadIdenticon,
         renderIdenticon,
     } from "$lib/identicon";
-    import { cn } from "$lib/utils";
+    import { fade } from "svelte/transition";
+    import { EASE_OUT } from "@/config/motion";
+    import { cn, prefersReducedMotion } from "$lib/utils";
 
     interface Props {
         /** 决定画出哪一张；同一个 seed 结果稳定。 */
@@ -64,11 +66,20 @@
 </script>
 
 {#if svg}
-    <span class={cn("inline-flex shrink-0", className)} aria-hidden="true"
+    <span
+        class={cn("inline-flex shrink-0", className)}
+        in:fade={{
+            duration: prefersReducedMotion ? 0 : 150,
+            easing: EASE_OUT,
+        }}
+        aria-hidden="true"
         >{@html svg}</span>
 {:else}
     <span
-        class={cn("bg-muted inline-flex shrink-0 animate-pulse rounded", className)}
+        class={cn(
+            "bg-muted inline-flex shrink-0 animate-pulse rounded motion-reduce:animate-none",
+            className,
+        )}
         style="width: {size}px; height: {size}px;"
         data-slot="identicon-placeholder"
         aria-hidden="true"

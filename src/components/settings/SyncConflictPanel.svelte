@@ -1,5 +1,9 @@
 <script lang="ts">
     import { onMount } from "svelte";
+    import { flip } from "svelte/animate";
+    import { slide } from "svelte/transition";
+    import { EASE_EMPHASIZED, EASE_OUT } from "@/config/motion";
+    import { prefersReducedMotion } from "$lib/utils";
     import { Button } from "$lib/components/ui/button";
     import { formatAbsoluteTime, formatRelativeTime } from "$lib/time";
     import { syncEngine } from "@/features/sync/engine.svelte";
@@ -87,7 +91,7 @@
         ? 'p-2'
         : 'p-2.5'}"
 >
-    <p class="text-xs font-medium">
+    <p class="text-xs font-medium tabular-nums">
         {conflicts.length} 个题库两边都改过，请选择保留哪一边：
     </p>
     <ul
@@ -99,6 +103,14 @@
             {@const remoteAt = remoteAtOf(conflict)}
             {@const localIsNewer = detectedAt >= remoteAt}
             <li
+                animate:flip={{
+                    duration: prefersReducedMotion ? 0 : 200,
+                    easing: EASE_EMPHASIZED,
+                }}
+                out:slide={{
+                    duration: prefersReducedMotion ? 0 : 160,
+                    easing: EASE_OUT,
+                }}
                 class="border-warning/20 bg-background/50 flex flex-col gap-1.5 rounded-md border p-2"
                 data-slot="sync-conflict-row"
                 data-bank-id={conflict.bankId}

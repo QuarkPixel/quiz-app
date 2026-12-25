@@ -3,7 +3,7 @@
     import type { MemoryPoolEntry } from "@/features/memory/pool";
     import { useMemorySession } from "@/features/memory/context";
     import { flip } from "svelte/animate";
-    import { fly } from "svelte/transition";
+    import { fade, fly } from "svelte/transition";
     import { EASE_OUT, EASE_SPRING } from "@/config/motion";
     import { MediaQuery } from "svelte/reactivity";
     import { COMPACT_LAYOUT_QUERY } from "@/config";
@@ -319,6 +319,10 @@
                 <div
                     bind:this={dividerEl}
                     data-pool-divider="true"
+                    transition:fade={{
+                        duration: prefersReducedMotion ? 0 : 180,
+                        easing: EASE_OUT,
+                    }}
                     class="flex items-center gap-2 py-0.5 select-none"
                     role="separator"
                 >
