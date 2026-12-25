@@ -110,13 +110,8 @@ function parseJson(raw: string | null): unknown {
 /**
  * 题库**内容**的哈希：题目本身 + 模式。
  *
- * 这一份是「还是不是同一份题」的判据，**进度不参与**——那是有意的：从前把
- * `state`（全部进度 + 设置）也算进来，于是「你在两台设备上先后做了同一份题库」
- * 这种最日常的情形，在判定里表现得和「两边把题目改得不一样了」一模一样：
- * 每同步一轮报一次冲突，而裁决又是整库二选一，怎么选都要丢掉一边的进度。
- *
- * 拆开之后内容一样就把两边进度**按卡合并**（`merge.ts` 的
- * `mergeBankSnapshots`），只有题目真的分叉了才需要人来裁决。
+ * 与进度哈希分开：判定层（`decision.ts`）需要先区分「题目一致、仅进度变化」
+ * 还是「题目本身分叉」，再结合上次同步基准给出单边覆盖或双边冲突结论。
  */
 export function bankContentHash(snapshot: BankSnapshot): string {
   return stableHash({
@@ -229,9 +224,8 @@ export function collectLocalState(
           : "未命名题库",
       questions,
       // `== null` 而不是 `=== undefined`：盘上存着字符串 `"null"` 时
-      // `JSON.parse` 得到 `null`，那和「没有进度键」是同一个意思。
-      // 写回云端内容时会原样写 `null`，所以这种值真的会存在；
-      // 留成 `null` 会被下游读成「有进度」（见 `merge.ts` 的 `hasNoState`）。
+      // `JSON.parse` 得到 `null`，那和「没有进度键」是同一个意思，
+      // 留成 `null` 会被下游 `hasState` 误判成「有进度」。
       //
       // `stripDeviceLocal`：**设备本地的字段不进快照**（UI 状态、会话池子）。
       // 它们没有语义上说得通的合并方式，原来的 `local ?? remote` 又违反交换律。

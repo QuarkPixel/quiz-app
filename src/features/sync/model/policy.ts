@@ -2,41 +2,25 @@ import type { GeneralSnapshot } from "../types";
 import type { MemoryProgress, MemoryStoredState, StoredState } from "@/types";
 
 /**
- * **每个可同步字段的归属与合并算子——同步层规矩的唯一真相。**
+ * **每个字段是否参与同步——同步层字段归属的唯一真相。**
  *
- * 以前这些规矩散在各处：`currentRound` 用 `Math.max`、`activePool` 用
- * `local ?? remote`、`masteredIds` 用「并集减去两边都删的」、`settings` 用三方挑，
- * 没有统一的词汇，也没有一处写下来"这个字段为什么这么合"。更要紧的是其中
- * `local ?? remote` 这类写法**违反交换律**（谁在本地谁赢），于是两台设备各算出
- * 各的结果、互相覆盖——这正是「换个设备就不对」那类隐形 bug 的来源。
- *
- * 所以现在：**新增可同步字段必须在这里登记**，否则
- * `tests/syncPolicy.test.ts` 会红（它拿一份真实的完整 `StoredState` 逐字段比对）。
- *
- * ── 归属一览 ────────────────────────────────────────────────────────────────
- *
- * | 归属           | 语义                     | 算子                        |
- * |----------------|--------------------------|-----------------------------|
- * | `cardMap`      | 记忆模式每张卡           | `mergeCard`（全序取大）     |
- * | `highWaterSet` | 只涨不落的集合           | 并集 - 两边都不再含的       |
- * | `max`          | 计数 / 只涨不落的数值    | 取大                        |
- * | `scalar`       | 单值，三方比较           | `pickScalar`                |
- * | `dayScoped`    | 带 `day` 的当天状态      | `day` 大的整条赢            |
- * | `deviceLocal`  | **不同步**，本机自己留着 | ——                          |
+ * 新增字段必须在这里登记，否则编译期护栏（`POLICY_COVERAGE`）与
+ * `tests/syncPolicy.test.ts` 会报错。题库进度不做逐字段合并，单边改动整份覆盖、
+ * 双边改动进入 `conflict`；设备本地字段在收集时剥离、落盘时贴回本机值。
  */
 
 /** 一份题库状态里**参与同步**的字段（路径形式，`memory.` 前缀表示在 `memory` 段里）。 */
 export const SYNCED_BANK_FIELDS = [
-  "masteredIds", // highWaterSet（记忆模式下由 progress 推导，见 merge.ts）
-  "masteredMistakes", // 逐键 max（答错次数只涨）
-  "activePool", // 刷题模式的活动池：按 id 合并（见 mergeActivePool）
-  "currentRound", // max
-  "settings", // scalar（按库设置）
-  "resetRev", // max（重置的墓碑戳：比它旧的另一侧整段作废）
-  "memory.progress", // cardMap
-  "memory.settings", // scalar（记忆模式的按库设置）
-  "memory.learnedDay", // max（「最近一次学完一轮」只前进）
-  "memory.sessions", // 学习 / 复习会话：按 day / round 合并（见 session.ts）
+  "masteredIds",
+  "masteredMistakes",
+  "activePool",
+  "currentRound",
+  "settings",
+  "resetRev",
+  "memory.progress",
+  "memory.settings",
+  "memory.learnedDay",
+  "memory.sessions",
 ] as const;
 
 /**
@@ -86,7 +70,7 @@ export const DEVICE_LOCAL_BANK_FIELDS = [
    * 具体问题：
    *   1. `progressHash` 把光标也算进去 ⇒ 只换了一道题就判成「这个题库变了」，
    *      每一轮都白传一次分片、报一次「上传 1」；
-   *   2. 远端只是光标更靠前，却会把整个题库判成 `download` / `reconcile`，
+   *   2. 远端只是光标更靠前，却会把整个题库判成 `download` 或 `conflict`，
    *      正在做题的人被弹一次"云端有更新"——而进度其实一模一样。
    *
    * 它仍然**落盘**（刷新后回到同一道题，见 `quiz/session/quizSession.ts`），
@@ -237,10 +221,7 @@ type CoveredTopLevel = Exclude<AnyField, `memory.${string}`> | "memory";
 /** `memory` 段里的字段。 */
 type CoveredMemory = StripMemoryPrefix<AnyField>;
 
-/**
- * 卡片字段：`mergeCard` 是**整条取赢家**，所以每个字段都要明确
- * "跟着赢家走"还是"单独算"（`lapses` 取大）。
- */
+/** 记忆卡片字段清单（供编译期穷尽护栏核对 `MemoryProgress` 字段覆盖）。 */
 const CARD_FIELDS_FROM_WINNER = [
   "state",
   "level",

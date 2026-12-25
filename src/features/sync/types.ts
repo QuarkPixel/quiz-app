@@ -232,12 +232,11 @@ export interface SyncRowMeta {
   /**
    * 上次同步成功时这个题库的快照（题库行专用）。
    *
-   * 只在「两边都动过、题目却一样」时用得上：合并进度要拿它当三方参照，
-   * 才知道每一处是谁改的（见 `progressMerge.ts`）。旧版记账里没有这段，
-   * 读不到就退化成「两边各取更靠前的」，不影响正确性。
+   * 用于三方比对（`decision.ts` 的 `sameProgress`），判断相对基准究竟是哪一侧
+   * 改过进度。旧版记账里没有这段，读不到时按无基准处理。
    *
    * **只存 `mode` + `state`**（见 `localwrite.ts` 的 `ledgerSnapshot`）：
-   * 唯一读它的地方（`buildSyncPlan` 的三方参照 → `mergeBankState`）只读 `state`。
+   * 唯一读它的地方（`buildSyncPlan` → `decideBankSync` → `sameProgress`）只读 `state`。
    * 以前存的是**整份快照**，于是账本把每个题库的题目又存了一遍——实测 200 题的
    * 题库本地占用直接翻倍，而 `quiz_app_sync_meta` 正是最容易先撞上配额的那个键。
    */
@@ -469,7 +468,7 @@ export function normalizeGeneralOrNull(value: unknown): GeneralSnapshot | null {
   return normalizeGeneralSnapshot(value);
 }
 
-// ── 计划与云端形状（从旧 `merge.ts` 收拢进类型模块）────────────────────────
+// ── 计划与云端形状 ──────────────────────────────────────────────────────────
 
 export interface RemoteBank {
   bankId: string;
