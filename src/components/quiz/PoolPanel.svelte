@@ -312,7 +312,7 @@
                         <p
                             class={cn(
                                 "pool-answer",
-                                "text-success/90 text-[12px] transition-opacity duration-300 ease-spring",
+                                "text-success/90 text-[12px] transition-opacity duration-200 ease-out motion-reduce:transition-none",
                                 entry.isLatest
                                     ? "opacity-100"
                                     : revealedAnswerKeys[entry.item.id] !==

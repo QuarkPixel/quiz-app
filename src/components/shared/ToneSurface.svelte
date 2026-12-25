@@ -34,7 +34,7 @@
 
 <div
     class={cn(
-        "tone-surface relative isolate overflow-hidden transition-colors duration-200",
+        "tone-surface relative isolate overflow-hidden transition-colors duration-200 ease-out motion-reduce:transition-none",
         tone === "neutral" && "tone-neutral",
         tone === "success" &&
             (settleSuccess ? "tone-success-settle" : "tone-success"),
@@ -48,7 +48,7 @@
     <DotPattern
         variant="corner"
         corner={dotCorner}
-        class="tone-surface-dots -z-1 transition-colors duration-200"
+        class="tone-surface-dots -z-1 transition-colors duration-200 ease-out motion-reduce:transition-none"
     />
     {@render children()}
 </div>

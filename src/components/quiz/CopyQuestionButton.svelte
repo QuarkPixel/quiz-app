@@ -1,7 +1,9 @@
 <script lang="ts">
     import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import * as Tooltip from "$lib/components/ui/tooltip";
-    import { cn } from "$lib/utils";
+    import { scale } from "svelte/transition";
+    import { EASE_SPRING } from "@/config/motion";
+    import { cn, prefersReducedMotion } from "$lib/utils";
     import IconCopy from "@tabler/icons-svelte/icons/copy";
     import IconCopyCheck from "@tabler/icons-svelte/icons/copy-check";
     import IconAlertCircle from "@tabler/icons-svelte/icons/alert-circle";
@@ -54,9 +56,27 @@
                 {onpointercancel}
             >
                 {#if status === "copied"}
-                    <IconCopyCheck stroke={1.75} />
+                    <span
+                        class="inline-flex"
+                        in:scale={{
+                            start: 0.75,
+                            duration: prefersReducedMotion ? 0 : 150,
+                            easing: EASE_SPRING,
+                        }}
+                    >
+                        <IconCopyCheck stroke={1.75} />
+                    </span>
                 {:else if status === "error"}
-                    <IconAlertCircle stroke={1.75} />
+                    <span
+                        class="inline-flex"
+                        in:scale={{
+                            start: 0.75,
+                            duration: prefersReducedMotion ? 0 : 150,
+                            easing: EASE_SPRING,
+                        }}
+                    >
+                        <IconAlertCircle stroke={1.75} />
+                    </span>
                 {:else}
                     <IconCopy stroke={1.75} />
                 {/if}

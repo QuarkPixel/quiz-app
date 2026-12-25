@@ -147,7 +147,7 @@
             var(--foreground) 18%,
             transparent
         );
-        transition: background-color 200ms ease;
+        transition: background-color 200ms var(--ease-out);
     }
 
     /*

@@ -231,7 +231,7 @@
         opacity: 1;
         translate: 0 0;
         transition:
-            --sidebar-mask-alpha 180ms ease-out,
+            --sidebar-mask-alpha 180ms var(--ease-out),
             opacity 200ms var(--ease-emphasized) 50ms,
             translate 200ms var(--ease-emphasized) 50ms;
     }
@@ -243,7 +243,7 @@
         translate: -0.5rem 0;
         pointer-events: none;
         transition:
-            --sidebar-mask-alpha 180ms ease-out,
+            --sidebar-mask-alpha 180ms var(--ease-out),
             opacity 150ms var(--ease-emphasized) 0ms,
             translate 150ms var(--ease-emphasized) 0ms;
     }

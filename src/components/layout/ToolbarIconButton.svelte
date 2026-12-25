@@ -57,7 +57,7 @@
                 {...props}
                 unstyled
                 class={cn(
-                    "text-muted-foreground hover:text-foreground backdrop-blur-lg inline-flex size-10 items-center justify-center rounded-full transition-[color,background-color,transform] duration-200",
+                    "text-muted-foreground hover:text-foreground backdrop-blur-lg inline-flex size-10 items-center justify-center rounded-full transition-[color,background-color,transform] duration-200 ease-emphasized motion-reduce:transition-none",
                     rotateClass,
                     expanded && "aria-expanded:text-foreground",
                     pressed && "text-foreground bg-foreground/8",

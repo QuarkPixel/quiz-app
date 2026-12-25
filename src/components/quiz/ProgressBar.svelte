@@ -192,7 +192,7 @@
     </div>
     <div
         class={cn(
-            "progress-bar flex h-[3px] transition-[height] duration-300",
+            "progress-bar flex h-[3px] transition-[height] duration-200 ease-emphasized motion-reduce:transition-none",
             barFocused && "h-[7px]",
         )}
     >
@@ -304,6 +304,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
+        .progress-bar,
         .mastered-segment,
         .learning-track,
         .pending-segment,
