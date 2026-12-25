@@ -61,7 +61,6 @@ import {
   sanitizeBankSettings,
   saveState,
   selectNextFromPool,
-  shuffle,
   type FilterChangeActivePoolPolicy,
 } from "@/features/quiz";
 import { QUESTION_TYPES_LOGIC } from "../types/registry-logic";
@@ -78,9 +77,22 @@ import type {
   CopyQuestionResult,
 } from "@/quiz/session/types";
 import {
+  EMPTY_COPY_CONTEXT,
   ProgressSessionBase,
   type SessionDeps,
 } from "@/quiz/session/ProgressSessionBase.svelte";
+import {
+  applyMasterQuestions,
+  applyUnmasterQuestions,
+  diffNewlyPooledQuestions,
+} from "./quizMastery";
+import {
+  buildShuffledOptions,
+  emptyBlankInputs,
+  markQuestionShownInPool,
+  reconcileQuizBankUpdate,
+  resolveRestoredQuizSession,
+} from "./quizSessionRestore";
 import {
   EMPTY_QUIZ_FLOW,
   advance,
@@ -109,20 +121,6 @@ export type QuizSessionDeps = SessionDeps;
  * - `skip-retry`：填空重写模式下的判错（无快照）→ 不改算法进度，转到「回答正确」页（开启自动下一题时直接跳走）
  */
 export type TreatAsCorrectMode = "none" | "rewind" | "skip-retry";
-
-const EMPTY_COPY_CONTEXT: QuestionCopyContext = {
-  shuffledOptions: [],
-  selectedAnswers: [],
-  blankAnswerInputs: [],
-};
-
-function emptyBlankInputs(question: Question | null): string[] {
-  const answerCount =
-    question?.type === "blank" && Array.isArray(question.answer)
-      ? question.answer.length
-      : 1;
-  return Array(answerCount).fill("");
-}
 
 export const SUBMIT_COOLDOWN_MS = 500;
 
@@ -158,13 +156,6 @@ export class QuizSession extends ProgressSessionBase {
    */
   presentationSeq = $state(0);
 
-  /**
-   * 正在从盘上重读（`reloadFromStorage`）。
-   *
-   * 重读过程中会走到 `selectNext()`，而它本来要 `save()`——那一刻内存还没稳定，
-   * 写回去会把刚同步下来的合并结果盖掉。所以重读期间一律不写。
-   */
-  private isReloading = false;
   /**
    * 是否已为当前这次「所有题目已掌握」播放过完成音。
    * 仅在作答/标熟/推进首次进入完成页时响一声；初始化已完成的题库、刷新、
@@ -308,45 +299,34 @@ export class QuizSession extends ProgressSessionBase {
     if (!questionsChanged) return;
 
     this.questions = nextBank.questions;
-    const prevCurrent = this.currentQuestion;
-    this.appState = fillActivePool(
-      rebuildRuntimeState(
-        this.questions,
-        this.appState,
-        this.appState.filterType,
-      ),
+    const plan = reconcileQuizBankUpdate(
+      this.questions,
+      this.currentQuestion,
+      this.appState,
+      this.flow,
     );
+    this.appState = plan.appState;
 
-    if (this.flow.kind === "empty") {
-      if (this.appState.activePool.length > 0) {
+    switch (plan.kind) {
+      case "select-next":
         this.selectNext();
-      } else {
+        return;
+      case "save-only":
         this.save();
-      }
-      return;
+        return;
+      case "reset-current":
+        this.flow = ask(plan.question);
+        this.presentationSeq += 1;
+        this.questionShownAt = Date.now();
+        this.shuffledOptions = plan.shuffledOptions;
+        this.selectedAnswers = [];
+        this.blankAnswerInputs = plan.blankAnswerInputs;
+        this.resetCopyQuestionStatus();
+        this.persistQuizSession({ phase: "asking" });
+        this.save();
+        this.focusBlankInputIfNeeded();
+        return;
     }
-
-    const updated = prevCurrent
-      ? this.questions.find((q) => q.id === prevCurrent.id)
-      : undefined;
-    const stillInPool =
-      updated !== undefined &&
-      this.appState.activePool.some((item) => item.id === updated.id);
-
-    if (!updated || !stillInPool) {
-      this.selectNext();
-      return;
-    }
-
-    // 当前题被编辑过（内容/选项/答案变化）：按最新题目重新呈现在题干页
-    if (JSON.stringify(updated) !== JSON.stringify(prevCurrent)) {
-      this.flow = ask(updated);
-      this.shuffledOptions = this.buildShuffledOptions(updated);
-      this.selectedAnswers = [];
-      this.blankAnswerInputs = emptyBlankInputs(updated);
-      this.persistQuizSession({ phase: "asking" });
-    }
-    this.save();
   }
 
   private get isOnAllMasteredPage(): boolean {
@@ -373,9 +353,7 @@ export class QuizSession extends ProgressSessionBase {
    * 进入完成态）。
    */
   reloadFromStorage(): void {
-    if (this.isReloading) return;
-    this.isReloading = true;
-    try {
+    this.runReload(() => {
       const next = fillActivePool(loadRuntimeState(this.questions, this.bankId));
       this.appState = next;
       this.flow = resetFlow();
@@ -384,9 +362,7 @@ export class QuizSession extends ProgressSessionBase {
       } else {
         this.syncCompletionSound(true);
       }
-    } finally {
-      this.isReloading = false;
-    }
+    });
   }
 
   // ── ProgressSessionBase 的三个挂钩 ──────────────────────────────────
@@ -407,7 +383,7 @@ export class QuizSession extends ProgressSessionBase {
   initialize(): void {
     this.flow = resetFlow();
     this.appState = fillActivePool(this.appState);
-    if (this.restoreQuizSession()) {
+    if (this.restoreQuizSession({ persistShown: false })) {
       this.syncCompletionSound(true);
       this.save();
       return;
@@ -434,7 +410,7 @@ export class QuizSession extends ProgressSessionBase {
     this.questionShownAt = next ? Date.now() : -Infinity;
     this.markCurrentQuestionAsShown({ persist: false });
 
-    this.shuffledOptions = next ? this.buildShuffledOptions(next) : [];
+    this.shuffledOptions = next ? buildShuffledOptions(next) : [];
     this.selectedAnswers = [];
     this.blankAnswerInputs = emptyBlankInputs(next);
 
@@ -557,41 +533,17 @@ export class QuizSession extends ProgressSessionBase {
    * 仅在至少新增一道已掌握题目时播放一次完成音，且若当前题也在其中则自动推进。
    */
   masterQuestions(ids: readonly string[]): void {
-    const validIds = new Set(this.questions.map((q) => q.id));
-    const uniqueTargets = [...new Set(ids)].filter((id) => validIds.has(id));
-    if (uniqueTargets.length === 0) return;
+    const result = applyMasterQuestions(this.appState, this.questions, ids);
+    if (result.newlyMastered.length === 0) return;
 
-    const masteredSet = new Set(this.appState.masteredIds);
-    const newlyMastered = uniqueTargets.filter((id) => !masteredSet.has(id));
-    if (newlyMastered.length === 0) return;
-
-    const targetSet = new Set(newlyMastered);
-    const poolIdsBeforeMastery = this.activePoolIdSet();
-    const activeById = new Map(
-      this.appState.activePool.map((item) => [item.id, item]),
-    );
-    const masteredMistakes = { ...this.appState.masteredMistakes };
-    for (const id of newlyMastered) {
-      masteredMistakes[id] =
-        activeById.get(id)?.hasEverMistaken ??
-        this.appState.masteredMistakes[id] ??
-        false;
+    this.appState = result.state;
+    if (result.newlyPooled.length > 0) {
+      this.flow = enqueue(this.flow, result.newlyPooled);
     }
-
-    const nextState: RuntimeState = {
-      ...this.appState,
-      activePool: this.appState.activePool.filter(
-        (item) => !targetSet.has(item.id),
-      ),
-      masteredIds: [...this.appState.masteredIds, ...newlyMastered],
-      masteredMistakes,
-      pendingIds: this.appState.pendingIds.filter((id) => !targetSet.has(id)),
-    };
-    this.appState = fillActivePool(nextState);
-    this.enqueueNewlyPooled(poolIdsBeforeMastery);
     this.save();
     appSound.play("question-mastered");
 
+    const targetSet = new Set(result.newlyMastered);
     if (
       this.flow.kind !== "preview" &&
       this.currentQuestion &&
@@ -614,43 +566,16 @@ export class QuizSession extends ProgressSessionBase {
    * 并补齐活动池；若此前停留在全部掌握页面则自动切到下一题。
    */
   unmasterQuestions(ids: readonly string[]): void {
-    const validIds = new Set(this.questions.map((q) => q.id));
-    const targetSet = new Set(ids.filter((id) => validIds.has(id)));
-    if (targetSet.size === 0) return;
-
-    const hadMastered = this.appState.masteredIds.some((id) =>
-      targetSet.has(id),
-    );
-    const hadMistakes = [...targetSet].some((id) =>
-      Object.prototype.hasOwnProperty.call(this.appState.masteredMistakes, id),
-    );
-    const hadActive = this.appState.activePool.some((item) =>
-      targetSet.has(item.id),
-    );
-    if (!hadMastered && !hadMistakes && !hadActive) return;
-
     const wasEmpty = this.flow.kind === "empty";
     const affectsCurrent =
       this.flow.kind !== "preview" &&
       this.currentQuestion !== null &&
-      targetSet.has(this.currentQuestion.id);
-    const masteredMistakes = { ...this.appState.masteredMistakes };
-    for (const id of targetSet) {
-      delete masteredMistakes[id];
-    }
+      ids.includes(this.currentQuestion.id);
 
-    const nextState: RuntimeState = {
-      ...this.appState,
-      masteredIds: this.appState.masteredIds.filter((id) => !targetSet.has(id)),
-      masteredMistakes,
-      activePool: this.appState.activePool.filter(
-        (item) => !targetSet.has(item.id),
-      ),
-      pendingIds: this.appState.pendingIds.filter((id) => !targetSet.has(id)),
-    };
-    this.appState = fillActivePool(
-      rebuildRuntimeState(this.questions, nextState, this.appState.filterType),
-    );
+    const result = applyUnmasterQuestions(this.appState, this.questions, ids);
+    if (!result.changed) return;
+
+    this.appState = result.state;
     if (affectsCurrent || (wasEmpty && this.appState.activePool.length > 0)) {
       this.selectNext({ silentCompletion: true });
       return;
@@ -675,9 +600,6 @@ export class QuizSession extends ProgressSessionBase {
       return;
     }
     this.flow = next;
-    if (next.kind === "retrying") {
-      this.questionShownAt = Date.now();
-    }
     // 屏上换成了下一张预告：它不是「停在这道题等作答」，会话记录清掉
     this.clearQuizSession();
     this.save();
@@ -723,7 +645,6 @@ export class QuizSession extends ProgressSessionBase {
       activePoolPolicy,
     );
     this.appState = fillActivePool(this.appState);
-    this.save();
     this.selectNext();
   }
 
@@ -794,9 +715,7 @@ export class QuizSession extends ProgressSessionBase {
     const next = retry(this.flow);
     if (next.kind !== "retrying") return;
     this.flow = next;
-    if (next.kind === "retrying") {
-      this.questionShownAt = Date.now();
-    }
+    this.questionShownAt = Date.now();
     this.blankAnswerInputs = emptyBlankInputs(next.question);
     this.resetCopyQuestionStatus();
     this.persistQuizSession({ phase: "retrying" });
@@ -808,9 +727,6 @@ export class QuizSession extends ProgressSessionBase {
     const next = advance(this.flow);
     if (next !== null) {
       this.flow = next;
-    if (next.kind === "retrying") {
-      this.questionShownAt = Date.now();
-    }
       this.resetCopyQuestionStatus();
       // 屏上换成了「新题预告」：那不是「停在某道题等作答」，会话记录清掉
       this.clearQuizSession();
@@ -856,25 +772,6 @@ export class QuizSession extends ProgressSessionBase {
     );
   }
 
-  /** 复制指定题目文本（用于列表等非当前题场景）。 */
-  async copyQuestion(
-    question: Question,
-    options: CopyQuestionOptions = {},
-    pattern: QuestionCopyPattern = QuestionCopyPattern.QuestionWithAnswer,
-  ): Promise<CopyQuestionResult> {
-    const typeDef = QUESTION_TYPES_LOGIC[question.type];
-    if (!typeDef) return "unavailable";
-
-    return this.copyToClipboard(
-      question,
-      typeDef,
-      EMPTY_COPY_CONTEXT,
-      options,
-      pattern,
-      false,
-    );
-  }
-
   /** 算法相关设置变更：钳值、重 reconcile 活动池 */
   handleAlgorithmChange(): void {
     const reconcileResult = reconcileAfterSettingsChange(
@@ -913,7 +810,6 @@ export class QuizSession extends ProgressSessionBase {
       stateWithPending,
       newState.filterType,
     );
-    this.save();
     this.selectNext({ silentCompletion: true });
   }
 
@@ -937,134 +833,49 @@ export class QuizSession extends ProgressSessionBase {
     this.save({ updateDefaultSettings: true });
   }
 
-  /**
-   * 把一道题标成已掌握（只改状态，不动答题流）。
-   *
-   * 「标熟」有三个入口（顶栏双击、活动池双击、总览列表、新题预告），
-   * 它们对 `appState` 要做的事逐字相同，所以只有这一份实现；
-   * 流程怎么走由各自的调用点决定（见 `markAsMastered` / `markPreviewQuestionAsMastered`）。
-   */
   private applyMastery(questionId: string): void {
-    const wasMastered = this.appState.masteredIds.includes(questionId);
-    const poolIdsBeforeMastery = this.activePoolIdSet();
-    const activeItem = this.appState.activePool.find(
-      (item) => item.id === questionId,
-    );
-    const masteredMistakes = {
-      ...this.appState.masteredMistakes,
-      [questionId]:
-        activeItem?.hasEverMistaken ??
-        this.appState.masteredMistakes[questionId] ??
-        false,
-    };
-    const nextState: RuntimeState = {
-      ...this.appState,
-      activePool: this.appState.activePool.filter(
-        (item) => item.id !== questionId,
-      ),
-      masteredIds: this.appState.masteredIds.includes(questionId)
-        ? [...this.appState.masteredIds]
-        : [...this.appState.masteredIds, questionId],
-      masteredMistakes,
-      pendingIds: this.appState.pendingIds.filter((id) => id !== questionId),
-    };
-    this.appState = fillActivePool(nextState);
-    this.enqueueNewlyPooled(poolIdsBeforeMastery);
-    this.save();
+    const result = applyMasterQuestions(this.appState, this.questions, [
+      questionId,
+    ]);
+    if (result.newlyMastered.length === 0) return;
 
-    // 只在「真的从没掌握变成已掌握」时响：重复点同一道题不该再叠一声。
-    if (!wasMastered) appSound.play("question-mastered");
+    this.appState = result.state;
+    if (result.newlyPooled.length > 0) {
+      this.flow = enqueue(this.flow, result.newlyPooled);
+    }
+    this.save();
+    appSound.play("question-mastered");
   }
 
   // ────────────────────────────────────────────────────────────────
   // 屏上会话（刷新 / 换设备后接着答）
   // ────────────────────────────────────────────────────────────────
 
-  /** 把题目选项摊成可作答的形状（`originalIndex` 记它在题库里的原位置）。 */
-  private buildShuffledOptions(question: Question): ShuffledOption[] {
-    if (!question.options) return [];
-    return shuffle(
-      question.options.map((opt, idx) => ({ ...opt, originalIndex: idx })),
-    );
-  }
-
-  /**
-   * 按存下来的顺序还原选项。
-   *
-   * 顺序必须**原样还原**：答案页要标「你选了哪个」，顺序变了就等于换了一道题。
-   * 题库改过（数量对不上 / 下标越界 / 重复）时返回 `null`，由调用方重新打乱——
-   * 顺序变了总比空着不能答好。
-   */
-  private restoreShuffledOptions(
-    question: Question,
-    order: readonly number[],
-  ): ShuffledOption[] | null {
-    if (!question.options) return [];
-    if (order.length !== question.options.length) return null;
-
-    const restored: ShuffledOption[] = [];
-    const seen = new Set<number>();
-    for (const originalIndex of order) {
-      const option = question.options[originalIndex];
-      if (option === undefined || seen.has(originalIndex)) return null;
-      seen.add(originalIndex);
-      restored.push({ ...option, originalIndex });
-    }
-    return restored;
-  }
-
   /**
    * 恢复「屏上停在哪」。
    *
    * 返回 `false` 就正常出题（没有会话 / 那道题已经不在池子里 / 题库改过了）。
-   *
-   * `phase === "judged"` 时恢复答案页——但**判分前快照不落盘**（它是一整份
-   * `RuntimeState`），所以恢复之后 `rewind` 是 `null`：「视作正确」既不会在
-   * UI 上出现，`treatLastAnswerAsCorrect` 也是空操作。这是有意接受的代价。
    */
-  private restoreQuizSession(): boolean {
-    const session = this.appState.quizSession;
-    if (!session) return false;
-    const inPool = this.appState.activePool.some(
-      (item) => item.id === session.currentId,
+  private restoreQuizSession(
+    options: { persistShown?: boolean } = {},
+  ): boolean {
+    const restored = resolveRestoredQuizSession(
+      this.appState.quizSession,
+      this.questions,
+      this.appState.activePool,
     );
-    const question = this.questions.find((q) => q.id === session.currentId);
-    if (!inPool || !question) return false;
+    if (!restored) return false;
 
-    this.lastAskedId = session.lastAskedId ?? session.currentId;
+    this.lastAskedId = restored.lastAskedId;
     this.presentationSeq += 1;
+    this.questionShownAt = Date.now();
+    this.shuffledOptions = restored.shuffledOptions;
+    this.selectedAnswers = restored.selectedAnswers;
+    this.blankAnswerInputs = restored.blankAnswerInputs;
+    this.flow = restored.flow;
 
-    this.shuffledOptions =
-      this.restoreShuffledOptions(question, session.optionOrder) ??
-      this.buildShuffledOptions(question);
-    this.selectedAnswers = [...session.selectedAnswers];
-    const answerCount =
-      question.type === "blank" && Array.isArray(question.answer)
-        ? question.answer.length
-        : 1;
-    this.blankAnswerInputs = Array.from(
-      { length: Math.max(answerCount, session.blankAnswerInputs.length) },
-      (_, idx) => session.blankAnswerInputs[idx] ?? "",
-    );
-
-    this.flow =
-      session.phase === "judged"
-        ? {
-            kind: "judged",
-            question,
-            correct: session.correct === true,
-            rewind: null,
-            queued: [],
-          }
-        : session.phase === "retrying" && question.type === "blank"
-          ? {
-              kind: "retrying",
-              question,
-              queued: [],
-            }
-          : ask(question);
     // 必须在 `this.flow` 赋值之后标记已展示，否则 `this.currentQuestion` 仍为 null
-    this.markCurrentQuestionAsShown();
+    this.markCurrentQuestionAsShown({ persist: options.persistShown });
     this.resetCopyQuestionStatus();
     this.focusBlankInputIfNeeded();
     return true;
@@ -1126,19 +937,12 @@ export class QuizSession extends ProgressSessionBase {
   private markCurrentQuestionAsShown(options: { persist?: boolean } = {}): void {
     if (!this.currentQuestion) return;
 
-    const itemIndex = this.appState.activePool.findIndex(
-      (item) => item.id === this.currentQuestion?.id,
+    const { state, changed } = markQuestionShownInPool(
+      this.appState,
+      this.currentQuestion.id,
     );
-    const item = this.appState.activePool[itemIndex];
-    if (!item || item.hasBeenShown) return;
-
-    const activePool = [...this.appState.activePool];
-    activePool[itemIndex] = {
-      ...item,
-      hasBeenShown: true,
-      rev: nextRev(item.rev ?? 0),
-    };
-    this.appState = { ...this.appState, activePool };
+    if (!changed) return;
+    this.appState = state;
     if (options.persist !== false) this.save();
   }
 
@@ -1152,14 +956,12 @@ export class QuizSession extends ProgressSessionBase {
    * 仅答题流（submit / 当作正确 / 掌握）调用，启动与批量填充不触发。
    */
   private enqueueNewlyPooled(previousIds: Set<string>): void {
-    if (!this.appState.settings.notifyNewQuestionInPool) return;
-
-    const questionsById = new Map(this.questions.map((q) => [q.id, q]));
-    const added = this.appState.activePool
-      .filter((item) => !previousIds.has(item.id))
-      .map((item) => questionsById.get(item.id))
-      .filter((q): q is Question => q !== undefined);
-
+    const added = diffNewlyPooledQuestions(
+      previousIds,
+      this.appState.activePool,
+      this.questions,
+      this.appState.settings.notifyNewQuestionInPool,
+    );
     if (added.length > 0) this.flow = enqueue(this.flow, added);
   }
 

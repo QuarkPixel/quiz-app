@@ -47,7 +47,6 @@
 import type {
   MemoryBankSettings,
   MemoryLearningSession,
-  MemoryProgress,
   MemoryProgressMap,
   MemoryQuestion,
   MemoryReviewSession,
@@ -59,12 +58,7 @@ import type {
   StoredState,
 } from "@/types";
 import type { MemoryBank } from "@/source/types";
-import {
-  advanceReview,
-  createReviewProgress,
-  graduateDaysForSettings,
-  type MemoryReviewIntervalPreviews,
-} from "@/features/memory/algorithm";
+import type { MemoryReviewIntervalPreviews } from "@/features/memory/algorithm";
 import { applyMemoryAnswerTransition } from "@/features/memory/answer";
 import { dayKeyOf } from "@/features/memory/day";
 import {
@@ -72,38 +66,28 @@ import {
   type MemoryPoolSnapshot,
 } from "@/features/memory/pool";
 import {
-  addMemoryRoundCards,
   createMemoryRound,
   isMemoryRoundComplete,
   isMemoryRoundUntouched,
   markMemoryRoundAnswered,
   markMemoryRoundMastered,
   memoryRoundRemaining,
-  pruneMemoryRound,
 } from "@/features/memory/round";
-import {
-  filterReviewFields,
-  removeCardFromReviewSession,
-} from "@/features/memory/session";
 import {
   IDLE_FLOW,
   addReviewed,
   addTouched,
   answerCard,
-  appendQueue,
   cardIdOf,
   clearReviewStreak,
   clearReviewTarget,
-  dropFromQueue,
   dropQueueHead,
   finishRun,
   isAnswered,
   queueOf,
-  patchReview,
   pickNextLearningQueue,
   ratingOf,
   reAnswer,
-  removeFailed,
   replaceQueue,
   retainInQueue,
   reviewOf,
@@ -124,9 +108,20 @@ import {
   memorySectionOf,
   planLearningQueueFromDisk,
   planReviewSessionFromDisk,
-  withProgress,
   withSyncedMasteredIds,
 } from "@/features/memory/sessionStore";
+import {
+  advanceMemoryCardMastery,
+  applyMemoryMasterQuestions,
+  applyMemoryUnmasterQuestions,
+  resetMemoryLearningCards,
+} from "@/features/memory/masteryActions";
+import {
+  pickMemoryPoolCandidates,
+  refillMemoryRound,
+  syncMemoryPoolToRound,
+} from "@/features/memory/roundActions";
+import { reconcileMemoryBankUpdate } from "@/features/memory/bankUpdate";
 import {
   EMPTY_IDS,
   bankLearningProgressOf,
@@ -286,15 +281,6 @@ export class MemorySession extends ProgressSessionBase {
   private clockTick = $state(0);
 
   /**
-   * 正在从盘上重读（`reloadFromStorage`）。
-   *
-   * 重读过程中会调 `selectNext()` 之类「本来要落盘」的动作，但那一刻内存还没有
-   * 稳定下来——此时 `save()` 会把半成品写回盘上，甚至盖掉刚同步下来的合并结果。
-   * 所以重读期间**一律不写**：盘上那份就是刚刚写进来的，不需要再写一遍。
-   */
-  private isReloading = false;
-
-  /**
    * 已经落盘的两份会话（`learning` / `review` 的唯一元数据与持久化真相）。
    *
    * **必须响应式**：进度条的分子分母（`reviewedIds` / `reviewTotal`）直接读它，
@@ -361,59 +347,34 @@ export class MemorySession extends ProgressSessionBase {
     if (!questionsChanged) return;
 
     this.questions = nextBank.questions;
-    const validIds = new Set(this.questions.map((q) => q.id));
-    this.appState = buildRuntimeState(this.questions, this.appState);
-    this.savedSessions = this.appState.memory?.sessions;
-    this.round = this.savedSessions?.learning?.round ?? null;
+    const result = reconcileMemoryBankUpdate({
+      questions: this.questions,
+      appState: this.appState,
+      flow: this.flow,
+      run: this.run,
+    });
 
-    if (this.run === "learning") {
-      if (!this.round) {
-        this.finishSession();
-        return;
-      }
+    this.appState = result.appState;
+    this.savedSessions = result.savedSessions;
+    this.round = result.round;
+    this.flow = result.flow;
+
+    if (result.needsPoolSync) {
       this.syncPoolToRound();
-      const currentId = cardIdOf(this.flow);
-      if (
-        currentId === null ||
-        !validIds.has(currentId) ||
-        !queueOf(this.flow).includes(currentId)
-      ) {
-        this.selectNext();
-      }
-    } else if (this.run === "reviewing") {
-      const review = reviewOf(this.flow);
-      if (review) {
-        const nextQueue = queueOf(this.flow).filter((id) => validIds.has(id));
-        const filtered = filterReviewFields(
-          {
-            targets: review.target,
-            failed: review.failed,
-            streaks: review.streaks,
-            penalties: review.penalties,
-          },
-          (id) => validIds.has(id),
-        );
-        this.flow = patchReview(this.flow, {
-          target: filtered.targets,
-          reviewed: review.reviewed.filter((id) => validIds.has(id)),
-          touched: review.touched.filter((id) => validIds.has(id)),
-          failed: filtered.failed,
-          streaks: filtered.streaks,
-          penalties: filtered.penalties,
-        });
-        this.flow = replaceQueue(this.flow, nextQueue);
-        const currentId = cardIdOf(this.flow);
-        if (currentId === null || !validIds.has(currentId)) {
-          if (nextQueue.length === 0) {
-            this.finishSession();
-            return;
-          }
-          this.selectNext();
-        }
-      }
     }
 
-    this.save();
+    switch (result.action) {
+      case "finish-session":
+        this.finishSession();
+        return;
+      case "select-next":
+        this.selectNext();
+        this.save();
+        return;
+      case "save":
+        this.save();
+        return;
+    }
   }
 
   /**
@@ -426,9 +387,7 @@ export class MemorySession extends ProgressSessionBase {
    *   - `reviewing` → 按盘上复习会话重建队列与当前卡，今日待复习已清空则回到首页。
    */
   reloadFromStorage(): void {
-    if (this.isReloading) return;
-    this.isReloading = true;
-    try {
+    this.runReload(() => {
       // 外部覆盖导入进度时会清零 devClock，同步内存里的偏移快照
       this.debugOffset = devDayOffset();
       const stored = loadStoredState(this.bankId);
@@ -455,9 +414,7 @@ export class MemorySession extends ProgressSessionBase {
         `run=${this.run} disk:${sessionSummary({ memory: { sessions: disk } })}` +
           ` queue:${queueOf(this.flow).length}`,
       );
-    } finally {
-      this.isReloading = false;
-    }
+    });
   }
 
   /** 按盘上学习会话组装当前轮队列（供 `startLearning` 与 `reloadFromStorage` 共用）。 */
@@ -514,6 +471,7 @@ export class MemorySession extends ProgressSessionBase {
     ) {
       this.round = null;
       this.flow = finishRun();
+      this.resetPoolRequeueOrder();
       this.selectedAnswers = [];
       this.appState = { ...this.appState, activePool: [] };
       this.deps.toast("本轮学习已完成");
@@ -524,6 +482,7 @@ export class MemorySession extends ProgressSessionBase {
     if (queue.length === 0) {
       this.round = null;
       this.flow = finishRun();
+      this.resetPoolRequeueOrder();
       this.selectedAnswers = [];
       this.appState = { ...this.appState, activePool: [] };
       this.deps.toast("本轮学习已完成");
@@ -609,6 +568,7 @@ export class MemorySession extends ProgressSessionBase {
 
     if (todayIds.length === 0 || session.queue.length === 0) {
       this.flow = finishRun();
+      this.resetPoolRequeueOrder();
       this.selectedAnswers = [];
       this.appState = { ...this.appState, activePool: [] };
       if (session.doneIds.length > 0) {
@@ -995,9 +955,8 @@ export class MemorySession extends ProgressSessionBase {
       ...q,
       type: "memory" as const,
     }));
-    // 替换引用（`questions` 为 `$state.raw`，不可原地 splice）
+    // 替换引用（`questions` 为 `$state.raw`，不可原地 splice；`questionsById` 自动派生）
     this.questions = normalized;
-    this.questionsById = new Map(normalized.map((q) => [q.id, q]));
     this.appState = buildRuntimeState(this.questions, this.appState);
     const key = STORAGE_PREFIX_QUESTIONS + this.bankId;
     try {
@@ -1234,53 +1193,22 @@ export class MemorySession extends ProgressSessionBase {
    * 一次性更新进度、`masteredIds`、学习轮与复习会话，仅保存一次并播放一次音效。
    */
   masterQuestions(ids: readonly string[]): void {
-    const validIds = [...new Set(ids)].filter((id) => this.questionsById.has(id));
-    const targets = validIds.filter(
-      (id) => this.progress[id]?.state !== "mastered",
-    );
-    if (targets.length === 0) return;
-
-    const targetSet = new Set(targets);
-    const wasCurrent =
-      this.currentQuestion !== null && targetSet.has(this.currentQuestion.id);
-
-    let nextMemory = this.appState.memory;
-    for (const id of targets) {
-      const current = nextMemory?.progress[id];
-      if (this.round) {
-        this.round = markMemoryRoundMastered(this.round, id);
-      }
-      nextMemory = this.writeProgress(
-        { ...this.appState, memory: nextMemory },
-        id,
-        {
-          state: "mastered",
-          level: 0,
-          streak: 0,
-          nextDue: 0,
-          lapses: current?.lapses ?? 0,
-        },
-      );
-
-      const inRunQueue = queueOf(this.flow).includes(id);
-      this.flow = dropFromQueue(this.flow, id);
-      this.flow = removeFailed(this.flow, id);
-      this.flow = clearReviewTarget(this.flow, id);
-      this.flow = clearReviewStreak(this.flow, id);
-      this.dropFromSavedReview(id);
-      if (this.run === "reviewing" && inRunQueue) {
-        this.flow = addReviewed(this.flow, id);
-        this.flow = addTouched(this.flow, id);
-      }
-    }
-
-    this.appState = withSyncedMasteredIds({
-      ...this.appState,
-      activePool: this.appState.activePool.filter(
-        (item) => !targetSet.has(item.id),
-      ),
-      memory: nextMemory,
+    const result = applyMemoryMasterQuestions({
+      appState: this.appState,
+      flow: this.flow,
+      round: this.round,
+      savedSessions: this.savedSessions,
+      questionsById: this.questionsById,
+      run: this.run,
+      currentQuestionId: this.currentQuestion?.id ?? null,
+      ids,
     });
+    if (!result.changed) return;
+
+    this.appState = result.appState;
+    this.flow = result.flow;
+    this.round = result.round;
+    this.savedSessions = result.savedSessions;
 
     if (this.run === "learning") {
       this.refillRound();
@@ -1303,7 +1231,7 @@ export class MemorySession extends ProgressSessionBase {
       return;
     }
 
-    if (wasCurrent) this.selectNext();
+    if (result.wasCurrent) this.selectNext();
   }
 
   /**
@@ -1319,60 +1247,28 @@ export class MemorySession extends ProgressSessionBase {
    * 同步清理 `progress`、`masteredIds`、当前学习轮 `masteredIds` 以及复习会话残留。
    */
   unmasterQuestions(ids: readonly string[]): void {
-    const validIds = [...new Set(ids)].filter((id) => this.questionsById.has(id));
-    if (validIds.length === 0) return;
-
-    const currentProgress = this.appState.memory?.progress ?? {};
-    const targetSet = new Set(validIds);
-    const hadAnyChange =
-      validIds.some((id) => Object.prototype.hasOwnProperty.call(currentProgress, id)) ||
-      this.appState.masteredIds.some((id) => targetSet.has(id));
-    if (!hadAnyChange) return;
-
-    const nextProgress: MemoryProgressMap = {};
-    for (const [id, item] of Object.entries(currentProgress)) {
-      if (!targetSet.has(id)) {
-        nextProgress[id] = item;
-      }
-    }
-
-    if (this.round) {
-      const nextMasteredIds = this.round.masteredIds.filter(
-        (id) => !targetSet.has(id),
-      );
-      if (nextMasteredIds.length !== this.round.masteredIds.length) {
-        this.round = {
-          ...this.round,
-          masteredIds: nextMasteredIds,
-        };
-      }
-    }
-
-    const wasCurrent =
-      this.currentQuestion !== null && targetSet.has(this.currentQuestion.id);
-
-    for (const id of validIds) {
-      this.flow = dropFromQueue(this.flow, id);
-      this.flow = removeFailed(this.flow, id);
-      this.flow = clearReviewTarget(this.flow, id);
-      this.flow = clearReviewStreak(this.flow, id);
-      this.dropFromSavedReview(id);
-    }
-
-    this.appState = withSyncedMasteredIds({
-      ...this.appState,
-      activePool: this.appState.activePool.filter(
-        (item) => !targetSet.has(item.id),
-      ),
-      memory: this.memorySection(this.appState, { progress: nextProgress }),
+    const result = applyMemoryUnmasterQuestions({
+      appState: this.appState,
+      flow: this.flow,
+      round: this.round,
+      savedSessions: this.savedSessions,
+      questionsById: this.questionsById,
+      currentQuestionId: this.currentQuestion?.id ?? null,
+      ids,
     });
+    if (!result.changed) return;
+
+    this.appState = result.appState;
+    this.flow = result.flow;
+    this.round = result.round;
+    this.savedSessions = result.savedSessions;
 
     if (this.run === "learning") {
       this.syncPoolToRound();
     }
     this.save();
 
-    if (wasCurrent) this.selectNext();
+    if (result.wasCurrent) this.selectNext();
   }
 
   /**
@@ -1446,133 +1342,38 @@ export class MemorySession extends ProgressSessionBase {
     ids: ReadonlySet<string>,
     base: RuntimeState = this.appState,
   ): MemoryStoredState {
-    const current = base.memory?.progress ?? {};
-    const progress: MemoryProgressMap = {};
-    let changed = false;
-    for (const [id, item] of Object.entries(current)) {
-      if (item.state === "learning" && ids.has(id)) {
-        changed = true;
-        continue;
-      }
-      progress[id] = item;
-    }
-    if (!changed) return base.memory ?? this.memorySection(base, {});
-    return this.memorySection(base, { progress });
+    return resetMemoryLearningCards(base, ids, this.savedSessions);
   }
 
-  // ── 本轮「答错后重新连对」的待办 ────────────────────────────────────
-  //
-  // 实现在 `sessionQueries.retryTargetsTodayOf`：只认今天的会话，且卡片必须
-  // 还在复习中（可能已被重置 / 已掌握）。
-
-  // ── 答题流 ──────────────────────────────────────────────────────────
-
-  /**
-   * 从**落盘**的复习会话里剔掉一张卡（总览里标熟时用）。
-   *
-   * `buildReviewSession` 只在复习轮跑着时读 `flow`；在首页标熟时 flow 是 `idle`，
-   * 那条路径不会经过它。所以这里直接改这份已落盘的记录——否则「标熟一张还欠
-   * 连对的卡」之后，那条待办仍在盘上，下次复习又把它拉回来了。
-   */
-  private dropFromSavedReview(id: string): void {
-    const review = this.savedSessions?.review;
-    if (!review) return;
-
-    this.savedSessions = {
-      ...this.savedSessions,
-      // 标熟也是今天这一轮的变化：带上新 `rev`，否则同步时会被旧快照盖掉
-      review: removeCardFromReviewSession(review, id, nextRev(review.rev)),
-    };
-  }
-
-  /**
-   * 把池子**按轮重建**：`activePool = round.cardIds - round.masteredIds`。
-   *
-   * 这是本轮唯一的「池子从哪来」。以前池子是第二份真相：`endRound` 清一份、
-   * `startReview` 挪一份、旧的 `fillActivePool` 补一份，三处都要记得同步，漏一处就
-   * 出现「池子里有卡、轮里没有」或者反过来。
-   *
-   * 重建时保留池子里原有的 `consecutiveCorrect` / `hasBeenShown`（连对进度在
-   * 池子条目上显示）；池子里没有的卡按 `progress.streak` 起头。
-   * `round` 为 `null`（没有进行中的一轮）时池子就是空的。
-   */
   private syncPoolToRound(): void {
-    // 先剔掉已经不属于这一轮的卡（题被删 / 在别处被标熟），目标跟着收敛
-    const round = this.round
-      ? pruneMemoryRound(this.round, (id) => this.isLearnable(id))
-      : null;
-    this.round = round;
-
-    if (!round) {
-      if (this.appState.activePool.length > 0) {
-        this.appState = { ...this.appState, activePool: [] };
-      }
-      return;
-    }
-
-    const existing = new Map(
-      this.appState.activePool.map((item) => [item.id, item]),
+    const synced = syncMemoryPoolToRound(
+      this.appState,
+      this.round,
+      this.progress,
+      (id) => this.isLearnable(id),
     );
-    const activePool = memoryRoundRemaining(round).map((id) => {
-      const previous = existing.get(id);
-      if (previous) return previous;
-      return {
-        id,
-        // 学到一半的卡要接着之前的连对次数数，不能从 0 开始
-        consecutiveCorrect: this.progress[id]?.streak ?? 0,
-        hasEverMistaken: false,
-        hasBeenShown: false,
-        lastSelectedRound: 0,
-      };
-    });
-    this.appState = { ...this.appState, activePool };
+    this.round = synced.round;
+    this.appState = synced.appState;
   }
 
-  /**
-   * 往这一轮里补卡：**只在「每掌握一题就补一题」时补**（`lockRoundPool` 关掉）。
-   *
-   * 池子（= 轮里还没学完的卡）少于目标，就从候选里挑几道补进 `round.cardIds`。
-   * 目标是开轮时定下的，**补卡不会把目标顶高**；`createMemoryRound` 已经保证
-   * 「目标 ≤ 这一批的数量」，所以补卡只在「学出来一道、池子空出一个位」时发生。
-   *
-   * 补进来的卡同时排进本轮队列（否则它在池子里却永远不被抽到，队列一空本轮
-   * 就误判成结束了）。
-   *
-   * 打开「每轮限定题数」时不补：这一批就是这一批，学完为止。
-   */
   private refillRound(): void {
-    const round = this.round;
-    if (!round || this.memorySettings.lockRoundPool) return;
-
-    const room = round.goal - memoryRoundRemaining(round).length;
-    if (room <= 0) return;
-
-    const picked = this.poolCandidates(new Set(round.cardIds)).slice(0, room);
-    if (picked.length === 0) return;
-
-    this.round = addMemoryRoundCards(
-      round,
-      picked.map((q) => q.id),
-    );
-    this.flow = appendQueue(
-      this.flow,
-      shuffle(picked.map((q) => q.id)),
-    );
+    const refilled = refillMemoryRound({
+      round: this.round,
+      flow: this.flow,
+      lockRoundPool: this.memorySettings.lockRoundPool,
+      pickCandidates: (exclude) => this.poolCandidates(exclude),
+    });
+    this.round = refilled.round;
+    this.flow = refilled.flow;
   }
 
-  /**
-   * 还能进池子的候选卡，按 `selectionMode` 排好序。
-   *
-   * `exclude` 是「已经在这一轮里」的 id（补卡时不该重复挑）。判据与首页的
-   * `learnableCount` 完全一致：没学过的，或者学到一半的（`state === "learning"`）。
-   */
   private poolCandidates(exclude: ReadonlySet<string>): MemoryQuestion[] {
-    const candidates = this.questions.filter(
-      (q) => !exclude.has(q.id) && this.isLearnable(q.id),
+    return pickMemoryPoolCandidates(
+      this.questions,
+      exclude,
+      (id) => this.isLearnable(id),
+      this.appState.settings.selectionMode,
     );
-    return this.appState.settings.selectionMode === "sequential"
-      ? candidates
-      : shuffle(candidates);
   }
 
   /**
@@ -1847,26 +1648,13 @@ export class MemorySession extends ProgressSessionBase {
    * level / streak / nextDue / FSRS 字段一起清零。
    */
   private advanceMastery(id: string): RuntimeState {
-    const current = this.appState.memory?.progress[id];
-    const item = current ?? createReviewProgress(this.now);
-    const graduateDays = graduateDaysForSettings(
-      this.memorySettings.graduateReviews,
-      this.memorySettings.targetRetention,
-    );
-    const next = advanceReview(
-      item,
-      graduateDays,
+    return advanceMemoryCardMastery(
+      this.appState,
+      id,
       this.now,
-      this.memorySettings.targetRetention,
+      this.memorySettings,
+      this.savedSessions,
     );
-    return {
-      ...this.appState,
-      memory: this.writeProgress(this.appState, id, next),
-      masteredIds:
-        next.state === "mastered"
-          ? [...new Set([...this.appState.masteredIds, id])]
-          : this.appState.masteredIds,
-    };
   }
 
   /** 出队。完成数不在这里数：复习看 `reviewedIds`，学习看 `round.masteredIds`。 */
@@ -1916,24 +1704,6 @@ export class MemorySession extends ProgressSessionBase {
     patch: Partial<MemoryStoredState>,
   ): MemoryStoredState {
     return memorySectionOf(base.memory, patch, this.savedSessions);
-  }
-
-  /**
-   * 写一条进度，并原样保住 `memory` 段里的其它字段。
-   *
-   * **这里是进度写入的唯一收口，也是唯一盖修订戳的地方**（见 `src/lib/rev.ts`）。
-   * 盖戳的基准取"本机见过的同一条卡的最大戳"（本地那份与本次要写的那份取大），
-   * 计数逐个递增——**不读墙上时钟**，所以两台设备的钟谁快谁慢都不影响次序。
-   *
-   * 注意：**从云端拉回来 / 合并出来的那份不走这里**（`sync/apply` 直接落盘），
-   * 否则两台设备各盖各的戳，同样的内容会算出不同状态，永远收敛不了。
-   */
-  private writeProgress(
-    base: RuntimeState,
-    id: string,
-    progress: MemoryProgress,
-  ): MemoryStoredState {
-    return withProgress(base, id, progress, this.savedSessions);
   }
 
   private finishSession(): void {
@@ -2012,33 +1782,37 @@ export class MemorySession extends ProgressSessionBase {
   /** 重置记忆模式进度（保留设置）；调试用的时间偏移一并清零。 */
   reset(): void {
     if (this.debugOffset !== 0) this.debugResetDays();
-    // 先把答题流停掉再清会话：`exitSession` 的第一步会带着**当前 flow** 存一次
-    // 快照，如果这会儿还在复习，那一份会被重新写成「今天过了一半」的会话，
-    // 「重置后复习进度归零」就成了一句空话（真踩过）。
-    this.flow = finishRun();
-    this.selectedAnswers = [];
-    this.appState = buildRuntimeState(this.questions, {
-      ...createEmptyState(),
-      activePool: [],
-      settings: this.appState.settings,
-      // 重置的墓碑戳：没有它，另一台设备同步时会把旧进度并集回来
-      resetRev: nextRev(this.appState.resetRev ?? 0),
-      memory: {
-        progress: {},
-        settings: this.memorySettings,
-      },
+    this.terminateRunToIdle(() => {
+      this.appState = buildRuntimeState(this.questions, {
+        ...createEmptyState(),
+        activePool: [],
+        settings: this.appState.settings,
+        // 重置的墓碑戳：没有它，另一台设备同步时会把旧进度并集回来
+        resetRev: nextRev(this.appState.resetRev ?? 0),
+        memory: {
+          progress: {},
+          settings: this.memorySettings,
+        },
+      });
     });
-    // 本轮是题库级状态，换掉 appState 不会自动清：留着会让下一轮从旧的
-    // 「已掌握 X / Y」接着数，只学几道就提前结束本轮。
-    // 现在「清一轮」只有一句 `round = null`（以前要记得清四个字段）。
-    this.round = null;
-    this.savedSessions = undefined;
-    // resetRev > 0，`exitSession()` 的 `persistOrRemove()` 会一次性落盘
-    this.exitSession();
     appSound.play("progress-reset");
   }
 
-  // ── 复制当前题目（沿用题型的 formatCopyText） ────────────────────────
+  /**
+   * 静默终止当前运行态并清空短周期会话（供 `reset` / `applyImportedState` 共用），
+   * 避免 `exitSession()` 把旧 `flow` 写回 `savedSessions` 或重复发 `session-end` 音效。
+   */
+  private terminateRunToIdle(updateAppState: () => void): void {
+    this.flow = finishRun();
+    this.resetPoolRequeueOrder();
+    this.selectedAnswers = [];
+    this.round = null;
+    this.savedSessions = undefined;
+    updateAppState();
+    this.exitSession();
+  }
+
+  // ── 复制当前题目（`copyQuestion` 由 `ProgressSessionBase` 提供） ──────
 
   async copyCurrentQuestion(
     options: CopyQuestionOptions = {},
@@ -2070,37 +1844,6 @@ export class MemorySession extends ProgressSessionBase {
     );
   }
 
-  /**
-   * 复制任意一道题（总览列表的复制按钮走这里）。
-   *
-   * 与 `QuizSession.copyQuestion` **同名同签名**（`options` + `pattern`），
-   * 这样两个 session 都能直接喂给 `QuestionCopyStatusStore`。
-   * `trackStatus` 为 `false`，避免总览复制覆盖主视图当前题的复制按钮状态。
-   */
-  async copyQuestion(
-    question: Question,
-    options: CopyQuestionOptions = {},
-    pattern: QuestionCopyPattern = QuestionCopyPattern.QuestionWithAnswer,
-  ): Promise<CopyQuestionResult> {
-    const typeDef = QUESTION_TYPES_LOGIC[question.type];
-    if (!typeDef) return "unavailable";
-
-    const context: QuestionCopyContext = {
-      shuffledOptions: [],
-      selectedAnswers: [],
-      blankAnswerInputs: [],
-    };
-
-    return this.copyToClipboard(
-      question,
-      typeDef,
-      context,
-      options,
-      pattern,
-      false,
-    );
-  }
-
   // ── 临时调试（删掉 devClock 时一并删除这三行 + 顶部 import） ────────
 
   /** 调试用：把「今天」往后推一天，用来检验复习到期。 */
@@ -2126,26 +1869,20 @@ export class MemorySession extends ProgressSessionBase {
 
   protected applyImportedState(state: StoredState): void {
     this.debugResetDays();
-    this.appState = withSyncedMasteredIds(
-      buildRuntimeState(this.questions, {
-        ...state,
-        activePool: [],
-        // 导入是「整段覆盖」：盖一个戳，别让云端的旧进度在下次同步时并集回来
-        resetRev: nextRev(this.appState.resetRev ?? 0),
-        memory: state.memory ?? {
-          progress: {},
-          settings: this.memorySettings,
-        },
-      }),
-    );
-    // 备份里不带「本轮 / 今天」的短周期状态（见 AGENTS.md），所以导入后必须
-    // 按新一轮重新开始：否则旧会话会叠到导入的进度上，几道就结束本轮。
-    this.savedSessions = undefined;
-    this.round = null;
-    // 先把流归回首页再退出：否则 `exitSession()` 首行会把旧 `flow` 写回 `sessions`
-    this.flow = finishRun();
-    this.selectedAnswers = [];
-    this.exitSession();
+    this.terminateRunToIdle(() => {
+      this.appState = withSyncedMasteredIds(
+        buildRuntimeState(this.questions, {
+          ...state,
+          activePool: [],
+          // 导入是「整段覆盖」：盖一个戳，别让云端的旧进度在下次同步时并集回来
+          resetRev: nextRev(this.appState.resetRev ?? 0),
+          memory: state.memory ?? {
+            progress: {},
+            settings: this.memorySettings,
+          },
+        }),
+      );
+    });
   }
 
   // ── 持久化 ──────────────────────────────────────────────────────────

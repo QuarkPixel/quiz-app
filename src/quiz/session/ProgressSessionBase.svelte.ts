@@ -45,23 +45,30 @@ import {
   toggleSoundPreference,
 } from "@/features/globalSettingsActions";
 import type { Toast } from "@/features/toast.svelte";
-import type {
-  QuestionCopyContext,
+import { QUESTION_TYPES_LOGIC } from "@/quiz/types/registry-logic";
+import {
   QuestionCopyPattern,
-  QuestionTypeLogic,
+  type QuestionCopyContext,
+  type QuestionTypeLogic,
 } from "@/quiz/types/types";
-
-/** 「导出已复制」按钮回到 idle 状态的延迟（毫秒）。 */
-const EXPORT_STATUS_SUCCESS_RESET_MS = 2000;
-
-/** 「导出失败」按钮回到 idle 状态的延迟（毫秒）。 */
-const EXPORT_STATUS_ERROR_RESET_MS = 3000;
 import type {
   CopyQuestionOptions,
   CopyQuestionResult,
   CopyQuestionStatus,
   FlashTone,
 } from "./types";
+
+/** 「导出已复制」按钮回到 idle 状态的延迟（毫秒）。 */
+const EXPORT_STATUS_SUCCESS_RESET_MS = 2000;
+
+/** 「导出失败」按钮回到 idle 状态的延迟（毫秒）。 */
+const EXPORT_STATUS_ERROR_RESET_MS = 3000;
+
+export const EMPTY_COPY_CONTEXT: QuestionCopyContext = {
+  shuffledOptions: [],
+  selectedAnswers: [],
+  blankAnswerInputs: [],
+};
 
 export type ExportStatus = "idle" | "copied" | "error";
 
@@ -89,10 +96,27 @@ export abstract class ProgressSessionBase {
   copyQuestionStatus: CopyQuestionStatus = $state("idle");
   private copyQuestionResetTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * 正在从盘上重读（外部存储写入 / 同步拉取）时的静默守卫：
+   * 期间 `save()` 不应把刚同步下来的数据覆盖回去。
+   */
+  protected isReloading = false;
+
   protected constructor(
     protected readonly deps: SessionDeps,
     protected readonly globalSettingsRef: GlobalSettingsStore = globalSettingsStore,
   ) {}
+
+  /** 在 `isReloading` 守卫下执行一次重读，防重入并确保异常时也能复位。 */
+  protected runReload(fn: () => void): void {
+    if (this.isReloading) return;
+    this.isReloading = true;
+    try {
+      fn();
+    } finally {
+      this.isReloading = false;
+    }
+  }
 
   // ── 子类必须回答的三件事 ────────────────────────────────────────────
 
@@ -201,6 +225,25 @@ export abstract class ProgressSessionBase {
   }
 
   // ── 复制题目 ────────────────────────────────────────────────────────
+
+  /** 复制指定题目文本（用于列表等非当前题场景，刷题与记忆共用）。 */
+  async copyQuestion(
+    question: Question,
+    options: CopyQuestionOptions = {},
+    pattern: QuestionCopyPattern = QuestionCopyPattern.QuestionWithAnswer,
+  ): Promise<CopyQuestionResult> {
+    const typeDef = QUESTION_TYPES_LOGIC[question.type];
+    if (!typeDef) return "unavailable";
+
+    return this.copyToClipboard(
+      question,
+      typeDef,
+      EMPTY_COPY_CONTEXT,
+      options,
+      pattern,
+      false,
+    );
+  }
 
   /**
    * 复制一道题（唯一的出口）。
