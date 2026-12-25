@@ -127,7 +127,8 @@ pnpm verify                    # check + test + build
 | [`docs/modes.md`](./docs/modes.md) | 刷题模式（入池/加权选题/屏上会话）与记忆模式（卡片状态机、三档自评、降级矩阵、学习轮不变式、复习计数、调试时钟） | 修改刷题或记忆业务逻辑与状态机时 |
 | [`docs/memory-fsrs.md`](./docs/memory-fsrs.md) | 记忆模式 FSRS-5 调度算法的认知心理学依据、数学模型、参数取舍与老数据迁移 | 调整记忆调度公式、留存率或毕业阈值时 |
 | [`docs/sync.md`](./docs/sync.md) | 云同步核心不变量、三方合并模型、字段策略表、Gitee Gist 分片传输、打断控制、指示点/草稿态与调试取证 | 修改云同步逻辑、新增可同步字段或排查同步问题时 |
-| [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md) | 快捷键注册与分发、音效系统（懒加载/音量/发声克制）、共享 UI 壳（`ViewShell`/`FlashContainer`/`Overview`/`HeatmapCard`）与懒加载 chunk 清单 | 修改交互、音效、动效、总览/热力图或分析包体积时 |
+| [`docs/design-system.md`](./docs/design-system.md) | 视觉语言（色彩/材质/排版/层级）、UI/UX 原则、动效曲线与时长阶梯、动效工程红线与 `uisfx` 音效设计规范及 cue 目录 | 设计或重构 UI、调整样式/动效/音效或审查视觉与交互合规性时 |
+| [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md) | 快捷键注册与分发、音效引擎实现（懒加载/音量/iOS 恢复）、共享 UI 壳（`ViewShell`/`FlashContainer`/`Overview`/`HeatmapCard`）与懒加载 chunk 清单 | 修改快捷键、音效底层实现、共享外壳机制或分析包体积时 |
 | [`docs/testing.md`](./docs/testing.md) | 测试套件分类索引、`vite.config.ts` / `tests/_setup.ts` 测试环境配置与 happy-dom / bits-ui 断言注意事项 | 新增或调试测试、排查测试环境差异时 |
 
 ---
