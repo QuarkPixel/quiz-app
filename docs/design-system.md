@@ -99,36 +99,67 @@
 
 ## 4. 音效设计规范（Sound Design & `uisfx` 集成约定）
 
-> 基于 `uisfx`（`minimal` 音效包）官方集成规范与本应用约束整理。引擎懒加载、音量增益（`SOUND_VOLUME_GAIN = 2`）与 iOS 后台恢复机制见 [`docs/ui-and-interactions.md`](./ui-and-interactions.md)。
+> 基于 `uisfx`（`minimal` 音效包）官方设计哲学与集成规范整理。引擎懒加载、音量增益（`SOUND_VOLUME_GAIN = 2`）与 iOS 后台恢复机制见 [`docs/ui-and-interactions.md`](./ui-and-interactions.md)。
 
-### 4.1 核心原则与实现契约
+### 4.1 设计哲学与选包气质
 
-1. **唯一出口与集中映射**：业务代码只能调用 `appSound.play("<semantic-event>")`，所有语义事件到 `uisfx` cue 的映射集中在 `src/sound/cues.ts`；绝不直接散落调用底层 `uisfx` API。
-2. **按「发生了什么」选 cue，而非按控件外观**：优先为**已提交的结果**发声，不为猜测性的普通点击发声；不要给每次点击都配音。
+- **目标**：只在能实质提升**确认感、状态感知、空间理解、进度感或正向回执**的位置加入语义音效；**绝不为每一次点击配音**。
+- **四个核心特质**：好的产品音效必须同时满足 **连贯（coherent）**、**克制（restrained）**、**可选（optional）**、**与可见界面同步（synchronized）**。
+- **永远是增强，而非唯一信号**：视觉、文本、动效与 ARIA 反馈必须完整独立成立；音效只强化语义，不替代任何可见反馈。
+- **为什么选择 `minimal` 音效包**：`minimal` 的声学气质是「干脆、精准、近乎隐形（Dry, precise, almost invisible）」，适合高频生产力与学习工具，与本应用的「纸墨极简视觉」和「利落克制动效」保持同一声画调性，避免在长时刷题中造成听觉疲劳。
+- **高价值跃迁 vs 低价值噪声**：
+  - **优先发声**：已提交的保存/导出、判分与校验结果、开关与筛选切换、弹窗/抽屉/侧栏开合、已提交的破坏性删除/重置、导入完成、学习轮完成与里程碑、云同步成功/失败状态变化。
+  - **禁止发声**：页面滚动、被动布局变化、禁用控件、密集重复列表项、后台静默刷新、常规悬停（hover）。
+
+### 4.2 实现契约
+
+1. **唯一出口与集中映射**：业务代码只能调用 `appSound.play("<semantic-event>")`，所有语义事件到 `uisfx` cue 的映射集中在 `src/sound/cues.ts`；绝不直接散落调用底层 `uisfx` API，也不在同一元素上混用声明式绑定与手动播放。
+2. **按「发生了什么」选 cue，而非按控件外观**：优先为**已提交的结果**发声，不为猜测性的点击发声。
 3. **一次交互只响一声**：禁止在一次普通操作上叠加 `press` + `select` + `success`；结果音（如保存成功、删除完成、热力图跳转）触发时应抑制伴随的 `dialog-close` / `dialog-open` 叠音。
-4. **异步结果与破坏性操作时机**：`success` 仅在操作成功后、`error` 仅在失败后、`delete` 仅在删除已提交后发声；开关与选择类 cue 按**变更后的结果态**选择（`toggle-on` / `toggle-off`、`select` / `deselect`）。
-5. **Hover 极度克制**：仅允许在桌面端精细指针（fine pointer）的高价值目标上使用（如热力图格子的 55ms 冷却 `hover`），禁止在触屏或密集重复列表上触发 hover 音；不为滚动、被动布局变化、禁用控件、后台静默刷新发声。
+4. **异步结果与破坏性操作时机**：`success` 仅在操作 resolve 后、`error` 仅在失败后、`delete` 仅在删除已提交后发声；开关与选择类 cue 严格按**变更后的结果态**选择（`toggle-on` / `toggle-off`、`select` / `deselect`）。
+5. **Hover 极度克制与冷却节流**：仅允许在桌面端精细指针（fine pointer）的高价值稀疏目标上使用（如热力图格子的 55ms 冷却 `hover`），禁止在触屏或密集重复列表上触发 hover 音；高频事件（`seek` / `volume` / `hover` / `progress` / `notification`）保留冷却节流，若未来启用键盘打字音则每次本地输入低音量触发一次短促 `typing`（不节流、不改成长循环）。
 6. **指针 / 触摸 / 键盘同源防重放**：同一操作无论由鼠标、触摸还是键盘触发，必须走同一条语义出口且只播一次。
-7. **解锁与静音守卫**：绝不在页面加载时自动播放，首次播放/解锁必须来自真实用户手势；解锁前丢弃背景与异步音效而非排队重放；静音或关闭时先停止全部活跃音轨（`stopAll()`）再禁用。
-8. **`prefers-reduced-motion` 不等于静音**：减弱动态效果偏好**不得**被解释为关闭音效；音效开关与音量由应用自身的全局设置独立持久化。
-9. **循环音（Loops）生命周期**（如未来引入 `loading` / `processing` / `connecting` 等循环 cue）：保存返回句柄、保持启动幂等，并在成功、失败、取消、超时、路由切换、组件卸载、静音/禁用与 `finally` 中无条件 `stop()` 并清空句柄，随后按需补播结果音。
+7. **解锁与静音守卫**：绝不在页面加载时自动播放，首次解锁必须来自真实用户手势；解锁前直接丢弃背景与异步音效而非排队重放；关闭或静音前先调用 `stopAll()` 立即止音再禁用；处理 `play()` 返回 `null` / `false` 的情况。
+8. **`prefers-reduced-motion` 不等于静音**：减弱动态效果偏好**不得**被解释为静音；音效开关与音量由应用全局设置独立持久化。
+9. **循环音（Loops）生命周期**（如未来引入 `loading` / `processing` / `connecting` 等循环 cue）：保存返回句柄、保持启动幂等，并在成功、失败、取消、超时、路由切换、组件卸载、静音/禁用与 `finally` 中无条件 `stop()` 并清空句柄；区分「用户取消」与「失败」（取消不播 `error`），停循环后再按需补播结果音，绝不残留不可见的后台循环音。
+10. **测试必查项**：新增或调整音效时，同步验证语义映射、真实成功/失败时机、循环音各退出路径清理、静音持久化、键鼠防重放与卸载清理。
 
-### 4.2 `uisfx` 语义 Cue 目录速查（`minimal` 包）
+### 4.3 `uisfx` 语义 Cue 目录速查（`minimal` 包）
 
-新增或调整 `src/sound/cues.ts` 映射时，仅从以下官方合法 cue 名中选用：
+新增或调整 `src/sound/cues.ts` 映射时，仅从以下官方合法 cue 名中按精确语义选用：
 
-| 分类 | 可用 Cue（除 Loops 外均为 one-shot） |
+| 分类 | Cue 与语义定义 |
 |---|---|
-| **Input** | `hover`、`press`、`release`、`double-click`、`focus`、`long-press` |
-| **Selection** | `select`、`deselect`、`toggle-on`、`toggle-off`、`check`、`uncheck` |
-| **Navigation** | `open`、`close`、`back`、`forward`、`expand`、`collapse` |
-| **Editing** | `delete`、`cancel`、`undo`、`redo`、`copy`、`paste` |
-| **Movement** | `drag-start`、`drop`、`snap`、`swipe`、`reorder`、`invalid-drop` |
-| **Communication** | `send`、`receive`、`notification`、`mention`、`typing`、`reaction` |
-| **Feedback** | `success`、`error`、`warning`、`info`、`blocked`、`retry` |
-| **Progress** | `start`、`stop`、`progress-step`、`complete`、`queued`、`checkpoint` |
-| **Loops** *(loop)* | `loading`、`processing`、`recording`、`connecting`、`scanning`、`streaming` |
-| **Media** | `play`、`pause`、`seek`、`volume-change`、`skip-next`、`skip-previous` |
-| **System** | `connect`、`disconnect`、`lock`、`unlock`、`wake`、`sleep` |
-| **Reward** | `reward`、`level-up`、`achievement`、`streak`、`badge`、`bonus` |
-| **Commerce** | `add-to-cart`、`remove-from-cart`、`checkout`、`purchase`、`coupon`、`refund` |
+| **Input（输入接触）** | `hover` 精细指针发现（未提交）；`press` 控件按下；`release` 控件回弹；`double-click` 快速二次激活；`focus` 控件就绪接收键盘/文本输入；`long-press` 长按呼出次级操作 |
+| **Selection（选择与状态）** | `select` 进入选中集；`deselect` 移出选中集；`toggle-on` 二元开关开启；`toggle-off` 二元开关关闭；`check` 勾选/任务完成；`uncheck` 取消勾选/回到未完成 |
+| **Navigation（导航与层级）** | `open` 菜单/抽屉/面板/详情出现；`close` 浮层退场；`back` 返回上一处；`forward` 前进到下一处；`expand` 折叠区展开；`collapse` 展开区收起 |
+| **Editing（编辑与变更）** | `delete` 破坏性删除已提交；`cancel` 放弃未应用的操作；`undo` 撤销最近修改；`redo` 重做已撤销修改；`copy` 写入剪贴板；`paste` 粘贴剪贴板内容 |
+| **Movement（空间移动）** | `drag-start` 拖起元素；`drop` 落入有效目标；`snap` 吸附对齐；`swipe` 空间滑动切换；`reorder` 排序落位；`invalid-drop` 落入无效目标 |
+| **Communication（消息与提醒）** | `send` 发出消息/对象；`receive` 收到回复/对象；`notification` 非紧急新信息提示；`mention` 直接提醒用户；`typing` 文本输入的轻触键音；`reaction` 轻量回应 |
+| **Feedback（结果与状态反馈）** | `success` 操作按预期完成；`error` 操作失败需关注；`warning` 高风险状态需确认；`info` 中性系统事实提示；`blocked` 当前状态下被阻止；`retry` 对失败操作发起重试 |
+| **Progress（流程进度）** | `start` 会话/流程开始；`stop` 会话/流程结束；`progress-step` 长流程推进一小步；`complete` 多步流程抵达终态；`queued` 任务已入队等待；`checkpoint` 关键阶段已保存 |
+| **Loops（持续循环态）** | `loading` 加载等待；`processing` 持续处理中；`recording` 录制中；`connecting` 连接搜索中；`scanning` 扫描发现中；`streaming` 实时流传输中 |
+| **Media（媒体控制）** | `play` 播放/继续；`pause` 暂停；`seek` 拖动进度；`volume-change` 音量调节；`skip-next` 下一项；`skip-previous` 上一项 |
+| **System（系统与连接）** | `connect` 服务/设备已连接；`disconnect` 离线/断开；`lock` 锁定；`unlock` 解锁；`wake` 唤醒；`sleep` 休眠 |
+| **Reward（里程碑与奖励）** | `reward` 获得小单位回馈；`level-up` 等级/能力提升；`achievement` 稀有里程碑庆祝；`streak` 连续达成延展；`badge` 获得徽章；`bonus` 额外奖励 |
+| **Commerce（交易）** | `add-to-cart` / `remove-from-cart` / `checkout` / `purchase` / `coupon` / `refund` |
+
+---
+
+## 5. `src/lib/components/ui/` 原语定制清单
+
+> 原则：业务组合封装放在外部（`src/components/shared/` 或 `src/lib/components/`），只有全局底层契约（`--z-*` 层级、`mobileFullscreen`、懒加载、统一动效、图标统一）才修改 `ui/`。升级底层无障碍/状态机优先走 `pnpm update bits-ui vaul-svelte`；按需覆盖单个原语时对照下表经 `git diff` 保留定制项。
+
+- **纯原版（10 个，可随时对照上游无损替换）**：`alert`、`card`、`context-menu`、`input`、`kbd`、`label`、`separator`、`switch`、`toggle`、`toggle-group`。
+- **已定制（8 个）**：
+
+| 目录 | 定制点与原因 |
+|---|---|
+| `button/` | `button.svelte` 新增 `variant="success"` |
+| `dialog/` | `dialog-content.svelte` 换 Tabler `x` 图标、新增 `mobileFullscreen` + safe-area、移除原版 `animate-in/out` 改由 `app.css` 统一驱动、改用 `z-(--z-dialog)`；`dialog-overlay.svelte` 同步改用 `z-(--z-dialog)` 与 `app.css` 淡入淡出 |
+| `drawer/` | `drawer-content.svelte` 新增左右方向抽屉竖向拖拽把手；层级统一走 `z-(--z-drawer)` |
+| `dropdown-menu/` | `dropdown-menu-sub-trigger.svelte` 换 Tabler `chevron-right` 图标（其余保持原版） |
+| `sidebar/` | 接入 `SHORTCUTS.sidebar` 与弹窗内屏蔽；`sidebar-mobile-drawer.svelte` 懒加载 `vaul-svelte`；`Tooltip.Provider` `delayDuration={0}`；桌面底色 `bg-sidebar-desktop` + `isolate`；全套子组件折叠过渡对齐 `ease-emphasized` 与 `motion-reduce:transition-none` |
+| `slider/` | 转发 `children` snippet（透出 `tickItems`），拆出 `range` / `thumb` / `tick` / `tick-label` / `thumb-label` 5 个子组件 |
+| `tabs/` | `tabs.svelte` / `tabs-trigger.svelte` 新增 `TabsContext` 与 `allowDeselect`（支持再次点击取消选中）；`tabs-list.svelte` 新增 `variant="line"` |
+| `tooltip/` | `tooltip-content.svelte`（含 arrow）改用 `z-(--z-tooltip)` |
