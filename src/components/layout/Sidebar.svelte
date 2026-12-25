@@ -37,43 +37,16 @@
 </script>
 
 <script lang="ts">
-    import { untrack } from "svelte";
+    import { onDestroy, untrack } from "svelte";
     import * as Sidebar from "$lib/components/ui/sidebar";
-    import * as Dialog from "$lib/components/ui/dialog";
-    import * as ContextMenu from "$lib/components/ui/context-menu";
-    import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-    import { Button } from "$lib/components/ui/button";
-    import { Input } from "$lib/components/ui/input";
     import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
     import { formatAppShortcut } from "$lib/platform";
-    import IdLabel from "../shared/IdLabel.svelte";
     import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
     import logoRaw from "/assets/icons/logo.svg?raw";
     import { cn } from "$lib/utils";
-    import IconExport from "@tabler/icons-svelte/icons/upload";
-    import IconCopy from "@tabler/icons-svelte/icons/copy";
-    import IconAddSquare from "@tabler/icons-svelte/icons/code-variable-plus";
-    import IconClipboard from "@tabler/icons-svelte/icons/clipboard";
-    import IconFileImport from "@tabler/icons-svelte/icons/file-import";
-    import IconPromptCopy from "@tabler/icons-svelte/icons/message-circle-share";
-    import IconDots from "@tabler/icons-svelte/icons/dots";
-    import IconEdit from "@tabler/icons-svelte/icons/edit";
-    import IconTrash from "@tabler/icons-svelte/icons/trash";
-    import IconArrowUp from "@tabler/icons-svelte/icons/arrow-big-up-lines";
     import IconAdjustments from "@tabler/icons-svelte/icons/adjustments";
-    import IconSearch from "@tabler/icons-svelte/icons/search";
-    import IconX from "@tabler/icons-svelte/icons/x";
-    import IconLayoutGrid from "@tabler/icons-svelte/icons/layout-grid";
     import { appSound, attachOverlaySound } from "@/sound";
     import { bankImportBridge } from "@/features/bankImportBridge";
-
-    $effect(() =>
-        bankImportBridge.register({
-            openFileImport,
-            importFromClipboard,
-            copyPrompt,
-        }),
-    );
     import { syncEngine } from "@/features/sync/engine.svelte";
     import { labelOf, toneOf } from "@/features/sync/indicator";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
@@ -114,11 +87,8 @@
     } from "./sidebarState";
     import {
         BANK_PROMPT_META,
-        BANK_PROMPT_MODES,
         loadBankPrompt,
     } from "@/features/bankPrompts";
-    import { BANK_MODE_META } from "@/features/bankModeMeta";
-    import type { IconComponent } from "@/quiz/types/types";
     import type { BankMode } from "@/types";
     import {
         reconcileSidebarSelection,
@@ -128,7 +98,10 @@
     import ScrollFade from "@/components/shared/ScrollFade.svelte";
     import LazyDialog from "@/components/shared/LazyDialog.svelte";
     import DotPattern from "@/components/shared/DotPattern.svelte";
-    import SegmentedProgressBar from "@/components/shared/SegmentedProgressBar.svelte";
+    import SidebarBankItem from "./SidebarBankItem.svelte";
+    import SidebarFilterBar from "./SidebarFilterBar.svelte";
+    import SidebarImportMenu from "./SidebarImportMenu.svelte";
+    import SidebarImportReportDialog from "./SidebarImportReportDialog.svelte";
     import type { QuizSource } from "@/source/types";
     import { useRouter } from "@/features/routing/context";
     import { uiStateStore } from "@/features/uiState/uiStateStore";
@@ -139,6 +112,14 @@
     const showSidebarLogo = $derived(sidebar.isMobile || sidebar.open);
     const initialGlobalUi = uiStateStore.getGlobalState();
     let aboutOpen = $state(false);
+
+    $effect(() =>
+        bankImportBridge.register({
+            openFileImport,
+            importFromClipboard,
+            copyPrompt,
+        }),
+    );
 
     /**
      * 侧边栏开合的声音。
@@ -207,15 +188,6 @@
             sidebarModeFilter: modeFilter,
         });
     });
-    const MODE_FILTER_OPTIONS: readonly {
-        value: SidebarModeFilter;
-        label: string;
-        icon: IconComponent;
-    }[] = [
-        { value: "all", label: "全部", icon: IconLayoutGrid },
-        { value: "quiz", label: "刷题", icon: BANK_MODE_META.quiz.icon },
-        { value: "memory", label: "记忆", icon: BANK_MODE_META.memory.icon },
-    ];
     const hasQuizBank = $derived(banks.some((bank) => bank.mode === "quiz"));
     const hasMemoryBank = $derived(
         banks.some((bank) => bank.mode === "memory"),
@@ -324,13 +296,20 @@
     });
 
     $effect(() => {
-        const onVisibilityChange = () => {
-            if (document.visibilityState === "visible") refreshAllBadges();
+        let lastRefreshAt = 0;
+        const refreshOnWake = () => {
+            const now = Date.now();
+            if (now - lastRefreshAt < 100) return;
+            lastRefreshAt = now;
+            refreshAllBadges();
         };
-        window.addEventListener("focus", refreshAllBadges);
+        const onVisibilityChange = () => {
+            if (document.visibilityState === "visible") refreshOnWake();
+        };
+        window.addEventListener("focus", refreshOnWake);
         document.addEventListener("visibilitychange", onVisibilityChange);
         return () => {
-            window.removeEventListener("focus", refreshAllBadges);
+            window.removeEventListener("focus", refreshOnWake);
             document.removeEventListener(
                 "visibilitychange",
                 onVisibilityChange,
@@ -379,14 +358,16 @@
         return `云同步：${labelOf(indicator)}`;
     });
 
+    type MenuOverlayState =
+        | { kind: "closed" }
+        | { kind: "open"; menuKind: "dropdown" | "context"; bankId: string }
+        | { kind: "dismissing" };
+
     let selectedIds = $state<string[]>([]);
     let selectionAnchorId = $state<string | null>(null);
-    let activeMenu = $state<{
-        kind: "dropdown" | "context";
-        bankId: string;
-    } | null>(null);
-    let menuDismissGuard = $state(false);
+    let menuOverlay = $state<MenuOverlayState>({ kind: "closed" });
     let menuDismissTimer: ReturnType<typeof setTimeout> | null = null;
+    let closeSoundTimer: ReturnType<typeof setTimeout> | null = null;
     type BankDialogState =
         | { kind: "none" }
         | ({ kind: "rename" } & RenameRequest)
@@ -432,8 +413,17 @@
     let closeSoundHandled = false;
     function muteCloseSound(): void {
         closeSoundHandled = true;
-        setTimeout(() => (closeSoundHandled = false), 0);
+        if (closeSoundTimer !== null) clearTimeout(closeSoundTimer);
+        closeSoundTimer = setTimeout(() => {
+            closeSoundHandled = false;
+            closeSoundTimer = null;
+        }, 0);
     }
+
+    onDestroy(() => {
+        if (menuDismissTimer !== null) clearTimeout(menuDismissTimer);
+        if (closeSoundTimer !== null) clearTimeout(closeSoundTimer);
+    });
 
     attachOverlaySound(() => anyDialogOpen, {
         skipClose: () => closeSoundHandled,
@@ -455,22 +445,25 @@
         applySelection({ selectedIds: [], anchorId: null });
     }
 
-    function armMenuDismissGuard(): void {
+    function clearMenuDismissTimer(): void {
         if (menuDismissTimer !== null) {
             clearTimeout(menuDismissTimer);
-        }
-
-        menuDismissGuard = true;
-        menuDismissTimer = setTimeout(() => {
-            menuDismissGuard = false;
             menuDismissTimer = null;
-        }, 0);
+        }
     }
 
     function closeMenus(useDismissGuard: boolean = false): void {
-        activeMenu = null;
+        clearMenuDismissTimer();
         if (useDismissGuard) {
-            armMenuDismissGuard();
+            menuOverlay = { kind: "dismissing" };
+            menuDismissTimer = setTimeout(() => {
+                if (menuOverlay.kind === "dismissing") {
+                    menuOverlay = { kind: "closed" };
+                }
+                menuDismissTimer = null;
+            }, 0);
+        } else {
+            menuOverlay = { kind: "closed" };
         }
     }
 
@@ -755,7 +748,11 @@
     }
 
     function isMenuOpen(kind: "dropdown" | "context", bankId: string): boolean {
-        return activeMenu?.kind === kind && activeMenu.bankId === bankId;
+        return (
+            menuOverlay.kind === "open" &&
+            menuOverlay.menuKind === kind &&
+            menuOverlay.bankId === bankId
+        );
     }
 
     function handleMenuOpenChange(
@@ -764,13 +761,15 @@
         open: boolean,
     ): void {
         if (open) {
-            if (menuDismissTimer !== null) {
-                clearTimeout(menuDismissTimer);
-                menuDismissTimer = null;
-            }
-            menuDismissGuard = false;
+            clearMenuDismissTimer();
+            menuOverlay = { kind: "open", menuKind: kind, bankId };
+        } else if (
+            menuOverlay.kind === "open" &&
+            menuOverlay.menuKind === kind &&
+            menuOverlay.bankId === bankId
+        ) {
+            menuOverlay = { kind: "closed" };
         }
-        activeMenu = open ? { kind, bankId } : null;
     }
 
     function moveSelectionToTop(bankId: string): void {
@@ -844,100 +843,6 @@
     }
 </script>
 
-{#snippet bankActionItems(
-    bank: (typeof banks)[number],
-    kind: "dropdown" | "context",
-)}
-    {@const Menu = kind === "dropdown" ? DropdownMenu : ContextMenu}
-    {#if shouldShowSelectionLabel(bank.id)}
-        <Menu.Label>
-            已选 {selectedIds.length} 个题库
-        </Menu.Label>
-        <Menu.Separator />
-    {/if}
-
-    {#if shouldShowSingleBankDetails(bank.id)}
-        <Menu.Item onSelect={() => startRename(bank.id, bank.name)}>
-            <IconEdit size={14} stroke={1.75} />
-            <span>重命名</span>
-        </Menu.Item>
-        <Menu.Item onSelect={() => void duplicateBank(bank.id)}>
-            <IconCopy size={14} stroke={1.75} />
-            <span>创建副本</span>
-        </Menu.Item>
-    {/if}
-    <Menu.Item onSelect={() => startExport(selectionScopeFor(bank.id))}>
-        <IconExport size={14} stroke={1.75} />
-        <span>{exportActionLabel(bank.id)}</span>
-    </Menu.Item>
-    <Menu.Separator />
-
-    <Menu.Item onSelect={() => moveSelectionToTop(bank.id)}>
-        <IconArrowUp size={14} stroke={1.75} />
-        <span>{moveToTopActionLabel(bank.id)}</span>
-    </Menu.Item>
-    <Menu.Item
-        variant="destructive"
-        onSelect={() => startDelete(selectionScopeFor(bank.id))}
-    >
-        <IconTrash size={14} stroke={1.75} />
-        <span>{deleteActionLabel(bank.id)}</span>
-    </Menu.Item>
-
-    {#if shouldShowSingleBankDetails(bank.id)}
-        <Menu.Separator />
-        <Menu.Label class="py-1.5 leading-none">
-            <IdLabel label="ID" value={bank.id} />
-        </Menu.Label>
-    {/if}
-{/snippet}
-
-{#snippet importMenuContent()}
-    <DropdownMenu.Content side="right" align="start" class="w-60">
-        <DropdownMenu.Item
-            disabled={importInFlight}
-            onSelect={() => openFileImport()}
-        >
-            <IconFileImport size={14} stroke={1.75} />
-            <span>从文件导入</span>
-        </DropdownMenu.Item>
-        <DropdownMenu.Item
-            disabled={importInFlight}
-            onSelect={() => void importFromClipboard()}
-        >
-            <IconClipboard size={14} stroke={1.75} />
-            <span>从剪贴板导入</span>
-        </DropdownMenu.Item>
-        <DropdownMenu.Separator />
-        <DropdownMenu.Sub>
-            <DropdownMenu.SubTrigger
-                class="text-muted-foreground justify-end text-right text-xs"
-                disabled={importInFlight}
-            >
-                <span>复制 Prompt</span>
-                <IconPromptCopy size={12} stroke={1.75} />
-            </DropdownMenu.SubTrigger>
-            <DropdownMenu.SubContent class="w-56">
-                {#each BANK_PROMPT_MODES as mode (mode)}
-                    {@const meta = BANK_PROMPT_META[mode]}
-                    <DropdownMenu.Item
-                        class="gap-2"
-                        onSelect={() => void copyPrompt(mode)}
-                    >
-                        <meta.icon size={14} stroke={1.75} />
-                        <span class="flex min-w-0 flex-col">
-                            <span>{meta.label}</span>
-                            <span class="text-muted-foreground text-[11px]">
-                                {meta.description}
-                            </span>
-                        </span>
-                    </DropdownMenu.Item>
-                {/each}
-            </DropdownMenu.SubContent>
-        </DropdownMenu.Sub>
-    </DropdownMenu.Content>
-{/snippet}
-
 <svelte:window
     onkeydown={handleGlobalSettingsShortcut}
     ondragenter={onWindowDragEnter}
@@ -964,7 +869,7 @@
         corner="bottom-left"
         class="text-muted -z-1 transition-opacity duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:opacity-0"
     />
-    {#if activeMenu !== null || menuDismissGuard}
+    {#if menuOverlay.kind !== "closed"}
         <button
             type="button"
             class="fixed inset-0 z-(--z-dialog) cursor-default bg-transparent"
@@ -1019,268 +924,72 @@
         {#if banks.length > 0}
             <Sidebar.Group>
                 <Sidebar.GroupLabel>题库</Sidebar.GroupLabel>
-                <DropdownMenu.Root>
-                    <DropdownMenu.Trigger disabled={importInFlight}>
-                        {#snippet child({ props })}
-                            <Sidebar.GroupAction {...props} title="导入题库">
-                                <IconAddSquare size={16} stroke={1.75} />
-                                <span class="sr-only">导入题库</span>
-                            </Sidebar.GroupAction>
-                        {/snippet}
-                    </DropdownMenu.Trigger>
-                    {@render importMenuContent()}
-                </DropdownMenu.Root>
+                <SidebarImportMenu
+                    disabled={importInFlight}
+                    onImportFile={openFileImport}
+                    onImportClipboard={() => void importFromClipboard()}
+                    onCopyPrompt={(mode) => void copyPrompt(mode)}
+                />
                 <Sidebar.GroupContent>
-                    {#if showSidebarFilters}
-                        <div
-                            class="mb-2 grid min-w-0 grid-rows-[1fr] transition-[grid-template-rows,opacity,margin] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:mb-0 group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0"
-                        >
-                            <div class="min-h-0 overflow-hidden">
-                                <div
-                                    class="flex min-w-0 flex-col gap-1.5 p-1 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width)-1rem)]"
-                                >
-                                    <div class="relative min-w-0">
-                                        <IconSearch
-                                            size={13}
-                                            stroke={1.75}
-                                            class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 -translate-y-1/2"
-                                        />
-                                        <Input
-                                            bind:value={searchQuery}
-                                            type="text"
-                                            placeholder="搜索题库…"
-                                            aria-label="搜索题库"
-                                            class="bg-sidebar-accent/40 focus-visible:border-sidebar-ring focus-visible:bg-background h-7 rounded-md border-transparent pr-6 pl-7 text-xs shadow-none"
-                                        />
-                                        {#if searchQuery.length > 0}
-                                            <button
-                                                type="button"
-                                                class="text-muted-foreground hover:text-foreground absolute top-1/2 right-1.5 -translate-y-1/2 rounded-sm p-0.5 transition-colors"
-                                                aria-label="清除搜索"
-                                                onclick={() => (searchQuery = "")}
-                                            >
-                                                <IconX size={12} stroke={2} />
-                                            </button>
-                                        {/if}
-                                    </div>
-                                    {#if showModeFilter}
-                                        <div
-                                            class="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap"
-                                            role="group"
-                                            aria-label="按模式筛选"
-                                        >
-                                            {#each MODE_FILTER_OPTIONS as option (option.value)}
-                                                {@const isActive =
-                                                    effectiveModeFilter === option.value}
-                                                <button
-                                                    type="button"
-                                                    aria-pressed={isActive}
-                                                    class={cn(
-                                                        "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors",
-                                                        isActive
-                                                            ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                                                            : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
-                                                    )}
-                                                    onclick={() =>
-                                                        (modeFilter = option.value)}
-                                                >
-                                                    <option.icon
-                                                        size={12}
-                                                        stroke={1.75}
-                                                        class="shrink-0"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>{option.label}</span>
-                                                </button>
-                                            {/each}
-                                        </div>
-                                    {/if}
-                                </div>
-                            </div>
-                        </div>
-                    {/if}
-                    {#if filteredBanks.length === 0 && hasActiveFilter}
-                        <div
-                            class="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0"
-                        >
-                            <div
-                                class="flex min-h-0 flex-col items-center gap-2 overflow-hidden px-2 py-6 text-center"
-                            >
-                                <p class="text-muted-foreground text-xs">
-                                    没有匹配的题库
-                                </p>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    class="h-7 px-2.5 text-xs"
-                                    onclick={clearFilters}
-                                >
-                                    清除筛选
-                                </Button>
-                            </div>
-                        </div>
-                    {/if}
+                    <SidebarFilterBar
+                        showFilters={showSidebarFilters}
+                        {showModeFilter}
+                        bind:searchQuery
+                        {effectiveModeFilter}
+                        showEmptyState={filteredBanks.length === 0 &&
+                            hasActiveFilter}
+                        onModeFilterChange={(next) => (modeFilter = next)}
+                        onClearFilters={clearFilters}
+                    />
                     <Sidebar.Menu class="gap-1">
                         {#each filteredBanks as bank (bank.id)}
-                            {@const modeMeta = BANK_MODE_META[bank.mode]}
-                            {@const badge = bankBadges.get(bank.id)}
-                            <ContextMenu.Root
-                                open={isMenuOpen("context", bank.id)}
-                                onOpenChange={(open) =>
+                            <SidebarBankItem
+                                {bank}
+                                badge={bankBadges.get(bank.id)}
+                                isActive={bank.id === activeId}
+                                isSelected={isSelected(bank.id)}
+                                selectedCount={selectedIds.length}
+                                showSelectionLabel={shouldShowSelectionLabel(
+                                    bank.id,
+                                )}
+                                showSingleBankDetails={shouldShowSingleBankDetails(
+                                    bank.id,
+                                )}
+                                exportLabel={exportActionLabel(bank.id)}
+                                moveToTopLabel={moveToTopActionLabel(bank.id)}
+                                deleteLabel={deleteActionLabel(bank.id)}
+                                contextMenuOpen={isMenuOpen("context", bank.id)}
+                                dropdownMenuOpen={isMenuOpen(
+                                    "dropdown",
+                                    bank.id,
+                                )}
+                                onBankClick={(event) =>
+                                    handleBankClick(event, bank.id)}
+                                onPrepareContextMenu={() =>
+                                    prepareContextMenu(bank.id)}
+                                onPrepareDropdownMenu={() =>
+                                    prepareDropdownMenu(bank.id)}
+                                onContextMenuOpenChange={(open) =>
                                     handleMenuOpenChange(
                                         "context",
                                         bank.id,
                                         open,
                                     )}
-                            >
-                                <ContextMenu.Trigger>
-                                    {#snippet child({ props })}
-                                        <Sidebar.MenuItem
-                                            {...props}
-                                            oncontextmenucapture={() =>
-                                                prepareContextMenu(bank.id)}
-                                        >
-                                            <Sidebar.MenuButton
-                                                isActive={bank.id === activeId}
-                                                class={[
-                                                    "group/btn h-9.5 py-1.5 group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:p-2!",
-                                                    bank.id !== activeId &&
-                                                        "md:group-has-data-[sidebar=menu-action]/menu-item:pr-2!",
-                                                    isSelected(bank.id)
-                                                        ? "ring-sidebar-ring/50 bg-sidebar-accent/60 text-sidebar-accent-foreground ring-1"
-                                                        : undefined,
-                                                ]}
-                                                onclick={(event) =>
-                                                    handleBankClick(
-                                                        event,
-                                                        bank.id,
-                                                    )}
-                                                tooltipContent={bank.name}
-                                            >
-                                                <!-- 左侧 16×16 锚点：展开态模式图标 ↔ 收起态首字母平滑交叉过渡 -->
-                                                <span
-                                                    class="relative inline-flex size-4 shrink-0 items-center justify-center"
-                                                    aria-hidden="true"
-                                                >
-                                                    <modeMeta.icon
-                                                        size={14}
-                                                        stroke={1.75}
-                                                        class="text-muted-foreground shrink-0 scale-100 opacity-100 transition-[opacity,scale] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:scale-75 group-data-[collapsible=icon]:opacity-0"
-                                                    />
-                                                    <span
-                                                        class="pointer-events-none absolute inset-0 inline-flex scale-75 items-center justify-center text-sm font-medium opacity-0 transition-[opacity,scale] duration-200 ease-emphasized motion-reduce:transition-none group-data-[collapsible=icon]:scale-100 group-data-[collapsible=icon]:opacity-100"
-                                                    >
-                                                        {bank.name.charAt(0)}
-                                                        <modeMeta.icon
-                                                            stroke={2.25}
-                                                            class="text-sidebar-foreground absolute left-0 top-0 size-8! opacity-0 transition-opacity duration-300 group-hover/btn:opacity-10 motion-reduce:transition-none"
-                                                        />
-                                                    </span>
-                                                </span>
-                                                <span
-                                                    class="sidebar-bank-info flex min-w-0 flex-1 flex-col gap-1"
-                                                >
-                                                    <span
-                                                        class="flex min-w-0 items-center gap-1.5"
-                                                    >
-                                                        <span
-                                                            class="min-w-0 flex-1 truncate text-left"
-                                                        >
-                                                            {bank.name}
-                                                        </span>
-                                                        {#if badge?.mode === "memory" && badge.dueCount > 0}
-                                                            <span
-                                                                class="bg-warning/15 text-warning shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium leading-tight tabular-nums"
-                                                                title={`今日待复习 ${badge.dueCount} 张`}
-                                                            >
-                                                                {badge.dueCount}
-                                                            </span>
-                                                        {:else if badge?.mode === "quiz" && badge.masteredCount > 0}
-                                                            <span
-                                                                class="text-sidebar-foreground/50 shrink-0 text-[11px] font-normal tabular-nums"
-                                                                title={`已掌握 ${badge.masteredCount} / ${badge.totalCount} 题`}
-                                                            >
-                                                                {badge.masteredCount}/{badge.totalCount}
-                                                            </span>
-                                                        {:else}
-                                                            <span
-                                                                class="text-sidebar-foreground/50 shrink-0 text-[11px] font-normal tabular-nums"
-                                                            >
-                                                                {bank.count}
-                                                            </span>
-                                                        {/if}
-                                                    </span>
-                                                    <SegmentedProgressBar
-                                                        progress={badge?.progress}
-                                                        class={cn(
-                                                            "bg-foreground/10 h-[2px] w-full rounded-full transition-opacity duration-200 ease-emphasized motion-reduce:transition-none",
-                                                            bank.id !==
-                                                                activeId &&
-                                                                "opacity-60",
-                                                        )}
-                                                    />
-                                                </span>
-                                            </Sidebar.MenuButton>
-
-                                            <DropdownMenu.Root
-                                                open={isMenuOpen(
-                                                    "dropdown",
-                                                    bank.id,
-                                                )}
-                                                onOpenChange={(open) =>
-                                                    handleMenuOpenChange(
-                                                        "dropdown",
-                                                        bank.id,
-                                                        open,
-                                                    )}
-                                            >
-                                                <DropdownMenu.Trigger>
-                                                    {#snippet child({ props })}
-                                                        <Sidebar.MenuAction
-                                                            {...props}
-                                                            class="top-1/2! right-1.5 -translate-y-1/2 cursor-pointer"
-                                                            onclick={() =>
-                                                                prepareDropdownMenu(
-                                                                    bank.id,
-                                                                )}
-                                                            showOnHover={bank.id !==
-                                                                activeId}
-                                                        >
-                                                            <IconDots
-                                                                size={14}
-                                                                stroke={1.75}
-                                                            />
-                                                            <span
-                                                                class="sr-only"
-                                                            >
-                                                                操作
-                                                            </span>
-                                                        </Sidebar.MenuAction>
-                                                    {/snippet}
-                                                </DropdownMenu.Trigger>
-                                                <DropdownMenu.Content
-                                                    side="right"
-                                                    align="start"
-                                                    class="w-52"
-                                                >
-                                                    {@render bankActionItems(
-                                                        bank,
-                                                        "dropdown",
-                                                    )}
-                                                </DropdownMenu.Content>
-                                            </DropdownMenu.Root>
-                                        </Sidebar.MenuItem>
-                                    {/snippet}
-                                </ContextMenu.Trigger>
-                                <ContextMenu.Content
-                                    side="right"
-                                    align="start"
-                                    class="w-48"
-                                >
-                                    {@render bankActionItems(bank, "context")}
-                                </ContextMenu.Content>
-                            </ContextMenu.Root>
+                                onDropdownMenuOpenChange={(open) =>
+                                    handleMenuOpenChange(
+                                        "dropdown",
+                                        bank.id,
+                                        open,
+                                    )}
+                                onRename={() =>
+                                    startRename(bank.id, bank.name)}
+                                onDuplicate={() => void duplicateBank(bank.id)}
+                                onExport={() =>
+                                    startExport(selectionScopeFor(bank.id))}
+                                onMoveToTop={() => moveSelectionToTop(bank.id)}
+                                onDelete={() =>
+                                    startDelete(selectionScopeFor(bank.id))}
+                            />
                         {/each}
                     </Sidebar.Menu>
                 </Sidebar.GroupContent>
@@ -1369,24 +1078,10 @@
     onConfirm={commitRename}
 />
 
-<Dialog.Root
-    open={importMessage !== null}
-    onOpenChange={(open) => {
-        if (!open) importState = importIdle();
-    }}
->
-    <Dialog.Content class="max-w-sm">
-        <Dialog.Header>
-            <Dialog.Title>{importMessage?.title}</Dialog.Title>
-            <Dialog.Description class="whitespace-pre-wrap">
-                {importMessage?.text}
-            </Dialog.Description>
-        </Dialog.Header>
-        <Dialog.Footer>
-            <Button onclick={() => (importState = importIdle())}>知道了</Button>
-        </Dialog.Footer>
-    </Dialog.Content>
-</Dialog.Root>
+<SidebarImportReportDialog
+    message={importMessage}
+    onClose={() => (importState = importIdle())}
+/>
 
 <SidebarDeleteDialog
     request={deleteRequest}
@@ -1406,81 +1101,3 @@
     bind:selectedTarget={selectedOverwriteTarget}
     onAnswer={answerOverwrite}
 />
-
-<style>
-    /* 使用 data-sidebar 而非 data-slot：bits-ui Trigger 的 {...props} 会覆盖 data-slot。
-       仅未选中项（无 data-active）在需要给右侧操作按钮让位时挂载 mask-image，
-       平时与折叠展开动画期间不常驻离屏遮罩层，避免逐帧重算 mask 导致掉帧。 */
-    .sidebar-bank-info {
-        --sidebar-mask-alpha: 1;
-        opacity: 1;
-        translate: 0 0;
-        transition:
-            --sidebar-mask-alpha 180ms ease-out,
-            opacity 200ms var(--ease-emphasized) 50ms,
-            translate 200ms var(--ease-emphasized) 50ms;
-    }
-
-    :global([data-collapsible="icon"]) .sidebar-bank-info {
-        flex: none;
-        width: calc(var(--sidebar-width) - 3.5rem);
-        opacity: 0;
-        translate: -0.5rem 0;
-        pointer-events: none;
-        transition:
-            --sidebar-mask-alpha 180ms ease-out,
-            opacity 150ms var(--ease-emphasized) 0ms,
-            translate 150ms var(--ease-emphasized) 0ms;
-    }
-
-    :global(
-            [data-collapsible="icon"]
-                [data-sidebar="menu-button"][data-active]
-        )
-        .sidebar-bank-info {
-        width: calc(var(--sidebar-width) - 5rem);
-    }
-
-    /* 仅桌面端（>= 48rem）未选中项使用两段式 + 悬停渐变遮罩；
-       手机端操作按钮常驻可见，统一走三段式预留右侧空间，不使用遮罩。 */
-    @media (width >= 48rem) {
-        :global(
-                [data-sidebar="menu-item"]:not(
-                        :has([data-sidebar="menu-button"][data-active])
-                    ):hover
-            )
-            .sidebar-bank-info,
-        :global(
-                [data-sidebar="menu-item"]:not(
-                        :has([data-sidebar="menu-button"][data-active])
-                    ):focus-within
-            )
-            .sidebar-bank-info,
-        :global(
-                [data-sidebar="menu-item"]:not(
-                        :has([data-sidebar="menu-button"][data-active])
-                    ):has([data-sidebar="menu-action"][data-state="open"])
-            )
-            .sidebar-bank-info {
-            --sidebar-mask-alpha: 0;
-            mask-image: linear-gradient(
-                to right,
-                #000 calc(100% - 3rem),
-                rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
-            );
-            -webkit-mask-image: linear-gradient(
-                to right,
-                #000 calc(100% - 3rem),
-                rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
-            );
-            transition-delay: 40ms, 50ms, 50ms;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .sidebar-bank-info,
-        :global([data-collapsible="icon"]) .sidebar-bank-info {
-            transition: none;
-        }
-    }
-</style>
