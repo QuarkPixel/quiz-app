@@ -19,7 +19,7 @@ import { uiStateStore } from "../features/uiState/uiStateStore";
 import {
   computeBankProgressPercent,
   formatExportBaseName,
-} from "../features/bankFiles";
+} from "./bankExportMeta";
 import type { Question, MemoryQuestion } from "../types";
 import type {
   ApplyStateResult,
@@ -51,6 +51,23 @@ function isQuotaError(e: unknown): boolean {
   );
 }
 
+function tryQuotaStep(action: () => void, rollback?: () => void): boolean {
+  try {
+    action();
+    return true;
+  } catch (e) {
+    if (rollback) {
+      try {
+        rollback();
+      } catch {
+        /* ignore rollback failure */
+      }
+    }
+    if (isQuotaError(e)) return false;
+    throw e;
+  }
+}
+
 /**
  * 题库仓库：维护 general 配置里的 library 索引与 activeBank，并负责
  * 每个题库内容的读写、导入、导出。
@@ -69,6 +86,8 @@ export class BankStore implements QuizSource {
     string,
     Question[] | MemoryQuestion[]
   >();
+  /** 按题库 ID 缓存 canonical questions 的内容哈希，避免导入匹配时重复序列化和 SHA-1 计算 */
+  private contentHashCache = new Map<string, string>();
 
   constructor() {
     // 初次读取 general 配置里的 library 索引与 activeBank。
@@ -95,6 +114,7 @@ export class BankStore implements QuizSource {
     this.activeId = config.activeBank;
     // 题目内容可能被另一端替换过：缓存不清的话 `getActiveBank()` 还拿旧数组。
     this.questionsCache.clear();
+    this.contentHashCache.clear();
     this.emit();
   }
 
@@ -170,11 +190,8 @@ export class BankStore implements QuizSource {
     const id = this.allocateBankId();
 
     // 写入顺序：先写大 blob，再写索引；前者失败直接返回 quota，后者失败回滚 blob。
-    try {
-      localStorage.setItem(questionsKey(id), canonical);
-    } catch (e) {
-      if (isQuotaError(e)) return { kind: "quota" };
-      throw e;
+    if (!tryQuotaStep(() => localStorage.setItem(questionsKey(id), canonical))) {
+      return { kind: "quota" };
     }
 
     const newSummary: BankSummary = {
@@ -188,26 +205,24 @@ export class BankStore implements QuizSource {
     };
     const nextIndex = [...this.index, newSummary];
     const nextActiveId = this.activeId === null ? id : this.activeId;
-    try {
-      updateGeneralConfig(
-        this.activeId === null
-          ? { library: nextIndex, activeBank: id }
-          : { library: nextIndex },
-      );
-    } catch (e) {
-      // 回滚 questions blob，保持原子性
-      try {
-        localStorage.removeItem(questionsKey(id));
-      } catch {
-        /* ignore */
-      }
-      if (isQuotaError(e)) return { kind: "quota" };
-      throw e;
+    if (
+      !tryQuotaStep(
+        () =>
+          updateGeneralConfig(
+            this.activeId === null
+              ? { library: nextIndex, activeBank: id }
+              : { library: nextIndex },
+          ),
+        () => localStorage.removeItem(questionsKey(id)),
+      )
+    ) {
+      return { kind: "quota" };
     }
 
     this.index = nextIndex;
     this.activeId = nextActiveId;
     this.questionsCache.set(id, parsed.questions);
+    this.contentHashCache.delete(id);
 
     // 还原进度（如有）。题库本身已经入库，state 失败用 stateError 让 UI 显式告知用户。
     let stateError: string | undefined;
@@ -215,6 +230,7 @@ export class BankStore implements QuizSource {
       try {
         const { importProgress } = await import("../features/importExport");
         const contentHash = await hashQuestionsJson(canonical);
+        this.contentHashCache.set(id, contentHash);
         const decoded = await importProgress(
           parsed.state,
           contentHash,
@@ -243,9 +259,13 @@ export class BankStore implements QuizSource {
   ): Promise<BankContentMatch[]> {
     const matches: BankContentMatch[] = [];
     for (const summary of this.index) {
-      const questions = this.readQuestions(summary.id);
-      if (!questions) continue;
-      const actualHash = await hashQuestionsJson(JSON.stringify(questions));
+      let actualHash = this.contentHashCache.get(summary.id);
+      if (actualHash === undefined) {
+        const questions = this.readQuestions(summary.id);
+        if (!questions) continue;
+        actualHash = await hashQuestionsJson(JSON.stringify(questions));
+        this.contentHashCache.set(summary.id, actualHash);
+      }
       if (actualHash === contentHash) {
         matches.push({
           id: summary.id,
@@ -274,26 +294,19 @@ export class BankStore implements QuizSource {
     const canonical = JSON.stringify(questions);
     const id = this.allocateBankId();
 
-    try {
-      localStorage.setItem(questionsKey(id), canonical);
-    } catch (e) {
-      if (isQuotaError(e)) return { kind: "quota" };
-      throw e;
+    if (!tryQuotaStep(() => localStorage.setItem(questionsKey(id), canonical))) {
+      return { kind: "quota" };
     }
 
     const rawState = localStorage.getItem(stateKey(bankId));
-    if (rawState !== null) {
-      try {
-        localStorage.setItem(stateKey(id), rawState);
-      } catch (e) {
-        try {
-          localStorage.removeItem(questionsKey(id));
-        } catch {
-          /* ignore */
-        }
-        if (isQuotaError(e)) return { kind: "quota" };
-        throw e;
-      }
+    if (
+      rawState !== null &&
+      !tryQuotaStep(
+        () => localStorage.setItem(stateKey(id), rawState),
+        () => localStorage.removeItem(questionsKey(id)),
+      )
+    ) {
+      return { kind: "quota" };
     }
 
     const newSummary: BankSummary = {
@@ -304,21 +317,16 @@ export class BankStore implements QuizSource {
       addedAt: Date.now(),
     };
     const nextIndex = [...this.index, newSummary];
-    try {
-      updateGeneralConfig({ library: nextIndex });
-    } catch (e) {
-      try {
-        localStorage.removeItem(questionsKey(id));
-      } catch {
-        /* ignore */
-      }
-      try {
-        localStorage.removeItem(stateKey(id));
-      } catch {
-        /* ignore */
-      }
-      if (isQuotaError(e)) return { kind: "quota" };
-      throw e;
+    if (
+      !tryQuotaStep(
+        () => updateGeneralConfig({ library: nextIndex }),
+        () => {
+          localStorage.removeItem(questionsKey(id));
+          localStorage.removeItem(stateKey(id));
+        },
+      )
+    ) {
+      return { kind: "quota" };
     }
 
     this.index = nextIndex;
@@ -326,6 +334,10 @@ export class BankStore implements QuizSource {
       id,
       [...questions] as Question[] | MemoryQuestion[],
     );
+    const sourceHash = this.contentHashCache.get(bankId);
+    if (sourceHash !== undefined) {
+      this.contentHashCache.set(id, sourceHash);
+    }
     this.emit();
     return { kind: "ok", id };
   }
@@ -505,32 +517,29 @@ export class BankStore implements QuizSource {
     const key = questionsKey(bankId);
     const previousRaw = localStorage.getItem(key);
     const canonical = JSON.stringify(validated.questions);
-    try {
-      localStorage.setItem(key, canonical);
-    } catch (e) {
-      if (isQuotaError(e)) return { ok: false, kind: "quota" };
-      throw e;
+    if (!tryQuotaStep(() => localStorage.setItem(key, canonical))) {
+      return { ok: false, kind: "quota" };
     }
 
     const nextIndex = this.index.map((b, i) =>
       i === idx ? { ...b, count: validated.questions.length } : b,
     );
     if (summary.count !== validated.questions.length) {
-      try {
-        updateGeneralConfig({ library: nextIndex });
-      } catch (e) {
-        try {
-          if (previousRaw !== null) localStorage.setItem(key, previousRaw);
-        } catch {
-          /* ignore */
-        }
-        if (isQuotaError(e)) return { ok: false, kind: "quota" };
-        throw e;
+      if (
+        !tryQuotaStep(
+          () => updateGeneralConfig({ library: nextIndex }),
+          () => {
+            if (previousRaw !== null) localStorage.setItem(key, previousRaw);
+          },
+        )
+      ) {
+        return { ok: false, kind: "quota" };
       }
       this.index = nextIndex;
     }
 
     this.questionsCache.set(bankId, validated.questions);
+    this.contentHashCache.delete(bankId);
     this.emit();
     return { ok: true };
   }
@@ -598,6 +607,7 @@ export class BankStore implements QuizSource {
     this.index = nextIndex;
     this.activeId = nextActiveId;
     this.questionsCache.delete(bankId);
+    this.contentHashCache.delete(bankId);
     this.emit();
   }
 
