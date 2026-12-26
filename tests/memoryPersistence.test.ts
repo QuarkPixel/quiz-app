@@ -133,7 +133,8 @@ describe("记忆模式：持久化", () => {
 
   it("学到一半退出：本轮进度与活动池都能续上", () => {
     const hash = "memory_resume_hash";
-    const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    // 给足 12 张卡，确保无论池内随机抽题顺带练会几张（最多 4 张），剩余可学卡仍 >= 5
+    const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
     const session = makeSession(ids, { hash });
     session.updateBankSettings({ selectionMode: "sequential" });
     session.updateMemorySettings({ roundTarget: 5 });

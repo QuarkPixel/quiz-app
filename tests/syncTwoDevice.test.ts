@@ -691,3 +691,108 @@ test("并发写同一个分片：赢家覆盖了输家，输家下次同步要�
   const restored = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
   expect(restored.memory?.progress?.q1).toBeDefined();
 });
+
+test("跨层集成：BankStore + storageBus + MemorySession + SyncEngine 联动拉取新题与进度不丢进度、不乒乓", async () => {
+  const { BankStore } = await import("@/source/bankStore");
+  const { MemorySession } = await import("@/features/memory/MemorySession.svelte");
+  const { subscribeStoredStateWrite } = await import("@/store");
+
+  h.freshDevice("A");
+  h.seedBank(HASH_A, "计基概念", "题 1", { mode: "memory" });
+  h.open("A");
+  await h.on("A", (engine) => engine.sync());
+  const gistId = h.store("A").value.gistId;
+  h.save("A");
+
+  // B 拉取并在内存里同时挂载 BankStore 与 MemorySession（模拟真实页面）
+  h.freshDevice("B");
+  const bEngine = h.open("B", { gistId });
+  await h.on("B", (engine) => engine.sync());
+  h.use("B");
+
+  const bankStore = new BankStore();
+  bankStore.setActiveBank(HASH_A);
+  const initialBank = bankStore.getActiveBank();
+  expect(initialBank?.mode).toBe("memory");
+  if (!initialBank || initialBank.mode !== "memory") return;
+
+  const session = new MemorySession(initialBank, { toast: () => {} });
+  const offState = subscribeStoredStateWrite((bankId) => {
+    if (bankId === HASH_A) session.reloadFromStorage();
+  });
+  // 模拟 Svelte $effect 异步微任务触发 updateBank
+  let pendingUpdate: Promise<void> | null = null;
+  const offBank = bankStore.subscribe(() => {
+    pendingUpdate = Promise.resolve().then(() => {
+      const next = bankStore.getActiveBank();
+      if (next && next.mode === "memory") session.updateBank(next);
+    });
+  });
+
+  try {
+    h.save("B");
+
+    // A 新增题目 q2 并写入 q2 进度，同步上传
+    h.use("A");
+    localStorage.setItem(
+      `quiz_app_questions_${HASH_A}`,
+      JSON.stringify([
+        { id: "q1", type: "memory", question: "题 1", answer: "答 1" },
+        { id: "q2", type: "memory", question: "题 2", answer: "答 2" },
+      ]),
+    );
+    localStorage.setItem(
+      `quiz_app_state_${HASH_A}`,
+      JSON.stringify({
+        masteredIds: [],
+        masteredMistakes: {},
+        activePool: [],
+        currentRound: 1,
+        filterType: "all",
+        settings: {},
+        ui: { progressFocused: false, showPool: false },
+        memory: {
+          progress: {
+            q2: {
+              state: "reviewing",
+              level: 1,
+              streak: 0,
+              nextDue: 1800000000000,
+              lapses: 0,
+              stability: 1,
+              difficulty: 5,
+              lastReview: 1799913600000,
+              rev: 2,
+            },
+          },
+          settings: {
+            graduateReviews: 4,
+            targetRetention: 0.9,
+            roundTarget: 3,
+            lockRoundPool: false,
+          },
+        },
+      }),
+    );
+    await h.on("A", (engine) => engine.sync());
+    h.save("A");
+
+    // B 同步拉取（会同步触发 storageBus reloadFromStorage，并在微任务触发 updateBank）
+    await h.on("B", (engine) => engine.sync());
+    if (pendingUpdate) await pendingUpdate;
+
+    // 1) 新题 q2 的进度完好保留在内存与 localStorage 中
+    expect(session.progress["q2"]?.state).toBe("reviewing");
+    const persisted = JSON.parse(
+      localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
+    );
+    expect(persisted.memory?.progress?.q2?.state).toBe("reviewing");
+
+    // 2) 没有误写盘、没有标脏（杜绝同步乒乓）
+    expect(bEngine.pendingChanges).toBe(false);
+  } finally {
+    offState();
+    offBank();
+    bankStore.dispose();
+  }
+});

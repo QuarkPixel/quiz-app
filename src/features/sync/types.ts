@@ -518,12 +518,23 @@ export type BankSyncKind =
   /** 本机删掉了这个题库：云端跟着删 */
   | "remove-remote";
 
-export interface BankAction {
+/**
+ * 冲突的三种结构形状：决定「保留本地 / 保留云端」各自应落到什么动作。
+ * 显式区分后，`applyResolution` 用穷尽 `switch` 在编译期保证每支都映射到正确方向
+ * （例如本机已删时选「保留本地」必须走 `remove-remote` 而非 `upload`）。
+ */
+export type BankConflictKind =
+  /** 两边都有该题库（题目或进度分叉） */
+  | "both-present"
+  /** 本机已删除，云端改过题目 */
+  | "local-deleted"
+  /** 云端已删除或哈希不匹配，本机仍有该题库 */
+  | "remote-deleted";
+
+interface BankActionBase {
   bankId: string;
   /** 给人看的题库名 */
   name: string;
-  /** **这一轮对这个题库做什么**（唯一的决定）。 */
-  kind: BankSyncKind;
   /** 本地内容的哈希；本地没有这个题库时 undefined */
   localHash?: string;
   /** 云端内容的哈希；云端没有这个题库时 undefined */
@@ -533,6 +544,17 @@ export interface BankAction {
   /** 判定理由（冲突面板的说明、排查日志都用它）。 */
   reason: string;
 }
+
+export type BankAction =
+  | (BankActionBase & {
+      /** **这一轮对这个题库做什么**（唯一的决定）。 */
+      kind: Exclude<BankSyncKind, "conflict">;
+    })
+  | (BankActionBase & {
+      kind: "conflict";
+      /** 冲突结构形状：用于裁决时穷尽映射，防止删库冲突被误判成 upload/download。 */
+      conflictKind: BankConflictKind;
+    });
 
 /**
  * 这一轮要不要把这个题库传上去。

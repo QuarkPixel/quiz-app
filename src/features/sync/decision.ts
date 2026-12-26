@@ -37,7 +37,7 @@
  */
 
 import { sameProgress } from "./model/policy";
-import type { BankSyncKind } from "./types";
+import type { BankConflictKind, BankSyncKind } from "./types";
 
 /** 决定要看的那一侧。 */
 export interface BankView {
@@ -80,11 +80,18 @@ export interface DecideBankParams {
   hadBaseline: boolean;
 }
 
-export interface BankDecision {
-  kind: BankSyncKind;
-  /** 给人看 / 排查用的理由，UI 的冲突说明直接用它。 */
-  reason: string;
-}
+export type BankDecision =
+  | {
+      kind: Exclude<BankSyncKind, "conflict">;
+      /** 给人看 / 排查用的理由，UI 的冲突说明直接用它。 */
+      reason: string;
+    }
+  | {
+      kind: "conflict";
+      conflictKind: BankConflictKind;
+      /** 给人看 / 排查用的理由，UI 的冲突说明直接用它。 */
+      reason: string;
+    };
 
 export function decideBankSync(params: DecideBankParams): BankDecision {
   const { local, remote } = params;
@@ -125,6 +132,7 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
 
       return {
         kind: "conflict",
+        conflictKind: "both-present",
         reason: hasBaseState
           ? "进度两边都改过"
           : "进度不一致，且没有上次同步的基准",
@@ -151,6 +159,7 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
       }
       return {
         kind: "conflict",
+        conflictKind: "both-present",
         reason: hasBase ? "题目两边都改过" : "题目不一致，且没有上次同步的基准",
       };
     }
@@ -173,7 +182,11 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
       params.cloudContentHash !== undefined &&
       params.cloudContentHash !== params.baseContentHash;
     if (cloudChanged) {
-      return { kind: "conflict", reason: "云端改过题目，本机这边已经删了它" };
+      return {
+        kind: "conflict",
+        conflictKind: "remote-deleted",
+        reason: "云端改过题目，本机这边已经删了它",
+      };
     }
     return { kind: "remove-local", reason: "云端删掉了这个题库" };
   }
@@ -188,7 +201,11 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
       params.baseContentHash !== undefined &&
       remote.contentHash !== params.baseContentHash;
     if (cloudChanged) {
-      return { kind: "conflict", reason: "云端改过题目，同时本机删掉了它" };
+      return {
+        kind: "conflict",
+        conflictKind: "local-deleted",
+        reason: "云端改过题目，同时本机删掉了它",
+      };
     }
     return { kind: "remove-remote", reason: "本机删掉了这个题库" };
   }

@@ -79,6 +79,44 @@ function migrateQuizSession(
     };
 }
 
+/**
+ * 编译期穷尽护栏：新增 `MemoryLearningSession` / `MemoryReviewSession` 字段时，
+ * 必须在此显式声明改题号时是否需要迁移（避免漏迁 `penalties` 等按题号索引的字段）。
+ */
+type IdMigrationFieldKind =
+    | "id"
+    | "id-array"
+    | "id-record"
+    | "nested"
+    | "scalar";
+
+const _LEARNING_SESSION_MIGRATION_GUARD = {
+    id: "scalar",
+    day: "scalar",
+    round: "nested",
+    queue: "id-array",
+    currentId: "id",
+    answered: "scalar",
+    rev: "scalar",
+} as const satisfies Record<keyof MemoryLearningSession, IdMigrationFieldKind>;
+
+const _REVIEW_SESSION_MIGRATION_GUARD = {
+    day: "scalar",
+    queue: "id-array",
+    currentId: "id",
+    answered: "scalar",
+    doneIds: "id-array",
+    touchedIds: "id-array",
+    failed: "id-array",
+    streaks: "id-record",
+    targets: "id-record",
+    penalties: "id-record",
+    rev: "scalar",
+} as const satisfies Record<keyof MemoryReviewSession, IdMigrationFieldKind>;
+
+void _LEARNING_SESSION_MIGRATION_GUARD;
+void _REVIEW_SESSION_MIGRATION_GUARD;
+
 function migrateMemoryLearningSession(
     session: MemoryLearningSession | undefined,
     oldId: string,

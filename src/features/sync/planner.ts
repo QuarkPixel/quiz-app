@@ -106,15 +106,17 @@ function actionOf(params: {
     );
   }
 
-  return {
+  const base = {
     bankId,
     name,
-    kind: decision.kind,
     localHash: local?.contentHash,
     remoteHash: remote?.contentHash,
     localAt: local?.localAt ?? 0,
     reason: decision.reason,
   };
+  return decision.kind === "conflict"
+    ? { ...base, kind: "conflict", conflictKind: decision.conflictKind }
+    : { ...base, kind: decision.kind };
 }
 
 function computeGeneralPlanFields(params: {
@@ -388,6 +390,27 @@ export function planIsEmpty(plan: SyncPlan): boolean {
  * 裁决完要**重算** `pushShards` / `deleteRemoteFiles`——之前因为冲突而整片
  * 冻结的分片，现在可以动了。
  */
+function resolveConflictAction(
+  action: Extract<BankAction, { kind: "conflict" }>,
+  resolution: ConflictResolution,
+): Exclude<BankAction, { kind: "conflict" }> {
+  const { conflictKind, ...base } = action;
+  switch (conflictKind) {
+    case "both-present":
+      return resolution === "keepLocal"
+        ? { ...base, kind: "upload", reason: "用户选择保留本地" }
+        : { ...base, kind: "download", reason: "用户选择保留云端" };
+    case "local-deleted":
+      return resolution === "keepLocal"
+        ? { ...base, kind: "remove-remote", reason: "用户选择保留本地（删除云端）" }
+        : { ...base, kind: "download", reason: "用户选择保留云端" };
+    case "remote-deleted":
+      return resolution === "keepLocal"
+        ? { ...base, kind: "upload", reason: "用户选择保留本地" }
+        : { ...base, kind: "remove-local", reason: "用户选择保留云端（删除本地）" };
+  }
+}
+
 export function applyResolution(
   plan: SyncPlan,
   resolutions: ReadonlyMap<string, ConflictResolution>,
@@ -399,36 +422,10 @@ export function applyResolution(
 ): SyncPlan {
   if (plan.conflicts.length === 0) return plan;
 
-  const actions = plan.actions.map((action) => {
+  const actions: BankAction[] = plan.actions.map((action) => {
     const resolution = resolutions.get(action.bankId);
     if (resolution === undefined || action.kind !== "conflict") return action;
-    // 裁决之后不再合并：
-    // - 保留本地且本地已删（localHash === undefined）→ 删除云端（remove-remote）
-    // - 保留云端且云端已删（remoteHash === undefined）→ 删除本地（remove-local）
-    if (resolution === "keepLocal") {
-      return action.localHash === undefined
-        ? {
-            ...action,
-            kind: "remove-remote" as const,
-            reason: "用户选择保留本地（删除云端）",
-          }
-        : {
-            ...action,
-            kind: "upload" as const,
-            reason: "用户选择保留本地",
-          };
-    }
-    return action.remoteHash === undefined
-      ? {
-          ...action,
-          kind: "remove-local" as const,
-          reason: "用户选择保留云端（删除本地）",
-        }
-      : {
-          ...action,
-          kind: "download" as const,
-          reason: "用户选择保留云端",
-        };
+    return resolveConflictAction(action, resolution);
   });
 
   const shardBanks = new Map<number, string[]>();
