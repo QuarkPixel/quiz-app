@@ -13,6 +13,12 @@ export interface DiffOp {
   text: string;
 }
 
+/** 一段连续的同类 token 差异（用于逻辑字符簇 / 代理对安全对齐）。 */
+export interface DiffTokenOp {
+  type: DiffOpType;
+  tokens: string[];
+}
+
 export interface DiffCharsOptions {
   /** 与 `from` 等长的词首标记：LCS 长度相同时优先对齐同为词首/非词首的字符，避免跨词错位吸附 */
   fromWordStarts?: readonly boolean[];
@@ -21,20 +27,13 @@ export interface DiffCharsOptions {
 }
 
 /**
- * 把 `from` 对齐到 `to` 的逐字符 diff（基于 LCS）。
- *   equal  —— 两边都有的字符
- *   delete —— 仅 `from` 有（相对 `to` 多出来的）
- *   insert —— 仅 `to` 有（相对 `from` 缺失的）
- * 连续同类字符合并成一个 DiffOp。
- *
- * 传入 `fromWordStarts` / `toWordStarts` 时，在保证 LCS 长度严格最大的前提下，
- * 优先选择词边界对齐更多的路径（避免如 "toward sth" vs "towards sth" 把 "sth" 的 s 吸到 "towards" 词尾）。
+ * 基于 LCS 的逐 token diff（按完整逻辑字符 / 码点对齐，绝不拆半个 UTF-16 代理对或组合音标）。
  */
-export function diffChars(
-  from: string,
-  to: string,
+export function diffTokens(
+  from: readonly string[],
+  to: readonly string[],
   options?: DiffCharsOptions,
-): DiffOp[] {
+): DiffTokenOp[] {
   const n = from.length;
   const m = to.length;
   const fromWS = options?.fromWordStarts;
@@ -65,11 +64,11 @@ export function diffChars(
     }
   }
 
-  const ops: DiffOp[] = [];
-  const push = (type: DiffOpType, ch: string): void => {
+  const ops: DiffTokenOp[] = [];
+  const push = (type: DiffOpType, token: string): void => {
     const last = ops[ops.length - 1];
-    if (last && last.type === type) last.text += ch;
-    else ops.push({ type, text: ch });
+    if (last && last.type === type) last.tokens.push(token);
+    else ops.push({ type, tokens: [token] });
   };
 
   let i = 0;
@@ -99,14 +98,37 @@ export function diffChars(
 }
 
 /**
+ * 把 `from` 对齐到 `to` 的逐字符 diff（基于 LCS，按 Unicode 码点切片）。
+ *   equal  —— 两边都有的字符
+ *   delete —— 仅 `from` 有（相对 `to` 多出来的）
+ *   insert —— 仅 `to` 有（相对 `from` 缺失的）
+ * 连续同类字符合并成一个 DiffOp。
+ *
+ * 传入 `fromWordStarts` / `toWordStarts` 时，在保证 LCS 长度严格最大的前提下，
+ * 优先选择词边界对齐更多的路径（避免如 "toward sth" vs "towards sth" 把 "sth" 的 s 吸到 "towards" 词尾）。
+ */
+export function diffChars(
+  from: string,
+  to: string,
+  options?: DiffCharsOptions,
+): DiffOp[] {
+  return diffTokens(Array.from(from), Array.from(to), options).map((op) => ({
+    type: op.type,
+    text: op.tokens.join(""),
+  }));
+}
+
+/**
  * 相似度比值，∈ [0, 1]。采用 2·LCS / (|a| + |b|)（Sørensen–Dice 形式，
  * 与 Python difflib SequenceMatcher.ratio 同量纲）。两个空串视为完全相同。
  */
 export function similarityRatio(a: string, b: string): number {
-  if (a.length === 0 && b.length === 0) return 1;
+  const fromTokens = Array.from(a);
+  const toTokens = Array.from(b);
+  if (fromTokens.length === 0 && toTokens.length === 0) return 1;
   let lcs = 0;
-  for (const op of diffChars(a, b)) {
-    if (op.type === "equal") lcs += op.text.length;
+  for (const op of diffTokens(fromTokens, toTokens)) {
+    if (op.type === "equal") lcs += op.tokens.length;
   }
-  return (2 * lcs) / (a.length + b.length);
+  return (2 * lcs) / (fromTokens.length + toTokens.length);
 }

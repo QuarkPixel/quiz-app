@@ -225,30 +225,30 @@ describe("isPlainAnswer", () => {
 describe("extractLetters", () => {
   it("保留原串下标，跳过空格/标点", () => {
     expect(extractLetters("a b")).toEqual([
-      { norm: "a", index: 0 },
-      { norm: "b", index: 2 },
+      { norm: "a", index: 0, length: 1 },
+      { norm: "b", index: 2, length: 1 },
     ]);
   });
   it("小写化字母、保留中文", () => {
     expect(extractLetters("中A")).toEqual([
-      { norm: "中", index: 0 },
-      { norm: "a", index: 1 },
+      { norm: "中", index: 0, length: 1 },
+      { norm: "a", index: 1, length: 1 },
     ]);
   });
   it("apostrophe 跳过（one's → ones，下标仍指原串）", () => {
     expect(extractLetters("one's")).toEqual([
-      { norm: "o", index: 0 },
-      { norm: "n", index: 1 },
-      { norm: "e", index: 2 },
-      { norm: "s", index: 4 },
+      { norm: "o", index: 0, length: 1 },
+      { norm: "n", index: 1, length: 1 },
+      { norm: "e", index: 2, length: 1 },
+      { norm: "s", index: 4, length: 1 },
     ]);
   });
   it("全角字母与数字归一为半角小写，下标仍指原串", () => {
     expect(extractLetters("Ａｂ１２")).toEqual([
-      { norm: "a", index: 0 },
-      { norm: "b", index: 1 },
-      { norm: "1", index: 2 },
-      { norm: "2", index: 3 },
+      { norm: "a", index: 0, length: 1 },
+      { norm: "b", index: 1, length: 1 },
+      { norm: "1", index: 2, length: 1 },
+      { norm: "2", index: 3, length: 1 },
     ]);
   });
 });
@@ -413,8 +413,8 @@ describe("Unicode 字符与数学符号支持", () => {
     expect(matchAnswer("𠀀/𠀁", "𠀁")).toBe(true);
     expect(matchAnswer("𠀀/𠀁", "𠀂")).toBe(false);
     expect(extractLetters("𠀀b")).toEqual([
-      { norm: "𠀀", index: 0 },
-      { norm: "b", index: 2 },
+      { norm: "𠀀", index: 0, length: 2 },
+      { norm: "b", index: 2, length: 1 },
     ]);
   });
 

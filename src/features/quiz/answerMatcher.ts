@@ -145,10 +145,11 @@ export function escapeAnswerLiteral(text: string): string {
   return out;
 }
 
-/** 规范化后的一个字符及其在原串中的 UTF-16 起始下标 */
+/** 规范化后的一个逻辑字符及其在原串中的 UTF-16 范围 */
 export interface LetterPos {
   norm: string; // 小写半角字母 / 数字 / 数学符号 / Unicode 字母（NFC）
-  index: number; // 在原始字符串中的 UTF-16 下标
+  index: number; // 在原始字符串中的 UTF-16 起始下标
+  length: number; // 在原始字符串中占用的 UTF-16 码元长度（代理对或组合音标簇 >= 2）
 }
 
 /**
@@ -163,7 +164,7 @@ export function extractLetters(s: string): LetterPos[] {
   while (i < s.length) {
     const cluster = readCluster(s, i);
     if (isLiteralChar(cluster.norm)) {
-      out.push({ norm: cluster.norm, index: i });
+      out.push({ norm: cluster.norm, index: i, length: cluster.nextPos - i });
     }
     i = cluster.nextPos;
   }

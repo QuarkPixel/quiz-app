@@ -18,7 +18,7 @@ import {
   isApostrophe,
   type LetterPos,
 } from "../../../features/quiz/answerMatcher";
-import { diffChars, type DiffOp } from "../../../lib/textDiff";
+import { diffTokens, type DiffTokenOp } from "../../../lib/textDiff";
 
 /**
  * 填空题答错时，输入与最佳候选答案的相似度达到该阈值才在输入框内展示逐字符 diff。
@@ -40,7 +40,7 @@ export interface BlankDiffSegment {
 interface CandidateMatch {
   candidate: string;
   answerLetters: LetterPos[];
-  ops: DiffOp[];
+  ops: DiffTokenOp[];
   ratio: number;
   edits: number;
   normLength: number;
@@ -50,11 +50,12 @@ interface CandidateMatch {
 function computeWordStarts(raw: string, letters: LetterPos[]): boolean[] {
   return letters.map((letter, k) => {
     if (k === 0) return true;
-    const gap = raw.slice(letters[k - 1].index + 1, letter.index);
+    const prev = letters[k - 1];
+    const gap = raw.slice(prev.index + prev.length, letter.index);
     if (gap.length === 0) return false;
     // 词内撇号（one's / can't）不视为新词边界
-    for (let i = 0; i < gap.length; i++) {
-      if (!isApostrophe(gap[i])) return true;
+    for (const ch of gap) {
+      if (!isApostrophe(ch)) return true;
     }
     return false;
   });
@@ -62,7 +63,7 @@ function computeWordStarts(raw: string, letters: LetterPos[]): boolean[] {
 
 /** 从合法候选中选出与用户输入最贴近的一条 */
 function pickBestCandidate(
-  userNorm: string,
+  userTokens: readonly string[],
   userWordStarts: boolean[],
   candidates: string[],
 ): CandidateMatch | null {
@@ -72,9 +73,9 @@ function pickBestCandidate(
     const answerLetters = extractLetters(candidate);
     if (answerLetters.length === 0) continue;
 
-    const answerNorm = answerLetters.map((c) => c.norm).join("");
+    const answerTokens = answerLetters.map((c) => c.norm);
     const answerWordStarts = computeWordStarts(candidate, answerLetters);
-    const ops = diffChars(userNorm, answerNorm, {
+    const ops = diffTokens(userTokens, answerTokens, {
       fromWordStarts: userWordStarts,
       toWordStarts: answerWordStarts,
     });
@@ -82,18 +83,18 @@ function pickBestCandidate(
     let lcs = 0;
     let edits = 0;
     for (const op of ops) {
-      if (op.type === "equal") lcs += op.text.length;
-      else edits += op.text.length;
+      if (op.type === "equal") lcs += op.tokens.length;
+      else edits += op.tokens.length;
     }
 
-    const ratio = (2 * lcs) / (userNorm.length + answerNorm.length);
+    const ratio = (2 * lcs) / (userTokens.length + answerTokens.length);
     const current: CandidateMatch = {
       candidate,
       answerLetters,
       ops,
       ratio,
       edits,
-      normLength: answerNorm.length,
+      normLength: answerTokens.length,
     };
 
     if (
@@ -125,9 +126,9 @@ export function computeBlankDiff(
   const candidates = expandAnswerCandidates(answer);
   if (candidates.length === 0) return null;
 
-  const userNorm = userLetters.map((c) => c.norm).join("");
+  const userTokens = userLetters.map((c) => c.norm);
   const userWordStarts = computeWordStarts(userInput, userLetters);
-  const best = pickBestCandidate(userNorm, userWordStarts, candidates);
+  const best = pickBestCandidate(userTokens, userWordStarts, candidates);
   if (!best || best.ratio < BLANK_DIFF_SIMILARITY_THRESHOLD) {
     return null;
   }
@@ -183,24 +184,25 @@ export function computeBlankDiff(
       }
 
       let text = "";
-      for (let k = 0; k < op.text.length; k++) {
-        const answerIndex = answerLetters[ai].index;
+      for (let k = 0; k < op.tokens.length; k++) {
+        const answerLetter = answerLetters[ai];
         // 连续缺失跨词时保留答案侧词间分隔符，避免多个缺失词粘连在一起
-        if (k > 0 && answerIndex > answerCursor) {
-          text += candidate.slice(answerCursor, answerIndex);
+        if (k > 0 && answerLetter.index > answerCursor) {
+          text += candidate.slice(answerCursor, answerLetter.index);
         }
-        text += candidate[answerIndex];
-        answerCursor = answerIndex + 1;
+        const answerEnd = answerLetter.index + answerLetter.length;
+        text += candidate.slice(answerLetter.index, answerEnd);
+        answerCursor = answerEnd;
         ai++;
       }
       push("missing", text);
     } else {
-      // equal / delete 都来自用户侧：逐字符还原用户原文（保留大小写）。
+      // equal / delete 都来自用户侧：逐逻辑字符还原用户原文（保留大小写与完整代理对/组合音标）。
       const type: BlankDiffSegmentType =
         op.type === "delete" ? "extra" : "equal";
-      for (let k = 0; k < op.text.length; k++) {
-        const { index } = userLetters[ui];
-        const userGap = flushUserIgnoredBefore(index);
+      for (let k = 0; k < op.tokens.length; k++) {
+        const userLetter = userLetters[ui];
+        const userGap = flushUserIgnoredBefore(userLetter.index);
         if (op.type === "equal") {
           const answerIndex = answerLetters[ai].index;
           if (userGap.length === 0) {
@@ -211,11 +213,13 @@ export function computeBlankDiff(
         } else if (userGap.length > 0 && ai < answerLetters.length) {
           answerCursor = answerLetters[ai].index;
         }
-        push(type, userInput[index]);
-        cursor = index + 1;
+        const userEnd = userLetter.index + userLetter.length;
+        push(type, userInput.slice(userLetter.index, userEnd));
+        cursor = userEnd;
         ui++;
         if (op.type === "equal") {
-          answerCursor = answerLetters[ai].index + 1;
+          const answerLetter = answerLetters[ai];
+          answerCursor = answerLetter.index + answerLetter.length;
           ai++;
         }
       }

@@ -247,4 +247,23 @@ describe("computeBlankDiff —— 保留用户原始输入样貌", () => {
       { type: "equal", text: "ello" },
     ]);
   });
+
+  it("含非 BMP 代理对（CJK 扩展 B 𠀀）时按完整码点切片，不切半个代理对", () => {
+    expect(computeBlankDiff("测𠀀试文", "测𠀀试文本")).toEqual<BlankDiffSegment[]>([
+      { type: "equal", text: "测𠀀试文" },
+      { type: "missing", text: "本" },
+    ]);
+    expect(computeBlankDiff("测试文本", "测𠀀试文本")).toEqual<BlankDiffSegment[]>([
+      { type: "equal", text: "测" },
+      { type: "missing", text: "𠀀" },
+      { type: "equal", text: "试文本" },
+    ]);
+  });
+
+  it("含 NFD 组合音标簇（cafe\\u0301）时保持完整簇不断裂", () => {
+    expect(computeBlankDiff("cafe\u0301s", "café")).toEqual<BlankDiffSegment[]>([
+      { type: "equal", text: "cafe\u0301" },
+      { type: "extra", text: "s" },
+    ]);
+  });
 });
