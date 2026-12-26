@@ -128,6 +128,7 @@ import {
 import { reconcileMemoryBankUpdate } from "@/features/memory/bankUpdate";
 import {
   EMPTY_IDS,
+  activeLearningIdsOf,
   bankLearningProgressOf,
   dueCountOf,
   hasOngoingRoundOf,
@@ -805,6 +806,10 @@ export class MemorySession extends ProgressSessionBase {
 
   // 这几个计数写成 getter：它们要读 constructor 里赋值的 this.questions，
   // 用 $derived 字段会被 TS 判成「used before initialization」。
+  /** 当前学习轮中尚未学会的卡片 id 集合（供总览筛选、行状态与热力图共用）。 */
+  get activeLearningIds(): ReadonlySet<string> {
+    return activeLearningIdsOf(this.query);
+  }
   get newCount(): number {
     return newCountOf(this.query);
   }

@@ -7,7 +7,10 @@ import {
     graduateDaysForSettings,
     reviewProgress,
 } from "./algorithm";
-import { memoryStatusLabel } from "./status";
+import {
+    memoryLearningStatusOf,
+    memoryStatusLabel,
+} from "./status";
 
 /**
  * 记忆模式总览的视图模型：热力图格子的「底色 + 标记」。
@@ -58,18 +61,21 @@ export function memoryHeatmapCells(session: MemorySession): HeatmapCell[] {
         session.appState.settings.correctStreakToMaster,
     );
     const schedule = session.schedule;
+    const activeLearningIds = session.activeLearningIds;
 
     return session.questions.map((question) => {
         const item = session.progress[question.id];
+        const inActiveRound = activeLearningIds.has(question.id);
+        const status = memoryLearningStatusOf(item, inActiveRound);
 
-        if (!item) {
+        if (status === "unlearned") {
             return {
                 id: question.id,
                 status: memoryStatusLabel(undefined),
             };
         }
 
-        if (item.state === "mastered") {
+        if (status === "mastered") {
             return {
                 id: question.id,
                 status: memoryStatusLabel(item),
@@ -78,22 +84,23 @@ export function memoryHeatmapCells(session: MemorySession): HeatmapCell[] {
             };
         }
 
-        if (item.state === "learning") {
+        if (status === "learning") {
+            const streak = item?.state === "learning" ? item.streak : 0;
             return {
                 id: question.id,
-                status: `学习中 ${item.streak}/${learnTarget}`,
+                status: `学习中 ${streak}/${learnTarget}`,
                 mark: {
                     kind: "dot",
                     ink: {
                         tone: "accent",
-                        color: learningColor(item.streak, learnTarget),
+                        color: learningColor(streak, learnTarget),
                     },
                 },
             };
         }
 
         // 复习中：今天到期 → 加一个点；还没到期 → 只上色，别催
-        const stabilityDays = Math.max(1, Math.round(effectiveStability(item)));
+        const stabilityDays = Math.max(1, Math.round(effectiveStability(item!)));
         const label = `复习中 · 稳定 ${stabilityDays}/${graduateDays} 天`;
         const paint = { color: reviewColor(item, graduateDays) };
         if (!schedule.isDueToday(question.id)) {

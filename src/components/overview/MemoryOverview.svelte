@@ -154,10 +154,13 @@
     const today = $derived(studyDay(session.now));
     const schedule = $derived(session.schedule);
 
+    const activeLearningIds = $derived(session.activeLearningIds);
+
     const rows = $derived.by(() =>
         session.questions.map((question) => ({
             question,
             item: session.progress[question.id],
+            inActiveRound: activeLearningIds.has(question.id),
         })),
     );
 
@@ -168,6 +171,7 @@
                     filter,
                     searchTerm,
                     item: row.item,
+                    inActiveRound: row.inActiveRound,
                     id: row.question.id,
                     question: row.question.question,
                     answer: row.question.answer as string,
@@ -424,6 +428,7 @@
                 <!-- 状态文字本身就是「标熟 / 重学」按钮：点两下确认 -->
                 <MemoryMasteryButton
                     {item}
+                    inActiveRound={activeLearningIds.has(question.id)}
                     scheduledOffset={schedule.offsetOf(question.id)}
                     {today}
                     readonly={manageOpen}

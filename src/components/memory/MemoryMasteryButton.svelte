@@ -1,7 +1,10 @@
 <script lang="ts">
     import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
     import { diffDays } from "@/features/memory/algorithm";
-    import { memoryStatusLabel } from "@/features/memory/status";
+    import {
+        memoryLearningStatusOf,
+        memoryStatusLabel,
+    } from "@/features/memory/status";
     import type { MemoryProgress } from "@/types";
     import { cn } from "$lib/utils";
 
@@ -20,6 +23,8 @@
      */
     interface Props {
         item?: MemoryProgress;
+        /** 是否已进入当前学习轮且尚未学会（无 progress 记录时也归类为学习中） */
+        inActiveRound?: boolean;
         /** 经统一排班接口计算后的相对今天偏移天数（`<= 0` 为逾期/今天到期）。 */
         scheduledOffset?: number;
         /** 「今天」的学习日锚点（调用方传 `studyDay(session.now)`，带调试时间偏移） */
@@ -33,6 +38,7 @@
 
     let {
         item,
+        inActiveRound = false,
         scheduledOffset,
         today,
         onMaster,
@@ -45,9 +51,12 @@
      *   未学习 / 学习中 / 已掌握；复习中直接写「N 天后复习」，
      *   不再重复「复习中」这个词，也不显示「3/5」这种轮次进度。
      */
-    function describeStatus(progress: MemoryProgress | undefined): string {
+    function describeStatus(
+        progress: MemoryProgress | undefined,
+        inRound: boolean,
+    ): string {
         if (!progress || progress.state !== "reviewing") {
-            return memoryStatusLabel(progress);
+            return memoryStatusLabel(progress, inRound);
         }
         const days = scheduledOffset ?? diffDays(today, progress.nextDue);
         if (days < 0) return `逾期 ${-days} 天`;
@@ -57,22 +66,32 @@
     }
 
     /** 状态文字沿用现有调色板：未学习灰、学习中 warning、复习中中性、已掌握 success。 */
-    function stateClass(progress: MemoryProgress | undefined): string {
-        if (!progress) return "text-foreground/40";
-        if (progress.state === "mastered") return "text-success";
-        if (progress.state === "learning") return "text-warning";
-        return "text-foreground/60";
+    function stateClass(
+        progress: MemoryProgress | undefined,
+        inRound: boolean,
+    ): string {
+        switch (memoryLearningStatusOf(progress, inRound)) {
+            case "unlearned":
+                return "text-foreground/40";
+            case "mastered":
+                return "text-success";
+            case "learning":
+                return "text-warning";
+            case "reviewing":
+                return "text-foreground/60";
+        }
     }
 
     const mastered = $derived(item?.state === "mastered");
-    const label = $derived(describeStatus(item));
+    const label = $derived(describeStatus(item, inActiveRound));
+    const statusTone = $derived(stateClass(item, inActiveRound));
 </script>
 
 {#if readonly}
     <span
         class={cn(
             "inline-flex items-center px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
-            stateClass(item),
+            statusTone,
         )}
     >
         {label}
@@ -84,7 +103,7 @@
             class={cn(
                 "relative inline-flex items-center justify-center rounded-md px-1.5 py-0.5",
                 "text-xs font-medium whitespace-nowrap transition-colors hover:bg-foreground/10",
-                stateClass(item),
+                statusTone,
             )}
             confirmClass="bg-destructive text-destructive-foreground hover:bg-destructive"
             idleTitle="取消掌握并重新学习"
@@ -106,7 +125,7 @@
         <span
             class={cn(
                 "inline-flex items-center px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
-                stateClass(item),
+                statusTone,
             )}
         >
             {label}
@@ -118,7 +137,7 @@
         class={cn(
             "relative inline-flex items-center justify-center rounded-md px-1.5 py-0.5",
             "text-xs font-medium whitespace-nowrap transition-colors hover:bg-foreground/10",
-            stateClass(item),
+            statusTone,
         )}
         confirmClass="bg-success text-success-foreground hover:bg-success"
         idleTitle="标记为已掌握"

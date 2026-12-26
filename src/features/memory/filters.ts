@@ -10,12 +10,12 @@
 import type { MemoryProgress } from "@/types";
 import { effectiveStability } from "./algorithm";
 import type { MemorySchedule } from "./schedule";
+import {
+  memoryLearningStatusOf,
+  type MemoryLearningStatus,
+} from "./status";
 
-export type MemoryLearningStatus =
-  | "unlearned"
-  | "learning"
-  | "reviewing"
-  | "mastered";
+export type { MemoryLearningStatus };
 
 export type MemorySortKey = "id" | "nextDue" | "mastery";
 export type SortDirection = "asc" | "desc";
@@ -40,9 +40,9 @@ export function createMemorySortState(): MemorySortState {
 /** 一道卡片的状态归类（完整四态）。 */
 export function learningStatusOf(
   item: MemoryProgress | undefined,
+  inActiveRound = false,
 ): MemoryLearningStatus {
-  if (!item) return "unlearned";
-  return item.state;
+  return memoryLearningStatusOf(item, inActiveRound);
 }
 
 /** 判断一道卡片是否落在筛选范围内。 */
@@ -50,14 +50,23 @@ export function matchesMemoryFilter(options: {
   filter: MemoryFilterState;
   searchTerm: string;
   item: MemoryProgress | undefined;
+  inActiveRound?: boolean;
   id: string;
   question: string;
   answer: string;
 }): boolean {
-  const { filter, searchTerm, item, id, question, answer } = options;
+  const {
+    filter,
+    searchTerm,
+    item,
+    inActiveRound = false,
+    id,
+    question,
+    answer,
+  } = options;
 
   if (filter.learning.size > 0) {
-    const status = learningStatusOf(item);
+    const status = learningStatusOf(item, inActiveRound);
     if (!filter.learning.has(status)) return false;
   }
 
@@ -88,20 +97,24 @@ const MASTERY_STAGE_RANK: Record<MemoryLearningStatus, number> = {
 };
 
 function compareMastery(
-  a: MemoryProgress | undefined,
-  b: MemoryProgress | undefined,
+  a: SortableMemoryRow,
+  b: SortableMemoryRow,
 ): number {
-  const stageA = MASTERY_STAGE_RANK[learningStatusOf(a)];
-  const stageB = MASTERY_STAGE_RANK[learningStatusOf(b)];
+  const statusA = learningStatusOf(a.item, a.inActiveRound);
+  const statusB = learningStatusOf(b.item, b.inActiveRound);
+  const stageA = MASTERY_STAGE_RANK[statusA];
+  const stageB = MASTERY_STAGE_RANK[statusB];
   if (stageA !== stageB) return stageA - stageB;
 
-  if (a?.state === "learning" && b?.state === "learning") {
-    return a.streak - b.streak;
+  if (statusA === "learning" && statusB === "learning") {
+    const streakA = a.item?.state === "learning" ? a.item.streak : 0;
+    const streakB = b.item?.state === "learning" ? b.item.streak : 0;
+    return streakA - streakB;
   }
-  if (a?.state === "reviewing" && b?.state === "reviewing") {
-    const stabDiff = effectiveStability(a) - effectiveStability(b);
+  if (a.item?.state === "reviewing" && b.item?.state === "reviewing") {
+    const stabDiff = effectiveStability(a.item) - effectiveStability(b.item);
     if (stabDiff !== 0) return stabDiff;
-    return a.nextDue - b.nextDue;
+    return a.item.nextDue - b.item.nextDue;
   }
   return 0;
 }
@@ -109,6 +122,7 @@ function compareMastery(
 export interface SortableMemoryRow {
   question: { id: string };
   item: MemoryProgress | undefined;
+  inActiveRound?: boolean;
 }
 
 /** 按指定排序规则对卡片行排序（不修改原数组）。传入 `schedule` 时到期排序与统一排班口径一致。 */
@@ -139,7 +153,7 @@ export function sortMemoryRows<T extends SortableMemoryRow>(
       }
 
       case "mastery": {
-        const diff = compareMastery(a.item, b.item) * dir;
+        const diff = compareMastery(a, b) * dir;
         if (diff !== 0) return diff;
         return compareQuestionId(a.question.id, b.question.id);
       }

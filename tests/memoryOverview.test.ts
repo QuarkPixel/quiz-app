@@ -547,3 +547,53 @@ describe("记忆总览：近 7 日预计待复习日历条", () => {
     ]);
   });
 });
+
+describe("记忆总览：学习模式进行中的「学习中」筛选与状态", () => {
+  let view: Mounted | null = null;
+
+  afterEach(() => {
+    view?.destroy();
+    view = null;
+  });
+
+  it("开启学习轮后，本轮尚未学会的卡片即使未作答也命中「学习中」并显示学习中状态", async () => {
+    const mounted = await mountOverview({});
+    view = mounted;
+
+    mounted.session.updateBankSettings({ selectionMode: "sequential" });
+    mounted.session.updateMemorySettings({ roundTarget: 3 });
+    mounted.session.startLearning({ silent: true });
+    flushSync();
+
+    expect(mounted.session.learningCount).toBe(3);
+    expect(mounted.session.newCount).toBe(3);
+
+    // 顶部统计卡按四态分别展示「未学习 / 学习中 / 复习中 / 已掌握」
+    const statusCardTitle = [...document.querySelectorAll<HTMLElement>("span")].find(
+      (el) => el.textContent?.trim() === "未学习 / 学习中 / 复习中 / 已掌握",
+    );
+    expect(statusCardTitle).toBeTruthy();
+    const statusCardText = statusCardTitle
+      ?.closest('[data-slot="card"]')
+      ?.textContent?.replace(/[\s\u2009]+/g, " ")
+      .trim();
+    expect(statusCardText).toContain("3 / 3 / 0 / 0");
+
+    openFilterPanel();
+    toggleButton("学习中").click();
+    flushSync();
+
+    expect(resultCountText()).toBe("3 道");
+    expect(renderedRowIds()).toEqual(["m1", "m2", "m3"]);
+    expect(rowText("m1")).toContain("学习中");
+
+    // 一道未答就退出：本轮被丢弃，全部恢复未学习
+    mounted.session.exitSession({ silent: true });
+    flushSync();
+
+    expect(mounted.session.learningCount).toBe(0);
+    expect(mounted.session.newCount).toBe(6);
+    expect(resultCountText()).toBe("0 道");
+    expect(renderedRowIds()).toEqual([]);
+  });
+});

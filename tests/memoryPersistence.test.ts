@@ -68,7 +68,9 @@ describe("记忆模式：持久化", () => {
 
     const reloaded = makeSession(["a", "b"], { hash });
     expect(reloaded.progress[answeredId]?.streak).toBe(1);
-    expect(reloaded.newCount).toBe(1);
+    // a、b 均已进入进行中的学习轮且尚未学会，均归类为「学习中」
+    expect(reloaded.learningCount).toBe(2);
+    expect(reloaded.newCount).toBe(0);
   });
 
   it("重置进度会清空记忆段但保留设置", () => {

@@ -34,6 +34,10 @@ import {
 } from "./schedule";
 import { addDayKeys, dayAnchor, dayKeyOf } from "./day";
 import { memoryRoundDone, memoryRoundRemaining } from "./round";
+import {
+  activeRoundLearningIdsOf,
+  memoryLearningStatusOf,
+} from "./status";
 import { queueOf, reviewOf, type MemoryFlow } from "./flow";
 import { createDefaultMemorySettings } from "./settings";
 import {
@@ -306,9 +310,16 @@ export function reviewForecastOf(
   });
 }
 
+/** 当前学习轮中尚未学会的卡片 id 集合。 */
+export function activeLearningIdsOf(
+  input: MemoryQueryInput,
+): ReadonlySet<string> {
+  return activeRoundLearningIdsOf(input.round, progressOf(input));
+}
+
 function countProgressByState(
   input: MemoryQueryInput,
-  state: "reviewing" | "learning" | "mastered",
+  state: "reviewing" | "mastered",
 ): number {
   const progress = progressOf(input);
   let count = 0;
@@ -318,12 +329,16 @@ function countProgressByState(
   return count;
 }
 
-/** 没学过的卡有几道。 */
+/** 没学过的卡有几道（既无进度、也不在当前学习轮中）。 */
 export function newCountOf(input: MemoryQueryInput): number {
   const progress = progressOf(input);
+  const activeIds = activeLearningIdsOf(input);
   let count = 0;
   for (let i = 0; i < input.questions.length; i += 1) {
-    if (progress[input.questions[i].id] === undefined) count += 1;
+    const id = input.questions[i].id;
+    if (memoryLearningStatusOf(progress[id], activeIds.has(id)) === "unlearned") {
+      count += 1;
+    }
   }
   return count;
 }
@@ -333,9 +348,18 @@ export function reviewingCountOf(input: MemoryQueryInput): number {
   return countProgressByState(input, "reviewing");
 }
 
-/** 学到一半（连对还没够）的卡有几道。 */
+/** 学习中的卡有几道（已进入当前学习轮未学会，或已有 learning 进度）。 */
 export function learningCountOf(input: MemoryQueryInput): number {
-  return countProgressByState(input, "learning");
+  const progress = progressOf(input);
+  const activeIds = activeLearningIdsOf(input);
+  let count = 0;
+  for (let i = 0; i < input.questions.length; i += 1) {
+    const id = input.questions[i].id;
+    if (memoryLearningStatusOf(progress[id], activeIds.has(id)) === "learning") {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 /** 已掌握的卡有几道。 */
@@ -583,6 +607,7 @@ export function bankLearningProgressOf(
   if (total === 0) return { done: 0, seen: 0, total: 0, segments: [] };
 
   const progress = progressOf(input);
+  const activeIds = activeLearningIdsOf(input);
   const memSettings = settingsOf(input);
   const graduateDays = graduateDaysForSettings(
     memSettings.graduateReviews,
@@ -594,11 +619,14 @@ export function bankLearningProgressOf(
 
   for (const question of input.questions) {
     const item = progress[question.id];
-    if (!item) continue;
-    if (item.state === "mastered") {
+    const status = memoryLearningStatusOf(item, activeIds.has(question.id));
+    if (status === "unlearned") continue;
+    if (status === "mastered") {
       done += 1;
-    } else {
+    } else if (item) {
       seenLevels.push(memoryCardProgressLevel(item, graduateDays));
+    } else {
+      seenLevels.push(MEMORY_PROGRESS_MAX_LEVEL);
     }
   }
 

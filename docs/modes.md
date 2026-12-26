@@ -29,7 +29,7 @@
 
 ### 卡片状态机
 
-`未学习`（`progress[id]` 不存在）→ `学习中`（`state: "learning"`，看轮内 `streak`）→ `复习中`（`state: "reviewing"`，看 FSRS 的 `stability` / `difficulty` / `lastReview` 与 `nextDue`）→ `已掌握`（`state: "mastered"`，终态）。
+`未学习`（`progress[id]` 不存在且不在当前学习轮中）→ `学习中`（`state: "learning"` 或已进入当前学习轮且尚未学会，看轮内 `streak`；统一由 `src/features/memory/status.ts` 的 `memoryLearningStatusOf` / `activeRoundLearningIdsOf` 投影）→ `复习中`（`state: "reviewing"`，看 FSRS 的 `stability` / `difficulty` / `lastReview` 与 `nextDue`）→ `已掌握`（`state: "mastered"`，终态）。
 
 - 复习降级不退回 `learning`。
 - 老数据缺少 FSRS 字段时由 `level`（`2^(level-1)`）与 `lapses` 无损推导，原有 `nextDue` 不变。

@@ -81,6 +81,31 @@ describe("记忆模式：总览筛选范围与导出描述", () => {
       }),
     ).toBe(true);
   });
+
+  it("已进入当前学习轮但尚未作答的卡片也归类为学习中", () => {
+    expect(
+      matchesMemoryFilter({
+        filter: filter(["learning"]),
+        searchTerm: "",
+        item: undefined,
+        inActiveRound: true,
+        id: "m1",
+        question: "q",
+        answer: "a",
+      }),
+    ).toBe(true);
+    expect(
+      matchesMemoryFilter({
+        filter: filter(["unlearned"]),
+        searchTerm: "",
+        item: undefined,
+        inActiveRound: true,
+        id: "m1",
+        question: "q",
+        answer: "a",
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("记忆模式：总览排序", () => {
@@ -138,5 +163,22 @@ describe("记忆模式：总览排序", () => {
       (r) => r.question.id,
     );
     expect(desc).toEqual(["m3", "m2", "m4", "m1", "m10"]);
+  });
+
+  it("按掌握程度排序：学习轮内未作答卡片视为 streak=0 的学习中，排在未学习之后、已有连对之前", () => {
+    const withActiveRound: SortableMemoryRow[] = [
+      { question: { id: "m10" }, item: undefined, inActiveRound: false },
+      { question: { id: "m5" }, item: undefined, inActiveRound: true },
+      {
+        question: { id: "m1" },
+        item: { state: "learning", level: 0, streak: 1, nextDue: 0, lapses: 0 },
+        inActiveRound: true,
+      },
+    ];
+    const asc = sortMemoryRows(withActiveRound, {
+      key: "mastery",
+      direction: "asc",
+    }).map((r) => r.question.id);
+    expect(asc).toEqual(["m10", "m5", "m1"]);
   });
 });

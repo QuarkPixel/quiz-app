@@ -10,7 +10,7 @@
     /**
      * 记忆模式那一排卡片，按出现顺序写在一个文件里：
      *
-     *   1. 未学习 / 学习中 / 已掌握
+     *   1. 未学习 / 学习中 / 复习中 / 已掌握
      *   2. 近 7 日预计待复习（日历横条）
      *   3. 卡片热力图
      *
@@ -68,25 +68,27 @@
     }
 </script>
 
-<!-- 宽度按内容：标题「未学习 / 学习中 / 已掌握」最长 -->
+<!-- 宽度按内容：四态标题「未学习 / 学习中 / 复习中 / 已掌握」与四组数字留足空间 -->
 <OverviewCard
-    title="未学习 / 学习中 / 已掌握"
-    class="w-54"
+    title="未学习 / 学习中 / 复习中 / 已掌握"
+    class="min-w-68"
     contentClass="justify-between gap-1"
 >
     {#snippet decor()}
         <IconProgressCheck size={96} class="absolute -bottom-3 -right-4" />
     {/snippet}
 
-    <!-- 数字与分隔斜杠都放进同一套 span 规则里（`*:font-mono`），
+    <!-- 数字与分隔斜杠都放进同一套 span 规则里（`*:font-display-accent`），
          斜杠用更淡的 foreground 色，和刷题模式的行内多数字写法一致。
-         「学习中」与「复习中」合并成一个数（橙色），三个数加起来是总数 -->
+         四态与总览筛选栏严格一一对应，四个数加起来等于总数 -->
     <span
-        class="*:font-display-accent text-2xl font-semibold text-foreground/10 tabular-nums"
+        class="*:font-display-accent text-2xl font-semibold whitespace-nowrap text-foreground/10 tabular-nums"
     >
         <span class="text-foreground/40">{session.newCount}</span
         >&thinsp;/&thinsp;<span class="text-warning"
-            >{session.learningCount + session.reviewingCount}</span
+            >{session.learningCount}</span
+        >&thinsp;/&thinsp;<span class="text-foreground/70"
+            >{session.reviewingCount}</span
         >&thinsp;/&thinsp;<span class="text-success">{session.masteredCount}</span
         >
     </span>
