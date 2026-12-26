@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import {
   APP_SHORTCUTS,
   LISTED_SHORTCUTS,
@@ -97,8 +97,9 @@ describe("浮层层级阶梯", () => {
     }
   });
 
-  test("组件里不再有裸的 z-[数字]：浮层一律引用层级变量", () => {
+  test("组件里不再有裸的 z-[数字] 或 z-40 / z-50：浮层一律引用层级变量", () => {
     const offenders: string[] = [];
+    const componentsRoot = resolve("src/components") + sep;
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, entry.name);
@@ -110,6 +111,13 @@ describe("浮层层级阶梯", () => {
         const source = readFileSync(full, "utf8");
         for (const match of source.matchAll(/z-\[(\d+)\]/g)) {
           offenders.push(`${full}: z-[${match[1]}]`);
+        }
+        // `src/lib/components/ui/**` 中 shadcn/bits-ui 原语保留默认 z-50（见 src/app.css），
+        // 业务组件（`src/components/**`）严禁出现裸 z-40 / z-50。
+        if (full.startsWith(componentsRoot)) {
+          for (const match of source.matchAll(/(?<![-\w])z-(40|50)\b/g)) {
+            offenders.push(`${full}: z-${match[1]}`);
+          }
         }
       }
     };

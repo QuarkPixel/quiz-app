@@ -86,7 +86,7 @@
 
 ### 3.4 动效工程红线
 
-1. **显式声明缓动**：Svelte `in:` / `out:` / `transition:` 默认是 `linear`，必须显式指定缓动（换屏 `EASE_OUT`、滑入/飞入 `circOut`、布局伸缩 `EASE_EMPHASIZED`）。
+1. **显式声明缓动**：Svelte `in:` / `out:` / `transition:` 默认是 `linear`，必须显式指定缓动（换屏与滑入/飞入统一用 `EASE_OUT` / `cubicOut`、布局伸缩 `EASE_EMPHASIZED`）。
 2. **只动合成层与注册属性**：优先动画 `opacity`、`scale`、`translate`、`@property` 注册变量（`--scroll-fade-*`、`--flash-glow-*`、`--sidebar-mask-alpha`）及 CSS Grid `0fr ↔ 1fr` 折叠；禁止用 `ResizeObserver` 测量结果反推布局尺寸。
 3. **独立 `scale` 属性**：弹窗与换屏缩放使用独立 `scale` 属性，避免覆盖居中位移的 `transform: translate(-50%, -50%)`。
 4. **换屏唯一实现（`SwapFade`）**：退场层通过 `swapOut` 写入内联定位（`position: absolute; inset: 0; pointer-events: none`）脱离文档流，进场前由 `clearOutroStyles` 清理以防 Svelte 复用节点残留；WAAPI `css` 字符串中严禁写不可动画属性。

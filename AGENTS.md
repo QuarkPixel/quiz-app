@@ -34,7 +34,7 @@ This file provides guidance to coding agents working in this repository.
 - **颜色与透明度**：颜色一律走主题 CSS 变量与 shadcn variant；透明度写进颜色本身（`color-mix` / CSS 变量，如 `--heat-cutout`），不要在同一元素上把颜色与 `opacity-*` 拆成两处维护。
 - **换屏过渡唯一实现**：同一块位置换内容统一用 `SwapFade` / `swapIn` / `swapOut`（`src/lib/transitions/swap.ts`），时长统一为 `SWAP_MS = 200`。
 - **过渡与关键帧铁律**：
-  - Svelte `in:` / `out:` / `transition:` 默认是 `linear`，必须显式指定缓动（`swap` 用 `cubicOut`、`slide`/`fly` 用 `circOut`、布局/尺寸过渡两方向统一用 `--ease-emphasized` 先快后慢，禁用镜像急刹曲线）。
+  - Svelte `in:` / `out:` / `transition:` 默认是 `linear`，必须显式指定缓动（`swap`、`slide`、`fly` 统一用 `EASE_OUT` / `cubicOut`，布局/尺寸过渡两方向统一用 `--ease-emphasized` / `EASE_EMPHASIZED` 先快后慢，禁用镜像急刹曲线）。
   - Svelte 5 过渡的 `css` 字符串经 WAAPI 执行，只能写可动画属性；退场层的定位（`position`/`inset`/`pointer-events`）必须写进内联样式，且进场前由 `clearOutroStyles` 清理（防节点复用残留）。
   - 缩放使用独立 `scale` 属性，避免覆盖 `transform` 里的居中位移。
   - CSS 关键帧首末帧**禁止写 `filter: brightness(1)`**（cssnano 会压成非法的 `brightness()` 导致声明被整条丢弃）。
@@ -135,7 +135,7 @@ pnpm verify                    # check + test + build
 
 ## 常用速查
 
-- **核心存储键**：`quiz_app_general`、`quiz_app_questions_<id>`、`quiz_app_state_<id>`；同步本地键（不上传）为 `quiz_app_sync_config`、`quiz_app_sync_meta`、`quiz_app_sync_pre_backup`、`quiz_app_sync_mtime:<key>`。
+- **核心存储键**：`quiz_app_general`、`quiz_app_questions_<id>`、`quiz_app_state_<id>`；设备本地键（不上传）为 `quiz_app_ui_state`（本地 UI 状态），同步本地键（不上传）为 `quiz_app_sync_config`、`quiz_app_sync_meta`、`quiz_app_sync_pre_backup`、`quiz_app_sync_mtime:<key>`。
 - **题库 JSON 顶层结构**：必须为对象 `{ "mode"?: "quiz" | "memory", "title"?: string, "state"?: string, "questions": [...] }`（拒绝裸数组）；题库身份为独立随机 16 位 `id`，内容哈希仅基于 canonical 化的 `questions` 数组。
 - **测试高频避坑**：
   - bits-ui 2.22+ 关闭对话框会先排一帧 `requestAnimationFrame`，断言关闭需等一帧 rAF + `tick()`。

@@ -37,7 +37,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import { fly } from "svelte/transition";
-    import { circOut } from "svelte/easing";
+    import { EASE_OUT } from "@/config/motion";
     import * as Card from "$lib/components/ui/card";
     import * as Tabs from "$lib/components/ui/tabs";
     import * as ToggleGroup from "$lib/components/ui/toggle-group";
@@ -176,7 +176,7 @@
         return fly(node, {
             x: params.x,
             duration: params.duration,
-            easing: circOut,
+            easing: EASE_OUT,
         });
     }
 
@@ -197,7 +197,7 @@
         return fly(node, {
             x: params.x,
             duration: params.duration,
-            easing: circOut,
+            easing: EASE_OUT,
         });
     }
 

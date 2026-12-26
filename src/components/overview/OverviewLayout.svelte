@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onMount, type Snippet } from "svelte";
     import { fly } from "svelte/transition";
-    import { circOut } from "svelte/easing";
+    import { EASE_OUT } from "@/config/motion";
     import { cn, isCoarsePointer, prefersReducedMotion } from "$lib/utils";
     import { Button } from "$lib/components/ui/button";
     import * as Tooltip from "$lib/components/ui/tooltip";
@@ -346,7 +346,7 @@
             transition:fly={{
                 x: 24,
                 duration: prefersReducedMotion ? 0 : 200,
-                easing: circOut,
+                easing: EASE_OUT,
             }}
             style="z-index: var(--z-content-chrome)"
             class="bg-popover/95 border-border/80 absolute right-6 bottom-5 flex items-center gap-1.5 rounded-full border p-1.5 shadow-lg backdrop-blur-md"

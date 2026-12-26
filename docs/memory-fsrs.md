@@ -107,7 +107,7 @@ FSRS 全局默认权重 $w_2 = 3.17$ 拟合自包含大量“已有部分印象�
     - 阶段二冻结所有落在 `d <= 0` 的卡片，将今日新学与今日已复习/降级的卡片（`lastReview >= today`）并入未来 `d >= 1` 全局平滑。因此今日内作答、降级或新学卡片均不会把未来卡片拽回今天；任意拥有相同 `progress` 与今日会话的设备算出的排班表 **100% 一致**。
 - **近 7 日预计待复习顺延推算**：`projectFutureReviewBuckets`（位于 `src/features/memory/schedule.ts`）以当日排班为起点，按「每天将当日待复习卡片标为『知道』」沿 `advanceReview` 与 `scheduleReviewOffsets` 逐日模拟至第 `days - 1` 天，因此今天或明天复习后在窗口内再次到期的卡片也会计入对应日期（达到毕业稳定性的卡片自动退出）。
 - **复习按钮间隔预览**直接展示当前卡片自身的 FSRS 基准间隔。
-- **跨刷新 / 跨设备一致性**：复习轮的降级快照 `MemoryReviewSession.penalties` 一并持久化并参与同步合并（同卡按 `forget > fuzzy` 取更严重档位），避免刷新或换设备后丢失 `模糊 → 忘记` 的升级结算。
+- **跨刷新 / 跨设备一致性**：复习轮的降级快照 `MemoryReviewSession.penalties` 随 `memory.sessions` 一并持久化并参与云同步（按整份题库快照同步，单边覆盖、双边冲突交用户裁决），避免刷新或换设备后丢失 `模糊 → 忘记` 的升级结算。
 
 ### 2. 为什么保留「已掌握 / 毕业」终点与三档自评？
 - **保留毕业终点**：避免 Anki 式的“永不毕业 → 无限复习债”心理负担。设置中提供正交的两颗滑块——**目标记忆留存率（80%–95%）**控制间隔疏密，**掌握阈值次数（2–7 次）**通过 `graduateDaysForSettings` 推导出对应的毕业稳定期门槛：标准卡一路答对恰好在设定次数毕业，难卡则自然多复习几次直到达到同一稳定期。
@@ -134,7 +134,7 @@ FSRS 全局默认权重 $w_2 = 3.17$ 拟合自包含大量“已有部分印象�
 
 - **已有卡片进度（`MemoryProgress`）**：老数据缺少 `stability` / `difficulty` / `lastReview` 时，**原样保留既有 `nextDue`**（不会导致待复习数量突增），读取时由 `effectiveStability`（按旧版 `2^(level-1)`）、`effectiveDifficulty`（按初始难度 + `lapses × 0.4`）与 `effectiveLastReview`（`nextDue - stability`）无损推导；下次复习该卡时自动落盘原生 FSRS 字段（保留两位小数确保同步哈希收敛）。
 - **已有题库设置（`MemoryBankSettings`）**：`sanitizeMemorySettings` 自动将旧版 `graduateLevel`（3–10，默认 7）映射到 `graduateReviews`（`clamp(level - 3, 2, 7)`，默认 4），`targetRetention` 默认取 `0.90`。
-- **进度备份与云同步**：`importExport.ts` 升级至 `FORMAT_VERSION = 10`，同时完整保留 v4–v9 解码分支；云同步策略表（`sync/model/policy.ts`）将 `stability` / `difficulty` / `lastReview` 登记为随赢家整条合并，保持交换律、结合律与幂等性。
+- **进度备份与云同步**：`importExport.ts` 当前采用 `FORMAT_VERSION = 10`（同时保留 v4–v9 历史解码分支）；云同步策略表（`sync/model/policy.ts`）在编译期穷尽护栏中登记 `stability` / `difficulty` / `lastReview`，同步按整份题库快照单边覆盖、双边进入 `conflict`（绝不逐字段合并进度，详见 [`docs/sync.md`](./sync.md)）。
 
 ---
 

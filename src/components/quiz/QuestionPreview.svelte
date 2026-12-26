@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
     import { slide } from "svelte/transition";
-    import { circOut } from "svelte/easing";
+    import { EASE_OUT } from "@/config/motion";
     import type { Question } from "@/types";
     import type { HTMLAttributes } from "svelte/elements";
     import { cn, prefersReducedMotion } from "$lib/utils";
@@ -210,7 +210,7 @@
             data-preview-body
             transition:slide={{
                 duration: prefersReducedMotion ? 0 : 200,
-                easing: circOut,
+                easing: EASE_OUT,
             }}
         >
             <div class="pt-2.5">

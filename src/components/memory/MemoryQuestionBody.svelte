@@ -14,7 +14,7 @@
      * 与刷题模式的 `QuestionBody` 同一个位置、同一个换题过渡（`SwapFade`），
      * 区别只有两点：
      *   1. 题干字号会随「题干页 → 答案页」缩一档（`textReveal` 这个 Tween 逐帧插值，
-     *      与答案卡片的 `slide` 共用同一条 `circOut`——CSS 的 timing-function 引用不了
+     *      与答案卡片的 `slide` 共用同一条 `EASE_OUT`（`cubicOut`）——CSS 的 timing-function 引用不了
      *      JS 缓动函数，想用同一条曲线就只能让 JS 驱动字号）；
      *   2. 答案卡片只在 `showResult` 之后才出现，并且是「滑开」而不是换页。
      *
@@ -27,7 +27,7 @@
      * 字号档位：1 = 题干页（大字号），0 = 答案页（常规字号）。
      *
      * 这里用 Svelte 的 `Tween` 而不是 CSS transition，就是为了和答案卡片的 `slide`
-     * 共用同一条缓动函数（`circOut`）：CSS 的 `transition-timing-function` 只接受
+     * 共用同一条缓动函数（`EASE_OUT` / `cubicOut`）：CSS 的 `transition-timing-function` 只接受
      * cubic-bezier / steps / linear()，没法直接引用一个 JS 缓动函数——想用同一个
      * 曲线就只能让 JS 来驱动字号（字号档位写在样式块里，响应式仍归 CSS）。
      *
