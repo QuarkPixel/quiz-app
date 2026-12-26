@@ -285,6 +285,21 @@ describe("migrateQuestionIdInState & saveOverviewQuestion", () => {
             failed: ["m1"],
             streaks: { m1: 1, m2: 2 },
             targets: { m1: 2, m2: 1 },
+            penalties: {
+              m1: {
+                baseline: {
+                  state: "reviewing",
+                  level: 2,
+                  streak: 0,
+                  nextDue: 100,
+                  lapses: 0,
+                  stability: 4,
+                  difficulty: 5,
+                  lastReview: 50,
+                },
+                worst: "fuzzy",
+              },
+            },
             rev: 6,
           },
         },
@@ -310,6 +325,10 @@ describe("migrateQuestionIdInState & saveOverviewQuestion", () => {
     expect(mem.sessions?.review?.failed).toEqual(["m1-new"]);
     expect(mem.sessions?.review?.streaks).toEqual({ "m1-new": 1, m2: 2 });
     expect(mem.sessions?.review?.targets).toEqual({ "m1-new": 2, m2: 1 });
+    expect(mem.sessions?.review?.penalties?.["m1"]).toBeUndefined();
+    expect(mem.sessions?.review?.penalties?.["m1-new"]).toEqual(
+      base.memory!.sessions!.review!.penalties!["m1"],
+    );
 
     // Original memory section remains untouched
     expect(base.memory!.progress["m1"]).toBeDefined();

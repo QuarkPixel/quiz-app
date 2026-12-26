@@ -120,6 +120,9 @@ function migrateMemoryReviewSession(
     const failed = replaceIdInArray(session.failed, oldId, newId);
     const streaks = replaceIdKeyInRecord(session.streaks, oldId, newId);
     const targets = replaceIdKeyInRecord(session.targets, oldId, newId);
+    const penalties = session.penalties
+        ? replaceIdKeyInRecord(session.penalties, oldId, newId)
+        : null;
     const nextCurrentId = session.currentId === oldId ? newId : session.currentId;
     const currentChanged = nextCurrentId !== session.currentId;
 
@@ -130,6 +133,7 @@ function migrateMemoryReviewSession(
         !failed &&
         !streaks &&
         !targets &&
+        !penalties &&
         !currentChanged
     ) {
         return null;
@@ -144,6 +148,11 @@ function migrateMemoryReviewSession(
         failed: failed ?? session.failed,
         streaks: streaks ?? session.streaks,
         targets: targets ?? session.targets,
+        ...(penalties
+            ? { penalties }
+            : session.penalties
+              ? { penalties: session.penalties }
+              : {}),
     };
 }
 

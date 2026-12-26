@@ -385,6 +385,10 @@ export class QuizSession extends ProgressSessionBase {
     return this.appState;
   }
 
+  protected get sessionMode(): "quiz" {
+    return "quiz";
+  }
+
   // ────────────────────────────────────────────────────────────────
   // 答题流
   // ────────────────────────────────────────────────────────────────

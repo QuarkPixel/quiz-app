@@ -1081,4 +1081,83 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     expect(loadStoredState(hash).memory?.sessions?.learning?.rev).toBe(revBefore);
     setItemSpy.mockRestore();
   });
+
+  it("复习态下在总览标熟凑满暂停的学习轮：关闭学习轮并记 learnedDay，同时不影响当前复习流", () => {
+    const hash = "memory_master_during_review_closes_round";
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: {
+          r1: { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) },
+          r2: { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) },
+          a: { ...createReviewProgress(BASE_TIME), nextDue: addDays(studyDay(BASE_TIME), 2) },
+        },
+        settings: { ...createDefaultMemorySettings(), roundTarget: 2 },
+        sessions: {
+          learning: {
+            id: "l1",
+            day: dayKeyOf(BASE_TIME),
+            round: {
+              goal: 2,
+              cardIds: ["a", "b", "c"],
+              masteredIds: ["a"],
+              answers: 3,
+            },
+            queue: ["b", "c"],
+            currentId: "b",
+            answered: false,
+            rev: 1,
+          },
+        },
+      },
+    });
+
+    const session = makeSession(["r1", "r2", "a", "b", "c"], { hash });
+    session.startReview();
+    expect(session.run).toBe("reviewing");
+
+    // 标熟 b，令暂停的学习轮凑满 2 / 2
+    session.masterQuestions(["b"]);
+
+    expect(session.run).toBe("reviewing");
+    expect(session.round).toBeNull();
+    expect(session.hasOngoingRound).toBe(false);
+    expect(session.learnedToday).toBe(true);
+    expect(loadStoredState(hash).memory?.sessions?.learning).toBeUndefined();
+  });
+
+  it("parseImportedProgress 拒绝跨模式的进度备份（防止刷题/记忆互导静默清空或污染存档）", async () => {
+    const { exportProgress } = await import("@/features/importExport");
+    const { parseImportedProgress } = await import("@/features/quiz/progressActions");
+    const questions = [
+      { id: "q1", type: "memory" as const, question: "问 1", answer: "答 1" },
+    ];
+    const quizBackup = await exportProgress(emptyState(), "hash_quiz", questions);
+    const memoryBackup = await exportProgress(
+      {
+        ...emptyState(),
+        memory: { progress: {}, settings: createDefaultMemorySettings() },
+      },
+      "hash_mem",
+      questions,
+    );
+
+    // 刷题备份导入记忆库：拒绝
+    const quizIntoMemory = await parseImportedProgress(
+      quizBackup,
+      "hash_quiz",
+      questions,
+      "memory",
+    );
+    expect(quizIntoMemory.ok).toBe(false);
+
+    // 记忆备份导入刷题库：拒绝
+    const memoryIntoQuiz = await parseImportedProgress(
+      memoryBackup,
+      "hash_mem",
+      questions,
+      "quiz",
+    );
+    expect(memoryIntoQuiz.ok).toBe(false);
+  });
 });

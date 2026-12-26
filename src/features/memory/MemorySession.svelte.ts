@@ -614,6 +614,10 @@ export class MemorySession extends ProgressSessionBase {
     return this.appState;
   }
 
+  protected get sessionMode(): "memory" {
+    return "memory";
+  }
+
   // ── 会话流（只读投影） ──────────────────────────────────────────────
 
   /**
@@ -1244,9 +1248,9 @@ export class MemorySession extends ProgressSessionBase {
       return;
     }
 
-    if (this.run === "idle" && roundCompleted) {
+    if (this.run !== "learning" && roundCompleted) {
       this.closePausedLearningRound();
-      return;
+      if (this.run === "idle") return;
     }
 
     if (result.wasCurrent) this.selectNext();
@@ -1305,7 +1309,7 @@ export class MemorySession extends ProgressSessionBase {
       memory: this.memorySection(this.appState, {
         learnedDay: dayKeyOf(this.now),
       }),
-      activePool: [],
+      ...(this.run === "idle" ? { activePool: [] } : {}),
     };
     this.save();
   }

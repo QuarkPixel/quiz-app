@@ -1,5 +1,5 @@
 import type { ProgressQuestion } from "../importExport";
-import type { RuntimeState, StoredState } from "@/types";
+import type { BankMode, RuntimeState, StoredState } from "@/types";
 
 export type CopyResult = { ok: true } | { ok: false; error: string };
 
@@ -48,10 +48,23 @@ export async function parseImportedProgress(
   text: string,
   contentHash: string,
   questions: readonly ProgressQuestion[],
+  expectedMode?: BankMode,
 ): Promise<ParseResult> {
   try {
     const { importProgress } = await import("../importExport");
     const state = await importProgress(text, contentHash, questions);
+    if (expectedMode === "memory" && !state.memory) {
+      return {
+        ok: false,
+        error: "该进度备份属于刷题模式，无法导入到记忆模式题库。",
+      };
+    }
+    if (expectedMode === "quiz" && state.memory !== undefined) {
+      return {
+        ok: false,
+        error: "该进度备份属于记忆模式，无法导入到刷题模式题库。",
+      };
+    }
     return { ok: true, state };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "未知错误" };

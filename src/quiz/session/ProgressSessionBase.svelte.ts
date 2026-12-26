@@ -23,6 +23,7 @@
  */
 
 import type {
+  BankMode,
   GlobalSettings,
   Question,
   RuntimeState,
@@ -124,6 +125,8 @@ export abstract class ProgressSessionBase {
   protected abstract get sessionQuestions(): readonly Question[];
   /** 要导出的运行时状态。 */
   protected abstract get sessionState(): RuntimeState;
+  /** 当前题库模式（用于校验导入进度是否跨模式错配）。 */
+  protected abstract get sessionMode(): BankMode;
   /** 导入确认后，把解析出来的状态落到自己的运行时状态上。 */
   protected abstract applyImportedState(state: StoredState): void;
 
@@ -213,6 +216,7 @@ export abstract class ProgressSessionBase {
       text,
       contentHash,
       this.sessionQuestions,
+      this.sessionMode,
     );
     if (!parsed.ok) {
       this.deps.toast("导入失败", parsed.error, "destructive");
