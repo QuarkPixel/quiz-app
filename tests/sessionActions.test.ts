@@ -163,6 +163,52 @@ describe("reconcileMemoryBankUpdate", () => {
     expect(result.savedSessions?.learning?.currentId).toBeNull();
     expect(q2.id).toBe("m2");
   });
+
+  it("题库覆盖新增卡片后，原先被压成 0/1 的学习轮自动对齐到 roundTarget 并补卡进队列", () => {
+    const q1: MemoryQuestion = { id: "I-2-6", type: "memory", question: "卡1", answer: "答1" };
+    const q2: MemoryQuestion = { id: "I-2-8", type: "memory", question: "卡2", answer: "答2" };
+    const q3: MemoryQuestion = { id: "I-2-9", type: "memory", question: "卡3", answer: "答3" };
+    const round = {
+      goal: 1,
+      cardIds: ["I-2-6"],
+      masteredIds: [],
+      answers: 1,
+    };
+    const state = makeRuntimeState({
+      settings: {
+        ...makeRuntimeState().settings,
+        selectionMode: "sequential",
+      },
+      memory: {
+        progress: {
+          "I-2-6": { state: "learning", level: 0, streak: 0, nextDue: 0, lapses: 0, fuzzy: true },
+        },
+        settings: { ...createDefaultMemorySettings(), roundTarget: 3 },
+        sessions: {
+          learning: {
+            id: "s1",
+            rev: 1,
+            queue: ["I-2-6"],
+            currentId: "I-2-6",
+            answered: false,
+            round,
+          },
+        },
+      },
+    });
+
+    const result = reconcileMemoryBankUpdate({
+      questions: [q1, q2, q3],
+      appState: state,
+      flow: IDLE_FLOW,
+      run: "idle",
+    });
+
+    expect(result.round?.goal).toBe(3);
+    expect(result.round?.cardIds).toEqual(["I-2-6", "I-2-8", "I-2-9"]);
+    expect(result.savedSessions?.learning?.queue).toEqual(["I-2-6", "I-2-8", "I-2-9"]);
+    expect(result.savedSessions?.learning?.currentId).toBe("I-2-6");
+  });
 });
 
 describe("reviewFilters & richText regressions", () => {

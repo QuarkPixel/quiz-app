@@ -8,9 +8,123 @@ import { shuffle } from "@/features/quiz";
 import { appendQueue, type MemoryFlow } from "./flow";
 import {
   addMemoryRoundCards,
+  memoryRoundDone,
   memoryRoundRemaining,
+  normalizeMemoryRound,
   pruneMemoryRound,
 } from "./round";
+
+export interface ReconcileMemoryRoundResult {
+  /** 对齐后的学习轮；无法继续或已达标时为 `null`。 */
+  round: MemoryRoundState | null;
+  /** 本次为对齐目标而新补入 `cardIds` 的卡片 ID。 */
+  addedIds: string[];
+  /** 是否因已掌握数达到对齐后的目标而直接完成本轮。 */
+  completed: boolean;
+}
+
+/**
+ * 将进行中的学习轮与当前题库、`progress` 及 `roundTarget` 设置对齐：
+ *
+ * 1. 先按有效题库与可学状态剪枝（已掌握的卡只要仍在题库里就保留）；
+ * 2. 将 `goal` 对齐到 `min(roundTarget, 已掌握 + 题库当前可学数)`，
+ *    避免题库扩容、更新或修改 `roundTarget` 后旧轮次长期卡在过期的小分母（如 `0 / 1`）；
+ * 3. 若对齐后 `已掌握 >= desiredGoal`，标记 `completed: true` 交由调用方收尾；
+ * 4. 否则若池内剩余未学卡不足，按 `selectionMode` 从题库补齐新卡。
+ */
+export function reconcileMemoryRound(params: {
+  round: MemoryRoundState | null;
+  questions: readonly { id: string }[];
+  progress: Readonly<MemoryProgressMap>;
+  roundTarget: number;
+  lockRoundPool: boolean;
+  selectionMode: "random" | "sequential";
+}): ReconcileMemoryRoundResult {
+  const { round, questions, progress, roundTarget, lockRoundPool, selectionMode } =
+    params;
+  if (!round) return { round: null, addedIds: [], completed: false };
+
+  const validIds = new Set(questions.map((q) => q.id));
+  const isLearnable = (id: string): boolean => {
+    if (!validIds.has(id)) return false;
+    const item = progress[id];
+    return item === undefined || item.state === "learning";
+  };
+
+  const normalized = normalizeMemoryRound(round, validIds);
+  const pruned = normalized ? pruneMemoryRound(normalized, isLearnable) : null;
+  if (!pruned) return { round: null, addedIds: [], completed: false };
+
+  const done = memoryRoundDone(pruned);
+  const learnableQuestions = questions.filter((q) => isLearnable(q.id));
+  const maxAchievable = done + learnableQuestions.length;
+  if (maxAchievable === 0) {
+    return { round: null, addedIds: [], completed: false };
+  }
+
+  const wanted = Number.isFinite(roundTarget)
+    ? Math.max(1, Math.floor(roundTarget))
+    : pruned.goal;
+  const desiredGoal = Math.min(wanted, maxAchievable);
+
+  if (done >= desiredGoal) {
+    return { round: null, addedIds: [], completed: true };
+  }
+
+  const remaining = memoryRoundRemaining(pruned);
+  const targetRemaining = lockRoundPool
+    ? Math.min(desiredGoal - done, learnableQuestions.length)
+    : Math.min(desiredGoal, learnableQuestions.length);
+
+  let nextCardIds = pruned.cardIds;
+  let addedIds: string[] = [];
+
+  if (remaining.length < targetRemaining) {
+    const exclude = new Set(pruned.cardIds);
+    const candidates = learnableQuestions.filter((q) => !exclude.has(q.id));
+    const ordered =
+      selectionMode === "sequential" ? candidates : shuffle(candidates);
+    addedIds = ordered
+      .slice(0, targetRemaining - remaining.length)
+      .map((q) => q.id);
+    if (addedIds.length > 0) {
+      nextCardIds = [...pruned.cardIds, ...addedIds];
+    }
+  }
+
+  const nextGoal = Math.min(desiredGoal, nextCardIds.length);
+  if (nextGoal === pruned.goal && addedIds.length === 0) {
+    return { round: pruned, addedIds: [], completed: false };
+  }
+
+  return {
+    round: {
+      goal: nextGoal,
+      cardIds: nextCardIds,
+      masteredIds: pruned.masteredIds,
+      answers: pruned.answers,
+    },
+    addedIds,
+    completed: false,
+  };
+}
+
+/** 将新补入的卡片追加到落盘队列末尾（去重，保序）。 */
+export function appendUniqueIds(
+  queue: readonly string[],
+  addedIds: readonly string[],
+): string[] {
+  if (addedIds.length === 0) return [...queue];
+  const seen = new Set(queue);
+  const next = [...queue];
+  for (const id of addedIds) {
+    if (!seen.has(id)) {
+      seen.add(id);
+      next.push(id);
+    }
+  }
+  return next;
+}
 
 /**
  * 筛选还能进学习轮池子的候选卡，按题库 `selectionMode` 排序。

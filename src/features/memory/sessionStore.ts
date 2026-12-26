@@ -35,6 +35,7 @@ import {
 } from "./algorithm";
 import { fsrsRetrievability } from "./fsrs";
 import { memoryRoundRemaining } from "./round";
+import { appendUniqueIds, reconcileMemoryRound } from "./roundActions";
 import {
   cardIdOf,
   isAnswered,
@@ -252,13 +253,37 @@ export function loadMemoryState(params: {
       }
     : { progress: {}, settings: createDefaultMemorySettings() };
 
-  return withSyncedMasteredIds(
-    buildRuntimeState(questions, {
-      ...stored,
-      activePool: [],
-      memory,
-    }),
-  );
+  const runtime = buildRuntimeState(questions, {
+    ...stored,
+    activePool: [],
+    memory,
+  });
+
+  // 将进行中的学习轮与当前题库、进度及 roundTarget 对齐：
+  // 避免题库扩容、更新或修改每轮题数后旧轮次长期卡在过期的小分母（如 0 / 1）。
+  let reconciledSessions = runtime.memory?.sessions;
+  if (reconciledSessions?.learning && runtime.memory) {
+    const learning = reconciledSessions.learning;
+    const reconciled = reconcileMemoryRound({
+      round: learning.round,
+      questions,
+      progress: runtime.memory.progress,
+      roundTarget: runtime.memory.settings.roundTarget,
+      lockRoundPool: runtime.memory.settings.lockRoundPool,
+      selectionMode: runtime.settings.selectionMode,
+    });
+    const nextLearning = reconciled.round
+      ? {
+          ...learning,
+          round: reconciled.round,
+          queue: appendUniqueIds(learning.queue, reconciled.addedIds),
+        }
+      : undefined;
+    reconciledSessions = buildSessions(nextLearning, reconciledSessions.review);
+    runtime.memory = memorySectionOf(runtime.memory, {}, reconciledSessions);
+  }
+
+  return withSyncedMasteredIds(runtime);
 }
 
 /** 把某张卡放回队头（恢复「上次停在答案页」时用）；不在队列里就原样返回。 */

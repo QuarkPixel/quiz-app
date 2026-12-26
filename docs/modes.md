@@ -53,7 +53,7 @@
 
 - `round = { goal, cardIds, masteredIds, answers }`，三条不变式：
   1. `masteredIds ⊆ cardIds`
-  2. `1 ≤ goal ≤ cardIds.length`（目标在开轮时收敛到 `min(roundTarget, 实际可学数)`）
+  2. `1 ≤ goal ≤ cardIds.length`（目标随 `roundTarget` 与当前可学数动态对齐到 `min(roundTarget, 已掌握 + 题库当前可学数)`：读盘、覆盖/更新题库、修改 `roundTarget` 或总览重学时通过 `reconcileMemoryRound` 同步剪枝、更新 `goal` 并按需补卡，避免旧轮次长期卡在过期的小分母）
   3. 池子投影 = `cardIds - masteredIds`
 - 默认每毕业 1 题补 1 题（`selectionMode` 仅决定补题顺序）；开启 `lockRoundPool` 时开轮定死该批不补新题，且池内保持纯 FIFO 循环队列。
 - **未限定题数时的池内出题（`learningCooldown` + `pickNextLearningQueue`，位于 `src/features/memory/flow.ts`）**：`queue` 除队首当前题外按「由旧到新」排列，每次重排或毕业补题后跳过队尾的冷却区 `cooldown = min(poolSize - 1, max(3, floor(roundTarget * 0.3)))`，对其余卡复用 `src/algorithm.ts` 的 `selectWeightedId` 按二次方权重 `t²`（无 `streak` 偏置）随机挑出下一题并提到队首。

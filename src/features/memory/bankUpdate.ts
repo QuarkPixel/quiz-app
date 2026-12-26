@@ -6,6 +6,7 @@ import type {
 } from "@/types";
 import { buildRuntimeState } from "@/store";
 import {
+  appendQueue,
   cardIdOf,
   patchReview,
   queueOf,
@@ -14,11 +15,15 @@ import {
   type MemoryFlow,
 } from "./flow";
 import { filterReviewFields, normalizeSessions } from "./session";
-import { pruneMemoryRound } from "./round";
-import { memorySectionOf } from "./sessionStore";
+import { appendUniqueIds, reconcileMemoryRound } from "./roundActions";
+import { buildSessions, memorySectionOf } from "./sessionStore";
 import type { MemoryActiveRunKind } from "./masteryActions";
 
-export type MemoryBankUpdateAction = "save" | "select-next" | "finish-session";
+export type MemoryBankUpdateAction =
+  | "save"
+  | "select-next"
+  | "finish-session"
+  | "complete-round";
 
 export interface MemoryBankUpdateResult {
   appState: RuntimeState;
@@ -54,33 +59,62 @@ export function reconcileMemoryBankUpdate(params: {
 
   let savedSessions = prunedSessions;
   let round: MemoryRoundState | null = savedSessions?.learning?.round ?? null;
-  if (round && run === "idle") {
-    const progress = appState.memory?.progress ?? {};
-    round = pruneMemoryRound(
-      round,
-      (id) =>
-        validIds.has(id) &&
-        (progress[id] === undefined || progress[id].state === "learning"),
-    );
-    if (savedSessions?.learning) {
-      savedSessions = round
-        ? {
-            ...savedSessions,
-            learning: { ...savedSessions.learning, round },
-          }
-        : {
-            ...savedSessions,
-            learning: undefined,
-          };
-      if (!savedSessions.learning && !savedSessions.review) {
-        savedSessions = undefined;
-      }
+  let flow = params.flow;
+  let roundCompleted = false;
+  let completedSnapshot: MemoryRoundState | null = null;
+
+  if (round && appState.memory) {
+    const previousRound = round;
+    const reconciled = reconcileMemoryRound({
+      round: previousRound,
+      questions,
+      progress: appState.memory.progress,
+      roundTarget: appState.memory.settings.roundTarget,
+      lockRoundPool: appState.memory.settings.lockRoundPool,
+      selectionMode: appState.settings.selectionMode,
+    });
+    round = reconciled.round;
+    roundCompleted = reconciled.completed;
+    if (roundCompleted) {
+      const done = previousRound.masteredIds.length;
+      completedSnapshot = {
+        ...previousRound,
+        goal: Math.max(1, done),
+      };
     }
+    if (savedSessions?.learning) {
+      const nextLearning = round
+        ? {
+            ...savedSessions.learning,
+            round,
+            queue: appendUniqueIds(
+              savedSessions.learning.queue,
+              reconciled.addedIds,
+            ),
+          }
+        : undefined;
+      savedSessions = buildSessions(nextLearning, savedSessions.review);
+    }
+    if (run === "learning" && round && reconciled.addedIds.length > 0) {
+      flow = appendQueue(flow, reconciled.addedIds);
+    }
+    appState = {
+      ...appState,
+      memory: memorySectionOf(appState.memory, {}, savedSessions),
+    };
   }
 
-  let flow = params.flow;
-
   if (run === "learning") {
+    if (roundCompleted && completedSnapshot) {
+      return {
+        appState,
+        savedSessions,
+        round: completedSnapshot,
+        flow,
+        action: "complete-round",
+        needsPoolSync: false,
+      };
+    }
     if (!round) {
       return {
         appState,

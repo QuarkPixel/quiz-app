@@ -17,6 +17,7 @@ import {
   learningCooldown,
   pickNextLearningQueue,
 } from "@/features/memory/flow";
+import { reconcileMemoryRound } from "@/features/memory/roundActions";
 
 /**
  * 学习轮模型的三条不变式（`src/features/memory/round.ts` 文件头）：
@@ -228,5 +229,111 @@ describe("记忆模式：学习队列冷却与加权选题", () => {
       "a",
       "b",
     ]);
+  });
+});
+
+describe("记忆模式：学习轮与 roundTarget / 题库动态对齐（reconcileMemoryRound）", () => {
+  const qs = (ids: string[]) => ids.map((id) => ({ id }));
+
+  it("题库扩容后，原先被收敛成 0/1 的旧学习轮自动升回 roundTarget 并补齐新卡", () => {
+    const stuckRound = {
+      goal: 1,
+      cardIds: ["I-2-6"],
+      masteredIds: [],
+      answers: 1,
+    };
+    const res = reconcileMemoryRound({
+      round: stuckRound,
+      questions: qs(["I-2-5", "I-2-6", "I-2-7", "I-2-8", "I-2-9"]),
+      progress: {
+        "I-2-5": { state: "reviewing", level: 2, streak: 0, nextDue: 1, lapses: 0 },
+        "I-2-6": { state: "learning", level: 0, streak: 0, nextDue: 0, lapses: 0, fuzzy: true },
+        "I-2-7": { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+      },
+      roundTarget: 3,
+      lockRoundPool: false,
+      selectionMode: "sequential",
+    });
+
+    expect(res.completed).toBe(false);
+    expect(res.round).toEqual({
+      goal: 3,
+      cardIds: ["I-2-6", "I-2-8", "I-2-9"],
+      masteredIds: [],
+      answers: 1,
+    });
+    expect(res.addedIds).toEqual(["I-2-8", "I-2-9"]);
+  });
+
+  it("已掌握 2 题且还剩 1 题时保持 2 / 3，不会塌缩成 0 / 1", () => {
+    const round = {
+      goal: 3,
+      cardIds: ["a", "b", "c"],
+      masteredIds: ["a", "b"],
+      answers: 6,
+    };
+    const res = reconcileMemoryRound({
+      round,
+      questions: qs(["a", "b", "c"]),
+      progress: {
+        a: { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+        b: { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+        c: { state: "learning", level: 0, streak: 1, nextDue: 0, lapses: 0 },
+      },
+      roundTarget: 3,
+      lockRoundPool: false,
+      selectionMode: "sequential",
+    });
+
+    expect(res.completed).toBe(false);
+    expect(res.round).toEqual(round);
+    expect(res.addedIds).toEqual([]);
+  });
+
+  it("调小 roundTarget 使已掌握数立即达标时标记 completed", () => {
+    const round = {
+      goal: 5,
+      cardIds: ["a", "b", "c", "d", "e"],
+      masteredIds: ["a", "b", "c"],
+      answers: 9,
+    };
+    const res = reconcileMemoryRound({
+      round,
+      questions: qs(["a", "b", "c", "d", "e"]),
+      progress: {
+        a: { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+        b: { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+        c: { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+      },
+      roundTarget: 3,
+      lockRoundPool: false,
+      selectionMode: "sequential",
+    });
+
+    expect(res.completed).toBe(true);
+    expect(res.round).toBeNull();
+  });
+
+  it("锁定本轮池（lockRoundPool=true）已掌握 1/3 时不额外补卡", () => {
+    const round = {
+      goal: 3,
+      cardIds: ["a", "b", "c"],
+      masteredIds: ["a"],
+      answers: 3,
+    };
+    const res = reconcileMemoryRound({
+      round,
+      questions: qs(["a", "b", "c", "d", "e"]),
+      progress: {
+        a: { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+      },
+      roundTarget: 3,
+      lockRoundPool: true,
+      selectionMode: "sequential",
+    });
+
+    expect(res.completed).toBe(false);
+    expect(res.round).toEqual(round);
+    expect(res.addedIds).toEqual([]);
   });
 });

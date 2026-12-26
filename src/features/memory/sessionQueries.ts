@@ -373,8 +373,8 @@ export function learnedTodayOf(input: MemoryQueryInput): boolean {
 }
 
 /**
- * 本轮学习目标（题）：有进行中的一轮就用那一轮的目标（开轮时定下，中途改设置
- * 不影响它）；没有就用设置里的 `roundTarget`。
+ * 本轮学习目标（题）：有进行中的一轮就用那一轮对齐后的目标；
+ * 没有就用设置里的 `roundTarget`。
  */
 export function targetPerRoundOf(input: MemoryQueryInput): number {
   if (input.round) return input.round.goal;

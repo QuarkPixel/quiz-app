@@ -71,6 +71,7 @@ import {
   isMemoryRoundUntouched,
   markMemoryRoundAnswered,
   markMemoryRoundMastered,
+  memoryRoundDone,
   memoryRoundRemaining,
 } from "@/features/memory/round";
 import {
@@ -97,6 +98,7 @@ import {
   startLearning as beginLearningRun,
   startReview as beginReviewRun,
   correctnessOf,
+  appendQueue,
   type MemoryFlow,
   type MemoryRun,
 } from "@/features/memory/flow";
@@ -117,7 +119,9 @@ import {
   resetMemoryLearningCards,
 } from "@/features/memory/masteryActions";
 import {
+  appendUniqueIds,
   pickMemoryPoolCandidates,
+  reconcileMemoryRound,
   refillMemoryRound,
   syncMemoryPoolToRound,
 } from "@/features/memory/roundActions";
@@ -364,6 +368,9 @@ export class MemorySession extends ProgressSessionBase {
     }
 
     switch (result.action) {
+      case "complete-round":
+        this.finishLearningRound(false);
+        return;
       case "finish-session":
         this.finishSession();
         return;
@@ -1266,7 +1273,11 @@ export class MemorySession extends ProgressSessionBase {
     if (this.run === "learning") {
       this.syncPoolToRound();
     }
-    this.save();
+    if (this.round) {
+      this.reconcileActiveRound();
+    } else {
+      this.save();
+    }
 
     if (result.wasCurrent) this.selectNext();
   }
@@ -1764,6 +1775,78 @@ export class MemorySession extends ProgressSessionBase {
       ...this.appState,
       memory: this.memorySection(this.appState, { settings: next }),
     };
+    if (
+      this.round &&
+      (patch.roundTarget !== undefined || patch.lockRoundPool !== undefined)
+    ) {
+      this.reconcileActiveRound();
+      return;
+    }
+    this.save();
+  }
+
+  /**
+   * 将当前学习轮与最新题库 / 进度 / `roundTarget` 对齐并落盘。
+   * 供改设置（`roundTarget` / `lockRoundPool`）与总览重学后调用。
+   */
+  private reconcileActiveRound(): void {
+    const previous = this.round;
+    if (!previous) {
+      this.save();
+      return;
+    }
+    const reconciled = reconcileMemoryRound({
+      round: previous,
+      questions: this.questions,
+      progress: this.progress,
+      roundTarget: this.memorySettings.roundTarget,
+      lockRoundPool: this.memorySettings.lockRoundPool,
+      selectionMode: this.appState.settings.selectionMode,
+    });
+
+    if (reconciled.completed) {
+      if (this.run === "learning") {
+        // 调小目标令本轮立即达标：先对齐目标数再收尾，确保完成提示显示新目标
+        this.round = { ...previous, goal: memoryRoundDone(previous) };
+        this.finishLearningRound(false);
+      } else {
+        this.closePausedLearningRound();
+      }
+      return;
+    }
+
+    if (!reconciled.round) {
+      this.round = null;
+      this.clearLearningSession();
+      if (this.run === "learning") {
+        this.finishSession();
+      } else {
+        this.appState = { ...this.appState, activePool: [] };
+        this.save();
+      }
+      return;
+    }
+
+    this.round = reconciled.round;
+    if (this.savedSessions?.learning) {
+      this.savedSessions = buildSessions(
+        {
+          ...this.savedSessions.learning,
+          round: reconciled.round,
+          queue: appendUniqueIds(
+            this.savedSessions.learning.queue,
+            reconciled.addedIds,
+          ),
+        },
+        this.savedSessions.review,
+      );
+    }
+    if (this.run === "learning") {
+      if (reconciled.addedIds.length > 0) {
+        this.flow = appendQueue(this.flow, reconciled.addedIds);
+      }
+      this.syncPoolToRound();
+    }
     this.save();
   }
 
