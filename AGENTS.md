@@ -96,6 +96,7 @@ pnpm preview                   # 预览最近一次构建
 pnpm check                     # svelte-check --tsconfig ./tsconfig.json
 pnpm test                      # vitest run
 pnpm test:watch                # vitest watch
+pnpm test:e2e                  # Playwright 真浏览器冒烟测试（e2e/）
 pnpm verify                    # check + test + build
 ```
 
