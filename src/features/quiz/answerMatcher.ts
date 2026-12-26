@@ -4,11 +4,12 @@
  * 填空题答案解析、完整回溯匹配与候选展开模块（判分与 diff 的单一真相来源）。
  *
  * 支持的答案语法：
- *   - 普通文本          原样匹配（忽略大小写、空格、标点、全角/半角差异）
+ *   - 普通文本          原样匹配（忽略大小写、空格、标点、全角/半角差异；支持全 Unicode 字母/数字/数学符号）
  *   - A=B              等号分支，完整答案级选一即可，优先级高于斜杠
  *   - A/B/C            外层斜杠：支持整句选一及分支间共享前缀/后缀
  *   - (A/B/C)          括号内斜杠：词/短语级选一，支持完整回溯
  *   - (xxx)            括号内容可选（整体可省略）
+ *   - \= \/ \( \) \\   反斜杠转义：将语法元字符（含全角）按普通分隔符处理，不触发分支或可选语法
  *   - 常见英语占位词    sb / sth / sp / sb's / one's / oneself / doing / to do 自动可选
  *   - 全角符号/字母数字 自动转半角
  *
@@ -49,6 +50,7 @@ const DEFAULT_MAX_CANDIDATES = 128;
 
 /** 将全角 ASCII（！..～）与全角空格转为半角，其余字符保持不变 */
 function toHalfWidthChar(ch: string): string {
+  if (ch.length !== 1) return ch;
   const code = ch.charCodeAt(0);
   if (code === 0x3000) return " ";
   if (code >= 0xff01 && code <= 0xff5e) {
@@ -61,40 +63,114 @@ export function isApostrophe(ch: string): boolean {
   return ch === "'" || ch === "‘" || ch === "’" || ch === "\u02bc";
 }
 
+function isSyntaxChar(half: string): boolean {
+  return half === "(" || half === ")" || half === "/" || half === "=";
+}
+
+/** 读取字符串在 `pos` 处的一个完整 Unicode 代码点（正确处理 UTF-16 代理对） */
+function readCodePoint(s: string, pos: number): string {
+  const cp = s.codePointAt(pos);
+  return cp === undefined ? "" : String.fromCodePoint(cp);
+}
+
+const COMBINING_MARK = /^\p{Mn}$/u;
+const LITERAL_CHAR = /^[\p{L}\p{N}\p{Sm}]\p{Mn}*$/u;
+const CJK_OR_KANA_CHAR =
+  /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u;
+
+/**
+ * 判断规范化后的单个逻辑字符是否属于可匹配字面字符：
+ * 覆盖全 Unicode 字母（拉丁变音、希腊、假名、谚文、CJK 扩展区等）、数字与数学符号，
+ * 排除作为语法元字符的 `=`。
+ */
+function isLiteralChar(norm: string): boolean {
+  return norm !== "=" && LITERAL_CHAR.test(norm);
+}
+
+/**
+ * 读取从 `pos` 开始的一个逻辑字符（基础代码点 + 紧随的组合附加符 `\p{Mn}`），
+ * 并完成全角转半角与 NFC 组合，同时返回下一 UTF-16 下标。
+ */
+function readCluster(
+  s: string,
+  pos: number,
+): { raw: string; half: string; norm: string; nextPos: number } {
+  const base = readCodePoint(s, pos);
+  const baseHalf = toHalfWidthChar(base);
+  let nextPos = pos + base.length;
+  let raw = base;
+  while (nextPos < s.length) {
+    const mark = readCodePoint(s, nextPos);
+    if (!COMBINING_MARK.test(mark)) break;
+    raw += mark;
+    nextPos += mark.length;
+  }
+  const half =
+    raw.length === base.length
+      ? baseHalf
+      : (baseHalf + raw.slice(base.length)).normalize("NFC");
+  return { raw, half, norm: half.toLowerCase(), nextPos };
+}
+
 function hasSyntaxSymbol(s: string): boolean {
-  for (let i = 0; i < s.length; i++) {
-    const ch = toHalfWidthChar(s[i]);
-    if (ch === "(" || ch === ")" || ch === "/" || ch === "=") return true;
+  let i = 0;
+  while (i < s.length) {
+    const ch = readCodePoint(s, i);
+    const half = toHalfWidthChar(ch);
+    if (isSyntaxChar(half)) return true;
+    if (half === "\\" && i + ch.length < s.length) {
+      const next = readCodePoint(s, i + ch.length);
+      const nextHalf = toHalfWidthChar(next);
+      if (isSyntaxChar(nextHalf) || nextHalf === "\\") return true;
+    }
+    i += ch.length;
   }
   return false;
 }
 
-const LITERAL_CHAR = /[a-z0-9\u4e00-\u9fff]/;
-const CJK_CHAR = /[\u4e00-\u9fff]/;
-
-/** 规范化后的一个字母及其在原串中的下标 */
-export interface LetterPos {
-  norm: string; // 小写半角字母 / 数字 / 中文
-  index: number; // 在原始字符串中的下标
-}
-
 /**
- * 抽取「字母序列」并保留每个字母在原串中的位置。规范化口径与 matchAnswer 一致：
- * 全角转半角、小写、仅保留字母/数字/中文，其余（空格/标点/括号/斜杠/撇号）视为分隔符跳过。
- * diff 用它把归一化比较的结果映射回用户的原始输入（从而保留大小写/空格/标点）。
+ * 转义文本中的答案语法元字符（`=`、`/`、`(`、`)`、`\` 及其全角形式），
+ * 使其作为独立分支嵌入答案字符串时按字面处理，不触发分支或可选语法。
  */
-export function extractLetters(s: string): LetterPos[] {
-  const out: LetterPos[] = [];
-  for (let i = 0; i < s.length; i++) {
-    const norm = toHalfWidthChar(s[i]).toLowerCase();
-    if (norm.length === 1 && LITERAL_CHAR.test(norm)) {
-      out.push({ norm, index: i });
+export function escapeAnswerLiteral(text: string): string {
+  let out = "";
+  for (const ch of text) {
+    const half = toHalfWidthChar(ch);
+    if (isSyntaxChar(half) || half === "\\") {
+      out += "\\" + ch;
+    } else {
+      out += ch;
     }
   }
   return out;
 }
 
-/** 把字符串压缩成纯小写字母/数字/中文序列，用于逐字符匹配 */
+/** 规范化后的一个字符及其在原串中的 UTF-16 起始下标 */
+export interface LetterPos {
+  norm: string; // 小写半角字母 / 数字 / 数学符号 / Unicode 字母（NFC）
+  index: number; // 在原始字符串中的 UTF-16 下标
+}
+
+/**
+ * 抽取「可匹配字符序列」并保留每个字符在原串中的位置。规范化口径与 matchAnswer 一致：
+ * 按 Unicode 代码点遍历、合并组合附加符（NFC）、全角转半角、小写，保留字母/数字/数学符号（排除 `=`），
+ * 其余（空格/标点/括号/斜杠/等号/撇号）视为分隔符跳过。
+ * diff 用它把归一化比较的结果映射回用户的原始输入（从而保留大小写/空格/标点）。
+ */
+export function extractLetters(s: string): LetterPos[] {
+  const out: LetterPos[] = [];
+  let i = 0;
+  while (i < s.length) {
+    const cluster = readCluster(s, i);
+    if (isLiteralChar(cluster.norm)) {
+      out.push({ norm: cluster.norm, index: i });
+    }
+    i = cluster.nextPos;
+  }
+  return out;
+}
+
+/** 把字符串压缩成纯规范化字符序列，用于逐字符匹配 */
 function toLetters(s: string): string {
   return extractLetters(s)
     .map((c) => c.norm)
@@ -182,9 +258,23 @@ function collapsePlaceholderPhrases(tokens: Token[]): Token[] {
 function parseAnswer(raw: string): AnswerPattern {
   let pos = 0;
 
-  function peekHalf(offset = 0): string {
-    const idx = pos + offset;
-    return idx < raw.length ? toHalfWidthChar(raw[idx]) : "";
+  function peekHalf(): string {
+    return pos < raw.length ? toHalfWidthChar(readCodePoint(raw, pos)) : "";
+  }
+
+  function consumeEscapedSyntax(): boolean {
+    if (pos >= raw.length) return false;
+    const ch = readCodePoint(raw, pos);
+    if (toHalfWidthChar(ch) !== "\\") return false;
+    const nextPos = pos + ch.length;
+    if (nextPos >= raw.length) return false;
+    const next = readCodePoint(raw, nextPos);
+    const nextHalf = toHalfWidthChar(next);
+    if (isSyntaxChar(nextHalf) || nextHalf === "\\") {
+      pos = nextPos + next.length;
+      return true;
+    }
+    return false;
   }
 
   function parseTopLevel(): AnswerPattern {
@@ -192,7 +282,7 @@ function parseAnswer(raw: string): AnswerPattern {
     const first = parseBranch(false);
     if (first.length > 0) branches.push(first);
     while (pos < raw.length && peekHalf() === "/") {
-      pos++; // 跳过 /
+      pos += readCodePoint(raw, pos).length; // 跳过 /
       const next = parseBranch(false);
       if (next.length > 0) branches.push(next);
     }
@@ -202,59 +292,65 @@ function parseAnswer(raw: string): AnswerPattern {
   function parseBranch(insideGroup: boolean): Branch {
     const tokens: Token[] = [];
     while (pos < raw.length) {
-      const half = peekHalf();
-      if (half === "(") {
+      if (consumeEscapedSyntax()) {
+        continue;
+      }
+      const cluster = readCluster(raw, pos);
+      if (cluster.half === "(") {
         const group = parseGroup();
         if (group.branches.length > 0) tokens.push(group);
-      } else if (half === "/" || (insideGroup && half === ")")) {
+      } else if (cluster.half === "/" || (insideGroup && cluster.half === ")")) {
         break;
-      } else if (LITERAL_CHAR.test(half.toLowerCase())) {
+      } else if (isLiteralChar(cluster.norm)) {
         tokens.push(parseWord(insideGroup));
       } else {
-        pos++; // 跳过空格/标点/孤立撇号/多余右括号
+        pos = cluster.nextPos; // 跳过空格/标点/孤立撇号/多余右括号
       }
     }
     return collapsePlaceholderPhrases(tokens);
   }
 
   function parseGroup(): Group {
-    pos++; // 跳过 (
+    pos += readCodePoint(raw, pos).length; // 跳过 (
     const branches: Branch[] = [];
     const first = parseBranch(true);
     if (first.length > 0) branches.push(first);
     while (pos < raw.length && peekHalf() === "/") {
-      pos++; // 跳过 /
+      pos += readCodePoint(raw, pos).length; // 跳过 /
       const next = parseBranch(true);
       if (next.length > 0) branches.push(next);
     }
-    if (pos < raw.length && peekHalf() === ")") pos++; // 跳过 )
+    if (pos < raw.length && peekHalf() === ")") {
+      pos += readCodePoint(raw, pos).length; // 跳过 )
+    }
     return { kind: "group", branches, optional: true };
   }
 
   /**
-   * 解析一个连续的词（遇到空格、标点、括号、斜杠停止；词内撇号归入 raw 但不进 letters）。
+   * 解析一个连续的词（遇到空格、标点、括号、斜杠、转义语法符停止；词内撇号归入 raw 但不进 letters）。
    * 单词级占位词（sb / sth / one's 等）转为可选 Group。
    */
   function parseWord(insideGroup: boolean): Literal | Group {
     let letters = "";
     let wordRaw = "";
     while (pos < raw.length) {
-      const orig = raw[pos];
-      const half = toHalfWidthChar(orig);
-      if (half === "(" || half === "/") break;
-      if (insideGroup && half === ")") break;
-      const lower = half.toLowerCase();
-      if (LITERAL_CHAR.test(lower)) {
-        letters += lower;
-        wordRaw += half;
-        pos++;
-      } else if (isApostrophe(half)) {
+      if (consumeEscapedSyntax()) {
+        break;
+      }
+      const cluster = readCluster(raw, pos);
+      if (cluster.half === "(" || cluster.half === "/") break;
+      if (insideGroup && cluster.half === ")") break;
+      if (isLiteralChar(cluster.norm)) {
+        letters += cluster.norm;
+        wordRaw += cluster.half;
+        pos = cluster.nextPos;
+      } else if (isApostrophe(cluster.half)) {
         // 撇号不切断单词（让 one's → ones、sb's → sbs、can't → cant）
-        wordRaw += orig;
-        pos++;
+        wordRaw += cluster.raw;
+        pos = cluster.nextPos;
       } else {
         // 空格/标点：结束当前词
-        pos++;
+        pos = cluster.nextPos;
         break;
       }
     }
@@ -276,15 +372,27 @@ function parseAnswer(raw: string): AnswerPattern {
   return parseTopLevel();
 }
 
-/** 按顶层 '=' 拆分答案（同时兼容全角 '＝'，不破坏原串大小写） */
+/** 按顶层未转义 '=' 拆分答案（同时兼容全角 '＝'，跳过 `\` 转义序列，不破坏原串大小写） */
 function splitByEquals(answer: string): string[] {
   const parts: string[] = [];
   let start = 0;
-  for (let i = 0; i < answer.length; i++) {
-    if (toHalfWidthChar(answer[i]) === "=") {
-      parts.push(answer.slice(start, i));
-      start = i + 1;
+  let i = 0;
+  while (i < answer.length) {
+    const ch = readCodePoint(answer, i);
+    const half = toHalfWidthChar(ch);
+    if (half === "\\" && i + ch.length < answer.length) {
+      const next = readCodePoint(answer, i + ch.length);
+      const nextHalf = toHalfWidthChar(next);
+      if (isSyntaxChar(nextHalf) || nextHalf === "\\") {
+        i += ch.length + next.length;
+        continue;
+      }
     }
+    if (half === "=") {
+      parts.push(answer.slice(start, i));
+      start = i + ch.length;
+    }
+    i += ch.length;
   }
   parts.push(answer.slice(start));
   return parts;
@@ -417,14 +525,27 @@ function matchPattern(pattern: AnswerPattern, input: string): boolean {
 // 候选答案展开（供 diff 高亮选出最贴近用户输入的合法写法）
 // ---------------------------------------------------------------------------
 
-/** 将词列表拼成自然可读字符串：英文/数字词间补空格，相邻中文之间不插空格 */
+/** 取字符串的最后一个 Unicode 代码点（正确处理代理对） */
+function lastCodePoint(s: string): string {
+  if (s.length === 0) return "";
+  const last = s.charCodeAt(s.length - 1);
+  if (last >= 0xdc00 && last <= 0xdfff && s.length >= 2) {
+    const prev = s.charCodeAt(s.length - 2);
+    if (prev >= 0xd800 && prev <= 0xdbff) {
+      return s.slice(s.length - 2);
+    }
+  }
+  return s[s.length - 1];
+}
+
+/** 将词列表拼成自然可读字符串：英文/数字词间补空格，相邻汉字/假名之间不插空格 */
 function joinRawWords(words: string[]): string {
   if (words.length === 0) return "";
   let out = words[0];
   for (let i = 1; i < words.length; i++) {
-    const prev = out[out.length - 1];
-    const next = words[i][0];
-    if (CJK_CHAR.test(prev) && CJK_CHAR.test(next)) {
+    const prev = lastCodePoint(out);
+    const next = readCodePoint(words[i], 0);
+    if (CJK_OR_KANA_CHAR.test(prev) && CJK_OR_KANA_CHAR.test(next)) {
       out += words[i];
     } else {
       out += " " + words[i];

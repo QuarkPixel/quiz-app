@@ -5,6 +5,7 @@ import {
   isPlainAnswer,
   extractLetters,
   expandAnswerCandidates,
+  escapeAnswerLiteral,
 } from "@/features/quiz/answerMatcher";
 
 describe("括号可选 (xxx)", () => {
@@ -362,5 +363,122 @@ describe("expandAnswerCandidates", () => {
     expect(cands.length).toBeLessThanOrEqual(32);
     expect(cands).toContain("core");
     expect(cands).toContain("a b c d e f g h i j core");
+  });
+
+  it("含转义元字符的答案展开不含反斜杠且不拆分字面分支", () => {
+    const ans = "0.5 = 1\\/2 = sin\\(x\\)";
+    const cands = expandAnswerCandidates(ans);
+    expect(cands.length).toBeGreaterThan(0);
+    for (const c of cands) {
+      expect(c).not.toContain("\\");
+      expect(matchAnswer(ans, c)).toBe(true);
+    }
+    expect(matchAnswer(ans, "1")).toBe(false);
+    expect(matchAnswer(ans, "sin")).toBe(false);
+  });
+});
+
+describe("Unicode 字符与数学符号支持", () => {
+  it("变音拉丁字母（café）保留重音，支持大小写与 NFD/NFC 等价", () => {
+    expect(matchAnswer("café", "café")).toBe(true);
+    expect(matchAnswer("café", "CAFÉ")).toBe(true);
+    expect(matchAnswer("café", "cafe\u0301")).toBe(true);
+    expect(matchAnswer("cafe\u0301", "café")).toBe(true);
+    expect(matchAnswer("café", "caf")).toBe(false);
+    expect(matchAnswer("café", "cafe")).toBe(false);
+  });
+
+  it("希腊字母（π / α）保留并支持大小写匹配", () => {
+    expect(matchAnswer("π", "π")).toBe(true);
+    expect(matchAnswer("π", "Π")).toBe(true);
+    expect(matchAnswer("α", "Α")).toBe(true);
+    expect(matchAnswer("π", "α")).toBe(false);
+    expect(matchAnswer("2πr", "2ΠR")).toBe(true);
+  });
+
+  it("日语假名与韩语谚文保留并准确匹配", () => {
+    expect(matchAnswer("おはよう", "おはよう")).toBe(true);
+    expect(matchAnswer("おはよう", "おはよ")).toBe(false);
+    expect(matchAnswer("カタカナ", "カタカナ")).toBe(true);
+    expect(matchAnswer("が", "か\u3099")).toBe(true);
+    expect(matchAnswer("한국어", "한국어")).toBe(true);
+    expect(matchAnswer("한국어", "한국")).toBe(false);
+  });
+
+  it("CJK 扩展 A/B（含 UTF-16 代理对）保留并保持正确下标", () => {
+    expect(matchAnswer("㐀", "㐀")).toBe(true);
+    expect(matchAnswer("𠀀", "𠀀")).toBe(true);
+    expect(matchAnswer("𠀀", "𠀁")).toBe(false);
+    expect(matchAnswer("𠀀/𠀁", "𠀀")).toBe(true);
+    expect(matchAnswer("𠀀/𠀁", "𠀁")).toBe(true);
+    expect(matchAnswer("𠀀/𠀁", "𠀂")).toBe(false);
+    expect(extractLetters("𠀀b")).toEqual([
+      { norm: "𠀀", index: 0 },
+      { norm: "b", index: 2 },
+    ]);
+  });
+
+  it("数学符号（± / ≤ / ≥ / × / ÷ / ∞ / +）保留并区分不同符号", () => {
+    expect(matchAnswer("±1", "±1")).toBe(true);
+    expect(matchAnswer("±1", "1")).toBe(false);
+    expect(matchAnswer("x ≤ 0", "x≤0")).toBe(true);
+    expect(matchAnswer("x ≤ 0", "x≥0")).toBe(false);
+    expect(matchAnswer("2×3", "2×3")).toBe(true);
+    expect(matchAnswer("2×3", "2÷3")).toBe(false);
+    expect(matchAnswer("∞", "∞")).toBe(true);
+    expect(matchAnswer("a + b", "a+b")).toBe(true);
+    expect(matchAnswer("a + b", "a b")).toBe(false);
+  });
+});
+
+describe("反斜杠转义语法元字符", () => {
+  it("escapeAnswerLiteral 转义半角与全角语法元字符及反斜杠", () => {
+    expect(escapeAnswerLiteral("achieve progress")).toBe("achieve progress");
+    expect(escapeAnswerLiteral("F = ma")).toBe("F \\= ma");
+    expect(escapeAnswerLiteral("1/2")).toBe("1\\/2");
+    expect(escapeAnswerLiteral("sin(x)")).toBe("sin\\(x\\)");
+    expect(escapeAnswerLiteral("a\\b")).toBe("a\\\\b");
+    expect(escapeAnswerLiteral("F ＝ ma")).toBe("F \\＝ ma");
+    expect(escapeAnswerLiteral("1／2")).toBe("1\\／2");
+    expect(escapeAnswerLiteral("sin（x）")).toBe("sin\\（x\\）");
+  });
+
+  it("转义等号 \\= 不拆分分支，原输入通过且残缺输入不通过", () => {
+    const ans = "Newton's second law = F \\= ma";
+    expect(matchAnswer(ans, "Newton's second law")).toBe(true);
+    expect(matchAnswer(ans, "F = ma")).toBe(true);
+    expect(matchAnswer(ans, "F")).toBe(false);
+    expect(matchAnswer(ans, "ma")).toBe(false);
+  });
+
+  it("转义斜杠 \\/ 不触发斜杠分支", () => {
+    expect(matchAnswer("0.5 = 1\\/2", "1/2")).toBe(true);
+    expect(matchAnswer("0.5 = 1\\/2", "1")).toBe(false);
+    expect(matchAnswer("0.5 = 1\\/2", "2")).toBe(false);
+
+    expect(matchAnswer("protocol = TCP\\/IP", "TCP/IP")).toBe(true);
+    expect(matchAnswer("protocol = TCP\\/IP", "TCP")).toBe(false);
+    expect(matchAnswer("protocol = TCP\\/IP", "IP")).toBe(false);
+  });
+
+  it("转义括号 \\( \\) 不触发可选组", () => {
+    expect(matchAnswer("sine = sin\\(x\\)", "sin(x)")).toBe(true);
+    expect(matchAnswer("sine = sin\\(x\\)", "sin")).toBe(false);
+    expect(matchAnswer("sine = sin\\(x\\)", "x")).toBe(false);
+  });
+
+  it("括号组内的转义斜杠保留为字面词组", () => {
+    expect(matchAnswer("on (1\\/2) day", "on 1/2 day")).toBe(true);
+    expect(matchAnswer("on (1\\/2) day", "on day")).toBe(true);
+    expect(matchAnswer("on (1\\/2) day", "on 1 day")).toBe(false);
+  });
+
+  it("全角转义语法符号同样生效", () => {
+    expect(matchAnswer("Newton = F \\＝ ma", "F = ma")).toBe(true);
+    expect(matchAnswer("Newton = F \\＝ ma", "F")).toBe(false);
+    expect(matchAnswer("0.5 = 1\\／2", "1/2")).toBe(true);
+    expect(matchAnswer("0.5 = 1\\／2", "1")).toBe(false);
+    expect(matchAnswer("sine = sin\\（x\\）", "sin(x)")).toBe(true);
+    expect(matchAnswer("sine = sin\\（x\\）", "sin")).toBe(false);
   });
 });

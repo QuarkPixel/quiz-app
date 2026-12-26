@@ -168,6 +168,16 @@ describe("evaluateAnswer / blank", () => {
     const q = makeQuestion("b", "blank", ["alpha", "beta"]);
     expect(evaluateAnswer(q, [], ["alpha", "gamma"])).toBe(false);
   });
+
+  it("Unicode 文本与转义元字符答案判分准确", () => {
+    const q1 = makeQuestion("b-u", "blank", ["café", "π", "おはよう", "한국어", "𠀀"]);
+    expect(evaluateAnswer(q1, [], ["CAFÉ", "Π", "おはよう", "한국어", "𠀀"])).toBe(true);
+    expect(evaluateAnswer(q1, [], ["caf", "π", "おはよう", "한국어", "𠀀"])).toBe(false);
+
+    const q2 = makeQuestion("b-esc", "blank", "Newton = F \\= ma");
+    expect(evaluateAnswer(q2, [], ["F = ma"])).toBe(true);
+    expect(evaluateAnswer(q2, [], ["F"])).toBe(false);
+  });
 });
 
 // ---------------------------------------------------------------------------
