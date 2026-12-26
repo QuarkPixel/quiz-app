@@ -18,7 +18,7 @@ import type {
   UiPreferences,
 } from "./types";
 
-import { STORAGE_PREFIX_STATE } from "./config";
+import { STORAGE_PREFIX_QUESTIONS, STORAGE_PREFIX_STATE } from "./config";
 import {
   createDefaultBankSettings,
   sanitizeBankSettings,
@@ -49,6 +49,31 @@ import { loadGeneralConfig, updateGeneralConfig } from "./generalConfig";
 export interface SaveStateOptions {
   /** 保存当前 bank 状态时，同步把 settings 写入 general 配置的默认模板。 */
   updateDefaultSettings?: boolean;
+}
+
+/**
+ * 从 localStorage 同步读取指定题库的最新题目数组（用于 `reloadFromStorage` 防止读到旧题表）。
+ * 盘上不存在或无法解析时返回 `null`（纯内存测试场景保持原数组）。
+ */
+export function loadStoredQuestions<T>(bankId: string): T[] | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX_QUESTIONS + bankId);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 比较两份题目数组内容是否一致（避免 BankStore 清缓存产生新引用时触发无意义写盘）。 */
+export function sameQuestions(
+  a: readonly unknown[],
+  b: readonly unknown[],
+): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** 创建按库设置的默认值（代码内置）。 */

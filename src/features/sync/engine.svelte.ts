@@ -1201,7 +1201,7 @@ export class SyncEngine {
       // 宁可停一轮，也不能让用户的选择落空。
       if (mode === "merge" && plan.conflicts.length > 0) {
         // 把用户已经答过的那些裁决应用上去；用户没答过的仍然是 conflict
-        plan = applyResolution(plan, this.resolutions);
+        plan = applyResolution(plan, this.resolutions, { local, remote, meta });
         if (plan.conflicts.length > 0) {
           this.reportConflict(
             plan.conflicts,

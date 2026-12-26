@@ -194,8 +194,10 @@ import {
   buildRuntimeState,
   createEmptyStoredState,
   isUntouchedStoredState,
+  loadStoredQuestions,
   loadStoredState,
   removeStoredState,
+  sameQuestions,
   saveState,
 } from "@/store";
 import {
@@ -346,9 +348,12 @@ export class MemorySession extends ProgressSessionBase {
       return;
     }
 
-    const questionsChanged = nextBank.questions !== this.questions;
+    const questionsChanged = !sameQuestions(this.questions, nextBank.questions);
     this.bank = nextBank;
-    if (!questionsChanged) return;
+    if (!questionsChanged) {
+      this.questions = nextBank.questions;
+      return;
+    }
 
     this.questions = nextBank.questions;
     const result = reconcileMemoryBankUpdate({
@@ -397,6 +402,12 @@ export class MemorySession extends ProgressSessionBase {
     this.runReload(() => {
       // 外部覆盖导入进度时会清零 devClock，同步内存里的偏移快照
       this.debugOffset = devDayOffset();
+      // 先同步拉取盘上最新题表，避免 storageBus 同步通知跑在 Svelte $effect 之前时
+      // 拿旧题表把新题或改名题的进度裁掉。
+      const diskQuestions = loadStoredQuestions<MemoryQuestion>(this.bankId);
+      if (diskQuestions !== null) {
+        this.questions = diskQuestions;
+      }
       const stored = loadStoredState(this.bankId);
       const next = this.loadState(stored);
       const disk = next.memory?.sessions;

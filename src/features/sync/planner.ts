@@ -117,6 +117,42 @@ function actionOf(params: {
   };
 }
 
+function computeGeneralPlanFields(params: {
+  actions: readonly BankAction[];
+  local: CollectedState;
+  remote: RemoteState;
+  meta: SyncMeta;
+  resolutions?: ReadonlyMap<string, ConflictResolution>;
+}) {
+  const { actions, local, remote, meta, resolutions } = params;
+  const general = mergeGeneral({
+    local: local.general,
+    remote: remote.general,
+    base: meta.generalBaseline,
+    actions,
+    localBanks: local.banks,
+    remoteBanks: remote.banks,
+    localHasEdits: local.generalHasEdits,
+    resolutions,
+  });
+
+  const remoteGeneralHash = remote.general === null ? null : remote.generalHash;
+  const generalPush =
+    remoteGeneralHash === null
+      ? local.generalHasEdits || local.banks.size > 0
+      : syncableGeneralHash(general) !== remoteGeneralHash;
+
+  return {
+    general,
+    generalPush,
+    generalChangedLocal: stableHash(general) !== stableHash(local.general),
+    settingsChanged:
+      // 本地那份会被改写（设置从云端下来了），或者云端那份会被改写（本地设置推上去）
+      !sameSettings(local.general, general) ||
+      (remote.general !== null && !sameSettings(general, remote.general)),
+  };
+}
+
 export function buildSyncPlan(params: {
   local: CollectedState;
   remote: RemoteState;
@@ -155,31 +191,16 @@ export function buildSyncPlan(params: {
   actions.sort((a, b) => (a.bankId < b.bankId ? -1 : 1));
 
   const conflicts = actions.filter((action) => action.kind === "conflict");
-  const general = mergeGeneral({
-    local: local.general,
-    remote: remote.general,
-    base: meta.generalBaseline,
+  const generalFields = computeGeneralPlanFields({
     actions,
-    localBanks: local.banks,
-    remoteBanks: remote.banks,
-    localHasEdits: local.generalHasEdits,
+    local,
+    remote,
+    meta,
   });
-
-  const remoteGeneralHash = remote.general === null ? null : remote.generalHash;
-  const generalPush =
-    remoteGeneralHash === null
-      ? local.generalHasEdits || local.banks.size > 0
-      : syncableGeneralHash(general) !== remoteGeneralHash;
 
   return {
     actions,
-    general,
-    generalPush,
-    generalChangedLocal: stableHash(general) !== stableHash(local.general),
-    settingsChanged:
-      // 本地那份会被改写（设置从云端下来了），或者云端那份会被改写（本地设置推上去）
-      !sameSettings(local.general, general) ||
-      (remote.general !== null && !sameSettings(general, remote.general)),
+    ...generalFields,
     pushShards: shardsToPush(actions),
     deleteRemoteFiles: emptyRemoteFiles(
       actions,
@@ -370,18 +391,38 @@ export function planIsEmpty(plan: SyncPlan): boolean {
 export function applyResolution(
   plan: SyncPlan,
   resolutions: ReadonlyMap<string, ConflictResolution>,
+  context?: {
+    local: CollectedState;
+    remote: RemoteState;
+    meta: SyncMeta;
+  },
 ): SyncPlan {
   if (plan.conflicts.length === 0) return plan;
 
   const actions = plan.actions.map((action) => {
     const resolution = resolutions.get(action.bankId);
     if (resolution === undefined || action.kind !== "conflict") return action;
-    // 裁决之后不再合并：保留本地就是原样上传，保留云端就是原样下载
-    return resolution === "keepLocal"
+    // 裁决之后不再合并：
+    // - 保留本地且本地已删（localHash === undefined）→ 删除云端（remove-remote）
+    // - 保留云端且云端已删（remoteHash === undefined）→ 删除本地（remove-local）
+    if (resolution === "keepLocal") {
+      return action.localHash === undefined
+        ? {
+            ...action,
+            kind: "remove-remote" as const,
+            reason: "用户选择保留本地（删除云端）",
+          }
+        : {
+            ...action,
+            kind: "upload" as const,
+            reason: "用户选择保留本地",
+          };
+    }
+    return action.remoteHash === undefined
       ? {
           ...action,
-          kind: "upload" as const,
-          reason: "用户选择保留本地",
+          kind: "remove-local" as const,
+          reason: "用户选择保留云端（删除本地）",
         }
       : {
           ...action,
@@ -397,9 +438,19 @@ export function applyResolution(
   }
 
   const conflicts = actions.filter((action) => action.kind === "conflict");
+  const generalFields = context
+    ? computeGeneralPlanFields({
+        actions,
+        local: context.local,
+        remote: context.remote,
+        meta: context.meta,
+        resolutions,
+      })
+    : null;
 
   return {
     ...plan,
+    ...(generalFields ?? {}),
     actions,
     conflicts,
     pushShards: shardsToPush(actions),

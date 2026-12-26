@@ -98,23 +98,36 @@ export class BankStore implements QuizSource {
     // 外部写入（同步）之后重读：题库列表 / 当前题库的题目都可能被另一端改过。
     // 以前这一步是靠整页刷新做的——那会把正在答题的会话一起打断。
     this.unsubscribeStorage = subscribeStorageWrite((key) => {
-      if (
-        key === STORAGE_KEY_GENERAL ||
-        key.startsWith(STORAGE_PREFIX_QUESTIONS)
-      ) {
+      if (key === STORAGE_KEY_GENERAL) {
         this.reloadFromStorage();
+      } else if (key.startsWith(STORAGE_PREFIX_QUESTIONS)) {
+        const changedBankId = key.slice(STORAGE_PREFIX_QUESTIONS.length);
+        this.reloadFromStorage(changedBankId);
       }
     });
   }
 
-  /** 盘上那份被外部改写（同步拉取 / 合并）→ 重读 general 与题目缓存。 */
-  reloadFromStorage(): void {
+  /**
+   * 盘上那份被外部改写（同步拉取 / 合并）→ 重读 general 与题目缓存。
+   * 仅针对实际被改写的题库失效缓存（或清除已从 library 移除的题库），
+   * 避免其他题库拿到新的数组引用而误触发会话写盘。
+   */
+  reloadFromStorage(changedBankId?: string): void {
     const config = loadGeneralConfig();
     this.index = config.library;
     this.activeId = config.activeBank;
-    // 题目内容可能被另一端替换过：缓存不清的话 `getActiveBank()` 还拿旧数组。
-    this.questionsCache.clear();
-    this.contentHashCache.clear();
+    if (changedBankId !== undefined) {
+      this.questionsCache.delete(changedBankId);
+      this.contentHashCache.delete(changedBankId);
+    } else {
+      const aliveIds = new Set(config.library.map((b) => b.id));
+      for (const id of this.questionsCache.keys()) {
+        if (!aliveIds.has(id)) {
+          this.questionsCache.delete(id);
+          this.contentHashCache.delete(id);
+        }
+      }
+    }
     this.emit();
   }
 

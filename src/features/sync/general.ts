@@ -12,6 +12,7 @@ import { canonicalMax, pickScalar } from "./model/operators";
 import { same } from "./model/same";
 import type {
   BankAction,
+  ConflictResolution,
   GeneralSnapshot,
   LibraryEntry,
   RemoteBank,
@@ -44,7 +45,10 @@ export function summarize(
     }
     const local = localBanks.get(action.bankId);
     const remote = remoteBanks.get(action.bankId);
-    const bank = local?.snapshot ?? remote?.snapshot;
+    const bank =
+      action.kind === "download"
+        ? (remote?.snapshot ?? local?.snapshot)
+        : (local?.snapshot ?? remote?.snapshot);
     if (bank === undefined) continue;
     result.set(action.bankId, {
       name: bank.name,
@@ -109,6 +113,8 @@ export function mergeGeneral(params: {
   localBanks: ReadonlyMap<string, BankRecord>;
   remoteBanks: ReadonlyMap<string, RemoteBank>;
   localHasEdits: boolean;
+  /** 已裁决的冲突：对应题库的 library 条目强制跟用户选择的那一侧走。 */
+  resolutions?: ReadonlyMap<string, ConflictResolution>;
 }): GeneralSnapshot {
   const {
     local,
@@ -118,6 +124,7 @@ export function mergeGeneral(params: {
     localBanks,
     remoteBanks,
     localHasEdits,
+    resolutions,
   } = params;
 
   const remoteGeneral = remote ?? EMPTY_GENERAL;
@@ -144,6 +151,7 @@ export function mergeGeneral(params: {
     base: base?.library ?? null,
     alive,
     localHasEdits,
+    resolutions,
   });
 
   // 激活题库：本地那个还在就保留，否则退到云端那个，都没有就置空
@@ -168,8 +176,9 @@ function mergeLibrary(params: {
   base: readonly LibraryEntry[] | null;
   alive: ReadonlyMap<string, BankSummaryInput>;
   localHasEdits: boolean;
+  resolutions?: ReadonlyMap<string, ConflictResolution>;
 }): LibraryEntry[] {
-  const { local, remote, base, alive, localHasEdits } = params;
+  const { local, remote, base, alive, localHasEdits, resolutions } = params;
 
   const index = (entries: readonly LibraryEntry[]): Map<string, LibraryEntry> => {
     const map = new Map<string, LibraryEntry>();
@@ -184,8 +193,13 @@ function mergeLibrary(params: {
   for (const [bankId, summary] of alive) {
     const l = localMap.get(bankId);
     const r = remoteMap.get(bankId);
+    const resolution = resolutions?.get(bankId);
     if (l && r) {
-      if (baseMap === null) {
+      if (resolution === "keepLocal") {
+        chosen.set(bankId, l);
+      } else if (resolution === "keepRemote") {
+        chosen.set(bankId, r);
+      } else if (baseMap === null) {
         chosen.set(
           bankId,
           same(l, r) ? l : (canonicalMax(l, r) as LibraryEntry),

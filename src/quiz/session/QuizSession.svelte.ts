@@ -41,6 +41,7 @@ import {
   GlobalSettingsStore,
   globalSettingsStore,
 } from "@/features/globalSettings.svelte";
+import { loadStoredQuestions, sameQuestions } from "@/store";
 import {
   applyAnswer,
   buildFilterOptions,
@@ -294,9 +295,12 @@ export class QuizSession extends ProgressSessionBase {
       return;
     }
 
-    const questionsChanged = nextBank.questions !== this.questions;
+    const questionsChanged = !sameQuestions(this.questions, nextBank.questions);
     this.bank = nextBank;
-    if (!questionsChanged) return;
+    if (!questionsChanged) {
+      this.questions = nextBank.questions;
+      return;
+    }
 
     this.questions = nextBank.questions;
     const plan = reconcileQuizBankUpdate(
@@ -354,6 +358,12 @@ export class QuizSession extends ProgressSessionBase {
    */
   reloadFromStorage(): void {
     this.runReload(() => {
+      // 先同步拉取盘上最新题表，避免 storageBus 同步通知跑在 Svelte $effect 之前时
+      // 拿旧题表把新题或改名题的进度裁掉。
+      const diskQuestions = loadStoredQuestions<Question>(this.bankId);
+      if (diskQuestions !== null) {
+        this.questions = diskQuestions;
+      }
       const next = fillActivePool(loadRuntimeState(this.questions, this.bankId));
       this.appState = next;
       this.flow = resetFlow();

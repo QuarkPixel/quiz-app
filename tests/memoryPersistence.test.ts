@@ -1018,4 +1018,67 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     expect(session.currentQuestion).toBeNull();
     expect(session.hasOngoingRound).toBe(false);
   });
+
+  it("同步拉取新增题目与进度时，reloadFromStorage 先读盘上最新题表不裁进度，随后 updateBank 不重复写盘", () => {
+    const hash = "memory_reload_sync_add_q";
+    const session = makeSession(["a"], { hash });
+
+    const nextQuestions = [
+      { id: "a", type: "memory" as const, question: "问 a", answer: "答 a" },
+      { id: "b", type: "memory" as const, question: "问 b", answer: "答 b" },
+    ];
+    localStorage.setItem(
+      `quiz_app_questions_${hash}`,
+      JSON.stringify(nextQuestions),
+    );
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            b: { ...createReviewProgress(BASE_TIME), rev: 7 },
+          },
+          settings: createDefaultMemorySettings(),
+        },
+      }),
+    );
+
+    // 模拟 storageBus 先同步触发 reloadFromStorage，此时 updateBank 还没跑
+    session.reloadFromStorage();
+    expect(session.progress["b"]?.state).toBe("reviewing");
+
+    // 紧接着微任务触发 updateBank（同一批题目新引用）：不该覆盖写盘
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+    session.updateBank({
+      id: hash,
+      name: "测试记忆库",
+      mode: "memory",
+      questions: nextQuestions.map((q) => ({ ...q })),
+    });
+    expect(setItemSpy).not.toHaveBeenCalled();
+    setItemSpy.mockRestore();
+  });
+
+  it("BankStore 刷新生成同内容的新题表引用时，MemorySession.updateBank 不触发写盘也不递增 rev（防同步乒乓）", () => {
+    const hash = "memory_no_pingpong_hash";
+    const session = makeSession(["a", "b"], { hash });
+    session.startLearning();
+    answer(session, false);
+    session.exitSession();
+
+    const revBefore = loadStoredState(hash).memory?.sessions?.learning?.rev;
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+
+    session.updateBank({
+      id: hash,
+      name: "测试记忆库",
+      mode: "memory",
+      questions: session.questions.map((q) => ({ ...q })),
+    });
+
+    expect(setItemSpy).not.toHaveBeenCalled();
+    expect(loadStoredState(hash).memory?.sessions?.learning?.rev).toBe(revBefore);
+    setItemSpy.mockRestore();
+  });
 });

@@ -757,6 +757,31 @@ describe("合并计划", () => {
     // 还剩冲突 → 那一片不能动
     expect(resolved.pushShards).toEqual([]);
   });
+
+  test("本机删库 vs 云端改题冲突选「保留本地」→ 映射为 remove-remote、移出 library 并回收空分片", () => {
+    const remote = remoteBank(HASH_A, "题库一", { marker: "云端新题干" });
+    const local = localState([]);
+    const rem = remoteState([remote]);
+    const meta = metaWith({
+      [bankRowKey(HASH_A)]: "旧哈希",
+    });
+    const plan = buildSyncPlan({ local, remote: rem, meta });
+    expect(plan.conflicts).toHaveLength(1);
+
+    const resolved = applyResolution(plan, new Map([[HASH_A, "keepLocal"]]), {
+      local,
+      remote: rem,
+      meta,
+    });
+    expect(resolved.conflicts).toEqual([]);
+    expect(resolved.actions.find((a) => a.bankId === HASH_A)?.kind).toBe(
+      "remove-remote",
+    );
+    expect(resolved.general.library.some((b) => b.id === HASH_A)).toBe(false);
+    expect(resolved.deleteRemoteFiles).toContain(
+      shardFileName(shardIndexOf(HASH_A)),
+    );
+  });
 });
 
 describe("general 的合并", () => {
