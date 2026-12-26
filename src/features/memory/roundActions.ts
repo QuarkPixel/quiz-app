@@ -39,9 +39,18 @@ export function reconcileMemoryRound(params: {
   roundTarget: number;
   lockRoundPool: boolean;
   selectionMode: "random" | "sequential";
+  /** 当前停在答案页、待点「下一题」结算的卡片 ID（学习流 `answered === true`）。 */
+  pendingSettleId?: string | null;
 }): ReconcileMemoryRoundResult {
-  const { round, questions, progress, roundTarget, lockRoundPool, selectionMode } =
-    params;
+  const {
+    round,
+    questions,
+    progress,
+    roundTarget,
+    lockRoundPool,
+    selectionMode,
+    pendingSettleId,
+  } = params;
   if (!round) return { round: null, addedIds: [], completed: false };
 
   const validIds = new Set(questions.map((q) => q.id));
@@ -50,14 +59,27 @@ export function reconcileMemoryRound(params: {
     const item = progress[id];
     return item === undefined || item.state === "learning";
   };
+  const hasPendingSettle =
+    pendingSettleId != null && validIds.has(pendingSettleId);
+  const keepInRound = (id: string): boolean =>
+    isLearnable(id) || (hasPendingSettle && id === pendingSettleId);
 
   const normalized = normalizeMemoryRound(round, validIds);
-  const pruned = normalized ? pruneMemoryRound(normalized, isLearnable) : null;
+  const pruned = normalized ? pruneMemoryRound(normalized, keepInRound) : null;
   if (!pruned) return { round: null, addedIds: [], completed: false };
 
   const done = memoryRoundDone(pruned);
   const learnableQuestions = questions.filter((q) => isLearnable(q.id));
-  const maxAchievable = done + learnableQuestions.length;
+  // 已转入 reviewing 但尚未点「下一题」结算的当前卡仍属于本轮待结算名额
+  const pendingSettleCount =
+    hasPendingSettle &&
+    pruned.cardIds.includes(pendingSettleId) &&
+    !pruned.masteredIds.includes(pendingSettleId) &&
+    !isLearnable(pendingSettleId)
+      ? 1
+      : 0;
+  const availableLearnable = learnableQuestions.length + pendingSettleCount;
+  const maxAchievable = done + availableLearnable;
   if (maxAchievable === 0) {
     return { round: null, addedIds: [], completed: false };
   }
@@ -73,8 +95,8 @@ export function reconcileMemoryRound(params: {
 
   const remaining = memoryRoundRemaining(pruned);
   const targetRemaining = lockRoundPool
-    ? Math.min(desiredGoal - done, learnableQuestions.length)
-    : Math.min(desiredGoal, learnableQuestions.length);
+    ? Math.min(desiredGoal - done, availableLearnable)
+    : Math.min(desiredGoal, availableLearnable);
 
   let nextCardIds = pruned.cardIds;
   let addedIds: string[] = [];
@@ -150,10 +172,13 @@ export function syncMemoryPoolToRound(
   currentRound: MemoryRoundState | null,
   progress: Readonly<MemoryProgressMap>,
   isLearnable: (id: string) => boolean,
+  pendingSettleId?: string | null,
 ): { round: MemoryRoundState | null; appState: RuntimeState } {
-  const round = currentRound
-    ? pruneMemoryRound(currentRound, isLearnable)
-    : null;
+  const keep =
+    pendingSettleId != null
+      ? (id: string) => isLearnable(id) || id === pendingSettleId
+      : isLearnable;
+  const round = currentRound ? pruneMemoryRound(currentRound, keep) : null;
 
   if (!round) {
     return {

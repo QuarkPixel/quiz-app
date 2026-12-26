@@ -22,6 +22,8 @@ import {
   dropFromQueue,
   queueOf,
   removeFailed,
+  removeReviewed,
+  removeTouched,
   runKindOf,
   type MemoryFlow,
 } from "./flow";
@@ -299,6 +301,8 @@ export function applyMemoryUnmasterQuestions(
       flow = dropFromQueue(flow, id);
     }
     flow = removeFailed(flow, id);
+    flow = removeReviewed(flow, id);
+    flow = removeTouched(flow, id);
     flow = clearReviewTarget(flow, id);
     flow = clearReviewStreak(flow, id);
     savedSessions = removeCardFromSavedReview(savedSessions, id);

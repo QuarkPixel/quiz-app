@@ -41,6 +41,7 @@ import {
   isAnswered,
   queueOf,
   reviewOf,
+  type MemoryCardRewind,
   type MemoryFlow,
 } from "./flow";
 import {
@@ -104,6 +105,47 @@ export function withProgress(
     { progress: { ...(base.memory?.progress ?? {}), [id]: stamped } },
     savedSessions,
   );
+}
+
+/**
+ * 将单张卡的判分前快照还原到**当前** `RuntimeState` 上（供答案页改判使用）。
+ *
+ * 只回退目标卡自身的 `progress[id]` 与 `activePool` 条目，完整保留答案页期间
+ * 对其他卡片（如总览标熟/重学）、设置项或 UI 状态（如题池展开）的并发修改。
+ */
+export function restoreCardRuntimeState(
+  current: RuntimeState,
+  id: string,
+  rewind: MemoryCardRewind,
+  savedSessions: MemorySessionsState | undefined,
+): RuntimeState {
+  const nextProgress = { ...(current.memory?.progress ?? {}) };
+  if (rewind.progress !== undefined) {
+    nextProgress[id] = { ...rewind.progress };
+  } else {
+    delete nextProgress[id];
+  }
+
+  let activePool: RuntimeState["activePool"];
+  if (rewind.poolItem !== undefined) {
+    const restoredItem = { ...rewind.poolItem };
+    const exists = current.activePool.some((item) => item.id === id);
+    activePool = exists
+      ? current.activePool.map((item) => (item.id === id ? restoredItem : item))
+      : [...current.activePool, restoredItem];
+  } else {
+    activePool = current.activePool.filter((item) => item.id !== id);
+  }
+
+  return {
+    ...current,
+    activePool,
+    memory: memorySectionOf(
+      current.memory,
+      { progress: nextProgress },
+      savedSessions,
+    ),
+  };
 }
 
 /**
@@ -271,6 +313,7 @@ export function loadMemoryState(params: {
       roundTarget: runtime.memory.settings.roundTarget,
       lockRoundPool: runtime.memory.settings.lockRoundPool,
       selectionMode: runtime.settings.selectionMode,
+      pendingSettleId: learning.answered ? learning.currentId : null,
     });
     const nextLearning = reconciled.round
       ? {

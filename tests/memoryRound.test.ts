@@ -336,4 +336,52 @@ describe("记忆模式：学习轮与 roundTarget / 题库动态对齐（reconci
     expect(res.round).toEqual(round);
     expect(res.addedIds).toEqual([]);
   });
+
+  it("pendingSettleId 保护已转 reviewing 但尚未点下一题结算的当前卡不被剪枝", () => {
+    // 单卡轮刚答完「知道」达标：progress.a 已变 reviewing，但尚未写入 round.masteredIds
+    const singleRound = {
+      goal: 1,
+      cardIds: ["a"],
+      masteredIds: [],
+      answers: 1,
+    };
+    const resSingle = reconcileMemoryRound({
+      round: singleRound,
+      questions: qs(["a"]),
+      progress: {
+        a: { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+      },
+      roundTarget: 5,
+      lockRoundPool: false,
+      selectionMode: "sequential",
+      pendingSettleId: "a",
+    });
+
+    expect(resSingle.completed).toBe(false);
+    expect(resSingle.round).toEqual(singleRound);
+    expect(resSingle.addedIds).toEqual([]);
+
+    // 多卡轮中 a 待结算：保留 a 且不提前补入多余新卡
+    const multiRound = {
+      goal: 2,
+      cardIds: ["a", "b"],
+      masteredIds: [],
+      answers: 1,
+    };
+    const resMulti = reconcileMemoryRound({
+      round: multiRound,
+      questions: qs(["a", "b", "c"]),
+      progress: {
+        a: { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+      },
+      roundTarget: 2,
+      lockRoundPool: false,
+      selectionMode: "sequential",
+      pendingSettleId: "a",
+    });
+
+    expect(resMulti.completed).toBe(false);
+    expect(resMulti.round).toEqual(multiRound);
+    expect(resMulti.addedIds).toEqual([]);
+  });
 });

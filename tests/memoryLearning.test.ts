@@ -987,3 +987,162 @@ describe("记忆模式：一道都没答就退出", () => {
     expect(session.learnableCount).toBe(3);
   });
 });
+
+describe("记忆模式：答案页改判隔离、复习模糊门槛与跨模式进度条隔离", () => {
+  it("学习态答案页改判只回退当前卡自身，不覆盖答案页期间对其他卡、设置与题池面板的修改", () => {
+    const hash = "memory_change_answer_isolated_learning";
+    const session = makeSession(["a", "b", "c"], { hash });
+    session.updateBankSettings({
+      selectionMode: "sequential",
+      correctStreakToMaster: 1,
+    });
+    session.updateMemorySettings({ roundTarget: 3, lockRoundPool: true });
+    session.startLearning();
+
+    const currentId = session.currentQuestion!.id;
+    const otherId = ["a", "b", "c"].find((id) => id !== currentId)!;
+
+    // 1) 当前卡评「知道」进入答案页
+    session.pick("know");
+    expect(session.progress[currentId]?.state).toBe("reviewing");
+
+    // 2) 停在答案页期间：在总览标熟另一张卡、改设置、切题池开关
+    session.masterQuestion(otherId);
+    session.updateMemorySettings({ targetRetention: 0.85 });
+    const prevShowPool = session.appState.ui.showPool;
+    session.togglePool();
+
+    // 3) 改判当前卡为「模糊」
+    session.changeAnswer("fuzzy");
+
+    expect(session.progress[currentId]?.state).toBe("learning");
+    expect(session.progress[currentId]?.fuzzy).toBe(true);
+    // 并发修改必须完整保留
+    expect(session.progress[otherId]?.state).toBe("mastered");
+    expect(session.memorySettings.targetRetention).toBe(0.85);
+    expect(session.appState.ui.showPool).toBe(!prevShowPool);
+  });
+
+  it("复习态答案页改判只回退当前卡自身，不抹掉期间总览标熟的其他卡", () => {
+    const hash = "memory_change_answer_isolated_review";
+    const twoDaysAgo = addDays(BASE_TIME, -2);
+    const dueYesterday = addDays(studyDay(BASE_TIME), -1);
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: {
+          a: { ...createReviewProgress(twoDaysAgo), nextDue: dueYesterday },
+          b: { ...createReviewProgress(twoDaysAgo), nextDue: dueYesterday },
+        },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+
+    const session = makeSession(["a", "b"], { hash });
+    session.startReview();
+    const currentId = session.currentQuestion!.id;
+    const otherId = currentId === "a" ? "b" : "a";
+
+    session.pick("know");
+    // 在答案页期间将另一张卡标熟
+    session.masterQuestion(otherId);
+    expect(session.progress[otherId]?.state).toBe("mastered");
+    expect(session.reviewedIds).toContain(otherId);
+
+    // 改判当前卡为「忘记」：只回退 currentId，otherId 的标熟与已复习记录必须保留
+    session.changeAnswer("forget");
+    expect(session.failedThisRound).toContain(currentId);
+    expect(session.progress[otherId]?.state).toBe("mastered");
+    expect(session.reviewedIds).toContain(otherId);
+  });
+
+  it("复习中途调低连对门槛后点「模糊」：绝不立刻达标过关", () => {
+    const hash = "memory_review_fuzzy_after_lowering_streak";
+    const dueYesterday = addDays(studyDay(BASE_TIME), -1);
+    saveState(hash, {
+      ...emptyState(),
+      settings: { ...emptyState().settings, correctStreakToMaster: 3 },
+      memory: {
+        progress: {
+          a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday },
+        },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+
+    const session = makeSession(["a"], { hash });
+    session.startReview();
+    expect(session.currentQuestion?.id).toBe("a");
+
+    // 1) 忘记 → 本轮目标 3，连对 0
+    answer(session, false);
+    expect(session.reviewTarget.a).toBe(3);
+
+    // 2) 连对 2 次 → streak = 2 (< 3)
+    answer(session, true);
+    answer(session, true);
+    expect(session.reviewStreak).toBe(2);
+
+    // 3) 中途把连对门槛调低到 2，再点「模糊」
+    session.updateBankSettings({ correctStreakToMaster: 2 });
+    session.pick("fuzzy");
+
+    // 目标不能被降到 <= 2，点下一题必须继续重学而非过关
+    expect(session.reviewTarget.a).toBeGreaterThan(2);
+    session.advanceQuestionFlow();
+    expect(session.run).toBe("reviewing");
+    expect(session.reviewedIds).not.toContain("a");
+    expect(session.currentQuestion?.id).toBe("a");
+  });
+
+  it("跨模式进度条隔离：复习态答案页不 inflate 暂停学习轮进度，学习态答案页不 inflate 今日复习进度", () => {
+    const hash = "memory_cross_mode_settling_progress_isolation";
+    const dueYesterday = addDays(studyDay(BASE_TIME), -1);
+    saveState(hash, {
+      ...emptyState(),
+      settings: { ...emptyState().settings, correctStreakToMaster: 1 },
+      memory: {
+        progress: {
+          r1: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday },
+          r2: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday },
+          l1: createReviewProgress(BASE_TIME),
+        },
+        settings: { ...createDefaultMemorySettings(), roundTarget: 3 },
+        sessions: {
+          learning: {
+            id: "paused-learn",
+            day: dayKeyOf(BASE_TIME),
+            round: {
+              goal: 3,
+              cardIds: ["l1", "l2", "l3"],
+              masteredIds: ["l1"],
+              answers: 1,
+            },
+            queue: ["l2", "l3"],
+            currentId: "l2",
+            answered: false,
+            rev: 1,
+          },
+        },
+      },
+    });
+
+    const session = makeSession(["r1", "r2", "l1", "l2", "l3"], { hash });
+
+    // 复习态停在已过关的答案页：暂停的学习轮 done 仍为 1（不被复习卡 +1）
+    session.startReview();
+    session.pick("know");
+    expect(session.reviewRoundProgress.done).toBe(1);
+    expect(session.learningRoundProgress.done).toBe(1);
+
+    // 结算 r1 并退出到首页，再进入学习态
+    session.advanceQuestionFlow();
+    session.exitSession();
+
+    // 学习态停在已达标的答案页：今日复习 done 仍为 1（不被学习卡 +1）
+    session.startLearning();
+    session.pick("know");
+    expect(session.learningRoundProgress.done).toBe(2);
+    expect(session.reviewRoundProgress.done).toBe(1);
+  });
+});

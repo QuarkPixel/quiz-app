@@ -65,6 +65,12 @@ export function reconcileMemoryBankUpdate(params: {
 
   if (round && appState.memory) {
     const previousRound = round;
+    const pendingSettleId =
+      run === "learning" && flow.card?.kind === "answered"
+        ? flow.card.id
+        : savedSessions?.learning?.answered
+          ? savedSessions.learning.currentId
+          : null;
     const reconciled = reconcileMemoryRound({
       round: previousRound,
       questions,
@@ -72,6 +78,7 @@ export function reconcileMemoryBankUpdate(params: {
       roundTarget: appState.memory.settings.roundTarget,
       lockRoundPool: appState.memory.settings.lockRoundPool,
       selectionMode: appState.settings.selectionMode,
+      pendingSettleId,
     });
     round = reconciled.round;
     roundCompleted = reconciled.completed;

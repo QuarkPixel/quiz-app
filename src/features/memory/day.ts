@@ -40,12 +40,22 @@ function isDayKeyValue(value: number): boolean {
 /**
  * 这个时刻属于哪个学习日。
  *
- * 先把时钟拨回 5 小时，再取本地日历日：凌晨 3 点 → 前一天；早上 6 点 → 当天。
+ * 按本地墙上时钟小时判定换日：凌晨 5 点前算前一天，5 点起算当天；
+ * 不做「硬减 5 小时毫秒戳」，避免夏令时切换日发生 ±1 小时偏移。
  * 非法时间戳返回 `0`（调用方按「没有这一天」处理）。
  */
 export function dayKeyOf(timestamp: number): DayKey {
   if (!Number.isFinite(timestamp)) return 0;
-  return calendarKeyOf(timestamp - MEMORY_DAY_START_HOUR * 60 * 60 * 1000);
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return 0;
+  if (date.getHours() < MEMORY_DAY_START_HOUR) {
+    date.setDate(date.getDate() - 1);
+  }
+  return (
+    date.getFullYear() * 10000 +
+    (date.getMonth() + 1) * 100 +
+    date.getDate()
+  );
 }
 
 /**

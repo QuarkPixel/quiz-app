@@ -387,7 +387,15 @@ export function isLearnableOf(input: MemoryQueryInput, id: string): boolean {
 export function hasOngoingRoundOf(input: MemoryQueryInput): boolean {
   const round = input.round;
   if (!round) return false;
-  return memoryRoundRemaining(round).some((id) => isLearnableOf(input, id));
+  const pendingSettleId =
+    input.flow.run.kind === "learning" && input.flow.card?.kind === "answered"
+      ? input.flow.card.id
+      : input.savedSessions?.learning?.answered
+        ? input.savedSessions.learning.currentId
+        : null;
+  return memoryRoundRemaining(round).some(
+    (id) => isLearnableOf(input, id) || id === pendingSettleId,
+  );
 }
 
 /** 今天是否已经学完过一轮（`memory.learnedDay` 是不是今天）。 */
@@ -449,7 +457,11 @@ export function settlesOnAdvanceOf(input: MemoryQueryInput, id: string): boolean
  * 「下一题」才记账。进度条若只读后者，这张卡会先从中间色带消失、再在下一题时
  * 才变绿，中间露出一瞬灰色。所以进度条把它直接算进 `done`。
  */
-function settlingCardOf(input: MemoryQueryInput): string | null {
+function settlingCardOf(
+  input: MemoryQueryInput,
+  expectedRun: "learning" | "reviewing",
+): string | null {
+  if (input.flow.run.kind !== expectedRun) return null;
   const card = input.flow.card;
   if (card?.kind !== "answered") return null;
   return settlesOnAdvanceOf(input, card.id) ? card.id : null;
@@ -494,7 +506,7 @@ export function learningRoundProgressOf(
   }
 
   const total = input.round.goal;
-  const settling = settlingCardOf(input);
+  const settling = settlingCardOf(input, "learning");
   const done = Math.min(
     memoryRoundDone(input.round) + (settling === null ? 0 : 1),
     total,
@@ -531,7 +543,7 @@ export function reviewRoundProgressOf(
   input: MemoryQueryInput,
 ): MemoryRoundProgress {
   const { reviewed, total: rawTotal } = reviewedTodayOf(input);
-  const settling = settlingCardOf(input);
+  const settling = settlingCardOf(input, "reviewing");
   const done =
     reviewed.length +
     (settling !== null && !reviewed.includes(settling) ? 1 : 0);
@@ -656,24 +668,27 @@ export function reviewIntervalPreviewOf(
   const id = card.id;
   const baseProgress =
     card.kind === "answered"
-      ? card.rewind.memory?.progress[id]
+      ? card.rewind.progress
       : input.appState.memory?.progress[id];
   if (!baseProgress || baseProgress.state !== "reviewing") return null;
 
   const settings = settingsOf(input);
-  const baseReview =
-    card.kind === "answered"
-      ? (card.rewindReview ?? input.flow.run.review)
-      : input.flow.run.review;
-
   const today = studyDay(input.now);
 
-  if (!baseReview.failed.includes(id)) {
+  const wasFailed =
+    card.kind === "answered"
+      ? (card.rewind.review?.wasFailed ?? input.flow.run.review.failed.includes(id))
+      : input.flow.run.review.failed.includes(id);
+
+  if (!wasFailed) {
     return previewReviewIntervals(baseProgress, settings, input.now);
   }
 
   const currentLabel = formatPreviewInterval(baseProgress, today);
-  const existingPenalty = baseReview.penalties?.[id];
+  const existingPenalty =
+    card.kind === "answered"
+      ? card.rewind.review?.penalty
+      : input.flow.run.review.penalties?.[id];
   const forgetLabel =
     existingPenalty?.kind === "fuzzy"
       ? formatPreviewInterval(

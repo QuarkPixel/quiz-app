@@ -18,7 +18,7 @@
  *     - memoryPayload = [progress[][], memorySettings[], trailing]
  *       - progress 每项（v10）：
  *         - 6 元（learning / mastered / 未迁移旧卡）：[index, stateCode, level, streak, nextDue, lapses]
- *         - 7 元（learning + fuzzy）：[index, stateCode, level, streak, nextDue, lapses, fuzzy(0|1)]
+ *         - 7 元（learning + fuzzy 或未迁移 reviewing + fuzzy）：[index, stateCode, level, streak, nextDue, lapses, fuzzy(0|1)]
  *         - 9 元（FSRS reviewing）：[index, stateCode, level, streak, nextDue, lapses,
  *           stability, difficulty, lastReview]
  *         - 10 元（FSRS reviewing + fuzzy）：[index, stateCode, level, streak, nextDue, lapses,
@@ -69,7 +69,10 @@ import {
 } from "../lib/compression";
 import { sanitizeBankSettings } from "../bankSettings";
 import { sanitizeMemorySettings } from "./memory/settings";
-import { MAX_DUE_TIMESTAMP } from "./memory/normalize";
+import {
+  MAX_DUE_TIMESTAMP,
+  normalizeMemoryProgress,
+} from "./memory/normalize";
 
 /**
  * 进度编解码只依赖题目的 id，因此刷题模式（Question）与记忆模式
@@ -450,15 +453,19 @@ async function encodeMemoryProgress(
       if (item.state === "learning" && item.fuzzy === true) {
         return [...base, 1];
       }
-      if (
-        item.state === "reviewing" &&
-        item.stability !== undefined &&
-        item.difficulty !== undefined &&
-        item.lastReview !== undefined
-      ) {
-        return item.level <= 1 && item.fuzzy === true
-          ? [...base, item.stability, item.difficulty, item.lastReview, 1]
-          : [...base, item.stability, item.difficulty, item.lastReview];
+      if (item.state === "reviewing") {
+        if (
+          item.stability !== undefined &&
+          item.difficulty !== undefined &&
+          item.lastReview !== undefined
+        ) {
+          return item.level <= 1 && item.fuzzy === true
+            ? [...base, item.stability, item.difficulty, item.lastReview, 1]
+            : [...base, item.stability, item.difficulty, item.lastReview];
+        }
+        if (item.level <= 1 && item.fuzzy === true) {
+          return [...base, 1];
+        }
       }
       return base;
     });
@@ -797,7 +804,7 @@ function decodeMemoryPayload(
     }
 
     if (
-      (entry.length === 7 && state !== "learning") ||
+      (entry.length === 7 && state === "mastered") ||
       ((entry.length === 9 || entry.length === 10) && state !== "reviewing")
     ) {
       throw new Error("数据格式无效：记忆模式进度条目长度与状态不匹配。");
@@ -823,7 +830,7 @@ function decodeMemoryPayload(
       ),
     };
 
-    if (entry.length === 7 && state === "learning") {
+    if (entry.length === 7 && (state === "learning" || state === "reviewing")) {
       const fuzzyRaw = entry[6];
       if (fuzzyRaw !== 0 && fuzzyRaw !== 1) {
         throw new Error("数据格式无效：记忆模式模糊标记格式错误。");
@@ -860,13 +867,17 @@ function decodeMemoryPayload(
         if (fuzzyRaw !== 0 && fuzzyRaw !== 1) {
           throw new Error("数据格式无效：记忆模式模糊标记格式错误。");
         }
-        if (fuzzyRaw === 1 && item.level <= 1) {
+        if (fuzzyRaw === 1) {
           item.fuzzy = true;
         }
       }
     }
 
-    progress[questionIds[indexRaw]] = item;
+    const normalized = normalizeMemoryProgress(item);
+    if (normalized) {
+      const { rev: _rev, ...withoutRev } = normalized;
+      progress[questionIds[indexRaw]] = withoutRev;
+    }
   }
 
   const graduateParam = requireNonNegativeInteger(

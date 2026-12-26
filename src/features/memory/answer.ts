@@ -96,8 +96,16 @@ export function applyMemoryAnswerTransition(
       const existingPenalty = reviewBefore?.penalties?.[questionId];
       const alreadyFailedBefore =
         reviewBefore?.failed.includes(questionId) ?? false;
+      const prevTarget = reviewBefore?.target[questionId] ?? 1;
+      const prevStreak = reviewBefore?.streaks[questionId] ?? 0;
 
-      flow = setReviewTarget(flow, questionId, streakToLearn);
+      // 模糊保留已有轮内连对：若中途调低了连对门槛，目标绝不低于「已有连对 + 1」或原目标，
+      // 防止点「模糊」反而直接达标过关。
+      const nextTarget =
+        kind === "fuzzy"
+          ? Math.max(prevTarget, streakToLearn, prevStreak + 1)
+          : streakToLearn;
+      flow = setReviewTarget(flow, questionId, nextTarget);
       flow = addFailed(flow, questionId);
       flow = addTouched(flow, questionId);
       // 模糊保持已有轮内连对不变；只有忘记才把连对清零

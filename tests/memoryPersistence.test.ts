@@ -1319,4 +1319,180 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
       playSpy.mockRestore();
     }
   });
+
+  it("学习态达标停在答案页后刷新续学：保留待结算卡、结算完成整轮并记录 learnedDay", () => {
+    const hash = "memory_pending_settle_single_card_refresh";
+    const session = makeSession(["a"], { hash });
+    session.updateBankSettings({
+      selectionMode: "sequential",
+      correctStreakToMaster: 1,
+    });
+    session.updateMemorySettings({ roundTarget: 1 });
+    session.startLearning();
+
+    // 点「知道」达标，停在答案页（未点下一题）
+    session.pick("know");
+    expect(session.showResult).toBe(true);
+    expect(session.progress.a?.state).toBe("reviewing");
+
+    // 模拟刷新页面后重新挂载会话并续学
+    const resumed = makeSession(["a"], { hash });
+    expect(resumed.hasOngoingRound).toBe(true);
+    resumed.startLearning();
+
+    // 恢复时自动结算 a，整轮完成并写入 learnedDay
+    expect(resumed.run).toBe("idle");
+    expect(resumed.round).toBeNull();
+    expect(resumed.learnedToday).toBe(true);
+    expect(loadStoredState(hash).memory?.learnedDay).toBe(dayKeyOf(BASE_TIME));
+    expect(loadStoredState(hash).memory?.sessions?.learning).toBeUndefined();
+  });
+
+  it("学习态达标停在答案页时修改 roundTarget 或更新题库：不误删当前卡，点下一题正常结算并出下一张卡", () => {
+    const hash = "memory_pending_settle_settings_change";
+    const session = makeSession(["a", "b", "c"], { hash });
+    session.updateBankSettings({
+      selectionMode: "sequential",
+      correctStreakToMaster: 1,
+    });
+    session.updateMemorySettings({ roundTarget: 2, lockRoundPool: true });
+    session.startLearning();
+
+    const firstId = session.currentQuestion!.id;
+    const secondId = firstId === "a" ? "b" : "a";
+    session.pick("know");
+    expect(session.showResult).toBe(true);
+    expect(session.progress[firstId]?.state).toBe("reviewing");
+
+    // 在答案页上调整 roundTarget（触发 reconcileActiveRound + syncPoolToRound）
+    session.updateMemorySettings({ roundTarget: 3 });
+    expect(session.round?.cardIds).toContain(firstId);
+
+    // 点「下一题」结算：必须记入 firstId 为已掌握，且不能误丢第二张卡
+    session.advanceQuestionFlow();
+    expect(session.round?.masteredIds).toEqual([firstId]);
+    expect(session.run).toBe("learning");
+    expect(session.currentQuestion?.id).toBe(secondId);
+  });
+
+  it("reloadFromStorage 恢复停在答案页的学习/复习会话：退出重读守卫后结算并真正落盘", () => {
+    // 1) 学习态：盘上写入最后一张卡已达标停在答案页
+    const learnHash = "memory_reload_settle_learning_persists";
+    const learnSession = makeSession(["a"], { hash: learnHash });
+    learnSession.updateBankSettings({ correctStreakToMaster: 1 });
+    learnSession.updateMemorySettings({ roundTarget: 1 });
+    learnSession.startLearning();
+
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + learnHash,
+      JSON.stringify({
+        ...emptyState(),
+        settings: { ...emptyState().settings, correctStreakToMaster: 1 },
+        memory: {
+          progress: { a: createReviewProgress(BASE_TIME) },
+          settings: { ...createDefaultMemorySettings(), roundTarget: 1 },
+          sessions: {
+            learning: {
+              id: "l-settle",
+              day: dayKeyOf(BASE_TIME),
+              round: { goal: 1, cardIds: ["a"], masteredIds: [], answers: 1 },
+              queue: ["a"],
+              currentId: "a",
+              answered: true,
+              rev: 2,
+            },
+          },
+        },
+      }),
+    );
+
+    learnSession.reloadFromStorage();
+    expect(learnSession.run).toBe("idle");
+    expect(learnSession.learnedToday).toBe(true);
+    // 必须真正落盘，而不是在 isReloading=true 时被静默跳过
+    expect(loadStoredState(learnHash).memory?.learnedDay).toBe(
+      dayKeyOf(BASE_TIME),
+    );
+    expect(loadStoredState(learnHash).memory?.sessions?.learning).toBeUndefined();
+
+    // 2) 复习态：盘上写入最后一张卡已答对停在答案页
+    const reviewHash = "memory_reload_settle_review_persists";
+    const dueYesterday = addDays(studyDay(BASE_TIME), -1);
+    saveState(reviewHash, {
+      ...emptyState(),
+      memory: {
+        progress: {
+          a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+        },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+    const reviewSession = makeSession(["a"], { hash: reviewHash });
+    reviewSession.startReview();
+
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + reviewHash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          },
+          settings: createDefaultMemorySettings(),
+          sessions: {
+            review: createReviewSession({
+              day: dayKeyOf(BASE_TIME),
+              queue: ["a"],
+              currentId: "a",
+              answered: true,
+              doneIds: [],
+              touchedIds: ["a"],
+              targets: {},
+              failed: [],
+              streaks: { a: 1 },
+              rev: 3,
+            }),
+          },
+        },
+      }),
+    );
+
+    reviewSession.reloadFromStorage();
+    expect(reviewSession.run).toBe("idle");
+    expect(reviewSession.reviewDoneCount).toBe(1);
+    expect(loadStoredState(reviewHash).memory?.sessions?.review?.doneIds).toEqual(
+      ["a"],
+    );
+  });
+
+  it("复习态中在总览重学今日已过关的卡片：实时 reviewed / touched 同步清理，落盘后不再复活", () => {
+    const hash = "memory_unmaster_clears_live_reviewed_touched";
+    const dueYesterday = addDays(studyDay(BASE_TIME), -1);
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: {
+          a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+        },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+
+    const session = makeSession(["a", "b"], { hash });
+    session.startReview();
+    const firstId = session.currentQuestion!.id;
+    answer(session, true);
+    expect(session.reviewedIds).toContain(firstId);
+    expect(session.touchedCount).toBe(1);
+
+    // 仍在复习态下把刚复习完的 firstId 重学
+    session.unmasterQuestion(firstId);
+
+    expect(session.reviewedIds).not.toContain(firstId);
+    expect(session.touchedCount).toBe(0);
+    const storedReview = loadStoredState(hash).memory?.sessions?.review;
+    expect(storedReview?.doneIds ?? []).not.toContain(firstId);
+    expect(storedReview?.touchedIds ?? []).not.toContain(firstId);
+  });
 });

@@ -33,7 +33,11 @@
  *      在类型上不成立。
  */
 
-import type { MemoryReviewPenalty, RuntimeState } from "@/types";
+import type {
+  ActivePoolItem,
+  MemoryProgress,
+  MemoryReviewPenalty,
+} from "@/types";
 import type { MemoryAnswerKind } from "@/quiz/types/memory/logic";
 import { selectWeightedId, type WeightedPoolItem } from "@/algorithm";
 
@@ -77,6 +81,25 @@ export type MemoryRun =
   | { kind: "learning"; queue: string[] }
   | { kind: "reviewing"; queue: string[]; review: MemoryReviewRun };
 
+/** 单张卡的判分前复习记账快照（只还原目标卡自身，不覆盖并发修改的其他卡）。 */
+export interface MemoryCardReviewRewind {
+  target: number | undefined;
+  streak: number | undefined;
+  wasFailed: boolean;
+  wasTouched: boolean;
+  penalty: MemoryReviewPenalty | undefined;
+}
+
+/** 单张卡的判分前状态快照（只还原目标卡自身，不覆盖并发修改的其他卡/设置/UI）。 */
+export interface MemoryCardRewind {
+  /** 判分前 `memory.progress[id]` 的克隆；新卡为 `undefined`。 */
+  progress: MemoryProgress | undefined;
+  /** 判分前 `activePool` 中该卡的条目快照（若存在）。 */
+  poolItem: ActivePoolItem | undefined;
+  /** 判分前复习记账中该卡自身的条目（仅复习流存在）。 */
+  review?: MemoryCardReviewRewind;
+}
+
 /** 屏上的那张卡。 */
 export type MemoryCard =
   | { kind: "asking"; id: string }
@@ -86,15 +109,10 @@ export type MemoryCard =
       rating: MemoryAnswerKind;
       correct: boolean;
       /**
-       * 判分前的 `RuntimeState` 快照：答案页的「记错了 / 模糊」以它为起点重算，
-       * 所以反复改判不会叠加。
+       * 判分前该张卡自身的快照：答案页的「记错了 / 模糊 / 知道」以它为起点重算，
+       * 只回退当前卡自身，不会覆盖答案页期间对其他卡、设置或 UI 的并发修改。
        */
-      rewind: RuntimeState;
-      /**
-       * 判分前的复习记账快照（仅复习流存在）：改判时同步回退 `streaks` / `target` /
-       * `failed` / `touched`，避免「知道 → 模糊」残留多算的一次连对。
-       */
-      rewindReview?: MemoryReviewRun;
+      rewind: MemoryCardRewind;
     };
 
 export interface MemoryFlow {
@@ -142,7 +160,7 @@ export function correctnessOf(flow: MemoryFlow): boolean {
 }
 
 /** 答案页的判分前快照（不在答案页时为 `null`）。 */
-export function rewindOf(flow: MemoryFlow): RuntimeState | null {
+export function rewindOf(flow: MemoryFlow): MemoryCardRewind | null {
   return flow.card?.kind === "answered" ? flow.card.rewind : null;
 }
 
@@ -189,20 +207,26 @@ export function answerCard(
   flow: MemoryFlow,
   rating: MemoryAnswerKind,
   correct: boolean,
-  rewind: RuntimeState,
+  rewind: Pick<MemoryCardRewind, "progress" | "poolItem">,
 ): MemoryFlow {
   if (flow.card?.kind !== "asking") return flow;
-  const rewindReview =
-    flow.run.kind === "reviewing" ? cloneReview(flow.run.review) : undefined;
+  const id = flow.card.id;
+  const reviewRewind =
+    flow.run.kind === "reviewing"
+      ? captureCardReviewRewind(flow.run.review, id)
+      : undefined;
   return {
     run: flow.run,
     card: {
       kind: "answered",
-      id: flow.card.id,
+      id,
       rating,
       correct,
-      rewind,
-      ...(rewindReview ? { rewindReview } : {}),
+      rewind: {
+        progress: rewind.progress ? { ...rewind.progress } : undefined,
+        poolItem: rewind.poolItem ? { ...rewind.poolItem } : undefined,
+        ...(reviewRewind ? { review: reviewRewind } : {}),
+      },
     },
   };
 }
@@ -210,30 +234,33 @@ export function answerCard(
 /**
  * 答案页改判（「忘记」/「模糊」/「知道」）：答案页 → 答案页，换一档自评。
  *
- * 以调用方给的判分前快照重算，并同步回退复习记账快照，所以反复改判不会叠加。
+ * 仅回退当前卡自身的复习记账快照到当前 `flow.run.review` 上，不覆盖并发修改的其他卡，
+ * 所以反复改判不会叠加，也不会丢失答案页期间在总览/设置里的其他操作。
  * 题干页调不动（没判分就没有「改判」这回事）。
  */
 export function reAnswer(
   flow: MemoryFlow,
   rating: MemoryAnswerKind,
   correct: boolean,
-  rewind: RuntimeState,
 ): MemoryFlow {
   if (flow.card?.kind !== "answered") return flow;
-  const rewindReview = flow.card.rewindReview;
+  const id = flow.card.id;
+  const reviewRewind = flow.card.rewind.review;
   const run =
-    flow.run.kind === "reviewing" && rewindReview
-      ? { ...flow.run, review: cloneReview(rewindReview) }
+    flow.run.kind === "reviewing" && reviewRewind
+      ? {
+          ...flow.run,
+          review: restoreCardReviewRewind(flow.run.review, id, reviewRewind),
+        }
       : flow.run;
   return {
     run,
     card: {
       kind: "answered",
-      id: flow.card.id,
+      id,
       rating,
       correct,
-      rewind,
-      ...(rewindReview ? { rewindReview } : {}),
+      rewind: flow.card.rewind,
     },
   };
 }
@@ -381,11 +408,29 @@ export function addReviewed(flow: MemoryFlow, id: string): MemoryFlow {
   return patchReview(flow, { reviewed: [...review.reviewed, id] });
 }
 
+/** 从「今天已过关」里移除一道卡（在总览里被重学）。 */
+export function removeReviewed(flow: MemoryFlow, id: string): MemoryFlow {
+  const review = reviewOf(flow);
+  if (!review || !review.reviewed.includes(id)) return flow;
+  return patchReview(flow, {
+    reviewed: review.reviewed.filter((other) => other !== id),
+  });
+}
+
 /** 记一道「今天答过了」（含忘记 / 模糊；统计用，幂等）。 */
 export function addTouched(flow: MemoryFlow, id: string): MemoryFlow {
   const review = reviewOf(flow);
   if (!review || review.touched.includes(id)) return flow;
   return patchReview(flow, { touched: [...review.touched, id] });
+}
+
+/** 从「今天答过」里移除一道卡（在总览里被重学）。 */
+export function removeTouched(flow: MemoryFlow, id: string): MemoryFlow {
+  const review = reviewOf(flow);
+  if (!review || !review.touched.includes(id)) return flow;
+  return patchReview(flow, {
+    touched: review.touched.filter((other) => other !== id),
+  });
 }
 
 /** 改这张卡本轮的连对次数。 */
@@ -446,6 +491,76 @@ export function removeFailed(flow: MemoryFlow, id: string): MemoryFlow {
     failed: review.failed.filter((other) => other !== id),
     ...(nextPenalties ? { penalties: nextPenalties } : {}),
   });
+}
+
+function captureCardReviewRewind(
+  review: MemoryReviewRun,
+  id: string,
+): MemoryCardReviewRewind {
+  const penalty = review.penalties?.[id];
+  return {
+    target: review.target[id],
+    streak: review.streaks[id],
+    wasFailed: review.failed.includes(id),
+    wasTouched: review.touched.includes(id),
+    penalty: penalty
+      ? { kind: penalty.kind, base: { ...penalty.base } }
+      : undefined,
+  };
+}
+
+function restoreCardReviewRewind(
+  current: MemoryReviewRun,
+  id: string,
+  rewind: MemoryCardReviewRewind,
+): MemoryReviewRun {
+  const target = { ...current.target };
+  if (rewind.target !== undefined) target[id] = rewind.target;
+  else delete target[id];
+
+  const streaks = { ...current.streaks };
+  if (rewind.streak !== undefined) streaks[id] = rewind.streak;
+  else delete streaks[id];
+
+  const failed = rewind.wasFailed
+    ? current.failed.includes(id)
+      ? [...current.failed]
+      : [...current.failed, id]
+    : current.failed.filter((other) => other !== id);
+
+  const touched = rewind.wasTouched
+    ? current.touched.includes(id)
+      ? [...current.touched]
+      : [...current.touched, id]
+    : current.touched.filter((other) => other !== id);
+
+  const nextPenalties: Record<string, MemoryReviewPenalty> = current.penalties
+    ? Object.fromEntries(
+        Object.entries(current.penalties).map(([k, p]) => [
+          k,
+          { kind: p.kind, base: { ...p.base } },
+        ]),
+      )
+    : {};
+  if (rewind.penalty !== undefined) {
+    nextPenalties[id] = {
+      kind: rewind.penalty.kind,
+      base: { ...rewind.penalty.base },
+    };
+  } else {
+    delete nextPenalties[id];
+  }
+
+  return {
+    target,
+    reviewed: [...current.reviewed],
+    touched,
+    failed,
+    streaks,
+    ...(Object.keys(nextPenalties).length > 0
+      ? { penalties: nextPenalties }
+      : {}),
+  };
 }
 
 function cloneReview(review: MemoryReviewRun): MemoryReviewRun {

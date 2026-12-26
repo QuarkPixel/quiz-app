@@ -360,3 +360,24 @@ describe("promoteToHead / planLearningQueueFromDisk / planReviewSessionFromDisk"
     expect(cross.session.queue).toEqual(["overdue", "mild"]);
   });
 });
+
+describe("dayKeyOf 凌晨 5 点本地墙上时钟换日", () => {
+  it("严格按本地墙上时钟 05:00 换日（跨月/跨年及非法值安全）", () => {
+    // 04:59:59.999 仍算前一天；05:00:00.000 起算当天
+    expect(dayKeyOf(new Date(2026, 2, 8, 4, 59, 59, 999).getTime())).toBe(
+      20260307,
+    );
+    expect(dayKeyOf(new Date(2026, 2, 8, 5, 0, 0, 0).getTime())).toBe(20260308);
+    expect(dayKeyOf(new Date(2026, 10, 1, 4, 30, 0, 0).getTime())).toBe(
+      20261031,
+    );
+    expect(dayKeyOf(new Date(2026, 10, 1, 5, 0, 0, 0).getTime())).toBe(
+      20261101,
+    );
+    // 跨年边界
+    expect(dayKeyOf(new Date(2026, 0, 1, 3, 0, 0, 0).getTime())).toBe(20251231);
+    // 非法时间戳返回 0
+    expect(dayKeyOf(Number.NaN)).toBe(0);
+    expect(dayKeyOf(1e20)).toBe(0);
+  });
+});

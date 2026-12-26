@@ -499,4 +499,82 @@ describe("严格解码校验（防畸形或重复索引静默覆盖）", () => {
     expect(decodedHigh.settings.correctStreakToMaster).toBe(10);
     expect(decodedHigh.settings.correctStreakAfterMistake).toBe(20);
   });
+
+  it("未迁移旧 reviewing 卡携带 fuzzy: true 时导出再导入完整保留", async () => {
+    const legacyFuzzyReviewing: MemoryStoredState = {
+      progress: {
+        m1: {
+          state: "reviewing",
+          level: 1,
+          streak: 0,
+          nextDue: addDays(BASE_TIME, 1),
+          lapses: 0,
+          fuzzy: true,
+        },
+      },
+      settings: createDefaultMemorySettings(),
+    };
+
+    const encoded = await exportProgress(
+      baseState(legacyFuzzyReviewing),
+      HASH,
+      QUESTIONS,
+    );
+    const decoded = await importProgress(encoded, HASH, QUESTIONS);
+    expect(decoded.memory?.progress.m1).toEqual(
+      legacyFuzzyReviewing.progress.m1,
+    );
+  });
+
+  it("decodeMemoryPayload 经 normalizeMemoryProgress 净化越界 stability、无效 lastReview 与 reviewing level=0", async () => {
+    const token = await encodeRawPayload([
+      10,
+      QUESTIONS.length,
+      "",
+      [],
+      0,
+      0,
+      [25, 3, 4, "random", 0],
+      [0, 0],
+      "",
+      [
+        [
+          // reviewing：level=0（应收敛到 1）、streak=2（应清零）、stability=999999（应钳位到 100000）、lastReview=0（应丢弃）
+          [0, 1, 0, 2, addDays(BASE_TIME, 1), 0, 999999, 5.1234, 0],
+        ],
+        [4, 10, 0, 0.9],
+        [],
+      ],
+    ]);
+
+    const decoded = await importProgress(token, HASH, QUESTIONS);
+    expect(decoded.memory?.progress.m1).toEqual({
+      state: "reviewing",
+      level: 1,
+      streak: 0,
+      nextDue: addDays(BASE_TIME, 1),
+      lapses: 0,
+      stability: 100000,
+      difficulty: 5.12,
+    });
+  });
+
+  it("v10 mastered 条目携带 7 元组时报错", async () => {
+    const token = await encodeRawPayload([
+      10,
+      QUESTIONS.length,
+      "",
+      [],
+      0,
+      0,
+      [25, 3, 4, "random", 0],
+      [0, 0],
+      "",
+      [[[0, 2, 0, 0, 0, 0, 1]], [4, 10, 0, 0.9], []],
+    ]);
+
+    await expect(importProgress(token, HASH, QUESTIONS)).rejects.toThrow(
+      /长度与状态不匹配/,
+    );
+  });
 });
