@@ -328,4 +328,63 @@ describe("刷题模式：会话失效时正常出题", () => {
     expect(session.currentQuestion).toBeNull();
     expect(session.appState.masteredIds).toHaveLength(3);
   });
+
+  it("只读挂载 initialize() 不写盘（防止双端仅点开看一眼就误触发云同步或假冲突）", () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+    const session = open();
+    expect(session.currentQuestion).not.toBeNull();
+    expect(setItemSpy).not.toHaveBeenCalled();
+
+    // 已有盘上会话时恢复同样不写盘
+    setItemSpy.mockRestore();
+    seed({
+      activePool: [createActivePoolItem("single_1", 1)],
+      quizSession: {
+        currentId: "single_1",
+        phase: "asking",
+        selectedAnswers: [],
+        blankAnswerInputs: [],
+        optionOrder: [0, 1, 2],
+        rev: 1,
+      },
+    });
+    const setItemSpy2 = vi.spyOn(Storage.prototype, "setItem");
+    const resumed = open();
+    expect(resumed.currentQuestion?.id).toBe("single_1");
+    expect(setItemSpy2).not.toHaveBeenCalled();
+    setItemSpy2.mockRestore();
+  });
+
+  it("applyImportedState 导入空活动池与失效题型筛选时自动补池并归一化，不卡空屏", () => {
+    const session = open();
+    session.applyImportedState({
+      ...emptyState(),
+      activePool: [],
+      filterType: "multiple", // 当前题库没有多选题
+    });
+    expect(session.appState.filterType).toBe("all");
+    expect(session.appState.activePool.length).toBeGreaterThan(0);
+    expect(session.currentQuestion).not.toBeNull();
+  });
+
+  it("updateBank 删光当前筛选题型时自动归一化 filterType 并出剩余题目，不卡空屏", () => {
+    const session = open();
+    session.applyImportedState({
+      ...emptyState(),
+      filterType: "blank",
+    });
+    expect(session.appState.filterType).toBe("blank");
+    expect(session.currentQuestion?.id).toBe("blank_1");
+
+    // 删掉填空题，仅保留单选题
+    const remainingQuestions = makeBank().questions.filter(
+      (q) => q.type === "single",
+    );
+    session.updateBank({
+      ...makeBank(),
+      questions: remainingQuestions,
+    });
+    expect(session.appState.filterType).toBe("single");
+    expect(session.currentQuestion?.id).toBe("single_1");
+  });
 });

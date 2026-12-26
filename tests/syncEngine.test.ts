@@ -1078,6 +1078,51 @@ describe("引擎（端到端，对着替身）", () => {
       leave();
     }
   });
+
+  test("同步在途时关闭总开关：旧请求返回后立即作废，不写本地也不把状态改回 idle", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "云开计基概念", "旧题");
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+    h.tick();
+    h.save("A");
+
+    // B 端推一个新题库到云端
+    h.freshDevice("B", gistId);
+    const b = h.open("B");
+    await b.sync();
+    h.seedBank(HASH_B, "云端新题库", "新题");
+    await b.sync();
+    h.save("B");
+
+    // 切回 A，在 GET /gists/{id} 飞行期间关闭云同步总开关
+    h.use("A");
+    const originalFetch = globalThis.fetch;
+    let disabledDuringGet = false;
+    vi.stubGlobal(
+      "fetch",
+      (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (init?.method ?? "GET").toUpperCase();
+        const res = await originalFetch(input, init);
+        if (!disabledDuringGet && method === "GET") {
+          disabledDuringGet = true;
+          h.store("A").update({ enabled: false });
+        }
+        return res;
+      }) as typeof globalThis.fetch,
+    );
+
+    try {
+      await a.sync();
+      expect(disabledDuringGet).toBe(true);
+      expect(a.status.phase).toBe("disabled");
+      // 云端新增的 HASH_B 不该被写进已关闭同步的本地
+      expect(localStorage.getItem(`quiz_app_questions_${HASH_B}`)).toBeNull();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
 });
 
 // 让类型检查知道 SyncEngine 被用到了（同时钉住导出形状）

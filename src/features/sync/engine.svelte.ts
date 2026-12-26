@@ -952,8 +952,12 @@ export class SyncEngine {
     if (config.token.length > 0 && config.autoSync) void this.sync();
   }
 
+  /** 单调递增的同步代际号：关闭开关 / 切换或遗忘 Gist 时递增，使在途请求失效不再写盘或污染账本。 */
+  private runEpoch = 0;
+
   /** 复位所有会话期内存状态（`selectGist` / `clearSyncState` / `clearDisabledState` 唯一出口）。 */
   private resetSessionState(): void {
+    this.runEpoch += 1;
     this.markTarget("unverified");
     if (this.pushTimer !== null) {
       clearTimeout(this.pushTimer);
@@ -1079,6 +1083,10 @@ export class SyncEngine {
     return result;
   }
 
+  private isRunStale(epoch: number): boolean {
+    return epoch !== this.runEpoch || !this.isOn();
+  }
+
   private async runOnce(mode: SyncMode): Promise<SyncOutcome> {
     // 总开关关着就什么都不做。别指望调用方都记得判断：`online` 事件、
     // 组件里的按钮、还有关开关那一瞬间已经排上队的防抖任务都会走到这里。
@@ -1086,6 +1094,7 @@ export class SyncEngine {
       this.setStatus("disabled", "云同步已关闭");
       return IDLE_OUTCOME;
     }
+    const epoch = this.runEpoch;
 
     this.setStatus(
       "syncing",
@@ -1108,6 +1117,7 @@ export class SyncEngine {
         }
         const files = filesOfState(local);
         const gist = await client.createGist(await this.encodeAll(files));
+        if (this.isRunStale(epoch)) return IDLE_OUTCOME;
         // 刚建出来的这条当然还在
         this.markTarget("alive");
         this.patchConfig({ gistId: gist.id, gistUrl: gist.htmlUrl });
@@ -1136,6 +1146,7 @@ export class SyncEngine {
       }
 
       const gist = await client.getGist();
+      if (this.isRunStale(epoch)) return IDLE_OUTCOME;
       debugLog(
         "sync:remote",
         gist
@@ -1155,6 +1166,7 @@ export class SyncEngine {
       }
 
       const remote = buildRemoteState(await this.readRemoteFiles(gist.files));
+      if (this.isRunStale(epoch)) return IDLE_OUTCOME;
       // 拿到并解包远端之后再同步采集本地：消除 `getGist()` 网络耗时期间继续答题
       // 导致的旧快照竞态，让请求飞行期间的新进度直接在本轮识别为 `upload`。
       const local = this.collectLocal();
@@ -1271,13 +1283,16 @@ export class SyncEngine {
         meta,
         remoteUpdatedAt: gist.updatedAt,
         remoteFileCount: gist.files.size,
+        epoch,
       });
+      if (this.isRunStale(epoch)) return IDLE_OUTCOME;
 
       // 这一轮真的执行完了，裁决才算用掉。留着的话，同一个题库以后**再次**
       // 两边都改过时会被上一次的答案悄悄裁决掉——用户没见过那次冲突。
       this.resolutions.clear();
       return outcome;
     } catch (error) {
+      if (this.isRunStale(epoch)) return IDLE_OUTCOME;
       debugLog(
         "sync:error",
         error instanceof Error ? `${error.name}: ${error.message}` : String(error),
@@ -1318,8 +1333,10 @@ export class SyncEngine {
     meta: SyncMeta;
     remoteUpdatedAt: number;
     remoteFileCount: number;
+    epoch: number;
   }): Promise<SyncOutcome> {
-    const { client, local, plan, remote, meta } = ctx;
+    const { client, local, plan, remote, meta, epoch } = ctx;
+    if (this.isRunStale(epoch)) return IDLE_OUTCOME;
     const now = Date.now();
     // 走到这里说明**所有**冲突都已裁决（没裁决的在上一步就 return 了），
     // 所以不会出现「一边有冲突一边还在写数据」的情况。
@@ -1363,6 +1380,7 @@ export class SyncEngine {
     let remoteUpdatedAt = ctx.remoteUpdatedAt;
     if (plan.deleteRemoteFiles.length > 0) {
       await client.deleteFiles(plan.deleteRemoteFiles);
+      if (this.isRunStale(epoch)) return IDLE_OUTCOME;
       fileCount -= plan.deleteRemoteFiles.length;
     }
 
@@ -1412,12 +1430,15 @@ export class SyncEngine {
 
     if (Object.keys(uploads).length > 0) {
       const gist = await client.updateFiles(uploads);
+      if (this.isRunStale(epoch)) return IDLE_OUTCOME;
       fileCount = gist.files.size;
       if (gist.updatedAt > 0) remoteUpdatedAt = gist.updatedAt;
       for (const [bankId, bank] of pendingUploadedBanks) {
         settledBanks.set(bankId, bank);
       }
     }
+
+    if (this.isRunStale(epoch)) return IDLE_OUTCOME;
 
     const settledGeneral: GeneralSnapshot =
       uploadedGeneral !== null

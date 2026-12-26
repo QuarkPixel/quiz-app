@@ -92,7 +92,7 @@ export function rebuildRuntimeState(
 ): RuntimeState {
   return buildRuntimeState(questions, {
     ...toStoredStateLike(state),
-    filterType,
+    filterType: normalizeFilterType(filterType, questions),
   });
 }
 

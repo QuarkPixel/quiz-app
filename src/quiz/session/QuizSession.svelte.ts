@@ -389,16 +389,15 @@ export class QuizSession extends ProgressSessionBase {
   // 答题流
   // ────────────────────────────────────────────────────────────────
 
-  /** 入口：补齐活动池 + 恢复上次停在哪（没有就选第一道） */
+  /** 入口：补齐活动池 + 恢复上次停在哪（没有就选第一道，只读挂载不写盘，避免误触发云同步） */
   initialize(): void {
     this.flow = resetFlow();
     this.appState = fillActivePool(this.appState);
     if (this.restoreQuizSession({ persistShown: false })) {
       this.syncCompletionSound(true);
-      this.save();
       return;
     }
-    this.selectNext({ silentCompletion: true });
+    this.selectNext({ silentCompletion: true, persist: false });
   }
 
   /**
@@ -407,7 +406,9 @@ export class QuizSession extends ProgressSessionBase {
    * **待提示队列在这里清空**：出下一题意味着「新题预告」这件事结束了；
    * 队列只在同一次判分与它之后的那次推进之间有效。
    */
-  selectNext(options: { silentCompletion?: boolean } = {}): void {
+  selectNext(
+    options: { silentCompletion?: boolean; persist?: boolean } = {},
+  ): void {
     const next = selectNextFromPool(
       this.questions,
       this.appState,
@@ -430,7 +431,9 @@ export class QuizSession extends ProgressSessionBase {
     if (next) this.persistQuizSession({ phase: "asking" });
     else this.clearQuizSession();
     this.syncCompletionSound(options.silentCompletion === true);
-    this.save();
+    if (options.persist !== false) {
+      this.save();
+    }
     this.focusBlankInputIfNeeded();
   }
 
@@ -815,10 +818,12 @@ export class QuizSession extends ProgressSessionBase {
       // 导入是「整段覆盖」：盖一个戳，别让云端的旧进度在下次同步时并集回来
       resetRev: nextRev(this.appState.resetRev ?? 0),
     };
-    this.appState = rebuildRuntimeState(
-      this.questions,
-      stateWithPending,
-      newState.filterType,
+    this.appState = fillActivePool(
+      rebuildRuntimeState(
+        this.questions,
+        stateWithPending,
+        newState.filterType,
+      ),
     );
     this.selectNext({ silentCompletion: true });
   }
