@@ -5,10 +5,7 @@
     import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
     import { useMemorySession } from "@/features/memory/context";
     import { appSound } from "@/sound";
-    import {
-        memoryAnswerDowngrades,
-        type MemoryAnswerKind,
-    } from "@/quiz/types/memory/logic";
+    import type { MemoryAnswerKind } from "@/quiz/types/memory/logic";
     import IconCheck from "@tabler/icons-svelte/icons/check";
     import IconX from "@tabler/icons-svelte/icons/x";
     import IconCircleHalf2 from "@tabler/icons-svelte/icons/circle-half-2";
@@ -17,15 +14,27 @@
      * 记忆模式底部固定区的操作行。
      *
      * 题干页：忘记 / 模糊 / 知道（点任意一个只做两件事：题干回到常规字号、展示答案）
-     * 答案页：按刚选的那一档给出「降级」入口（见 `memoryAnswerDowngrades`）——
-     *   知道 → 记错了 / 模糊 / 下一题；模糊 → 记错了 / 下一题；忘记 → 只有下一题。
+     * 答案页：常显除当前档位外的另外两个改判按钮 + 下一题（共三个按钮），
+     *   三档之间可自由切换，基于判分前快照重算不叠加。
      *
      * 它钉在底部（不跟着题面滚），所以「下一题」永远在拇指够得着的地方。
      */
     const session = useMemorySession();
 
-    const downgrades = $derived(memoryAnswerDowngrades(session.answerKind));
     const intervalPreview = $derived(session.reviewIntervalPreview);
+
+    const ANSWER_RATINGS = [
+        { kind: "forget", label: "忘记" },
+        { kind: "fuzzy", label: "模糊" },
+        { kind: "know", label: "知道" },
+    ] as const satisfies ReadonlyArray<{
+        kind: MemoryAnswerKind;
+        label: string;
+    }>;
+
+    const otherRatings = $derived(
+        ANSWER_RATINGS.filter((item) => item.kind !== session.answerKind),
+    );
 
     function formatPreviewTitle(
         action: string,
@@ -48,8 +57,8 @@
     }
 </script>
 
-<!-- 最多会同时出现三个按钮（记错了 / 模糊 / 下一题），所以窄屏用更小的
-     内边距，并允许换行兜底，免得在 320px 宽的手机上溢出 -->
+<!-- 答案页固定三个按钮（其余两档改判图标按钮 + 下一题），窄屏用更小的
+     内边距并允许换行兜底，免得在 320px 宽的手机上溢出 -->
 <div class="flex min-h-11 flex-wrap items-center justify-end gap-2">
     {#key session.showResult ? "result" : "asking"}
         <div
@@ -90,32 +99,26 @@
                     知道
                 </PointerBlurButton>
             {:else}
-                {#if downgrades.wrong}
-                    <!-- 反悔入口（一步到位、不叠加）：知道 / 模糊 → 记错了 -->
+                {#each otherRatings as item (item.kind)}
                     <PointerBlurButton
                         variant="outline"
                         size="icon-lg"
-                        onclick={() => session.markAsWrong()}
-                        title={formatPreviewTitle("记错了", intervalPreview?.forget) ??
-                            "记错了"}
-                        aria-label="记错了"
+                        aria-label={item.label}
+                        title={formatPreviewTitle(
+                            item.label,
+                            intervalPreview?.[item.kind],
+                        ) ?? item.label}
+                        onclick={() => session.changeAnswer(item.kind)}
                     >
-                        <IconX size={16} stroke={2} />
+                        {#if item.kind === "forget"}
+                            <IconX size={16} stroke={2} />
+                        {:else if item.kind === "fuzzy"}
+                            <IconCircleHalf2 size={16} stroke={2} />
+                        {:else}
+                            <IconCheck size={16} stroke={2} />
+                        {/if}
                     </PointerBlurButton>
-                {/if}
-                {#if downgrades.fuzzy}
-                    <!-- 刚选了「知道」才给这一档：其实只是模糊 -->
-                    <PointerBlurButton
-                        variant="outline"
-                        size="icon-lg"
-                        onclick={() => session.markAsFuzzy()}
-                        title={formatPreviewTitle("模糊", intervalPreview?.fuzzy) ??
-                            "模糊"}
-                        aria-label="模糊"
-                    >
-                        <IconCircleHalf2 size={16} stroke={2} />
-                    </PointerBlurButton>
-                {/if}
+                {/each}
                 <PointerBlurButton
                     size="lg"
                     class="px-5 sm:px-8"

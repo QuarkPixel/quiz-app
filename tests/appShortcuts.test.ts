@@ -653,7 +653,7 @@ describe("模式能力分发", () => {
     // 刷题模式不会收到 mark-wrong / mark-fuzzy（那是记忆题型的动作），
     // 这里直接用一个记忆题型 + 没有该方法的宿主来验证兜底。
     const session = makeSessionStub(true, { questionType: "memory" });
-    delete (session as { markAsWrong?: unknown }).markAsWrong;
+    delete (session as { changeAnswer?: unknown }).changeAnswer;
     const ev = mkEvent({ key: ";", code: "Semicolon" });
 
     createAppKeyboardHandler(session, makeUiStub())(ev);

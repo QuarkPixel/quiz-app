@@ -1003,7 +1003,7 @@ describe("记忆模式：模糊", () => {
     expect(stored.memory?.sessions?.review?.targets.a).toBe(3);
   });
 
-  it("答案页降级：知道 → 模糊 → 记错了，一步到位不叠加", () => {
+  it("答案页改判：知道 → 模糊 → 忘记 → 知道，一步到位不叠加", () => {
     const session = makeSession(["a"]);
     session.startLearning();
 
@@ -1016,23 +1016,31 @@ describe("记忆模式：模糊", () => {
     expect(session.isCorrect).toBe(true);
 
     // 改判成模糊：连对回到提交前的 0，阶梯也不动（学习中本来就没有阶梯）
-    session.markAsFuzzy();
+    session.changeAnswer("fuzzy");
     flushSync();
     expect(session.answerKind).toBe("fuzzy");
     expect(session.isCorrect).toBe(true);
     expect(session.progress.a.streak).toBe(0);
     expect(session.progress.a.lapses).toBe(0);
 
-    // 再改判成记错了：只剩忘记的效果
-    session.markAsWrong();
+    // 再改判成忘记：只剩忘记的效果
+    session.changeAnswer("forget");
     flushSync();
     expect(session.answerKind).toBe("forget");
     expect(session.isCorrect).toBe(false);
     expect(session.progress.a.streak).toBe(0);
     expect(session.progress.a.lapses).toBe(1);
+
+    // 再改判回知道：撤销忘记的 lapses，连对回到 1
+    session.changeAnswer("know");
+    flushSync();
+    expect(session.answerKind).toBe("know");
+    expect(session.isCorrect).toBe(true);
+    expect(session.progress.a.streak).toBe(1);
+    expect(session.progress.a.lapses).toBe(0);
   });
 
-  it("答案页降级：刚毕业的这道改判成模糊后要回到活动池（毕业被撤销）", () => {
+  it("答案页改判：刚毕业的这道改判成模糊后要回到活动池，再改回知道重新毕业", () => {
     const hash = "memory_fuzzy_undo_graduate_hash";
     const session = makeSession(["a", "b"], { hash });
     session.updateBankSettings({ correctStreakToMaster: 3 });
@@ -1063,14 +1071,20 @@ describe("记忆模式：模糊", () => {
     expect(session.appState.activePool.some((i) => i.id === id)).toBe(false);
 
     // 改判成模糊：毕业被撤销，回到活动池继续学，连对退回 2
-    session.markAsFuzzy();
+    session.changeAnswer("fuzzy");
     flushSync();
     expect(session.progress[id].state).toBe("learning");
     expect(session.progress[id].streak).toBe(2);
     expect(session.appState.activePool.some((i) => i.id === id)).toBe(true);
+
+    // 再改判回知道：按判分前快照重新毕业
+    session.changeAnswer("know");
+    flushSync();
+    expect(session.progress[id].state).toBe("reviewing");
+    expect(session.appState.activePool.some((i) => i.id === id)).toBe(false);
   });
 
-  it("答案页降级：答「模糊」后不能再改判成模糊，但能记错了", () => {
+  it("答案页改判：答「模糊」后可改判成忘记，也可改回知道", () => {
     const session = makeSession(["a"]);
     session.startLearning();
 
@@ -1079,18 +1093,24 @@ describe("记忆模式：模糊", () => {
     flushSync();
     expect(session.answerKind).toBe("fuzzy");
 
-    session.markAsFuzzy();
+    session.changeAnswer("fuzzy");
     flushSync();
     expect(session.answerKind).toBe("fuzzy");
 
-    session.markAsWrong();
+    session.changeAnswer("forget");
     flushSync();
     expect(session.answerKind).toBe("forget");
     expect(session.progress.a.lapses).toBe(1);
+
+    session.changeAnswer("know");
+    flushSync();
+    expect(session.answerKind).toBe("know");
+    expect(session.progress.a.lapses).toBe(0);
+    expect(session.progress.a.streak).toBe(1);
   });
 });
 
-describe("记忆模式：复习流模糊回退", () => {
+describe("记忆模式：复习流答案页双向改判", () => {
   it("复习流：模糊保留已有轮内连对；答案页「知道 → 模糊」回退多算的连对", () => {
     const hash = "memory_review_fuzzy_rewind_hash";
     saveState(hash, {
@@ -1116,9 +1136,55 @@ describe("记忆模式：复习流模糊回退", () => {
     flushSync();
     expect(session.reviewStreak).toBe(2);
 
-    session.markAsFuzzy();
+    session.changeAnswer("fuzzy");
     flushSync();
     expect(session.reviewStreak).toBe(1);
+  });
+
+  it("复习流：误点「忘记」后在答案页改回「知道」，撤销降级与失败标记并正常推进稳定性", () => {
+    const hash = "memory_review_upgrade_from_forget_hash";
+    const initialCard = {
+      ...createReviewProgress(addDays(BASE_TIME, -10)),
+      level: 3,
+      stability: 10,
+      difficulty: 5,
+      reps: 3,
+      lapses: 0,
+      lastReview: addDays(BASE_TIME, -10),
+      nextDue: studyDay(BASE_TIME),
+    };
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: { a: initialCard },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+    const session = makeSession(["a"], { hash, now: BASE_TIME });
+    session.startReview();
+
+    // 误点忘记：lapses + 1、本轮目标提高、记录失败
+    session.pick("forget");
+    flushSync();
+    expect(session.answerKind).toBe("forget");
+    expect(session.progress.a.lapses).toBe(1);
+    expect(session.reviewTarget.a).toBeGreaterThan(1);
+
+    // 答案页改回「知道」：撤销忘记的降级与目标提升，恢复入轮前进度并计入连对
+    session.changeAnswer("know");
+    flushSync();
+    expect(session.answerKind).toBe("know");
+    expect(session.progress.a.lapses).toBe(0);
+    expect(session.progress.a.stability).toBe(initialCard.stability);
+    expect(session.reviewTarget.a).toBeUndefined();
+    expect(session.reviewStreak).toBe(1);
+
+    // 点下一题：正常完成本轮复习并推进稳定性
+    session.advanceQuestionFlow();
+    flushSync();
+    expect(session.run).toBe("idle");
+    expect(session.progress.a.lapses).toBe(0);
+    expect(session.progress.a.stability).toBeGreaterThan(initialCard.stability);
   });
 });
 

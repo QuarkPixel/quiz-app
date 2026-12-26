@@ -1490,38 +1490,25 @@ export class MemorySession extends ProgressSessionBase {
   }
 
   /**
-   * 答案页的降级操作：把刚才的自评改判成更差的一档。
+   * 答案页改判：在「忘记 / 模糊 / 知道」三档之间自由切换。
    *
-   * 和刷题模式的「视作正确」是一对反向操作：
-   *   - 刷题模式：答错 → 点它 → 改成答对
-   *   - 记忆模式：点「知道」显示答案后发现自己没记住 → 点「模糊」/「记错了」
-   *
-   * 两者都基于判分前的快照重算，所以反复改判不会叠加。
+   * 每次切换都基于判分前的快照（`rewind` / `rewindReview`）重算，
+   * 所以反复改判（含从「忘记 / 模糊」改回「知道」）都不会叠加。
    */
-  private downgradeAnswer(kind: MemoryAnswerKind): void {
-    const rewind = this.flow.card?.kind === "answered" ? this.flow.card.rewind : null;
+  changeAnswer(kind: MemoryAnswerKind): void {
+    const rewind =
+      this.flow.card?.kind === "answered" ? this.flow.card.rewind : null;
     const question = this.currentQuestion;
-    if (!rewind || !question) return;
+    if (!rewind || !question || this.answerKind === kind) return;
 
     const { tone, sound } = FEEDBACK_BY_KIND[kind];
     const correct = tone !== "wrong";
     this.flow = reAnswer(this.flow, kind, correct, rewind);
     this.appState = this.applyMemoryAnswer(question, kind, rewind);
+    this.selectedAnswers = [MEMORY_ANSWER_CODE[kind]];
     this.save();
     this.deps.flash(tone);
     appSound.play(sound);
-  }
-
-  /** 「记错了」：改判成忘记（原来答「知道」或「模糊」时才可用）。 */
-  markAsWrong(): void {
-    if (this.answerKind === "forget") return;
-    this.downgradeAnswer("forget");
-  }
-
-  /** 「模糊」：把刚才的「知道」改判成模糊（只有原答案是「知道」时可用）。 */
-  markAsFuzzy(): void {
-    if (this.answerKind !== "know") return;
-    this.downgradeAnswer("fuzzy");
   }
 
   /** 下一题：结算当前卡片，推队列。 */

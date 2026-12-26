@@ -35,6 +35,7 @@ import type {
   QuestionKeyboardAction,
   ShuffledOption,
 } from "@/quiz/types/types";
+import type { MemoryAnswerKind } from "@/quiz/types/memory/logic";
 import type { GlobalSettings, Question } from "@/types";
 
 /**
@@ -75,9 +76,8 @@ export interface KeyboardSession {
   /** 刷题模式才有：题目刚展示后的短暂防误触窗口 */
   isSubmitCoolingDown?(): boolean;
   advanceQuestionFlow(): void;
-  /** 记忆模式才有：答案页把刚才的自评降级 */
-  markAsWrong?(): void;
-  markAsFuzzy?(): void;
+  /** 记忆模式才有：答案页切换自评档位 */
+  changeAnswer?(kind: MemoryAnswerKind): void;
   exitSession?(): void;
 
   /** 刷题模式才有：判错后是否可「视作正确」 */
@@ -291,12 +291,12 @@ function runQuestionAction(
       return true;
     // 记忆模式专用的两个改判动作：宿主没实现就说明当前模式没有这个动作
     case "mark-wrong":
-      if (!session.markAsWrong) return false;
-      session.markAsWrong();
+      if (!session.changeAnswer) return false;
+      session.changeAnswer("forget");
       return true;
     case "mark-fuzzy":
-      if (!session.markAsFuzzy) return false;
-      session.markAsFuzzy();
+      if (!session.changeAnswer) return false;
+      session.changeAnswer("fuzzy");
       return true;
     case "set-selected-answers":
       session.selectedAnswers = action.value;

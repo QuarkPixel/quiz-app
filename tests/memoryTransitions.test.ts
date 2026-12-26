@@ -371,12 +371,17 @@ describe("记忆模式：复习间隔预览（reviewIntervalPreview）", () => {
     expect(session.reviewIntervalPreview).toEqual(askingPreview);
 
     // 答案页改判「模糊」：虽然 progress[a] 已被改写，但预览仍按判分前快照投影
-    session.markAsFuzzy();
+    session.changeAnswer("fuzzy");
     flushSync();
     expect(session.reviewIntervalPreview).toEqual(askingPreview);
 
-    // 答案页再改判「记错了」：预览仍一致
-    session.markAsWrong();
+    // 答案页再改判「忘记」：预览仍一致
+    session.changeAnswer("forget");
+    flushSync();
+    expect(session.reviewIntervalPreview).toEqual(askingPreview);
+
+    // 答案页改回「知道」：预览仍一致
+    session.changeAnswer("know");
     flushSync();
     expect(session.reviewIntervalPreview).toEqual(askingPreview);
   });

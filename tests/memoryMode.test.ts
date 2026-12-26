@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { memoryModeDef } from "@/quiz/modes/memory";
 import {
   MEMORY_ANSWER_CODE,
-  memoryAnswerDowngrades,
   memoryAnswerKind,
   memoryLogic,
 } from "@/quiz/types/memory/logic";
@@ -193,12 +192,6 @@ describe("记忆模式：三选自评（知道 / 模糊 / 忘记）", () => {
     expect(memoryLogic.evaluateAnswer(question, [1])).toBe(true);
     expect(memoryLogic.evaluateAnswer(question, [2])).toBe(false);
     expect(memoryLogic.evaluateAnswer(question, [0])).toBe(false);
-  });
-
-  it("答案页的降级入口：知道 → 记错了 / 模糊；模糊 → 只能记错了；忘记 → 没有", () => {
-    expect(memoryAnswerDowngrades("know")).toEqual({ fuzzy: true, wrong: true });
-    expect(memoryAnswerDowngrades("fuzzy")).toEqual({ fuzzy: false, wrong: true });
-    expect(memoryAnswerDowngrades("forget")).toEqual({ fuzzy: false, wrong: false });
   });
 
   it("题干页快捷键：空格 / 回车 = 知道，' = 模糊，; = 忘记", () => {

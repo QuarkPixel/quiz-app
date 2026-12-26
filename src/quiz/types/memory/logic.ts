@@ -44,21 +44,6 @@ export function memoryAnswerKind(code: number | undefined): MemoryAnswerKind {
   if (code === MEMORY_ANSWER_CODE.fuzzy) return "fuzzy";
   return "forget";
 }
-
-/**
- * 答案页上还能做的「降级」操作（和刷题模式的「视作正确」方向相反）：
- *   - 知道 → 可以改判成「模糊」，也可以改判成「记错了（忘记）」
- *   - 模糊 → 只能改判成「记错了（忘记）」
- *   - 忘记 → 没有反悔入口
- */
-export function memoryAnswerDowngrades(kind: MemoryAnswerKind): {
-  /** 还能改判成「模糊」（只有原答案是「知道」时） */
-  fuzzy: boolean;
-  /** 还能改判成「记错了 / 忘记」 */
-  wrong: boolean;
-} {
-  return { fuzzy: kind === "know", wrong: kind !== "forget" };
-}
 /**
  * 判断是否命中「模糊」快捷键（`'`）。
  * 中文输入法下 `event.key` 会变成 `'‘'` / `'’'` / `'Process'`，

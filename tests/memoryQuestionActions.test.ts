@@ -69,10 +69,14 @@ function buttonWithText(text: string): HTMLButtonElement {
   return button;
 }
 
-function buttonWithAriaLabel(label: string): HTMLButtonElement {
-  const button = document.querySelector<HTMLButtonElement>(
+function queryButtonWithAriaLabel(label: string): HTMLButtonElement | null {
+  return document.querySelector<HTMLButtonElement>(
     `button[aria-label="${label}"]`,
   );
+}
+
+function buttonWithAriaLabel(label: string): HTMLButtonElement {
+  const button = queryButtonWithAriaLabel(label);
   if (!button) throw new Error(`找不到 aria-label=${label} 的按钮`);
   return button;
 }
@@ -130,41 +134,68 @@ describe("MemoryQuestionActions 按钮 title 间隔预览", () => {
 
     const expectedSuffix = (title: string) => title.slice(title.indexOf("："));
 
-    // 点「知道」进入答案页：记错了 / 模糊 / 下一题 均有对应间隔 title
+    // 点「知道」进入答案页：显示 忘记 / 模糊 + 下一题（不显示当前档位「知道」）
     buttonWithText("知道").click();
     flushSync();
 
-    expect(buttonWithAriaLabel("记错了").title).toBe(
-      `记错了${expectedSuffix(forgetTitle)}`,
+    expect(buttonWithAriaLabel("忘记").title).toBe(
+      `忘记${expectedSuffix(forgetTitle)}`,
     );
     expect(buttonWithAriaLabel("模糊").title).toBe(
       `模糊${expectedSuffix(fuzzyTitle)}`,
     );
+    expect(queryButtonWithAriaLabel("知道")).toBeNull();
     expect(buttonWithText("下一题").title).toBe(
       `下一题${expectedSuffix(knowTitle)}`,
     );
 
-    // 答案页改判「模糊」：下一题的 title 切换为模糊对应的间隔，记错了仍保持忘记间隔
+    // 答案页改判「模糊」：显示 忘记 / 知道 + 下一题（不显示当前档位「模糊」）
     buttonWithAriaLabel("模糊").click();
     flushSync();
 
-    expect(buttonWithAriaLabel("记错了").title).toBe(
-      `记错了${expectedSuffix(forgetTitle)}`,
+    expect(buttonWithAriaLabel("忘记").title).toBe(
+      `忘记${expectedSuffix(forgetTitle)}`,
     );
+    expect(buttonWithAriaLabel("知道").title).toBe(
+      `知道${expectedSuffix(knowTitle)}`,
+    );
+    expect(queryButtonWithAriaLabel("模糊")).toBeNull();
     expect(buttonWithText("下一题").title).toBe(
       `下一题${expectedSuffix(fuzzyTitle)}`,
     );
 
-    // 答案页再改判「记错了」：下一题的 title 切换为忘记对应的间隔
-    buttonWithAriaLabel("记错了").click();
+    // 答案页改判「忘记」：显示 模糊 / 知道 + 下一题（不显示当前档位「忘记」）
+    buttonWithAriaLabel("忘记").click();
     flushSync();
 
+    expect(buttonWithAriaLabel("模糊").title).toBe(
+      `模糊${expectedSuffix(fuzzyTitle)}`,
+    );
+    expect(buttonWithAriaLabel("知道").title).toBe(
+      `知道${expectedSuffix(knowTitle)}`,
+    );
+    expect(queryButtonWithAriaLabel("忘记")).toBeNull();
     expect(buttonWithText("下一题").title).toBe(
       `下一题${expectedSuffix(forgetTitle)}`,
     );
+
+    // 答案页可从「忘记」自由切回「知道」：回到 忘记 / 模糊 + 下一题
+    buttonWithAriaLabel("知道").click();
+    flushSync();
+
+    expect(buttonWithAriaLabel("忘记").title).toBe(
+      `忘记${expectedSuffix(forgetTitle)}`,
+    );
+    expect(buttonWithAriaLabel("模糊").title).toBe(
+      `模糊${expectedSuffix(fuzzyTitle)}`,
+    );
+    expect(queryButtonWithAriaLabel("知道")).toBeNull();
+    expect(buttonWithText("下一题").title).toBe(
+      `下一题${expectedSuffix(knowTitle)}`,
+    );
   });
 
-  it("学习模式：答案页图标按钮保留基础 title，下一题不显示间隔预览", async () => {
+  it("学习模式：答案页常显其余两档图标按钮与基础 title，下一题不显示间隔预览", async () => {
     const mounted = await mountMemoryView();
     cleanup = mounted.destroy;
 
@@ -172,11 +203,19 @@ describe("MemoryQuestionActions 按钮 title 间隔预览", () => {
     flushSync();
 
     expect(buttonWithText("知道").title).toBe("");
-    buttonWithText("知道").click();
+    buttonWithText("忘记").click();
     flushSync();
 
-    expect(buttonWithAriaLabel("记错了").title).toBe("记错了");
+    expect(queryButtonWithAriaLabel("忘记")).toBeNull();
     expect(buttonWithAriaLabel("模糊").title).toBe("模糊");
+    expect(buttonWithAriaLabel("知道").title).toBe("知道");
     expect(buttonWithText("下一题").title).toBe("");
+
+    // 从「忘记」切回「知道」
+    buttonWithAriaLabel("知道").click();
+    flushSync();
+    expect(buttonWithAriaLabel("忘记").title).toBe("忘记");
+    expect(buttonWithAriaLabel("模糊").title).toBe("模糊");
+    expect(queryButtonWithAriaLabel("知道")).toBeNull();
   });
 });

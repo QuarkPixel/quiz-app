@@ -265,12 +265,18 @@ describe("记忆模式", () => {
     expect(play).toHaveBeenLastCalledWith("answer-wrong");
   });
 
-  it("答案页把「知道」改判成「模糊」也响 memory-fuzzy", () => {
+  it("答案页改判三档各自播放对应反馈音", () => {
     const session = askingMemoryCard();
     session.pick("know");
     play.mockClear();
 
-    session.markAsFuzzy();
+    session.changeAnswer("fuzzy");
     expect(play).toHaveBeenLastCalledWith("memory-fuzzy");
+
+    session.changeAnswer("forget");
+    expect(play).toHaveBeenLastCalledWith("answer-wrong");
+
+    session.changeAnswer("know");
+    expect(play).toHaveBeenLastCalledWith("answer-correct");
   });
 });

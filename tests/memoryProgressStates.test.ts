@@ -119,8 +119,8 @@ describe("Memory 3-state progress projection", () => {
     const after = session.learningRoundProgress;
     expect(after.done).toBe(before.done + 1);
     expect(after.done + after.seen).toBe(before.done + before.seen);
-    // 改判「记错了」回到中间态
-    session.markAsWrong();
+    // 改判「忘记」回到中间态
+    session.changeAnswer("forget");
     expect(session.learningRoundProgress.done).toBe(before.done);
   });
 

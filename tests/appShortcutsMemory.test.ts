@@ -44,8 +44,7 @@ function makeMemorySession(
     selectedAnswers: overrides.selectedAnswers ?? [],
     submit: vi.fn(),
     advanceQuestionFlow: vi.fn(),
-    markAsWrong: vi.fn(),
-    markAsFuzzy: vi.fn(),
+    changeAnswer: vi.fn(),
     exitSession: vi.fn(),
     copyCurrentQuestion: vi.fn(),
     startImport: vi.fn(),
@@ -53,8 +52,7 @@ function makeMemorySession(
   } as unknown as KeyboardSession & {
     submit: ReturnType<typeof vi.fn>;
     advanceQuestionFlow: ReturnType<typeof vi.fn>;
-    markAsWrong: ReturnType<typeof vi.fn>;
-    markAsFuzzy: ReturnType<typeof vi.fn>;
+    changeAnswer: ReturnType<typeof vi.fn>;
     exitSession: ReturnType<typeof vi.fn>;
   };
 }
@@ -109,7 +107,7 @@ describe("记忆模式：题目级按键", () => {
     expect(session.selectedAnswers).toEqual([MEMORY_ANSWER_CODE.forget]);
   });
 
-  it("答案页：`Space` = 下一题，`;` / `'` = 把自评降级", () => {
+  it("答案页：`Space` = 下一题，`;` / `'` = 切换自评档位", () => {
     const session = makeMemorySession({ showResult: true });
     const handler = createAppKeyboardHandler(session, ui);
 
@@ -117,10 +115,10 @@ describe("记忆模式：题目级按键", () => {
     expect(session.advanceQuestionFlow).toHaveBeenCalledOnce();
 
     handler(mkEvent({ code: "Semicolon", key: ";" }));
-    expect(session.markAsWrong).toHaveBeenCalledOnce();
+    expect(session.changeAnswer).toHaveBeenNthCalledWith(1, "forget");
 
     handler(mkEvent({ code: "Quote", key: "'" }));
-    expect(session.markAsFuzzy).toHaveBeenCalledOnce();
+    expect(session.changeAnswer).toHaveBeenNthCalledWith(2, "fuzzy");
   });
 
   it("`Esc` = 结束本轮（会话进行中）", () => {

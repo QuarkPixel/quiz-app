@@ -100,7 +100,7 @@ describe("记忆模式：学习流", () => {
     expect(session.progress.a.streak).toBe(0);
   });
 
-  it("答「知道」后发现记错了：点「答错记错」改判成答错", () => {
+  it("答「知道」后发现记错了：可改判成忘记", () => {
     const session = makeSession(["a"]);
     session.startLearning();
     session.selectedAnswers = [1];
@@ -109,27 +109,42 @@ describe("记忆模式：学习流", () => {
     expect(session.isCorrect).toBe(true);
     expect(session.progress.a.streak).toBe(1);
 
-    session.markAsWrong();
+    session.changeAnswer("forget");
     flushSync();
     expect(session.isCorrect).toBe(false);
     expect(session.progress.a.streak).toBe(0);
     expect(session.currentStreak).toBe(0);
   });
 
-  it("答「忘记」后没有反悔入口（isCorrect 已是 false）", () => {
+  it("误点「忘记」后：重复改判「忘记」是空操作，可自由改判回「模糊」或「知道」", () => {
     const session = makeSession(["a"]);
     session.startLearning();
     session.selectedAnswers = [0];
     session.submit();
     flushSync();
     expect(session.isCorrect).toBe(false);
-    // 再点「答错记错」是空操作（session 里有 isCorrect 守卫）
-    session.markAsWrong();
-    flushSync();
-    expect(session.isCorrect).toBe(false);
-    // 学习流的「忘记」也计入累计答错次数（lapses 的口径就是「累计答错」）
     expect(session.progress.a.lapses).toBe(1);
+
+    // 重复选同一档是空操作，不会叠加 lapses
+    session.changeAnswer("forget");
+    flushSync();
+    expect(session.progress.a.lapses).toBe(1);
+
+    // 改判成模糊：撤销刚才的 lapses，连对仍为 0
+    session.changeAnswer("fuzzy");
+    flushSync();
+    expect(session.answerKind).toBe("fuzzy");
+    expect(session.isCorrect).toBe(true);
+    expect(session.progress.a.lapses).toBe(0);
     expect(session.progress.a.streak).toBe(0);
+
+    // 改判成知道：连对推进到 1，lapses 仍为 0
+    session.changeAnswer("know");
+    flushSync();
+    expect(session.answerKind).toBe("know");
+    expect(session.isCorrect).toBe(true);
+    expect(session.progress.a.lapses).toBe(0);
+    expect(session.progress.a.streak).toBe(1);
   });
 
   it("lapses 统计学习流的「忘记」，毕业进入复习时不清零", () => {

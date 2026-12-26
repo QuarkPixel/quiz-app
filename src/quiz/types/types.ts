@@ -86,9 +86,9 @@ export interface QuestionKeyboardEvent {
 export type QuestionKeyboardAction =
   | { kind: "submit" }
   | { kind: "next" }
-  /** 记忆模式专用：把刚答对的这道改判成答错 */
+  /** 记忆模式专用：答案页改判成「忘记」 */
   | { kind: "mark-wrong" }
-  /** 记忆模式专用：把刚答「知道」的这道改判成「模糊」 */
+  /** 记忆模式专用：答案页改判成「模糊」 */
   | { kind: "mark-fuzzy" }
   | {
       kind: "set-selected-answers";
