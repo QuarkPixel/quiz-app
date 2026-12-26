@@ -316,6 +316,47 @@ describe("刷题模式：设置面板", () => {
         expect(titles, "弹窗内的 ⌘I 不该再切一次").toHaveLength(1);
         expect(titles[0]).toContain("当前题库设置 题库 名称");
     });
+
+    it("设置弹窗打开且焦点不在弹窗内时，答题字母键不穿透到底层题库", async () => {
+        view = await mountView(QUIZ_BANK);
+
+        toolbarButton("当前题库设置").click();
+        await vi.waitFor(() => {
+            expect(dialogTitles().join()).toContain("当前题库设置");
+        });
+
+        // 模拟非 compact LazyDialog 阻止自动聚焦后焦点仍在 body
+        pressKey("a", "KeyA");
+        expect(document.body.textContent).not.toContain("回答正确");
+    });
+
+    it("设置面板题库名称输入框在 IME 组词期间按 Enter 不提前提交", async () => {
+        view = await mountView(QUIZ_BANK);
+
+        toolbarButton("当前题库设置").click();
+        await vi.waitFor(() => {
+            expect(document.querySelector("#bank-name")).not.toBeNull();
+        });
+
+        const input = document.querySelector<HTMLInputElement>("#bank-name")!;
+        input.focus();
+        input.value = "新名字";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        flushSync();
+
+        const composingEv = new KeyboardEvent("keydown", {
+            key: "Enter",
+            code: "Enter",
+            isComposing: true,
+            bubbles: true,
+            cancelable: true,
+        });
+        input.dispatchEvent(composingEv);
+        flushSync();
+
+        expect(composingEv.defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(input);
+    });
 });
 
 describe("记忆模式：设置面板", () => {

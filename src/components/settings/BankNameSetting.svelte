@@ -1,5 +1,6 @@
 <script lang="ts">
     import { useQuizSource } from "@/source/context";
+    import { isImeComposing } from "@/features/quiz/keyboard";
     import { Input } from "$lib/components/ui/input";
     import { Label } from "$lib/components/ui/label";
     import { Separator } from "$lib/components/ui/separator";
@@ -44,6 +45,7 @@
             bind:value={draft}
             onchange={commit}
             onkeydown={(e) => {
+                if (isImeComposing(e)) return;
                 if (e.key === "Enter") {
                     e.preventDefault();
                     commit();

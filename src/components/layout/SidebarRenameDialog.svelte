@@ -2,6 +2,7 @@
     import * as Dialog from "$lib/components/ui/dialog";
     import { Button } from "$lib/components/ui/button";
     import { Input } from "$lib/components/ui/input";
+    import { isImeComposing } from "@/features/quiz/keyboard";
 
     export interface RenameRequest {
         bankId: string;
@@ -46,6 +47,7 @@
             bind:value={renameInput}
             placeholder="题库名称"
             onkeydown={(e) => {
+                if (isImeComposing(e)) return;
                 if (e.key === "Enter") {
                     e.preventDefault();
                     submit();

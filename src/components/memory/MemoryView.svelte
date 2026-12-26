@@ -231,18 +231,22 @@
         const mode = router.mode;
         const run = untrack(() => session.run);
 
-        if (mode === "learn" && run === "idle") {
-            if (session.hasOngoingRound) session.startLearning({ silent: true });
-            if (session.run === "idle") router.setMode("home");
-            return;
-        }
-        if (mode === "review" && run === "idle") {
-            session.startReview({ silent: true });
-            if (session.run === "idle") router.setMode("home");
-            return;
-        }
-        if (mode === "home" && run !== "idle") {
-            session.exitSession({ silent: true });
+        switch (mode) {
+            case "home":
+                if (run !== "idle") session.exitSession({ silent: true });
+                return;
+            case "learn":
+                if (run === "learning") return;
+                if (run !== "idle") session.exitSession({ silent: true });
+                if (session.hasOngoingRound) session.startLearning({ silent: true });
+                if (session.run === "idle") router.setMode("home");
+                return;
+            case "review":
+                if (run === "reviewing") return;
+                if (run !== "idle") session.exitSession({ silent: true });
+                session.startReview({ silent: true });
+                if (session.run === "idle") router.setMode("home");
+                return;
         }
     });
 

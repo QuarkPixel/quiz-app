@@ -17,13 +17,16 @@
 import { SHORTCUTS, SHORTCUT_IDS, type ShortcutId } from "@/config";
 import { appSound } from "@/sound";
 import {
+  hasOpenModalOverlay,
   hasSelectedText,
+  isActivationKey,
   isEditingTarget,
-  isInsideDialog,
+  isImeComposing,
   isInsideSwitchableDialog,
   isInteractiveTarget,
   isMultilineEditingTarget,
-} from "@/features/quiz";
+  isTargetInsideModalDialog,
+} from "@/features/quiz/keyboard";
 import type {
   CopyQuestionOptions,
   CopyQuestionResult,
@@ -169,20 +172,20 @@ export function createAppKeyboardHandler(
   const modHandlers = buildModHandlers(session, ui);
 
   return (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing) return;
+    if (event.defaultPrevented || isImeComposing(event)) return;
 
     const isMod = event.metaKey || event.ctrlKey;
     const target =
       typeof Element !== "undefined" && event.target instanceof Element
         ? event.target
         : null;
-    const inDialog = isInsideDialog(event);
+    const inOverlay = hasOpenModalOverlay(event);
     const inBlankInput = target?.classList.contains("blank-input") === true;
 
     // Cmd/Ctrl + 单键：应用级快捷键 & 题目级修饰键快捷键（⇧ / ⌥ 组合不在此列）
     if (isMod && !event.altKey && !event.shiftKey) {
       const id = MOD_KEY_TO_ID.get(event.key.toLowerCase());
-      if (inDialog) {
+      if (inOverlay) {
         if (
           id &&
           SWITCHABLE_DIALOG_SHORTCUTS.has(id) &&
@@ -214,11 +217,13 @@ export function createAppKeyboardHandler(
     // 浏览器快捷键（如 ⌘⌥I 开发者工具、⌘⇧I 全局设置、Ctrl+Shift+C）必须原样放行。
     if (isMod || event.altKey) return;
 
-    // 弹窗内：单行输入框按 Enter 失焦（让依赖 `onchange` 落盘的设置项立即生效）；
-    // 多行编辑区（textarea / contenteditable）保留原生换行，不触发失焦。
-    if (inDialog) {
+    // 模态浮层打开时，非修饰键一律不穿透到底层会话；
+    // 弹窗内单行输入框按 Enter 失焦（让依赖 `onchange` 落盘的设置项立即生效），
+    // 多行编辑区（textarea / contenteditable）保留原生换行。
+    if (inOverlay) {
       if (
         event.code === "Enter" &&
+        isTargetInsideModalDialog(event) &&
         isEditingTarget(event) &&
         !isMultilineEditingTarget(event)
       ) {
@@ -227,6 +232,9 @@ export function createAppKeyboardHandler(
       return;
     }
 
+    // 非填空输入框（如侧边栏搜索框）聚焦时，包括 Esc 在内的普通按键都交还给编辑器
+    if (isEditingTarget(event) && !inBlankInput) return;
+
     // Esc：记忆模式「退出本轮」（刷题模式没有这个概念，不实现就不响应）
     if (event.key === "Escape") {
       if (session.isSessionActive) session.exitSession?.();
@@ -234,7 +242,6 @@ export function createAppKeyboardHandler(
     }
 
     if (inBlankInput && event.code === "Space") return;
-    if (isEditingTarget(event) && !inBlankInput) return;
 
     const question = session.currentQuestion;
     if (!question) return;
@@ -257,13 +264,11 @@ export function createAppKeyboardHandler(
     );
     if (!action) return;
 
-    // Space / Enter 落在其他原生 / ARIA 交互目标上时保留默认行为
-    // （否则一次按键会「原生点击 + 全局处理器」各触发一次，答案页直接连跳两题）
-    if (
-      action.kind !== "set-selected-answers" &&
-      !inBlankInput &&
-      isInteractiveTarget(event)
-    ) {
+    // Enter / Space 落在原生 / ARIA 交互目标上时必须保留默认点击行为
+    // （无论动作类型是什么，包括记忆模式题干页的「知道」，绝不能劫持聚焦在
+    // 忘记 / 模糊 / 退出本轮 / 设置等按钮上的回车或空格）；
+    // 非激活键（如 1–4、A–D、'、;）在非编辑交互控件上保持快捷响应。
+    if (!inBlankInput && isInteractiveTarget(event) && isActivationKey(event)) {
       return;
     }
 

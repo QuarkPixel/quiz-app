@@ -11,12 +11,23 @@
  */
 
 import { globalSettingsStore } from "@/features/globalSettings.svelte";
-import type { SoundPlayer, SoundService } from "./types";
+import type { AppSoundEvent } from "./cues";
+import type {
+  SoundGestureTarget,
+  SoundPlayOptions,
+  SoundPlayer,
+  SoundService,
+} from "./types";
 
 /** 没有 `requestIdleCallback` 时的兜底间隔（老 Safari）。 */
 const FALLBACK_LOAD_DELAY_MS = 200;
 /** 浏览器一直忙时，最迟多久也要把引擎拉起来。 */
 const IDLE_TIMEOUT_MS = 2000;
+
+interface PendingSoundCue {
+  event: AppSoundEvent;
+  options?: SoundPlayOptions;
+}
 
 type SoundLoaderState =
   | { kind: "idle"; scheduled: boolean }
@@ -26,19 +37,73 @@ type SoundLoaderState =
   | { kind: "disposed" };
 
 let loader: SoundLoaderState = { kind: "idle", scheduled: false };
+/** `applyPreferences` 最近一次显式写入的开关状态（未调用前跟 `globalSettingsStore` 走）。 */
+let desiredEnabled: boolean | null = null;
+/** 引擎加载期间仅保留最新一条待播反馈（如首次开启音效时的 `"sound-enabled"`）。 */
+let pendingCue: PendingSoundCue | null = null;
+
+function isSoundEnabled(): boolean {
+  return desiredEnabled ?? globalSettingsStore.value.soundEnabled;
+}
 
 /**
  * 预热 / 加载音效引擎；重复调用共用同一个 Promise，不会拉第二次。
  *
- * 正常由 `scheduleLoad` 在页面 load 之后调用；测试直接用它，免得等真实定时器。
+ * 正常由 `scheduleLoad` 在页面 load 之后调用；开启音效后立即触发 `play()`
+ * 时也会立刻拉起加载；测试直接用它，免得等真实定时器。
  */
 function isDisposed(): boolean {
   return loader.kind === "disposed";
 }
 
+/**
+ * 给刚加载完成的引擎挂上手势监听。
+ *
+ * 如果加载是由用户手势期间的 `play()`（例如首次开启音效点击开关）触发的，
+ * 手势发生在 `attachUnlockGesture()` 之前：这里用薄包装在挂载后补发一次
+ * 解锁信号，让引擎跨过 `waiting-gesture`，避免首声试听被吃掉。
+ */
+function attachGestureAndMaybeUnlock(
+  service: SoundService,
+  replayGesture: boolean,
+): void {
+  if (typeof window === "undefined" || !replayGesture) {
+    service.attachUnlockGesture();
+    return;
+  }
+
+  let gestureListener: EventListenerOrEventListenerObject | null = null;
+  const target: SoundGestureTarget = {
+    addEventListener(type, listener, options) {
+      if (type === "pointerdown" && gestureListener === null) {
+        gestureListener = listener;
+      }
+      window.addEventListener(type, listener, options);
+    },
+    removeEventListener(type, listener, options) {
+      window.removeEventListener(type, listener, options);
+    },
+  };
+  service.attachUnlockGesture(target);
+
+  const captured = gestureListener as EventListenerOrEventListenerObject | null;
+  if (captured !== null) {
+    const synthetic = new Event("pointerdown");
+    if (typeof captured === "function") {
+      captured(synthetic);
+    } else {
+      captured.handleEvent(synthetic);
+    }
+  }
+}
+
 export function preloadSound(): Promise<void> {
   if (loader.kind === "loading") return loader.promise;
-  if (loader.kind === "ready" || loader.kind === "failed" || loader.kind === "disposed") {
+  if (
+    loader.kind === "ready" ||
+    loader.kind === "failed" ||
+    loader.kind === "disposed"
+  ) {
     return Promise.resolve();
   }
 
@@ -49,13 +114,19 @@ export function preloadSound(): Promise<void> {
       const service = createSoundService({
         getPreferences: () => globalSettingsStore.value,
       });
-      // 手势监听随引擎一起装。加载之前用户点过多少次都没关系：对引擎来说，
-      // 加载完成后的下一次点击就是「第一次手势」，那时候再解锁也来得及。
-      service.attachUnlockGesture();
+      const queued = pendingCue;
+      pendingCue = null;
+      const shouldPlayQueued = queued !== null && isSoundEnabled();
+      // 手势监听随引擎一起装；若有开启后排队的试听声，补发一次解锁信号以播响它。
+      attachGestureAndMaybeUnlock(service, shouldPlayQueued);
       loader = { kind: "ready", service };
+      if (shouldPlayQueued) {
+        service.play(queued.event, queued.options);
+      }
     } catch {
       // chunk 没拉下来（离线 / 代理拦截）：就一直没有声音，别的功能照常。
       // 不重试——下一次手势再发一次请求，通常还是同一个结果。
+      pendingCue = null;
       if (!isDisposed()) loader = { kind: "failed" };
     }
   })();
@@ -85,10 +156,24 @@ function scheduleLoad(): void {
 
 export const appSound: SoundPlayer = {
   play(event, options) {
-    return loader.kind === "ready" ? loader.service.play(event, options) : false;
+    if (loader.kind === "ready") {
+      return loader.service.play(event, options);
+    }
+    if (
+      (loader.kind === "idle" || loader.kind === "loading") &&
+      isSoundEnabled()
+    ) {
+      pendingCue = { event, options };
+      void preloadSound();
+    }
+    return false;
   },
 
   applyPreferences(next) {
+    desiredEnabled = next.soundEnabled;
+    if (!next.soundEnabled) {
+      pendingCue = null;
+    }
     if (loader.kind === "ready") {
       loader.service.applyPreferences(next);
     } else if (next.soundEnabled && typeof window !== "undefined") {
@@ -107,6 +192,7 @@ if (typeof window !== "undefined") {
   if (import.meta.hot) {
     import.meta.hot.dispose(() => {
       const service = loader.kind === "ready" ? loader.service : null;
+      pendingCue = null;
       loader = { kind: "disposed" };
       if (service !== null) void service.dispose();
     });

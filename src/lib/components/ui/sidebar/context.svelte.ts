@@ -1,4 +1,5 @@
 import { IsMobile } from "$lib/hooks/is-mobile.svelte.js";
+import { hasOpenModalOverlay, isImeComposing } from "@/features/quiz/keyboard";
 import { getContext, setContext } from "svelte";
 import { SIDEBAR_KEYBOARD_SHORTCUT } from "./constants.js";
 
@@ -42,7 +43,7 @@ class SidebarState {
 
 	// Event handler to apply to the `<svelte:window>`
 	handleShortcutKeydown = (e: KeyboardEvent) => {
-		if (e.defaultPrevented || e.isComposing || e.shiftKey || e.altKey) {
+		if (e.defaultPrevented || isImeComposing(e) || e.shiftKey || e.altKey) {
 			return;
 		}
 		if (
@@ -51,16 +52,7 @@ class SidebarState {
 		) {
 			return;
 		}
-		const target = e.target instanceof Element ? e.target : null;
-		const active =
-			typeof document !== "undefined" &&
-			document.activeElement instanceof Element
-				? document.activeElement
-				: null;
-		if (
-			target?.closest('[role="dialog"], [role="alertdialog"]') ||
-			active?.closest('[role="dialog"], [role="alertdialog"]')
-		) {
+		if (hasOpenModalOverlay(e)) {
 			return;
 		}
 		e.preventDefault();

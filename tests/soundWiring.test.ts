@@ -280,3 +280,108 @@ describe("记忆模式", () => {
     expect(play).toHaveBeenLastCalledWith("answer-correct");
   });
 });
+
+describe("懒加载门面：首次开启音效试听", () => {
+  afterEach(() => {
+    vi.doUnmock("@/sound/service");
+    vi.resetModules();
+  });
+
+  it("首次开启音效立即拉起引擎，加载完成后补播 sound-enabled 且不因未见手势被吞", async () => {
+    play.mockRestore();
+    vi.resetModules();
+
+    const played: Array<{ event: string; options?: unknown }> = [];
+    let gestureTriggered = false;
+
+    vi.doMock("@/sound/service", () => ({
+      createSoundService: vi.fn(() => ({
+        attachUnlockGesture: vi.fn((target?: { addEventListener: Function }) => {
+          const onGesture = () => {
+            gestureTriggered = true;
+          };
+          target?.addEventListener("pointerdown", onGesture, {
+            capture: true,
+            passive: true,
+          });
+          return () => {};
+        }),
+        play: vi.fn((event: string, options?: unknown) => {
+          if (!gestureTriggered) return false;
+          played.push({ event, options });
+          return true;
+        }),
+        applyPreferences: vi.fn(),
+        dispose: vi.fn(async () => {}),
+      })),
+    }));
+
+    const { appSound: freshAppSound, preloadSound } = await import(
+      "@/sound/app"
+    );
+
+    freshAppSound.applyPreferences({ soundEnabled: true, soundVolume: 0.7 });
+    // 同步返回 false，但已立即启动加载并登记最新待播 cue
+    expect(freshAppSound.play("sound-enabled")).toBe(false);
+
+    await preloadSound();
+    expect(gestureTriggered).toBe(true);
+    expect(played).toEqual([{ event: "sound-enabled", options: undefined }]);
+  });
+
+  it("加载完成前又关闭音效，不补播过期的 sound-enabled", async () => {
+    play.mockRestore();
+    vi.resetModules();
+
+    const enginePlay = vi.fn(() => true);
+    vi.doMock("@/sound/service", () => ({
+      createSoundService: vi.fn(() => ({
+        attachUnlockGesture: vi.fn(() => () => {}),
+        play: enginePlay,
+        applyPreferences: vi.fn(),
+        dispose: vi.fn(async () => {}),
+      })),
+    }));
+
+    const { appSound: freshAppSound, preloadSound } = await import(
+      "@/sound/app"
+    );
+
+    freshAppSound.applyPreferences({ soundEnabled: true, soundVolume: 0.7 });
+    freshAppSound.play("sound-enabled");
+    freshAppSound.applyPreferences({ soundEnabled: false, soundVolume: 0.7 });
+
+    await preloadSound();
+    expect(enginePlay).not.toHaveBeenCalled();
+  });
+
+  it("加载期间连续触发多个 play，加载完后只补播最新一条", async () => {
+    play.mockRestore();
+    vi.resetModules();
+
+    const enginePlay = vi.fn(() => true);
+    vi.doMock("@/sound/service", () => ({
+      createSoundService: vi.fn(() => ({
+        attachUnlockGesture: vi.fn(() => () => {}),
+        play: enginePlay,
+        applyPreferences: vi.fn(),
+        dispose: vi.fn(async () => {}),
+      })),
+    }));
+
+    const { appSound: freshAppSound, preloadSound } = await import(
+      "@/sound/app"
+    );
+
+    freshAppSound.applyPreferences({ soundEnabled: true, soundVolume: 0.7 });
+    freshAppSound.play("sound-enabled");
+    freshAppSound.play("volume-changed", { cooldownMs: 45, retrigger: "restart" });
+
+    await preloadSound();
+    expect(enginePlay).toHaveBeenCalledTimes(1);
+    expect(enginePlay).toHaveBeenCalledWith("volume-changed", {
+      cooldownMs: 45,
+      retrigger: "restart",
+    });
+  });
+});

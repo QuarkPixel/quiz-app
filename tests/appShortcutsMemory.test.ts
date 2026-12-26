@@ -63,11 +63,12 @@ const ui: KeyboardUiActions = {
 };
 
 function mkEvent(
-  init: Partial<KeyboardEvent> & { target?: HTMLElement } = {},
+  init: Partial<KeyboardEvent> & { target?: HTMLElement; keyCode?: number } = {},
 ): KeyboardEvent {
   const e: any = {
     key: init.key ?? " ",
     code: init.code ?? "Space",
+    keyCode: init.keyCode ?? 0,
     metaKey: init.metaKey ?? false,
     ctrlKey: init.ctrlKey ?? false,
     altKey: init.altKey ?? false,
@@ -154,6 +155,161 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
     expect(ev.preventDefault).not.toHaveBeenCalled();
   });
 
+  it("题干页：`Enter` / `Space` 聚焦在任意按钮 / 链接上时绝不劫持为「知道」", () => {
+    const session = makeMemorySession({ showResult: false });
+    const handler = createAppKeyboardHandler(session, ui);
+
+    const forgetBtn = document.createElement("button");
+    const enterEv = mkEvent({ code: "Enter", key: "Enter", target: forgetBtn });
+    const spaceEv = mkEvent({ code: "Space", key: " ", target: forgetBtn });
+    const numpadEv = mkEvent({
+      code: "NumpadEnter",
+      key: "Enter",
+      target: forgetBtn,
+    });
+    const link = document.createElement("a");
+    link.setAttribute("href", "#");
+    const linkEv = mkEvent({ code: "Enter", key: "Enter", target: link });
+
+    handler(enterEv);
+    handler(spaceEv);
+    handler(numpadEv);
+    handler(linkEv);
+
+    expect(session.submit).not.toHaveBeenCalled();
+    expect(session.selectedAnswers).toEqual([]);
+    expect(enterEv.preventDefault).not.toHaveBeenCalled();
+    expect(spaceEv.preventDefault).not.toHaveBeenCalled();
+    expect(numpadEv.preventDefault).not.toHaveBeenCalled();
+    expect(linkEv.preventDefault).not.toHaveBeenCalled();
+
+    // 非激活键（' / ;）在按钮上仍保持快捷自评能力
+    const semiEv = mkEvent({ code: "Semicolon", key: ";", target: forgetBtn });
+    handler(semiEv);
+    expect(session.selectedAnswers).toEqual([MEMORY_ANSWER_CODE.forget]);
+    expect(session.submit).toHaveBeenCalledOnce();
+  });
+
+  it("非填空输入框（如侧边栏搜索框）按 Esc 不退出进行中的记忆会话", () => {
+    const session = makeMemorySession({ isSessionActive: true });
+    const searchInput = document.createElement("input");
+    const ev = mkEvent({ key: "Escape", code: "Escape", target: searchInput });
+
+    createAppKeyboardHandler(session, ui)(ev);
+
+    expect(session.exitSession).not.toHaveBeenCalled();
+    expect(ev.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("模态框打开但焦点停在 body（如 LazyDialog 阻止自动聚焦）时，底层按键不泄漏", () => {
+    const session = makeMemorySession({ isSessionActive: true });
+    const spyUi: KeyboardUiActions = {
+      toggleReview: vi.fn(),
+      toggleSettings: vi.fn(),
+    };
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.appendChild(dialog);
+
+    try {
+      const handler = createAppKeyboardHandler(session, spyUi);
+      handler(mkEvent({ code: "Space", key: " ", target: document.body }));
+      handler(mkEvent({ code: "Semicolon", key: ";", target: document.body }));
+      handler(mkEvent({ code: "Escape", key: "Escape", target: document.body }));
+      handler(
+        mkEvent({ metaKey: true, key: SHORTCUTS.toggleSettings, target: document.body }),
+      );
+
+      expect(session.submit).not.toHaveBeenCalled();
+      expect(session.exitSession).not.toHaveBeenCalled();
+      expect(spyUi.toggleSettings).not.toHaveBeenCalled();
+    } finally {
+      document.body.removeChild(dialog);
+    }
+  });
+
+  it("可切换面板打开且焦点在 body 时，允许 ⌘I / ⌘O 切换，但仍阻断题目键与嵌套非可切换浮层", () => {
+    const session = makeMemorySession({ isSessionActive: true });
+    const spyUi: KeyboardUiActions = {
+      toggleReview: vi.fn(),
+      toggleSettings: vi.fn(),
+    };
+    const panel = document.createElement("div");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("data-dialog-shortcut", "toggleSettings");
+    document.body.appendChild(panel);
+
+    try {
+      const handler = createAppKeyboardHandler(session, spyUi);
+      handler(mkEvent({ code: "Space", key: " ", target: document.body }));
+      expect(session.submit).not.toHaveBeenCalled();
+
+      handler(
+        mkEvent({ metaKey: true, key: SHORTCUTS.toggleReview, target: document.body }),
+      );
+      expect(spyUi.toggleReview).toHaveBeenCalledOnce();
+
+      // 叠加一层不可切换的确认框 / 菜单后，面板快捷键也不再穿透
+      const menu = document.createElement("div");
+      menu.setAttribute("role", "menu");
+      document.body.appendChild(menu);
+      try {
+        handler(
+          mkEvent({ metaKey: true, key: SHORTCUTS.toggleSettings, target: document.body }),
+        );
+        expect(spyUi.toggleSettings).not.toHaveBeenCalled();
+      } finally {
+        document.body.removeChild(menu);
+      }
+    } finally {
+      document.body.removeChild(panel);
+    }
+  });
+
+  it("下拉菜单 / 右键菜单（role=menu / listbox）打开时阻断答题键与应用快捷键", () => {
+    const session = makeMemorySession({ isSessionActive: true });
+    const spyUi: KeyboardUiActions = {
+      toggleReview: vi.fn(),
+      toggleSettings: vi.fn(),
+    };
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    document.body.appendChild(menu);
+
+    try {
+      const handler = createAppKeyboardHandler(session, spyUi);
+      handler(mkEvent({ code: "Space", key: " ", target: document.body }));
+      handler(mkEvent({ code: "Quote", key: "'", target: document.body }));
+      handler(mkEvent({ code: "Escape", key: "Escape", target: document.body }));
+      handler(
+        mkEvent({ metaKey: true, key: SHORTCUTS.toggleReview, target: document.body }),
+      );
+
+      expect(session.submit).not.toHaveBeenCalled();
+      expect(session.exitSession).not.toHaveBeenCalled();
+      expect(spyUi.toggleReview).not.toHaveBeenCalled();
+    } finally {
+      document.body.removeChild(menu);
+    }
+  });
+
+  it("退场中的浮层（data-state=closed）不误拦按键", () => {
+    const session = makeMemorySession({ isSessionActive: true });
+    const closing = document.createElement("div");
+    closing.setAttribute("role", "dialog");
+    closing.setAttribute("data-state", "closed");
+    document.body.appendChild(closing);
+
+    try {
+      createAppKeyboardHandler(session, ui)(
+        mkEvent({ code: "Space", key: " ", target: document.body }),
+      );
+      expect(session.submit).toHaveBeenCalledOnce();
+    } finally {
+      document.body.removeChild(closing);
+    }
+  });
+
   it("输入框里的按键交给浏览器（不要在打字时触发知道 / 忘记）", () => {
     const session = makeMemorySession();
     const input = document.createElement("input");
@@ -183,11 +339,14 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
     document.body.removeChild(dialog);
   });
 
-  it("已经处理过 / 输入法组词中的按键不再介入", () => {
+  it("已经处理过 / 输入法组词中（含 keyCode 229）的按键不再介入", () => {
     const session = makeMemorySession();
 
     createAppKeyboardHandler(session, ui)(
       mkEvent({ code: "Space", key: " ", isComposing: true }),
+    );
+    createAppKeyboardHandler(session, ui)(
+      mkEvent({ code: "Enter", key: "Enter", keyCode: 229 }),
     );
     createAppKeyboardHandler(session, ui)(
       mkEvent({ code: "Space", key: " ", defaultPrevented: true }),

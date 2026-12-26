@@ -300,4 +300,86 @@ describe("会话 → 地址", () => {
       play.mockRestore();
     }
   });
+
+  it("learn ↔ review 直接切换（popstate）：静默切到目标会话，无目标可开时回退首页", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    try {
+      const state = memoryState(["m1", "m2"]);
+      // 模拟这一轮已经作答过至少 1 次，退出时不会被 dropUntouchedRound 丢弃
+      state.round = { ...state.round!, answers: 1 };
+      state.memory!.progress.m3 = createReviewProgress(1, 1);
+
+      mounted = openAt(`/?bank=${HASH}&mode=learn`, state);
+      expect(questionOnScreen()).toBe(true);
+      expect(
+        document.querySelector('[role="progressbar"]')?.getAttribute("aria-label"),
+      ).toBe("本轮学习进度");
+      play.mockClear();
+
+      // learn → review（存在到期复习卡 m3）
+      mounted.router.setMode("review");
+      flushSync();
+      expect(questionOnScreen()).toBe(true);
+      expect(mounted.router.route).toEqual({ bank: HASH, mode: "review" });
+      expect(
+        document.querySelector('[role="progressbar"]')?.getAttribute("aria-label"),
+      ).toBe("本轮复习进度");
+      expect(play).not.toHaveBeenCalledWith("session-start");
+      expect(play).not.toHaveBeenCalledWith("session-end");
+
+      // review → learn（仍有学到一半的学习轮 m1/m2）
+      mounted.router.setMode("learn");
+      flushSync();
+      expect(questionOnScreen()).toBe(true);
+      expect(mounted.router.route).toEqual({ bank: HASH, mode: "learn" });
+      expect(
+        document.querySelector('[role="progressbar"]')?.getAttribute("aria-label"),
+      ).toBe("本轮学习进度");
+      expect(play).not.toHaveBeenCalledWith("session-start");
+      expect(play).not.toHaveBeenCalledWith("session-end");
+    } finally {
+      play.mockRestore();
+    }
+  });
+
+  it("learn → review 但今天没有到期复习卡：静默退出学习并回退首页", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    try {
+      mounted = openAt(`/?bank=${HASH}&mode=learn`, memoryState(["m1", "m2"]));
+      expect(questionOnScreen()).toBe(true);
+      play.mockClear();
+
+      mounted.router.setMode("review");
+      flushSync();
+
+      expect(questionOnScreen()).toBe(false);
+      expect(mounted.router.route).toEqual({ bank: HASH, mode: "home" });
+      expect(mounted.env.url.search).toBe(`?bank=${HASH}`);
+      expect(play).not.toHaveBeenCalledWith("session-end");
+    } finally {
+      play.mockRestore();
+    }
+  });
+
+  it("review → learn 但没有半轮可续：静默退出复习并回退首页", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    try {
+      const state = memoryState();
+      state.memory!.progress = { m1: createReviewProgress(1, 1) };
+
+      mounted = openAt(`/?bank=${HASH}&mode=review`, state);
+      expect(questionOnScreen()).toBe(true);
+      play.mockClear();
+
+      mounted.router.setMode("learn");
+      flushSync();
+
+      expect(questionOnScreen()).toBe(false);
+      expect(mounted.router.route).toEqual({ bank: HASH, mode: "home" });
+      expect(mounted.env.url.search).toBe(`?bank=${HASH}`);
+      expect(play).not.toHaveBeenCalledWith("session-end");
+    } finally {
+      play.mockRestore();
+    }
+  });
 });
