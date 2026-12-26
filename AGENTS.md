@@ -16,6 +16,17 @@ This file provides guidance to coding agents working in this repository.
 - **`AGENTS.md` 仅作总览与目录索引**：为防止单个文件承载过多内容，本文件只保留全局工程规范、常用约定、项目概览与核心目录总览；各子系统的详细设计、完整模块清单、算法说明与测试备忘统一放在 `docs/` 下，并在本文件「详细文档索引」中维护对应索引。
 - **文档只描述当前状态，不带时间维度**：文档文件名与正文只需客观描述项目此刻的设计、不变量与约定（例如 `docs/sync.md` 而非 `docs/sync-redesign.md`），不需要包含「是否重设计过」「旧版如何演进而来」等时间维度叙事，历史演进交给 Git。改动代码若影响架构或约定，同步自查并更新 `AGENTS.md` 与对应 `docs/` 文档；若影响面向用户的功能、设置、题库格式或快捷键，同步更新「关于」窗口文档 [`src/components/about/about.md`](./src/components/about/about.md)。
 
+### 多智能体（Subagent）协作规范
+
+- **何时鼓励使用 Subagent**：涉及多子系统并行修复 / 审计、复杂状态机与并发竞态的深度对抗排查，或主上下文已较长、需要**干净上下文**打破思维定式时，鼓励并行派发多个 Subagent 分治处理。
+- **Parent 与 Subagent 的优劣与边界**：
+  - **Parent Agent（全局视角）**：优势在于掌握跨模块依赖、用户意图与全局约束；负责拆解问题、划定**严格互斥的文件归属**（避免并行写冲突）、明确验收标准与架构建议，以及最终的全局把关与提交。
+  - **Subagent（干净上下文）**：优势在于上下文独立、聚焦单一子系统且无历史包袱；负责深入代码细节，优先从**架构与类型系统**层面根治问题（让更多错误在编译期暴露），并补齐对应回归测试。
+- **派发原则（给目标与建议，不锁死方案）**：Parent 应说明问题根因、边界约束与参考方向，同时明确鼓励 Subagent 自主设计更好的架构方案，而非机械执行指定补丁。
+- **交接点（Hand-off）**：
+  - **Subagent 交付物**：仅修改归属文件并跑定向测试（不自行 `git commit`，不并行跑全量 `pnpm verify`），返回结构化报告：架构/类型设计决策、新增回归测试与结果、对照 `AGENTS.md` 的自查，以及顺手发现的跨边界隐患。
+  - **Parent 验收收口**：汇总所有 Subagent 报告并审查实际 `git diff`，核对是否符合 `AGENTS.md`、补齐跨边界联动点，最后统一执行全量 `pnpm verify`、按职责拆分提交并向用户汇报。
+
 ### Svelte 5 与 TypeScript 规范
 
 - **禁止 destructure session**：组件通过 `useQuizSession()` / `useMemorySession()` 获取 session，链式访问 `session.appState.xxx` / `session.globalSettings.xxx`，解构会切断 `$state` proxy 响应性。
