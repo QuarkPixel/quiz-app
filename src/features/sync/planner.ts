@@ -339,29 +339,38 @@ function emptyRemoteFiles(
   shardBanks: ReadonlyMap<number, readonly string[]>,
   junk: readonly string[],
 ): string[] {
-  const conflicted = new Set(
-    actions
-      .filter((action) => action.kind === "conflict")
-      .map((action) => action.bankId),
-  );
-  // 「这一轮结束后还会留在云端」的题库：in-sync / upload / download。
+  const conflicted = new Set<string>();
+  const conflictedShards = new Set<number>();
+  // 「这一轮结束后还会留在云端」的题库与分片：in-sync / upload / download。
   // `remove-*` 都不留（一个删本地、一个删云端），冲突由上面单独冻结。
-  const alive = new Set(
-    actions
-      .filter(
-        (action) =>
-          action.kind === "in-sync" ||
-          action.kind === "upload" ||
-          action.kind === "download",
-      )
-      .map((action) => action.bankId),
-  );
+  // 必须同时按分片下标检查：旧题库被删、但新导入的题库恰好落入同一分片时，
+  // 该分片仍会有存活题库，绝不能加入 deleteRemoteFiles。
+  const alive = new Set<string>();
+  const aliveShards = new Set<number>();
+
+  for (const action of actions) {
+    if (action.kind === "conflict") {
+      conflicted.add(action.bankId);
+      conflictedShards.add(shardIndexOf(action.bankId));
+    } else if (
+      action.kind === "in-sync" ||
+      action.kind === "upload" ||
+      action.kind === "download"
+    ) {
+      alive.add(action.bankId);
+      aliveShards.add(shardIndexOf(action.bankId));
+    }
+  }
 
   const files: string[] = [...junk];
   for (const [index, banks] of shardBanks) {
     if (banks.length === 0) continue;
-    if (banks.some((bankId) => conflicted.has(bankId))) continue;
-    if (banks.some((bankId) => alive.has(bankId))) continue;
+    if (conflictedShards.has(index) || banks.some((bankId) => conflicted.has(bankId))) {
+      continue;
+    }
+    if (aliveShards.has(index) || banks.some((bankId) => alive.has(bankId))) {
+      continue;
+    }
     files.push(shardFileName(index));
   }
 

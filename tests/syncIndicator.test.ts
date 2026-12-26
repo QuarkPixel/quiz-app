@@ -914,3 +914,57 @@ describe("侧边栏「全局设置」上的冲突提示点", () => {
     expect(conflictDot(), "状态一来就要跟着显示").not.toBeNull();
   });
 });
+
+describe("待确认更新（awaiting）指示点点击行为", () => {
+  let target: HTMLDivElement;
+  let app: Record<string, unknown> | null = null;
+
+  beforeEach(() => {
+    resetSyncSingletons();
+    target = document.createElement("div");
+    document.body.appendChild(target);
+  });
+
+  afterEach(() => {
+    if (app) unmount(app);
+    app = null;
+    target.remove();
+    resetSyncSingletons();
+  });
+
+  test("awaiting 状态点击指示点调用 reopenPendingPrompt() 重新打开待确认弹窗", async () => {
+    syncConfigStore.update({ enabled: true, token: "tok", gistId: "g1" });
+    syncEngine.status = {
+      ...syncEngine.status,
+      phase: "awaiting",
+      message: "云端有更新待确认",
+      conflicts: [],
+    };
+
+    const reopenSpy = vi
+      .spyOn(syncEngine, "reopenPendingPrompt")
+      .mockResolvedValue({
+        pushed: 0,
+        pulled: 0,
+        newOnCloud: 0,
+        newLocally: 0,
+        removed: 0,
+        settingsChanged: false,
+        conflicts: [],
+        awaiting: [],
+      });
+
+    app = mount(AppShellHarness, { target });
+    flushSync();
+
+    const btn = target.querySelector<HTMLButtonElement>(
+      '[data-slot="sync-indicator"]',
+    );
+    expect(btn).not.toBeNull();
+    btn!.click();
+    await Promise.resolve();
+
+    expect(reopenSpy).toHaveBeenCalledTimes(1);
+    reopenSpy.mockRestore();
+  });
+});

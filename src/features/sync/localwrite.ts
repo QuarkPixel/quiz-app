@@ -15,6 +15,7 @@
 
 import {
   STORAGE_KEY_GENERAL,
+  STORAGE_KEY_UI_STATE,
   STORAGE_PREFIX_QUESTIONS,
   STORAGE_PREFIX_STATE,
 } from "@/config";
@@ -25,6 +26,8 @@ import {
   bankRowKey,
   shardIndexOf,
   type BankAction,
+  type RemoteBank,
+  type RemoteState,
   type SyncConflict,
   type SyncMeta,
   type SyncPlan,
@@ -41,9 +44,11 @@ import {
   applyRemoteValue,
   clearMtime,
   loadSyncMeta,
+  mtimeKeyOf,
   readLocal,
   removeLocal,
   saveSyncMeta,
+  writeLocal,
 } from "./storage";
 import { notifyStorageWrite } from "@/lib/storageBus";
 import { debugLog, sessionSummary } from "@/lib/debug";
@@ -235,6 +240,174 @@ export function removeBankLocally(bankId: string): void {
   clearMtime(questionsKey);
   clearMtime(stateKey);
   uiStateStore.removeBankState(bankId);
+}
+
+function rollbackLocalSnapshot(snapshot: ReadonlyMap<string, string | null>): void {
+  // 先删除本轮新增的键以释放配额，再回填既有键值
+  for (const [key, prev] of snapshot) {
+    if (prev === null) {
+      try {
+        removeLocal(key);
+      } catch {
+        /* ignore rollback failure */
+      }
+    }
+  }
+  for (const [key, prev] of snapshot) {
+    if (prev !== null) {
+      try {
+        writeLocal(key, prev);
+      } catch {
+        /* ignore rollback failure */
+      }
+    }
+  }
+  uiStateStore.resetCache();
+}
+
+function writeRemoteStateRaw(bankId: string, syncable: unknown): string {
+  const stateKey = STORAGE_PREFIX_STATE + bankId;
+  const existing = (() => {
+    const raw = readLocal(stateKey);
+    if (raw === null) return undefined;
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      return undefined;
+    }
+  })();
+  const next = attachDeviceLocal(syncable, existing);
+  if (next === undefined) {
+    removeLocal(stateKey);
+  } else {
+    writeLocal(stateKey, JSON.stringify(next));
+    debugLog("sync:write", `${bankId.slice(0, 4)} ← ${sessionSummary(next)}`);
+  }
+  return stateKey;
+}
+
+function ensureLibraryEntryRaw(bankId: string, mode: "quiz" | "memory"): boolean {
+  const raw = readLocal(STORAGE_KEY_GENERAL);
+  if (raw === null) return false;
+  let general: { library?: unknown };
+  try {
+    general = JSON.parse(raw) as { library?: unknown };
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(general.library)) return false;
+  const entry = general.library.find((item): item is { id?: unknown; hash?: unknown } => {
+    if (item === null || typeof item !== "object") return false;
+    const record = item as { id?: unknown; hash?: unknown };
+    return record.id === bankId || record.hash === bankId;
+  });
+  if (entry === undefined) return false;
+  if ((entry as { mode?: unknown }).mode === mode) return false;
+  (entry as { mode?: unknown }).mode = mode;
+  writeLocal(STORAGE_KEY_GENERAL, JSON.stringify(general));
+  return true;
+}
+
+/**
+ * 原子地把计划中的本地写操作（删除题库、写入下载题库、更新 general）落盘。
+ *
+ * 顺序：先删除 `remove-local` 释放配额 → 再写入 `download` 题库 → 最后写 `general`
+ * （避免 `general.library` 指向尚未落盘的题库）。写入前快照所有受影响键，
+ * 若中途发生 `QuotaExceededError` 等异常则完整回滚并重新抛出，绝不留下半截状态。
+ */
+export function applyPlanLocally(params: {
+  plan: SyncPlan;
+  remote: RemoteState;
+}): void {
+  const { plan, remote } = params;
+  const removals: string[] = [];
+  const downloads: RemoteBank[] = [];
+
+  for (const action of plan.actions) {
+    if (action.kind === "remove-local") {
+      removals.push(action.bankId);
+    } else if (action.kind === "download") {
+      const bank = remote.banks.get(action.bankId);
+      if (bank) downloads.push(bank);
+    }
+  }
+
+  if (!plan.generalChangedLocal && removals.length === 0 && downloads.length === 0) {
+    return;
+  }
+
+  const snapshot = new Map<string, string | null>();
+  const capture = (key: string) => {
+    if (!snapshot.has(key)) snapshot.set(key, readLocal(key));
+  };
+
+  capture(STORAGE_KEY_GENERAL);
+  capture(STORAGE_KEY_UI_STATE);
+  for (const bankId of removals) {
+    const qKey = STORAGE_PREFIX_QUESTIONS + bankId;
+    const sKey = STORAGE_PREFIX_STATE + bankId;
+    capture(qKey);
+    capture(sKey);
+    capture(mtimeKeyOf(qKey));
+    capture(mtimeKeyOf(sKey));
+  }
+  for (const bank of downloads) {
+    const qKey = STORAGE_PREFIX_QUESTIONS + bank.bankId;
+    const sKey = STORAGE_PREFIX_STATE + bank.bankId;
+    capture(qKey);
+    capture(sKey);
+    capture(mtimeKeyOf(qKey));
+    capture(mtimeKeyOf(sKey));
+  }
+
+  const touchedKeys = new Set<string>();
+  try {
+    for (const bankId of removals) {
+      const qKey = STORAGE_PREFIX_QUESTIONS + bankId;
+      const sKey = STORAGE_PREFIX_STATE + bankId;
+      removeLocal(qKey);
+      removeLocal(sKey);
+      clearMtime(qKey);
+      clearMtime(sKey);
+      touchedKeys.add(qKey);
+      touchedKeys.add(sKey);
+    }
+
+    for (const bank of downloads) {
+      const qKey = STORAGE_PREFIX_QUESTIONS + bank.bankId;
+      writeLocal(qKey, JSON.stringify(bank.snapshot.questions));
+      touchedKeys.add(qKey);
+      const sKey = writeRemoteStateRaw(bank.bankId, bank.snapshot.state);
+      touchedKeys.add(sKey);
+      clearMtime(qKey);
+      clearMtime(sKey);
+    }
+
+    if (plan.generalChangedLocal) {
+      writeLocal(STORAGE_KEY_GENERAL, JSON.stringify(plan.general));
+      touchedKeys.add(STORAGE_KEY_GENERAL);
+    }
+
+    for (const bank of downloads) {
+      if (ensureLibraryEntryRaw(bank.bankId, bank.snapshot.mode)) {
+        touchedKeys.add(STORAGE_KEY_GENERAL);
+      }
+    }
+
+    for (const bankId of removals) {
+      uiStateStore.removeBankState(bankId);
+    }
+  } catch (error) {
+    rollbackLocalSnapshot(snapshot);
+    for (const key of touchedKeys) {
+      notifyStorageWrite(key);
+    }
+    throw error;
+  }
+
+  for (const key of touchedKeys) {
+    notifyStorageWrite(key);
+  }
 }
 
 /** 「本地就是云端」时的基准线（第一次创建云端之后写一次）。 */

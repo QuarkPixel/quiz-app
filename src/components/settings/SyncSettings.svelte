@@ -211,18 +211,25 @@
      */
     let justVerified = $state(false);
     let revertTimer: ReturnType<typeof setTimeout> | null = null;
+    let destroyed = false;
 
     function flashVerified(): void {
+        if (destroyed) return;
         justVerified = true;
         if (revertTimer !== null) clearTimeout(revertTimer);
         revertTimer = setTimeout(() => {
+            if (destroyed) return;
             justVerified = false;
             revertTimer = null;
         }, SYNC_VERIFIED_FLASH_MS);
     }
 
     onDestroy(() => {
-        if (revertTimer !== null) clearTimeout(revertTimer);
+        destroyed = true;
+        if (revertTimer !== null) {
+            clearTimeout(revertTimer);
+            revertTimer = null;
+        }
     });
 
     // 本地的规模（题库数 + 大概多大）：操作完成后算一次就够，不必跟随每次写入重算
@@ -372,9 +379,9 @@
         busy = kind;
         try {
             await task();
-            refreshLocalBytes();
+            if (!destroyed) refreshLocalBytes();
         } finally {
-            busy = "";
+            if (!destroyed) busy = "";
         }
     }
 
@@ -392,8 +399,10 @@
             panel = beginProbe(panel);
             void (async () => {
                 const result = await syncEngine.testConnection();
-                // 期间进了编辑态：这次结果说的是另一份配置，作废
-                if (panel.kind !== "idle" || panel.probe !== "testing") return;
+                // 期间组件已卸载或进了编辑态：这次结果作废
+                if (destroyed || panel.kind !== "idle" || panel.probe !== "testing") {
+                    return;
+                }
                 panel = settleProbe(panel, result.ok);
                 refreshLocalBytes();
                 if (result.ok) {
@@ -428,7 +437,7 @@
      */
     async function verify(attempted: string): Promise<void> {
         const stale = (): boolean =>
-            panel.kind !== "testing" || panel.text.trim() !== attempted;
+            destroyed || panel.kind !== "testing" || panel.text.trim() !== attempted;
 
         try {
             const result = await syncEngine.testConnection(attempted);
@@ -448,7 +457,7 @@
             panel = failTest(panel, reason);
             toastStore.show("测试连接失败", reason, "destructive");
         } finally {
-            refreshLocalBytes();
+            if (!destroyed) refreshLocalBytes();
         }
     }
 
@@ -730,7 +739,11 @@
                             panel = editText(event.currentTarget.value);
                         }}
                         onkeydown={(event) => {
-                            if (event.key === "Enter" && draftValid)
+                            if (
+                                event.key === "Enter" &&
+                                !event.isComposing &&
+                                draftValid
+                            )
                                 testConnection();
                         }}
                     />

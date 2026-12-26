@@ -1172,4 +1172,67 @@ describe("云同步设置面板", () => {
       await h.stop();
     }
   });
+
+  test("输入框中文输入法组合态按 Enter（isComposing: true）不误触测试连接", () => {
+    syncConfigStore.update({ enabled: true, token: "", gistId: "" });
+    const spy = vi.spyOn(syncEngine, "testConnection");
+    try {
+      render();
+      const input = target.querySelector<HTMLInputElement>(
+        'input[aria-label="Gitee 私人令牌"]',
+      );
+      expect(input).not.toBeNull();
+      input!.value = "tok";
+      input!.dispatchEvent(new Event("input", { bubbles: true }));
+      flushSync();
+
+      input!.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          isComposing: true,
+          bubbles: true,
+        }),
+      );
+      flushSync();
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test("测试连接在途时卸载组件，响应返回后不抛错也不弹迟到提示", async () => {
+    syncConfigStore.update({ enabled: true, token: "tok", gistId: "g1" });
+    let resolveProbe!: (value: {
+      ok: boolean;
+      message: string;
+      fileCount: number;
+      bankCount: number;
+    }) => void;
+    const spy = vi.spyOn(syncEngine, "testConnection").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveProbe = resolve;
+        }),
+    );
+
+    try {
+      render();
+      testButton().click();
+      flushSync();
+
+      // 请求在途时卸载组件
+      if (app) {
+        unmount(app);
+        app = null;
+      }
+
+      // 响应迟到返回失败，不该触发 toast 或抛错
+      resolveProbe({ ok: false, message: "迟到的失败", fileCount: 0, bankCount: 0 });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(toastStore.current).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

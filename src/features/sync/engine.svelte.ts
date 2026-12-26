@@ -69,6 +69,8 @@
 
 import {
   STORAGE_KEY_GENERAL,
+  STORAGE_KEY_SYNC_CONFIG,
+  STORAGE_KEY_SYNC_META,
 } from "@/config";
 import {
   buildShardSnapshot,
@@ -111,16 +113,14 @@ import {
 import { activeWork } from "./activeWork.svelte";
 import { debugLog } from "@/lib/debug";
 import {
+  applyPlanLocally,
   baselineMeta,
-  ensureLibraryEntry,
   nextMeta,
   pruneConflictSeen,
   remoteBankCount,
-  removeBankLocally,
   saveConflictSeen,
   settledThisRound,
   toConflict,
-  writeBankLocally,
 } from "./localwrite";
 import {
   deltaAfterCheck,
@@ -140,10 +140,10 @@ import {
 import { decodePayload, encodePayload } from "./payload";
 import { describeSyncResult, type SyncTransferSummary } from "./summary";
 import {
-  applyRemoteValue,
-  isSyncableKey,
   clearSyncMeta,
+  hasAnyDirtyMtime,
   installStorageHook,
+  isSyncableKey,
   loadSyncMeta,
   mtimeOf,
   onLocalChange,
@@ -177,6 +177,45 @@ const SYNC_LOCAL_POLL_MS = 5000;
 
 /** 窗口重新获得焦点时，两次检查之间至少间隔这么久（毫秒）。 */
 const SYNC_FOCUS_THROTTLE_MS = 30 * 1000;
+
+/** 跨标签页互斥锁名：同一浏览器多个标签页串行执行同步，避免竞态或重复建 Gist。 */
+const SYNC_CROSS_TAB_LOCK = "quiz-app-sync-run";
+
+async function withCrossTabLock<T>(
+  fn: (acquiredCrossTabLock: boolean) => Promise<T>,
+): Promise<T> {
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.locks?.request === "function"
+  ) {
+    return navigator.locks.request(SYNC_CROSS_TAB_LOCK, () => fn(true));
+  }
+  return fn(false);
+}
+
+function remoteWriteOperationOf(action: BankAction): "replace" | "remove" {
+  return action.kind === "remove-local" ? "remove" : "replace";
+}
+
+function remoteFingerprintOf(action: BankAction, remote: RemoteState): string {
+  const remoteBank = remote.banks.get(action.bankId);
+  if (remoteBank !== undefined) {
+    return `${remoteBank.contentHash}:${remoteBank.progressHash}`;
+  }
+  return action.remoteHash ?? "";
+}
+
+function remoteWriteSignature(
+  bankId: string,
+  operation: "replace" | "remove",
+  remoteHash: string | undefined,
+): string {
+  return `${bankId}\0${operation}\0${remoteHash ?? ""}`;
+}
+
+function isStickyPhase(phase: SyncStatus["phase"]): boolean {
+  return phase === "conflict" || phase === "awaiting";
+}
 
 export type SyncMode = "merge" | "push" | "pull";
 
@@ -338,26 +377,29 @@ export class SyncEngine {
   prompt: SyncPromptState | null = $state(null);
 
   /**
-   * 用户对「现在覆盖本地」点过头的题库。
+   * 用户对「现在覆盖本地」点过头的远端写操作签名（`bankId + operation + remoteHash`）。
    *
-   * 只对**当前这一轮**有效：执行完（成功或失败）就清空，下一轮重新判断。
-   * 不能长期留着——那等于替用户把以后每一次覆盖都预先答应了。
+   * 只对**当前这一轮且完全匹配该版本与操作类型**的写入有效：执行完（成功或失败）就清空，
+   * 不会把更晚的新版本或从 `replace` 升级为 `remove` 的删除操作静默放行。
    */
   private approvedWrites = new Set<string>();
 
+  /** 冲突裁决阶段用户已显式拍板的题库 ID（仅对本轮生效，finally 清空）。 */
+  private approvedConflictBanks = new Set<string>();
+
   /**
-   * 用户点了「稍后」的题库。
+   * 用户点了「稍后」的题库 → 当时看到的操作签名（`bankId + operation + remoteHash`）。
    *
-   * 只要用户还在做这个题库就不再问（也不会写本地 / 上传，见 `runOnce`）；
-   * 一旦不在做了，下一次同步按「云端更新、用户没在用」静默落地。
-   * 这样既不会每 3 分钟弹一次，也不会把用户的选择悬在半空。
+   * 只要用户还在做这个题库且远端仍是同一版本/同一操作就不再问；
+   * 若远端有了更新版本或从 `replace` 升级为 `remove`，签名失配会重新提示。
    */
-  private dismissedWrites = new Set<string>();
+  private dismissedWrites = new Map<string, string>();
 
   /** 关掉冲突弹窗后，同一批冲突不再每轮弹一次（签名变了才会再弹）。 */
   private dismissedConflictSignature = "";
 
   private running: { mode: SyncMode; task: Promise<SyncOutcome> } | null = null;
+  private pendingManualFollowUp: Promise<SyncOutcome> | null = null;
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private unlisten: Array<() => void> = [];
@@ -460,10 +502,31 @@ export class SyncEngine {
     this.unlisten.push(() => window.removeEventListener("focus", onVisible));
 
     const onOnline = () => {
-      void this.sync();
+      void this.run("merge");
     };
     window.addEventListener("online", onOnline);
     this.unlisten.push(() => window.removeEventListener("online", onOnline));
+
+    // 跨标签页协调：另一标签页新建 Gist / 改配置 / 同步完写账本时，本标签页立刻感知
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === STORAGE_KEY_SYNC_CONFIG) {
+        this.config.reloadIfChanged();
+        return;
+      }
+      if (event.key === STORAGE_KEY_SYNC_META) {
+        const meta = loadSyncMeta();
+        this.status = { ...this.status, lastSyncAt: meta.lastSyncedAt };
+        if (this.isOn() && this.running === null) {
+          this.markDelta(deltaAfterCheck(this.computePendingChanges()));
+        }
+        return;
+      }
+      if (isSyncableKey(event.key) && this.isOn() && this.running === null) {
+        this.markDelta(deltaAfterCheck(this.computePendingChanges()));
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    this.unlisten.push(() => window.removeEventListener("storage", onStorage));
 
     this.setStatus(this.isOn() ? "idle" : "disabled", this.idleMessage());
     if (this.isOn()) {
@@ -475,7 +538,7 @@ export class SyncEngine {
       // 打开 / 刷新页面就先对一次账（这就是「每次打开网页都会自动检查」）。
       // 只在真的配好了（令牌 + 自动同步）时才跑，免得白白发请求。
       if (this.config.value.token.length > 0 && this.config.value.autoSync) {
-        void this.sync();
+        void this.run("merge");
       }
     }
   }
@@ -485,7 +548,7 @@ export class SyncEngine {
     this.pollTimer = setInterval(() => {
       if (!this.isOn()) return;
       if (document.visibilityState !== "visible") return;
-      void this.sync();
+      void this.run("merge");
     }, SYNC_POLL_INTERVAL_MS);
   }
 
@@ -566,34 +629,23 @@ export class SyncEngine {
       this.pushTimer = null;
       // 页面在后台时先不动，等重新可见时那次检查一并处理
       if (document.visibilityState !== "visible") return;
-      void this.sync();
+      void this.run("merge");
     }, SYNC_PUSH_DEBOUNCE_MS);
   }
 
   /**
-   * 本地有没有「真的被本机改过」的可同步键。
+   * 本地有没有「真的被本机改过」的可同步键（含纯 `removeItem` 删除的键）。
    *
-   * 判据是 mtime：`installStorageHook` 只给**真实写入**记时间，拉取走
-   * `applyRemoteValue` 并顺手 `clearMtime`。随手扫一遍键，比全量收集便宜得多。
+   * 判据是 mtime：`installStorageHook` 只给**真实写入/删除**记时间，拉取走
+   * `applyPlanLocally` 并顺手 `clearMtime`。
    */
   private hasLocalDirtyKeys(): boolean {
-    try {
-      for (let i = 0; i < localStorage.length; i += 1) {
-        const key = localStorage.key(i);
-        if (key === null) continue;
-        if (!isSyncableKey(key)) continue;
-        if (mtimeOf(key) > 0) return true;
-      }
-    } catch {
-      // 读不了就当有改动：宁可多传一轮，也别把改动漏掉
-      return true;
-    }
-    return false;
+    return hasAnyDirtyMtime();
   }
 
-  /** 双向同步（默认入口）。 */
+  /** 双向同步（默认入口；若已有同步在跑且期间产生了新改动，结束后自动补跑一轮，即使 autoSync 关闭）。 */
   sync(): Promise<SyncOutcome> {
-    return this.run("merge");
+    return this.run("merge", { manual: true });
   }
 
   /** 强制上传：本地覆盖云端，包括冲突的题库。 */
@@ -649,7 +701,9 @@ export class SyncEngine {
     // 若此刻正好有后台同步在跑，先等它结束，避免其 finally 清空 approvedWrites
     const running = this.running?.task ?? null;
     if (running !== null) await running.catch(() => {});
-    this.approvedWrites.add(prompt.bankId);
+    this.approvedWrites.add(
+      remoteWriteSignature(prompt.bankId, prompt.operation, prompt.remoteHash),
+    );
     return this.run("merge");
   }
 
@@ -657,7 +711,7 @@ export class SyncEngine {
    * 关掉弹窗（「稍后」/ 点遮罩 / Esc）。
    *
    * - 冲突：记住这批冲突的签名，不再每轮弹；红点与设置面板里的选择项照旧留着。
-   * - 远端覆盖：记住这个题库，用户还在做它期间不再问（也不动本地）。
+   * - 远端覆盖：记住这个题库当时看到的操作签名，用户还在做它期间不再重复询问同一版本。
    */
   dismissPrompt(): void {
     const prompt = this.prompt;
@@ -665,7 +719,10 @@ export class SyncEngine {
     if (prompt.kind === "conflict") {
       this.dismissedConflictSignature = prompt.signature;
     } else {
-      this.dismissedWrites.add(prompt.bankId);
+      this.dismissedWrites.set(
+        prompt.bankId,
+        remoteWriteSignature(prompt.bankId, prompt.operation, prompt.remoteHash),
+      );
     }
     this.prompt = null;
   }
@@ -698,7 +755,7 @@ export class SyncEngine {
     // 提前记会被顺手抹掉，于是「保留云端」又会被"你正在做题"拦一次。
     // 连同此前已裁决但尚未落地的题库一起登记，避免逐库裁决最后一库时前序选择被拦。
     for (const bankId of this.resolutions.keys()) {
-      this.approvedWrites.add(bankId);
+      this.approvedConflictBanks.add(bankId);
     }
 
     return this.run("merge");
@@ -773,7 +830,8 @@ export class SyncEngine {
   }> {
     const isDraft = draftToken !== undefined;
     const draft = draftToken?.trim();
-    const canTouchStatus = !isDraft && this.running === null;
+    const stickyBefore = isStickyPhase(this.status.phase);
+    const canTouchStatus = !isDraft && this.running === null && !stickyBefore;
     if (canTouchStatus) this.setStatus("checking", "正在检查连接…");
     /**
      * 两种自检**不是一回事**：
@@ -829,18 +887,28 @@ export class SyncEngine {
         : "连接正常 · 云端为空"
       : (result.error ?? "连接失败");
 
-    // 若并发有一轮 sync 正在跑，不覆写引擎状态（避免把 syncing 盖回 idle）
+    // 若并发有一轮 sync 正在跑，不覆写引擎状态（避免把 syncing 盖回 idle）；
+    // 若当前处于 conflict / awaiting，只刷新远端计数，绝不把待处理状态与冲突列表抹成 idle。
     if (!isDraft && this.running === null) {
-      this.status = {
-        phase: result.ok ? "idle" : "error",
-        message,
-        at: Date.now(),
-        // 自检不是同步：别让「上次同步」跟着跳（用户会以为它偷偷同步了一次）
-        lastSyncAt: this.status.lastSyncAt,
-        remoteCount: result.fileCount,
-        remoteBanks: bankCount,
-        conflicts: [],
-      };
+      if (isStickyPhase(this.status.phase)) {
+        this.status = {
+          ...this.status,
+          at: Date.now(),
+          remoteCount: result.fileCount,
+          remoteBanks: bankCount,
+        };
+      } else {
+        this.status = {
+          phase: result.ok ? "idle" : "error",
+          message,
+          at: Date.now(),
+          // 自检不是同步：别让「上次同步」跟着跳（用户会以为它偷偷同步了一次）
+          lastSyncAt: this.status.lastSyncAt,
+          remoteCount: result.fileCount,
+          remoteBanks: bankCount,
+          conflicts: [],
+        };
+      }
     }
     return { ok: result.ok, message, fileCount: result.fileCount, bankCount };
   }
@@ -949,7 +1017,7 @@ export class SyncEngine {
       this.startPollTimer();
     }
     this.markDelta(deltaAfterCheck(this.computePendingChanges()));
-    if (config.token.length > 0 && config.autoSync) void this.sync();
+    if (config.token.length > 0 && config.autoSync) void this.run("merge");
   }
 
   /** 单调递增的同步代际号：关闭开关 / 切换或遗忘 Gist 时递增，使在途请求失效不再写盘或污染账本。 */
@@ -966,6 +1034,7 @@ export class SyncEngine {
     this.resolutions.clear();
     this.prompt = null;
     this.approvedWrites.clear();
+    this.approvedConflictBanks.clear();
     this.dismissedWrites.clear();
     this.dismissedConflictSignature = "";
     this.lastConflictSignature = "";
@@ -1022,22 +1091,51 @@ export class SyncEngine {
     const now = Date.now();
     if (now - this.lastFocusCheck < SYNC_FOCUS_THROTTLE_MS) return;
     this.lastFocusCheck = now;
-    void this.sync();
+    void this.run("merge");
   }
 
   /**
-   * 串行化：同模式或普通 `merge` 复用在跑的那一轮；
-   * 显式 `push` / `pull` 若撞上正在跑的其它模式，则等其结束后顺序执行，避免静默丢失。
+   * 串行化：
+   * - 后台自动 `merge` 复用在跑的那一轮；
+   * - 显式手动 `sync()`（`manual: true`）撞上正在跑的任务时：
+   *   若运行结束时本地仍有未同步改动（或撞上的是非 `merge` 模式），则立刻补跑一轮
+   *   （即使 `autoSync` 关闭）；若已经完全同步，则直接复用本轮结果不发多余请求；
+   * - 显式 `push` / `pull` 若撞上正在跑的其它模式，则等其结束后顺序执行。
    */
-  private run(mode: SyncMode): Promise<SyncOutcome> {
+  private run(
+    mode: SyncMode,
+    options: { manual?: boolean } = {},
+  ): Promise<SyncOutcome> {
     if (this.running) {
+      if (mode === "merge" && options.manual) {
+        if (this.pendingManualFollowUp !== null) return this.pendingManualFollowUp;
+        const previous = this.running.task;
+        const previousMode = this.running.mode;
+        const followUp = previous
+          .catch(() => IDLE_OUTCOME)
+          .then((outcome) => {
+            this.pendingManualFollowUp = null;
+            if (!this.isOn()) return outcome;
+            if (
+              previousMode !== "merge" ||
+              (this.status.phase === "idle" && this.computePendingChanges())
+            ) {
+              return this.run("merge");
+            }
+            return outcome;
+          });
+        this.pendingManualFollowUp = followUp;
+        return followUp;
+      }
       if (this.running.mode === mode || mode === "merge") {
         return this.running.task;
       }
       const previous = this.running.task;
       return previous.catch(() => IDLE_OUTCOME).then(() => this.run(mode));
     }
-    const task = this.runOnce(mode).finally(() => {
+    const task = withCrossTabLock((acquiredCrossTabLock) =>
+      this.runOnce(mode, acquiredCrossTabLock),
+    ).finally(() => {
       if (this.running?.task === task) this.running = null;
     });
     this.running = { mode, task };
@@ -1087,7 +1185,14 @@ export class SyncEngine {
     return epoch !== this.runEpoch || !this.isOn();
   }
 
-  private async runOnce(mode: SyncMode): Promise<SyncOutcome> {
+  private async runOnce(
+    mode: SyncMode,
+    acquiredCrossTabLock = false,
+  ): Promise<SyncOutcome> {
+    // 拿到跨标签页锁后再核对一次盘上配置：若另一标签页刚建完 Gist 或改了开关，立刻同步过来
+    if (acquiredCrossTabLock) {
+      this.config.reloadIfChanged();
+    }
     // 总开关关着就什么都不做。别指望调用方都记得判断：`online` 事件、
     // 组件里的按钮、还有关开关那一瞬间已经排上队的防抖任务都会走到这里。
     if (!this.isOn()) {
@@ -1240,17 +1345,33 @@ export class SyncEngine {
       // 也不要让"用户刚点的立即更新"和"别处已经写了一半"混在一起。
       if (mode === "merge") {
         this.pruneDismissedWrites();
-        const busyWrites = plan.actions.filter(
-          (action) =>
-            actionWritesLocal(action) &&
-            activeWork.isBusy(action.bankId) &&
-            !this.approvedWrites.has(action.bankId),
-        );
-        const needsPrompt = busyWrites.filter(
-          (action) => !this.dismissedWrites.has(action.bankId),
-        );
+        const busyWrites = plan.actions.filter((action) => {
+          if (!actionWritesLocal(action) || !activeWork.isBusy(action.bankId)) {
+            return false;
+          }
+          if (this.approvedConflictBanks.has(action.bankId)) return false;
+          const sig = remoteWriteSignature(
+            action.bankId,
+            remoteWriteOperationOf(action),
+            remoteFingerprintOf(action, remote),
+          );
+          return !this.approvedWrites.has(sig);
+        });
+        const needsPrompt = busyWrites.filter((action) => {
+          const sig = remoteWriteSignature(
+            action.bankId,
+            remoteWriteOperationOf(action),
+            remoteFingerprintOf(action, remote),
+          );
+          return this.dismissedWrites.get(action.bankId) !== sig;
+        });
         if (needsPrompt.length > 0) {
-          this.reportRemoteWrite(needsPrompt, gist.files.size, remote.banks.size);
+          this.reportRemoteWrite(
+            needsPrompt,
+            remote,
+            gist.files.size,
+            remote.banks.size,
+          );
           return {
             ...IDLE_OUTCOME,
             awaiting: needsPrompt.map((action) => action.bankId),
@@ -1302,6 +1423,7 @@ export class SyncEngine {
       // 同意覆盖只对**这一轮**有效：执行完（无论成败）就作废，
       // 否则下一次同步会替用户把新的覆盖也预先答应了。
       this.approvedWrites.clear();
+      this.approvedConflictBanks.clear();
     }
   }
 
@@ -1352,44 +1474,22 @@ export class SyncEngine {
       savePreSyncBackup(new Date(now));
     }
 
-    // ── ① general 先落地，再落题库 ──
+    // ── ①② 原子落盘本地变更（先删释放配额 → 写下载题库 → 最后写 general；失败自动回滚）──
     //
-    // 顺序不能反：题库列表在 general 里，先落题库会出现「内容在、列表里没有」
-    // 的中间态（侧边栏是题库的唯一入口，那个中间态看起来就像丢数据）。
-    if (plan.generalChangedLocal) {
-      applyRemoteValue(STORAGE_KEY_GENERAL, JSON.stringify(plan.general));
-    }
+    // `upload` / `in-sync` 在这里什么都不做：上传对本地只读。
+    // 若中途发生 QuotaExceededError，`applyPlanLocally` 会完整回滚并抛出，
+    // 绝不留下 `general.library` 指向缺失题库的半截状态，也不会继续污染云端。
+    applyPlanLocally({ plan, remote });
 
-    // ── ② 只有这两种 kind 会写本机的题库存储 ──
-    //
-    // `upload` / `in-sync` 到这里**什么都不做**：上传是只读本地的操作，
-    // 这一支就是"本地进度已经是最新的，只把云端补上"的落点。
-    for (const action of plan.actions) {
-      if (action.kind === "download") {
-        const bank = remote.banks.get(action.bankId);
-        if (!bank) continue;
-        writeBankLocally(bank);
-        ensureLibraryEntry(action.bankId, bank.snapshot.mode);
-      } else if (action.kind === "remove-local") {
-        removeBankLocally(action.bankId);
-      }
-    }
-
-    // ── ③ 回收云端的垃圾文件（空分片 / 旧格式残留）──
-    let fileCount = ctx.remoteFileCount;
-    let remoteUpdatedAt = ctx.remoteUpdatedAt;
-    if (plan.deleteRemoteFiles.length > 0) {
-      await client.deleteFiles(plan.deleteRemoteFiles);
-      if (this.isRunStale(epoch)) return IDLE_OUTCOME;
-      fileCount -= plan.deleteRemoteFiles.length;
-    }
-
-    // ── ④ 按「拉取之后」的本地状态重建要上传的分片 ──
+    // ── ③④ 按「拉取之后」的本地状态重建上传分片，并与待回收远端文件合并成单次原子 PATCH ──
     //
     // 单独维护 `settledBanks` / `settledGeneral`：只记录本轮**真实与云端对齐**的
     // 快照。绝不能直接拿 `after` 去记账——如果异步间隙里用户又答了新题但该分片
     // 本轮并未上传，把 `after` 写进基准会让下一轮误判「本地没改、云端变了」而
     // 用云端旧进度覆盖本地。
+    let fileCount = ctx.remoteFileCount;
+    let remoteUpdatedAt = ctx.remoteUpdatedAt;
+
     const settledBanks = new Map<
       string,
       Pick<BankRecord, "shard" | "contentHash" | "snapshot">
@@ -1405,12 +1505,19 @@ export class SyncEngine {
     }
 
     const after = this.collectLocal();
+    const remoteDeletes = new Set<string>(plan.deleteRemoteFiles);
     const uploads: Record<string, string> = {};
     const pendingUploadedBanks = new Map<string, BankRecord>();
     for (const index of plan.pushShards) {
       const name = shardFileName(index);
       const banks = [...after.banks.values()].filter((bank) => bank.shard === index);
-      if (banks.length === 0) continue;
+      if (banks.length === 0) {
+        // 飞行期间该分片唯一题库被本机删除：若云端存在该分片则一并删除，避免残留孤儿分片
+        if (remote.files.some((file) => file.name === name)) {
+          remoteDeletes.add(name);
+        }
+        continue;
+      }
       const snapshot = buildShardSnapshot(banks);
       const remoteFile = remote.files.find((file) => file.name === name);
       // 内容没变就不传（同片的别的题库可能刚好把内容凑回原样），此时云端即与 `banks` 一致
@@ -1428,8 +1535,17 @@ export class SyncEngine {
       uploads[GIST_GENERAL_FILE] = await encodePayload(uploadedGeneral);
     }
 
-    if (Object.keys(uploads).length > 0) {
-      const gist = await client.updateFiles(uploads);
+    // 删除与上传合入同一份 PATCH（同文件名以上传为准，绝不互相覆盖）
+    const patch: Record<string, string | null> = {};
+    for (const name of remoteDeletes) {
+      patch[name] = null;
+    }
+    for (const [name, content] of Object.entries(uploads)) {
+      patch[name] = content;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      const gist = await client.patchFiles(patch);
       if (this.isRunStale(epoch)) return IDLE_OUTCOME;
       fileCount = gist.files.size;
       if (gist.updatedAt > 0) remoteUpdatedAt = gist.updatedAt;
@@ -1566,8 +1682,8 @@ export class SyncEngine {
    * 不做这一步的话，用户点过一次「稍后」，之后每次开始做题都会静默跳过更新。
    */
   private pruneDismissedWrites(): void {
-    for (const hash of [...this.dismissedWrites]) {
-      if (!activeWork.isBusy(hash)) this.dismissedWrites.delete(hash);
+    for (const bankId of [...this.dismissedWrites.keys()]) {
+      if (!activeWork.isBusy(bankId)) this.dismissedWrites.delete(bankId);
     }
   }
 
@@ -1580,18 +1696,19 @@ export class SyncEngine {
    */
   private reportRemoteWrite(
     actions: readonly BankAction[],
+    remote: RemoteState,
     remoteCount: number,
     remoteBanks: number,
   ): void {
     const action = actions[0];
-    const operation: "replace" | "remove" =
-      action.kind === "remove-local" ? "remove" : "replace";
+    const operation = remoteWriteOperationOf(action);
 
     this.prompt = {
       kind: "remote-write",
       bankId: action.bankId,
       name: action.name,
       operation,
+      remoteHash: remoteFingerprintOf(action, remote),
     };
     this.status = {
       ...this.status,

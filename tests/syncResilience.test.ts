@@ -201,4 +201,51 @@ describe("账本写失败（配额满）", () => {
       localStorage.setItem = original as typeof localStorage.setItem;
     }
   });
+
+  test("拉取下载中途遇 QuotaExceededError 时原子回滚 general 与半截题库", async () => {
+    vi.resetModules();
+
+    const original = localStorage.setItem.bind(localStorage);
+    let failOnGeneralWrite = false;
+    localStorage.setItem = ((key: string, value: string) => {
+      if (failOnGeneralWrite && key === "quiz_app_general") {
+        failOnGeneralWrite = false;
+        throw new DOMException("QuotaExceededError", "QuotaExceededError");
+      }
+      return original(key, value);
+    }) as typeof localStorage.setItem;
+
+    try {
+      const { SyncHarness: FreshHarness } = await import("./helpers/syncSupport");
+      const h = new FreshHarness();
+      await h.start();
+
+      // A 端先上传题库 B 到云端
+      h.freshDevice("A");
+      const a = h.open("A");
+      h.seedBank("eeeeffff00001111", "云端新库", "q-remote");
+      await a.sync();
+      const gistId = h.store("A").value.gistId;
+      h.save("A");
+
+      // B 端已有本地题库 A，拉取云端时在写 general 阶段触发配额溢出
+      h.freshDevice("B");
+      const b = h.open("B", { gistId });
+      h.seedBank(HASH_A, "本地旧库", "q-local");
+      const prevGeneral = localStorage.getItem("quiz_app_general");
+      const prevQuestionsA = localStorage.getItem(`quiz_app_questions_${HASH_A}`);
+
+      failOnGeneralWrite = true;
+      await b.pullRemote();
+
+      expect(b.status.phase).toBe("error");
+      // 回滚后：原有题库与 general 完好，半截下载的云端新库已被清除
+      expect(localStorage.getItem("quiz_app_general")).toBe(prevGeneral);
+      expect(localStorage.getItem(`quiz_app_questions_${HASH_A}`)).toBe(prevQuestionsA);
+      expect(localStorage.getItem("quiz_app_questions_eeeeffff00001111")).toBeNull();
+      await h.stop();
+    } finally {
+      localStorage.setItem = original as typeof localStorage.setItem;
+    }
+  });
 });

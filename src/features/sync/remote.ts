@@ -7,13 +7,13 @@
 import {
   bankContentHash,
   bankProgressHash,
-  normalizeGeneral,
   syncableGeneralHash,
 } from "./collect";
 import { stripDeviceLocal } from "./model/policy";
 import {
   GIST_GENERAL_FILE,
   isLegacyBankFileName,
+  normalizeGeneralOrNull,
   shardIndexFromFileName,
   shardIndexOf,
   type BankSnapshot,
@@ -65,21 +65,28 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
       continue;
     }
     const record = snapshot?.banks;
-    if (record === null || typeof record !== "object") {
+    if (record === null || typeof record !== "object" || Array.isArray(record)) {
       unreadableShards.push(file.name);
       continue;
     }
 
-    const bankIds: string[] = [];
+    const parsedBanks: RemoteBank[] = [];
+    let shardCorrupted = false;
     for (const [bankId, raw] of Object.entries(record)) {
-      if (raw === null || typeof raw !== "object") continue;
+      if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+        shardCorrupted = true;
+        break;
+      }
       const bank = raw as BankSnapshot;
-      if (!Array.isArray(bank.questions)) continue;
+      if (!Array.isArray(bank.questions)) {
+        shardCorrupted = true;
+        break;
+      }
       const name =
         typeof bank.name === "string" && bank.name.length > 0
           ? bank.name
           : "未命名题库";
-      const snapshot: BankSnapshot = {
+      const bankSnapshot: BankSnapshot = {
         mode: bank.mode === "memory" ? "memory" : "quiz",
         name,
         questions: bank.questions,
@@ -94,16 +101,24 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
         // 老数据被安静忽略，下一次真正的上传顺手把云端也洗干净。
         ...(bank.state == null ? {} : { state: stripDeviceLocal(bank.state) }),
       };
-      bankIds.push(bankId);
-      banks.set(bankId, {
+      parsedBanks.push({
         bankId,
         shard: index,
         // 哈希算在归一化后的快照上，和本地那份用同一套口径
-        contentHash: bankContentHash(snapshot),
-        progressHash: bankProgressHash(snapshot),
+        contentHash: bankContentHash(bankSnapshot),
+        progressHash: bankProgressHash(bankSnapshot),
         name,
-        snapshot,
+        snapshot: bankSnapshot,
       });
+    }
+    if (shardCorrupted) {
+      unreadableShards.push(file.name);
+      continue;
+    }
+    const bankIds: string[] = [];
+    for (const parsed of parsedBanks) {
+      bankIds.push(parsed.bankId);
+      banks.set(parsed.bankId, parsed);
     }
     shardBanks.set(index, bankIds);
   }
@@ -114,7 +129,7 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
 function parseGeneral(json: string | null): GeneralSnapshot | null {
   if (json === null) return null;
   try {
-    return normalizeGeneral(JSON.parse(json));
+    return normalizeGeneralOrNull(JSON.parse(json));
   } catch {
     return null;
   }

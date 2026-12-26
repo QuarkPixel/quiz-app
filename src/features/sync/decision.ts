@@ -175,8 +175,8 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
     if (!params.hadBaseline) {
       return { kind: "upload", reason: "本地新导入的题库" };
     }
-    // 有基准行 = 上次同步时它还在云端。但"云端没有它"要分两种情况：
-    // 真的删了（基准内容没变）vs 改了题目之后对不上 hash（删除不能压过编辑）。
+    // 有基准行 = 上次同步时它还在云端。I3「删除不压过编辑」：
+    // 若云端同分片实际改了题目，或本机相对基准改了题目 / 产生了新进度，一律判冲突。
     const cloudChanged =
       params.baseContentHash !== undefined &&
       params.cloudContentHash !== undefined &&
@@ -188,6 +188,27 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
         reason: "云端已删或变更，本机仍保留该题库",
       };
     }
+    const localContentChanged =
+      params.baseContentHash !== undefined &&
+      local.contentHash !== params.baseContentHash;
+    if (localContentChanged) {
+      return {
+        kind: "conflict",
+        conflictKind: "remote-deleted",
+        reason: "云端已删除该题库，但本机修改了题目内容",
+      };
+    }
+    const hasBaseState =
+      params.baseSnapshot !== undefined && params.baseSnapshot !== null;
+    const localProgressChanged =
+      hasBaseState && !sameProgress(params.baseSnapshot, local.snapshot);
+    if (localProgressChanged) {
+      return {
+        kind: "conflict",
+        conflictKind: "remote-deleted",
+        reason: "云端已删除该题库，但本机仍有新的学习进度",
+      };
+    }
     return { kind: "remove-local", reason: "云端删掉了这个题库" };
   }
 
@@ -197,14 +218,26 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
       // 别的设备新导入的 → 拉下来（这是"云端更新"，但用户没在用它时不打断）。
       return { kind: "download", reason: "云端新增的题库" };
     }
-    const cloudChanged =
+    // I3「删除不压过编辑」：本机删掉了，但云端相对基准改了题目或产生了新进度 → 判冲突。
+    const remoteContentChanged =
       params.baseContentHash !== undefined &&
       remote.contentHash !== params.baseContentHash;
-    if (cloudChanged) {
+    if (remoteContentChanged) {
       return {
         kind: "conflict",
         conflictKind: "local-deleted",
         reason: "云端改过题目，同时本机删掉了它",
+      };
+    }
+    const hasBaseState =
+      params.baseSnapshot !== undefined && params.baseSnapshot !== null;
+    const remoteProgressChanged =
+      hasBaseState && !sameProgress(params.baseSnapshot, remote.snapshot);
+    if (remoteProgressChanged) {
+      return {
+        kind: "conflict",
+        conflictKind: "local-deleted",
+        reason: "云端有新的学习进度，同时本机删掉了它",
       };
     }
     return { kind: "remove-remote", reason: "本机删掉了这个题库" };

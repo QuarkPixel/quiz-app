@@ -7,7 +7,7 @@
  * ——这是线上真实发生过的数据丢失。
  */
 
-import { stableHash, type BankRecord } from "./collect";
+import { hasNonEmptySettings, stableHash, type BankRecord } from "./collect";
 import { canonicalMax, pickScalar } from "./model/operators";
 import { same } from "./model/same";
 import type {
@@ -134,8 +134,16 @@ export function mergeGeneral(params: {
     key: K,
   ): GeneralSnapshot[K] => {
     if (base === null) {
-      // 没有基准：本地是个空壳就听云端的，否则以本地为准
-      // （换设备 / 清过缓存的新设备走这条，绝不能让空壳覆盖云端）
+      // 没有基准（新设备首次同步）：空设置对象 `{}` 绝不能覆盖云端已有设置
+      // （例如新设备仅导入了一个题库导致 `localHasEdits = true`，但并未修改设置）。
+      const localNonEmpty = hasNonEmptySettings(local[key]);
+      const remoteNonEmpty = hasNonEmptySettings(remoteGeneral[key]);
+      if (!localNonEmpty && remoteNonEmpty) {
+        return remoteGeneral[key];
+      }
+      if (localNonEmpty && !remoteNonEmpty) {
+        return local[key];
+      }
       return (localHasEdits ? local[key] : remoteGeneral[key]) as GeneralSnapshot[K];
     }
     return pickScalar(
@@ -227,29 +235,53 @@ function mergeLibrary(params: {
   //
   // 顺序也要三方合并，不能无脑用本地那份：否则「在 A 上把题库拖到最前面」
   // 永远传不到 B（两边条目内容一模一样，只有数组顺序变了）。
-  // 判据是「谁动过顺序」——只按仍然存在的题库比较，删除题库不该被当成重排。
+  // 判据是「谁动过既有 `base` 题库的相对顺序」——单纯新增题库不该被误判成重排，
+  // 否则一端新增题库、另一端手动重排时，新增侧会与重排侧打成平手并可能覆盖重排。
   const localOrder = orderOf(local, alive);
   const remoteOrder = orderOf(remote, alive);
   const baseOrder = base === null ? null : orderOf(base, alive);
 
   let order: string[];
   if (baseOrder === null) {
-    // 没有基准：本地是个空壳（新设备）就听云端的顺序，否则以本地为准
-    order = [...(localHasEdits ? localOrder : remoteOrder)];
+    // 没有基准：保留云端既有顺序；若本机非空壳则本地优先、再按云端顺序接上云端独有题库
+    const primary = localHasEdits ? localOrder : remoteOrder;
+    const secondary = localHasEdits ? remoteOrder : localOrder;
+    order = mergeOrderLists(primary, secondary);
   } else {
-    const localReordered = !sameList(localOrder, baseOrder);
-    const remoteReordered = !sameList(remoteOrder, baseOrder);
-    // 只有一边动过顺序就跟着那一边；两边都动过 → 用规范化 JSON 确定性取大（保证交换律）
+    const baseSet = new Set(baseOrder);
+    const localBaseOrder = localOrder.filter((id) => baseSet.has(id));
+    const remoteBaseOrder = remoteOrder.filter((id) => baseSet.has(id));
+    const localReordered = !sameList(localBaseOrder, baseOrder);
+    const remoteReordered = !sameList(remoteBaseOrder, baseOrder);
+
     if (localReordered && !remoteReordered) {
-      order = [...localOrder];
+      order = mergeOrderLists(localOrder, remoteOrder);
     } else if (!localReordered && remoteReordered) {
-      order = [...remoteOrder];
+      order = mergeOrderLists(remoteOrder, localOrder);
+    } else if (!localReordered && !remoteReordered) {
+      // 两边都未重排既有题库：仅单侧有新增时保留该侧排布；两侧均有新增时确定性取大（保证交换律）
+      const localHasNew = localOrder.length > localBaseOrder.length;
+      const remoteHasNew = remoteOrder.length > remoteBaseOrder.length;
+      if (localHasNew && !remoteHasNew) {
+        order = mergeOrderLists(localOrder, remoteOrder);
+      } else if (!localHasNew && remoteHasNew) {
+        order = mergeOrderLists(remoteOrder, localOrder);
+      } else if (sameList(localOrder, remoteOrder)) {
+        order = [...localOrder];
+      } else {
+        const winner = canonicalMax(localOrder, remoteOrder) as string[];
+        const loser = winner === localOrder ? remoteOrder : localOrder;
+        order = mergeOrderLists(winner, loser);
+      }
     } else {
-      order = [
-        ...(sameList(localOrder, remoteOrder)
-          ? localOrder
-          : (canonicalMax(localOrder, remoteOrder) as string[])),
-      ];
+      // 两边都重排了既有题库：若重排结果一致则保留，否则用规范化 JSON 确定性取大（保证交换律）
+      if (sameList(localOrder, remoteOrder)) {
+        order = [...localOrder];
+      } else {
+        const winner = canonicalMax(localOrder, remoteOrder) as string[];
+        const loser = winner === localOrder ? remoteOrder : localOrder;
+        order = mergeOrderLists(winner, loser);
+      }
     }
   }
 
@@ -262,6 +294,21 @@ function mergeLibrary(params: {
   }
 
   return order.map((bankId) => chosen.get(bankId) as LibraryEntry);
+}
+
+/** 按 `primary` 的顺序排好，再把 `secondary` 中未出现的条目按其原有相对顺序接在后面。 */
+function mergeOrderLists(
+  primary: readonly string[],
+  secondary: readonly string[],
+): string[] {
+  const result = [...primary];
+  const seen = new Set(result);
+  for (const id of secondary) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    result.push(id);
+  }
+  return result;
 }
 
 /** 题库列表里「还活着的那些」的顺序，用来判断谁动过排序。 */

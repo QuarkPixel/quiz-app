@@ -93,6 +93,25 @@ export class SyncConfigStore {
     return this.value;
   }
 
+  /**
+   * 仅当盘上配置与当前内存值不同时才重读并通知订阅者（跨标签页协调使用）。
+   */
+  reloadIfChanged(): boolean {
+    const next = loadSyncConfig();
+    if (
+      next.enabled === this.value.enabled &&
+      next.token === this.value.token &&
+      next.gistId === this.value.gistId &&
+      next.gistUrl === this.value.gistUrl &&
+      next.autoSync === this.value.autoSync
+    ) {
+      return false;
+    }
+    this.value = next;
+    this.notify();
+    return true;
+  }
+
   update(patch: Partial<SyncConfig>): void {
     this.value = sanitizeSyncConfig({ ...this.value, ...patch });
     saveSyncConfig(this.value);

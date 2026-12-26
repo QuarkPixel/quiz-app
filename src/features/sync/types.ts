@@ -357,6 +357,8 @@ export type SyncPromptState =
       name: string;
       /** 这次写本地会做什么（决定文案） */
       operation: "replace" | "remove";
+      /** 远端快照指纹（contentHash + progressHash），用于防新版/升级操作被旧确认或旧「稍后」静默吞掉 */
+      remoteHash?: string;
     };
 
 /** 同步引擎对外暴露的状态。 */

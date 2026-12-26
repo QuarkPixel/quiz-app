@@ -1123,6 +1123,241 @@ describe("引擎（端到端，对着替身）", () => {
       vi.stubGlobal("fetch", originalFetch);
     }
   });
+
+  // ── 回归护栏（原子 PATCH / 回滚 / 跨标签页 / 签名 / 自检保护 / 删除 mtime / 手动续跑）──
+
+  test("删除远端空分片与上传 _general.json 合并为单次原子 PATCH", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "题库一", "q1");
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+
+    // 删掉本地唯一题库 → 需要删除分片文件并更新 _general.json
+    localStorage.removeItem(`quiz_app_questions_${HASH_A}`);
+    localStorage.removeItem(`quiz_app_state_${HASH_A}`);
+    localStorage.setItem(
+      "quiz_app_general",
+      JSON.stringify({
+        activeBank: null,
+        defaultSettings: {},
+        library: [],
+        globalSettings: {},
+      }),
+    );
+
+    const beforeCount = h.fake.detailedRequests.length;
+    await a.sync();
+
+    const patchReqs = h.fake.detailedRequests
+      .slice(beforeCount)
+      .filter((req) => req.method === "PATCH");
+    expect(patchReqs).toHaveLength(1);
+    const files = patchReqs[0].files as Record<string, unknown>;
+    expect(files[GIST_GENERAL_FILE]).toBeTruthy();
+    expect(files[shardFileName(shardIndexOf(HASH_A))]).toBeNull();
+    expect(h.fake.filesOf(gistId)[shardFileName(shardIndexOf(HASH_A))]).toBeUndefined();
+  });
+
+  test("跨标签页协调：收到 storage 事件后自动重读 gistId，不重复新建 Gist", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    a.init();
+    try {
+      h.seedBank(HASH_A, "题库一", "q1");
+      await a.sync();
+      const gistId = h.store("A").value.gistId;
+      expect(gistId).toBeTruthy();
+
+      // 模拟另一个标签页（内存里 gistId 为空）监听到 storage 事件
+      h.store("A").value = { ...h.store("A").value, gistId: "" };
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: "quiz_app_sync_config",
+          newValue: localStorage.getItem("quiz_app_sync_config"),
+        }),
+      );
+      expect(h.store("A").value.gistId).toBe(gistId);
+    } finally {
+      a.dispose();
+    }
+  });
+
+  test("跨标签页锁：navigator.locks 串行化并重读另一标签页写入的 gistId", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "题库一", "q1");
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+
+    // 内存中 gistId 仍为空，但盘上已被另一标签页写入 gistId
+    h.store("A").value = { ...h.store("A").value, gistId: "" };
+    const lockRequest = vi.fn(
+      async (_name: string, cb: () => Promise<unknown>) => cb(),
+    );
+    const prevLocks = (navigator as unknown as { locks?: unknown }).locks;
+    Object.defineProperty(navigator, "locks", {
+      value: { request: lockRequest },
+      configurable: true,
+    });
+    try {
+      const beforePosts = h.fake.requests.filter((r) => r.startsWith("POST")).length;
+      await a.sync();
+      const afterPosts = h.fake.requests.filter((r) => r.startsWith("POST")).length;
+      expect(lockRequest).toHaveBeenCalledTimes(1);
+      expect(afterPosts).toBe(beforePosts); // 绝不重复 POST /gists
+      expect(h.store("A").value.gistId).toBe(gistId);
+    } finally {
+      Object.defineProperty(navigator, "locks", {
+        value: prevLocks,
+        configurable: true,
+      });
+    }
+  });
+
+  test("dismissedWrites 按签名匹配：点「稍后」后云端推新版时重新弹窗", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "题库一", "v1");
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+    h.save("A");
+
+    h.freshDevice("B");
+    const b = h.open("B", { gistId });
+    await b.sync();
+    h.studyBank(HASH_A, 2);
+    await b.sync();
+    h.save("B");
+
+    // A 正在做题 → 收到 replace 弹窗 → 点「稍后」
+    h.use("A");
+    const leave = activeWork.enter(HASH_A);
+    activeWork.setBusy(HASH_A, true);
+    try {
+      await a.sync();
+      expect(a.prompt?.kind).toBe("remote-write");
+      a.dismissPrompt();
+      expect(a.prompt).toBeNull();
+
+      // 同版本再同步 → 保持静默 awaiting
+      await a.sync();
+      expect(a.prompt).toBeNull();
+      expect(a.status.phase).toBe("awaiting");
+
+      // B 端推更新版本（round 3）→ 签名变化，A 必须重新弹窗
+      h.save("A");
+      h.use("B");
+      h.studyBank(HASH_A, 3);
+      await b.sync();
+      h.save("B");
+
+      h.use("A");
+      await a.sync();
+      expect(a.prompt?.kind).toBe("remote-write");
+      if (a.prompt?.kind === "remote-write") {
+        expect(a.prompt.operation).toBe("replace");
+      }
+    } finally {
+      leave();
+    }
+  });
+
+  test("testConnection() 在 conflict 状态下不覆盖 phase 与 conflicts", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "题库一", "v1");
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+    h.save("A");
+
+    // B 端改题并推
+    h.freshDevice("B");
+    const b = h.open("B", { gistId });
+    await b.sync();
+    h.editBank(HASH_A, "题库一", "B改题");
+    await b.sync();
+    h.save("B");
+
+    // A 端改题 → 触发 conflict
+    h.use("A");
+    h.editBank(HASH_A, "题库一", "A改题");
+    await a.sync();
+    expect(a.status.phase).toBe("conflict");
+    expect(a.status.conflicts).toHaveLength(1);
+
+    // 连接自检后，conflict 与 conflicts 列表必须保持完好
+    const probe = await a.testConnection();
+    expect(probe.ok).toBe(true);
+    expect(a.status.phase).toBe("conflict");
+    expect(a.status.conflicts).toHaveLength(1);
+  });
+
+  test("纯 removeItem 删除进度键后，schedulePush 仍能识别 mtime 并排上防抖上传", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    h.freshDevice("A");
+    const a = h.open("A", { autoSync: false });
+    a.init();
+    try {
+      h.seedBank(HASH_A, "题库一", "q1");
+      h.studyBank(HASH_A, 2);
+      await a.sync();
+      h.store("A").update({ autoSync: true });
+
+      // 仅调用 removeItem 删除进度键（不触发其他 setItem）
+      localStorage.removeItem(`quiz_app_state_${HASH_A}`);
+      expect(a.pendingChanges).toBe(true);
+
+      const beforePatch = h.fake.requests.filter((r) => r.startsWith("PATCH")).length;
+      await vi.advanceTimersByTimeAsync(21_000);
+      await vi.waitFor(() => {
+        const afterPatch = h.fake.requests.filter((r) => r.startsWith("PATCH")).length;
+        expect(afterPatch).toBeGreaterThan(beforePatch);
+      });
+    } finally {
+      a.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  test("autoSync 关闭时：同步在途期间修改数据并手动调用 sync() 会自动补跑一轮上传新改动", async () => {
+    h.freshDevice("A");
+    const a = h.open("A", { autoSync: false });
+    h.seedBank(HASH_A, "题库一", "q1");
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+
+    // 第一次修改 round 2 并开始手动同步；在 PATCH 飞行期间写入 round 3 并再次手动调用 sync()
+    h.studyBank(HASH_A, 2);
+    const originalFetch = globalThis.fetch;
+    let secondCall: Promise<unknown> | null = null;
+    let injected = false;
+    vi.stubGlobal(
+      "fetch",
+      (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = (init?.method ?? "GET").toUpperCase();
+        if (!injected && method === "PATCH") {
+          injected = true;
+          h.studyBank(HASH_A, 3);
+          secondCall = a.sync();
+        }
+        return await originalFetch(input, init);
+      }) as typeof globalThis.fetch,
+    );
+
+    try {
+      await a.sync();
+      expect(injected).toBe(true);
+      expect(secondCall).not.toBeNull();
+      await secondCall;
+
+      const cloud = await h.cloudShard(gistId, HASH_A);
+      expect(cloud?.banks[HASH_A]?.state).toMatchObject({ currentRound: 3 });
+      expect(a.pendingChanges).toBe(false);
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
 });
 
 // 让类型检查知道 SyncEngine 被用到了（同时钉住导出形状）

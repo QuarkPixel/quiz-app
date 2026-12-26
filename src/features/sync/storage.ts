@@ -209,6 +209,33 @@ export function mtimeOf(key: string): number {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+/** 构造某个存储键对应的 mtime 键名。 */
+export function mtimeKeyOf(key: string): string {
+  return MTIME_PREFIX + key;
+}
+
+/**
+ * 是否存在任意可同步键的本地修改时间戳（含已通过 `removeItem` 删除的键）。
+ *
+ * `removeItem` 删除目标键后，仅遍历现存可同步键会漏掉纯删除操作；直接扫描
+ * `MTIME_PREFIX` 键可同时覆盖写入与删除。
+ */
+export function hasAnyDirtyMtime(): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key === null || !key.startsWith(MTIME_PREFIX)) continue;
+      const target = key.slice(MTIME_PREFIX.length);
+      if (!isSyncableKey(target)) continue;
+      if (mtimeOf(target) > 0) return true;
+    }
+  } catch {
+    // 读不了就当有改动：宁可多传一轮，也别把改动漏掉
+    return true;
+  }
+  return false;
+}
+
 /** 清掉某个键的 mtime 记录。 */
 export function clearMtime(key: string): void {
   removeLocal(MTIME_PREFIX + key);

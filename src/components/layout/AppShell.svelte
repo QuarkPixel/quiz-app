@@ -163,6 +163,16 @@
             globalSettingsDialog.showSync();
             return;
         }
+        // 待确认更新（点击过「稍后」）：重新弹出确认框，避免黄点变成死胡同。
+        if (indicator.kind === "awaiting") {
+            pendingManualTrigger = true;
+            try {
+                await syncEngine.reopenPendingPrompt();
+            } finally {
+                pendingManualTrigger = false;
+            }
+            return;
+        }
         const wasDanger = settledTone === "danger";
         pendingManualTrigger = true;
         try {
@@ -330,9 +340,11 @@
                                         "conflict" ||
                                     syncEngine.indicator.kind === "blocked"
                                         ? "单击打开设置"
-                                        : settledTone === "danger"
-                                          ? "单击重试同步"
-                                          : "单击以立即同步"}
+                                        : syncEngine.indicator.kind === "awaiting"
+                                          ? "单击查看待确认更新"
+                                          : settledTone === "danger"
+                                            ? "单击重试同步"
+                                            : "单击以立即同步"}
                                 </div>
                             {/if}
                         </Tooltip.Content>

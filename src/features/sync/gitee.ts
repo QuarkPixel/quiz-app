@@ -275,19 +275,21 @@ export class GiteeClient {
   }
 
   /**
-   * 只更新指定的这几个文件，其余文件原封不动。
+   * 原子更新和/或删除 Gist 中的指定文件（单次 PATCH），其余文件原封不动。
    *
-   * 这是「改了哪个题库就只传哪个」的关键——实测过：只带 B 文件时，
-   * A 文件的内容与存在性都不受影响。
+   * `string` 值表示写入/更新该文件，`null` 表示删除该文件（Gitee / GitHub 约定）。
    */
-  async updateFiles(files: Record<string, string>): Promise<GiteeGist> {
+  async patchFiles(files: Record<string, string | null>): Promise<GiteeGist> {
     if (!this.gistId) throw new GiteeError("尚未选定目标仓库", 0);
 
     const response = await this.request(`/gists/${encodeURIComponent(this.gistId)}`, {
       method: "PATCH",
       body: JSON.stringify({
         files: Object.fromEntries(
-          Object.entries(files).map(([name, content]) => [name, { content }]),
+          Object.entries(files).map(([name, content]) => [
+            name,
+            content === null ? null : { content },
+          ]),
         ),
       }),
     });
@@ -299,22 +301,23 @@ export class GiteeClient {
   }
 
   /**
+   * 只更新指定的这几个文件，其余文件原封不动。
+   *
+   * 这是「改了哪个题库就只传哪个」的关键——实测过：只带 B 文件时，
+   * A 文件的内容与存在性都不受影响。
+   */
+  async updateFiles(files: Record<string, string>): Promise<GiteeGist> {
+    return this.patchFiles(files);
+  }
+
+  /**
    * 删除 Gist 里的文件。
    *
    * Gitee 的约定：把文件内容置为 null 就表示删除（GitHub 也是这个约定）。
    */
   async deleteFiles(names: readonly string[]): Promise<void> {
     if (names.length === 0) return;
-    if (!this.gistId) throw new GiteeError("尚未选定目标仓库", 0);
-
-    const body = {
-      files: Object.fromEntries(names.map((name) => [name, null])),
-    };
-    const response = await this.request(`/gists/${encodeURIComponent(this.gistId)}`, {
-      method: "PATCH",
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw await this.readError(response);
+    await this.patchFiles(Object.fromEntries(names.map((name) => [name, null])));
   }
 
   /**

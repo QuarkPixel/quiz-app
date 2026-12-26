@@ -25,7 +25,7 @@ import {
   type CollectedState,
 } from "@/features/sync/collect";
 import { mergeGeneral } from "@/features/sync/general";
-import { buildRemoteState } from "@/features/sync/remote";
+import { buildRemoteState, remoteReadDamage } from "@/features/sync/remote";
 import {
   applyResolution,
   buildSyncPlan,
@@ -539,12 +539,14 @@ describe("逐题库三方合并", () => {
     ).toBe("upload");
   });
 
-  test("只有本地有、但有基准 → 云端删掉了它，本地跟着删", () => {
+  test("只有本地有、但有基准且本地未改过 → 云端删掉了它，本地跟着删", () => {
+    const local = localBank(HASH_A, "题库");
     expect(
       decide({
-        local: localBank(HASH_A, "题库"),
+        local,
         remote: undefined,
-        baseContentHash: "旧哈希",
+        baseContentHash: local.contentHash,
+        baseSnapshot: local.snapshot,
         hadBaseline: true,
       }),
     ).toBe("remove-local");
@@ -1511,6 +1513,310 @@ describe("本地改动时间", () => {
       { id: HASH_A, name: "旧版云端题库", mode: "quiz", count: 1 },
     ]);
     expect("hash" in general.library[0]).toBe(false);
+  });
+
+  // ── 回归护栏（9 项深层 Bug 修复）────────────────────────────────────────
+
+  test("I3 删除不压过编辑：云端删除但本地修改题目或进度 → remote-deleted 冲突", () => {
+    const base = localBank(HASH_A, "题库", {
+      marker: "原题",
+      state: { masteredIds: [1] },
+    });
+
+    // 本机修改了题目
+    const editedQuestions = localBank(HASH_A, "题库", {
+      marker: "新题",
+      state: { masteredIds: [1] },
+    });
+    const d1 = decideBankSync({
+      local: {
+        contentHash: editedQuestions.contentHash,
+        progressHash: editedQuestions.progressHash,
+        snapshot: editedQuestions.snapshot,
+        hasState: true,
+      },
+      remote: undefined,
+      baseContentHash: base.contentHash,
+      baseSnapshot: base.snapshot,
+      hadBaseline: true,
+    });
+    expect(d1.kind).toBe("conflict");
+    if (d1.kind === "conflict") expect(d1.conflictKind).toBe("remote-deleted");
+
+    // 本机推进了学习进度
+    const editedProgress = localBank(HASH_A, "题库", {
+      marker: "原题",
+      state: { masteredIds: [1, 2] },
+    });
+    const d2 = decideBankSync({
+      local: {
+        contentHash: editedProgress.contentHash,
+        progressHash: editedProgress.progressHash,
+        snapshot: editedProgress.snapshot,
+        hasState: true,
+      },
+      remote: undefined,
+      baseContentHash: base.contentHash,
+      baseSnapshot: base.snapshot,
+      hadBaseline: true,
+    });
+    expect(d2.kind).toBe("conflict");
+    if (d2.kind === "conflict") expect(d2.conflictKind).toBe("remote-deleted");
+  });
+
+  test("I3 删除不压过编辑：本机删除但云端推进了学习进度 → local-deleted 冲突", () => {
+    const base = localBank(HASH_A, "题库", {
+      marker: "原题",
+      state: { masteredIds: [1] },
+    });
+    const remoteEdited = remoteBank(HASH_A, "题库", {
+      marker: "原题",
+      state: { masteredIds: [1, 2] },
+    });
+    const d = decideBankSync({
+      local: undefined,
+      remote: {
+        contentHash: remoteEdited.contentHash,
+        progressHash: remoteEdited.progressHash,
+        snapshot: remoteEdited.snapshot,
+        hasState: true,
+      },
+      baseContentHash: base.contentHash,
+      baseSnapshot: base.snapshot,
+      hadBaseline: true,
+    });
+    expect(d.kind).toBe("conflict");
+    if (d.kind === "conflict") expect(d.conflictKind).toBe("local-deleted");
+  });
+
+  test("emptyRemoteFiles：旧题库被删但新题库落入同一分片时，绝不将该分片加入 deleteRemoteFiles", () => {
+    const [oldHash, newHash] = findSameShardHashes(2);
+    const shardIdx = shardIndexOf(oldHash);
+    expect(shardIndexOf(newHash)).toBe(shardIdx);
+
+    const newLocal = localBank(newHash, "新题库");
+    const oldRemote = remoteBank(oldHash, "旧题库");
+
+    const localState: CollectedState = {
+      general: normalizeGeneralSnapshot({
+        activeBank: newHash,
+        library: [{ id: newHash, name: "新题库", mode: "quiz", count: 1 }],
+      }),
+      generalHash: "g-local",
+      generalLocalAt: 100,
+      generalHasEdits: true,
+      banks: new Map([[newHash, newLocal]]),
+    };
+    const remoteState: RemoteState = {
+      general: normalizeGeneralSnapshot({
+        activeBank: oldHash,
+        library: [{ id: oldHash, name: "旧题库", mode: "quiz", count: 1 }],
+      }),
+      generalHash: "g-remote",
+      files: [{ name: shardFileName(shardIdx), hash: "s-old", json: "{}" }],
+      banks: new Map([[oldHash, oldRemote]]),
+      shardBanks: new Map([[shardIdx, [oldHash]]]),
+      unreadableShards: [],
+    };
+    const meta = emptySyncMeta();
+    meta.rows[bankRowKey(oldHash)] = {
+      remoteHash: oldRemote.contentHash,
+      contentHash: oldRemote.contentHash,
+      syncedAt: 50,
+      remoteUpdatedAt: 50,
+      shard: shardIdx,
+      mode: "quiz",
+      snapshot: { mode: "quiz" },
+    };
+
+    const plan = buildSyncPlan({ local: localState, remote: remoteState, meta });
+    expect(plan.pushShards).toContain(shardIdx);
+    expect(plan.deleteRemoteFiles).not.toContain(shardFileName(shardIdx));
+  });
+
+  test("mergeGeneral：新设备（base=null）仅导入 1 个题库且设置为空壳时，不覆盖云端设置与云端顺序", () => {
+    const localNew = localBank("local00000000001", "本地新库");
+    const r1 = remoteBank("remote0000000001", "云端一");
+    const r2 = remoteBank("remote0000000002", "云端二");
+    const r3 = remoteBank("remote0000000003", "云端三");
+
+    const local: CollectedState = {
+      general: normalizeGeneralSnapshot({
+        activeBank: localNew.bankId,
+        defaultSettings: {},
+        globalSettings: {},
+        library: [{ id: localNew.bankId, name: "本地新库", mode: "quiz", count: 1 }],
+      }),
+      generalHash: "gl",
+      generalLocalAt: 100,
+      generalHasEdits: true,
+      banks: new Map([[localNew.bankId, localNew]]),
+    };
+    const remote: RemoteState = {
+      general: normalizeGeneralSnapshot({
+        activeBank: r3.bankId,
+        defaultSettings: { poolSize: 15 },
+        globalSettings: { soundEnabled: false },
+        library: [
+          { id: r3.bankId, name: "云端三", mode: "quiz", count: 1 },
+          { id: r1.bankId, name: "云端一", mode: "quiz", count: 1 },
+          { id: r2.bankId, name: "云端二", mode: "quiz", count: 1 },
+        ],
+      }),
+      generalHash: "gr",
+      files: [],
+      banks: new Map([
+        [r1.bankId, r1],
+        [r2.bankId, r2],
+        [r3.bankId, r3],
+      ]),
+      shardBanks: new Map(),
+      unreadableShards: [],
+    };
+
+    const plan = buildSyncPlan({ local, remote, meta: emptySyncMeta() });
+    expect(plan.general.defaultSettings).toEqual({ poolSize: 15 });
+    expect(plan.general.globalSettings).toEqual({ soundEnabled: false });
+    // 云端独有题库的相对顺序 r3 -> r1 -> r2 必须被保留，而非退化成字母序
+    const remoteIdsInMerged = plan.general.library
+      .map((e) => e.id)
+      .filter((id) => id.startsWith("remote"));
+    expect(remoteIdsInMerged).toEqual([r3.bankId, r1.bankId, r2.bankId]);
+  });
+
+  test("mergeLibrary：设备一新增题库、设备二手动重排既有题库 → 保留手动重排并纳入新题库（且满足交换律）", () => {
+    const a = localBank(HASH_A, "题库A");
+    const b = localBank(HASH_B, "题库B");
+    const c = localBank("cccccccccccccccc", "题库C");
+
+    const baseGeneral = normalizeGeneralSnapshot({
+      library: [
+        { id: HASH_A, name: "题库A", mode: "quiz", count: 1 },
+        { id: HASH_B, name: "题库B", mode: "quiz", count: 1 },
+      ],
+    });
+    const addedGeneral = normalizeGeneralSnapshot({
+      library: [
+        { id: c.bankId, name: "题库C", mode: "quiz", count: 1 },
+        { id: HASH_A, name: "题库A", mode: "quiz", count: 1 },
+        { id: HASH_B, name: "题库B", mode: "quiz", count: 1 },
+      ],
+    });
+    const reorderedGeneral = normalizeGeneralSnapshot({
+      library: [
+        { id: HASH_B, name: "题库B", mode: "quiz", count: 1 },
+        { id: HASH_A, name: "题库A", mode: "quiz", count: 1 },
+      ],
+    });
+
+    const meta = emptySyncMeta();
+    meta.generalBaseline = baseGeneral;
+    for (const bank of [a, b]) {
+      meta.rows[bankRowKey(bank.bankId)] = {
+        remoteHash: bank.contentHash,
+        contentHash: bank.contentHash,
+        syncedAt: 10,
+        remoteUpdatedAt: 10,
+        mode: "quiz",
+        snapshot: { mode: "quiz" },
+      };
+    }
+
+    // 方向 1：本地新增 C，远端重排 B -> A
+    const p1 = buildSyncPlan({
+      local: {
+        general: addedGeneral,
+        generalHash: "g1",
+        generalLocalAt: 20,
+        generalHasEdits: true,
+        banks: new Map([
+          [HASH_A, a],
+          [HASH_B, b],
+          [c.bankId, c],
+        ]),
+      },
+      remote: {
+        general: reorderedGeneral,
+        generalHash: "g2",
+        files: [],
+        banks: new Map([
+          [HASH_A, remoteBank(HASH_A, "题库A")],
+          [HASH_B, remoteBank(HASH_B, "题库B")],
+        ]),
+        shardBanks: new Map(),
+        unreadableShards: [],
+      },
+      meta,
+    });
+
+    // 方向 2：本地重排 B -> A，远端新增 C
+    const p2 = buildSyncPlan({
+      local: {
+        general: reorderedGeneral,
+        generalHash: "g2",
+        generalLocalAt: 20,
+        generalHasEdits: true,
+        banks: new Map([
+          [HASH_A, a],
+          [HASH_B, b],
+        ]),
+      },
+      remote: {
+        general: addedGeneral,
+        generalHash: "g1",
+        files: [],
+        banks: new Map([
+          [HASH_A, remoteBank(HASH_A, "题库A")],
+          [HASH_B, remoteBank(HASH_B, "题库B")],
+          [c.bankId, remoteBank(c.bankId, "题库C")],
+        ]),
+        shardBanks: new Map(),
+        unreadableShards: [],
+      },
+      meta,
+    });
+
+    expect(p1.general.library.map((e) => e.id)).toEqual([HASH_B, HASH_A, c.bankId]);
+    expect(p2.general.library.map((e) => e.id)).toEqual([HASH_B, HASH_A, c.bankId]);
+  });
+
+  test("buildRemoteState：拒绝数组 banks、损坏题库条目与非对象 _general.json 并触发 remoteReadDamage", () => {
+    const rArrayBanks = buildRemoteState([
+      { name: "banks-0.json", hash: "h0", json: JSON.stringify({ banks: [] }) },
+    ]);
+    expect(remoteReadDamage(rArrayBanks)).toEqual({
+      shards: ["banks-0.json"],
+      general: false,
+    });
+
+    const rCorruptEntry = buildRemoteState([
+      {
+        name: "banks-1.json",
+        hash: "h1",
+        json: JSON.stringify({
+          banks: {
+            [HASH_A]: { mode: "quiz", name: "正常", questions: [] },
+            [HASH_B]: { mode: "quiz", name: "损坏", questions: "not-array" },
+          },
+        }),
+      },
+    ]);
+    expect(remoteReadDamage(rCorruptEntry)).toEqual({
+      shards: ["banks-1.json"],
+      general: false,
+    });
+    expect(rCorruptEntry.banks.size).toBe(0);
+
+    for (const badJson of ["null", "[]", "123", '"str"']) {
+      const rBadGeneral = buildRemoteState([
+        { name: GIST_GENERAL_FILE, hash: "hg", json: badJson },
+      ]);
+      expect(rBadGeneral.general).toBeNull();
+      expect(remoteReadDamage(rBadGeneral)).toEqual({
+        shards: [],
+        general: true,
+      });
+    }
   });
 });
 

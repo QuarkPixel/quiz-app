@@ -182,6 +182,16 @@ export function syncableGeneralHash(general: GeneralSnapshot): string {
   return stableHash(stripDeviceLocalGeneral(general));
 }
 
+/** 判断一份设置对象是否包含非空字段（`{}` 视为空壳，不算真实改动）。 */
+export function hasNonEmptySettings(value: unknown): boolean {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.keys(value).length > 0
+  );
+}
+
 /** 收集当前 localStorage 里的全部可同步内容。
  *
  * 需要 `localAtOf` 是因为「本地修改时间」记在 `quiz_app_sync_mtime:<键>` 里，
@@ -248,8 +258,12 @@ export function collectLocalState(
     general,
     generalHash: syncableGeneralHash(general),
     generalLocalAt: localAtOf(generalKey),
-    // 只有「空壳」才算没动过：题库列表为空且没有激活题库
-    generalHasEdits: general.library.length > 0 || general.activeBank !== null,
+    // 只有「空壳」才算没动过：题库列表为空、没有激活题库且全局/默认设置均为空对象
+    generalHasEdits:
+      general.library.length > 0 ||
+      general.activeBank !== null ||
+      hasNonEmptySettings(general.defaultSettings) ||
+      hasNonEmptySettings(general.globalSettings),
     banks,
   };
 }
