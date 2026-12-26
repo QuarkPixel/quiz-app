@@ -44,6 +44,23 @@ function swapCss(t: number): string {
   return `opacity:${t};scale:${SCALE_FROM + (1 - SCALE_FROM) * t};`;
 }
 
+/**
+ * 纯过渡配置（供双向 `transition:swap` 使用）：只返回可由 WAAPI 动画的属性，
+ * 不在工厂函数里直接改 DOM 内联样式。
+ *
+ * `SwapFade` 以 `seq` 为单一真相来源，在同一次 flush 的 `$effect` 里同步调用
+ * `clearOutroStyles` / `applyOutroStyles`：这样既不受 Svelte 5 `TransitionManager`
+ * 缓存 `current_options` 导致快速 `A → B → A → B` 跳过工厂函数的影响，也不会因
+ * `outrostart` 晚于 0ms 占位动画一帧才派发而出现两层同框挤占文档流的闪烁。
+ */
+export function swap(_node: Element, params: SwapParams = {}) {
+  return {
+    duration: params.duration ?? SWAP_MS,
+    easing: EASE_OUT,
+    css: swapCss,
+  };
+}
+
 /** 新的一层进场：0 → 1，缩放 0.95 → 1 */
 export function swapIn(node: Element, params: SwapParams = {}) {
   // 同一个 key 在过渡期间切回来时，Svelte 会**复用**正在退场的那一份 DOM
@@ -51,11 +68,7 @@ export function swapIn(node: Element, params: SwapParams = {}) {
   // 进场先把这些清干净，否则复用回来的那一层会一直是绝对定位。
   clearOutroStyles(node);
 
-  return {
-    duration: params.duration ?? SWAP_MS,
-    easing: EASE_OUT,
-    css: swapCss,
-  };
+  return swap(node, params);
 }
 
 /**
@@ -66,27 +79,29 @@ export function swapIn(node: Element, params: SwapParams = {}) {
  * 两层之和再缩回去——那一下抖动比过渡本身还显眼。绝对定位之后，高度立刻由新内容
  * 决定，旧的那层只是浮在上面淡出。
  *
- * 定位只能写在这里（内联样式），不能写进 `css`——原因见 `swapCss` 上面的注释。
+ * 定位只能写内联样式，不能写进 `css`——原因见 `swapCss` 上面的注释。
  * 写内联样式的时机是安全的：`{#key}` 的分支是先建新的、再提交旧的退场
  * （`BranchManager.#commit`），两步都在同一次 flush 里、**在浏览器绘制之前**，
  * 所以「两层挤在一起」的那一帧不会被看见。
  */
 export function swapOut(node: Element, params: SwapParams = {}) {
+  applyOutroStyles(node);
+
+  return swap(node, params);
+}
+
+export function applyOutroStyles(node: Element): void {
   node.setAttribute(SWAP_LEAVING_ATTR, "true");
 
   const el = node as HTMLElement;
+  if (el.style === undefined) return;
+
   el.style.position = "absolute";
   el.style.inset = "0";
   el.style.pointerEvents = "none";
-
-  return {
-    duration: params.duration ?? SWAP_MS,
-    easing: EASE_OUT,
-    css: swapCss,
-  };
 }
 
-function clearOutroStyles(node: Element): void {
+export function clearOutroStyles(node: Element): void {
   node.removeAttribute(SWAP_LEAVING_ATTR);
   const el = node as HTMLElement;
   if (el.style === undefined) return;

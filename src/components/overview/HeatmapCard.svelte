@@ -311,11 +311,20 @@
         if (!grid) return null;
 
         const rect = grid.getBoundingClientRect();
+        // 外层 `.overview-rail-motion` 在滚动时会缩放整个看板；用实际渲染尺寸与
+        // 逻辑尺寸的比值把指针偏移与 tooltip 视口坐标对齐到当前缩放倍率。
+        // happy-dom 未布局时 rect.width / height 为 0，此时回退到 1。
+        const scaleX =
+            rect.width > 0 && gridWidth > 0 ? rect.width / gridWidth : 1;
+        const scaleY =
+            rect.height > 0 && OVERVIEW_HEATMAP_HEIGHT > 0
+                ? rect.height / OVERVIEW_HEATMAP_HEIGHT
+                : 1;
         const column = Math.floor(
-            (event.clientX - rect.left) / OVERVIEW_CELL_STRIDE,
+            (event.clientX - rect.left) / (OVERVIEW_CELL_STRIDE * scaleX),
         );
         const row = Math.floor(
-            (event.clientY - rect.top) / OVERVIEW_CELL_STRIDE,
+            (event.clientY - rect.top) / (OVERVIEW_CELL_STRIDE * scaleY),
         );
         if (column < 0 || column >= columns) return null;
         if (row < 0 || row >= OVERVIEW_CELL_ROWS) return null;
@@ -329,8 +338,11 @@
             column,
             row,
             cell,
-            x: rect.left + column * OVERVIEW_CELL_STRIDE + OVERVIEW_CELL_STRIDE / 2,
-            y: rect.top + row * OVERVIEW_CELL_STRIDE - 6,
+            x:
+                rect.left +
+                (column * OVERVIEW_CELL_STRIDE + OVERVIEW_CELL_STRIDE / 2) *
+                    scaleX,
+            y: rect.top + row * OVERVIEW_CELL_STRIDE * scaleY - 6,
         };
     }
 

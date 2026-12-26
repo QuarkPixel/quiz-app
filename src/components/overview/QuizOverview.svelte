@@ -131,11 +131,13 @@
     });
     let editorModal = $state<EditorModalState>({ kind: "closed" });
 
-    // 收起管理面板时同步清空勾选，避免隐藏态下残留已选项
+    // 收起管理面板时同步清空勾选；筛选或题库变更收窄可见集合时裁掉不可见/已失效 ID
     $effect(() => {
         if (!manageOpen) {
             selection.clear();
+            return;
         }
+        selection.prune(filteredQuestions.map((q) => q.id));
     });
 
     const masteredSet = $derived(new Set(session.appState.masteredIds));
@@ -328,7 +330,7 @@
     }
 
     function saveQuestion(originalId: string | null, next: Question): string | null {
-        return saveOverviewQuestion({
+        const error = saveOverviewQuestion({
             source,
             bankId: session.bank.id,
             questions: session.questions,
@@ -336,6 +338,10 @@
             next,
             noun: "题目",
         });
+        if (error === null && originalId !== null && originalId !== next.id) {
+            selection.replaceId(originalId, next.id);
+        }
+        return error;
     }
 
     function deleteQuestion(id: string): string | null {
@@ -348,6 +354,7 @@
         });
         if (error === null) {
             focus.prune([id]);
+            selection.remove(id);
         }
         return error;
     }

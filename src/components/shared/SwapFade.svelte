@@ -2,7 +2,11 @@
     import type { Snippet } from "svelte";
     import { SWAP_MS } from "@/config";
     import { cn, prefersReducedMotion } from "$lib/utils";
-    import { swapIn, swapOut } from "$lib/transitions/swap";
+    import {
+        applyOutroStyles,
+        clearOutroStyles,
+        swap,
+    } from "$lib/transitions/swap";
 
     /**
      * 「同一块位置换内容」的容器：缩放 + 淡入淡出。
@@ -36,14 +40,45 @@
     }: Props = $props();
 
     const ms = $derived(prefersReducedMotion ? 0 : duration);
+
+    let container = $state<HTMLDivElement | null>(null);
+    const layerSeq = new WeakMap<Element, unknown>();
+
+    /**
+     * 以 `seq` 作为单一真相来源，在每次切屏的同一轮 flush 内同步维护每层的
+     * 退场定位样式与 `data-swap-leaving` 属性：
+     *   - Svelte 5 的 `TransitionManager` 会缓存 `current_options`，快速
+     *     `A → B → A → B` 时不会再次调用过渡工厂函数，且 `outrostart` 晚于
+     *     0ms 占位动画一帧才触发；
+     *   - 由 `bind:this` 写入 `layerSeq`（render 阶段）+ 此 `$effect`（同次
+     *     flush、绘制前）统一收口，保证任何频次的切屏都不丢退场定位，也不出现
+     *     新旧两层挤在同一帧的文档流里。
+     */
+    $effect(() => {
+        const current = seq;
+        const root = container;
+        if (!root) return;
+        for (const child of root.children) {
+            if (Object.is(layerSeq.get(child), current)) {
+                clearOutroStyles(child);
+            } else {
+                applyOutroStyles(child);
+            }
+        }
+    });
 </script>
 
-<div class={cn("relative", className)}>
+<div bind:this={container} class={cn("relative", className)}>
     {#key seq}
         <div
+            bind:this={
+                () => undefined,
+                (node) => {
+                    if (node) layerSeq.set(node, seq);
+                }
+            }
             class={cn(itemClass)}
-            in:swapIn={{ duration: ms }}
-            out:swapOut={{ duration: ms }}
+            transition:swap={{ duration: ms }}
         >
             {@render children()}
         </div>

@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createRawSnippet, flushSync } from "svelte";
+import { createClassComponent } from "svelte/legacy";
 import { cubicOut } from "svelte/easing";
+import SwapFade from "@/components/shared/SwapFade.svelte";
 import {
     SWAP_LEAVING_ATTR,
+    applyOutroStyles,
+    clearOutroStyles,
+    swap,
     swapIn,
     swapOut,
 } from "@/lib/transitions/swap";
@@ -65,5 +71,115 @@ describe("换屏过渡", () => {
         const node = document.createElement("div");
 
         expect(swapIn(node).duration).toBe(swapOut(node).duration);
+        expect(swap(node).duration).toBe(swapIn(node).duration);
+    });
+
+    it("applyOutroStyles 与 clearOutroStyles 成对写入与清理退场样式", () => {
+        const node = document.createElement("div");
+
+        applyOutroStyles(node);
+        expect(node.getAttribute(SWAP_LEAVING_ATTR)).toBe("true");
+        expect(node.style.position).toBe("absolute");
+        expect(node.style.pointerEvents).toBe("none");
+
+        clearOutroStyles(node);
+        expect(node.getAttribute(SWAP_LEAVING_ATTR)).toBeNull();
+        expect(node.style.position).toBe("");
+        expect(node.style.inset).toBe("");
+        expect(node.style.pointerEvents).toBe("");
+    });
+});
+
+describe("SwapFade 快速来回切屏回归", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        document.body.innerHTML = "";
+    });
+
+    it("在过渡尚未结束时连续 A → B → A → B，复用回来的 A 再次退场时仍标记 data-swap-leaving 并脱离文档流", () => {
+        // 阻止 WAAPI 动画在微任务中自动 finish，模拟 200ms 过渡期间的连续切屏
+        const runningAnimations: Array<{
+            onfinish: (() => void) | null;
+            playState: string;
+            currentTime: number;
+            cancel: () => void;
+            finish: () => void;
+            addEventListener: () => void;
+            removeEventListener: () => void;
+        }> = [];
+        vi.spyOn(Element.prototype, "animate").mockImplementation((() => {
+            const anim = {
+                onfinish: null as (() => void) | null,
+                playState: "running",
+                currentTime: 50,
+                cancel() {
+                    this.playState = "idle";
+                },
+                finish() {
+                    this.playState = "finished";
+                    this.onfinish?.();
+                },
+                addEventListener() {},
+                removeEventListener() {},
+            };
+            runningAnimations.push(anim);
+            return anim;
+        }) as unknown as typeof Element.prototype.animate);
+
+        const host = document.createElement("div");
+        document.body.appendChild(host);
+
+        let currentLabel = "A";
+        const children = createRawSnippet(() => ({
+            render: () => `<span data-screen="${currentLabel}">${currentLabel}</span>`,
+        }));
+
+        const component = createClassComponent({
+            component: SwapFade,
+            target: host,
+            props: {
+                seq: "A",
+                duration: 200,
+                children,
+            },
+        });
+        flushSync();
+
+        const layerOf = (screen: string): HTMLElement => {
+            const el = host
+                .querySelector<HTMLElement>(`[data-screen="${screen}"]`)
+                ?.parentElement;
+            if (!el) throw new Error(`找不到屏幕层：${screen}`);
+            return el;
+        };
+
+        const divA = layerOf("A");
+        expect(divA.getAttribute(SWAP_LEAVING_ATTR)).toBeNull();
+        expect(divA.style.position).toBe("");
+
+        // 第一次 A → B：A 开始退场
+        currentLabel = "B";
+        flushSync(() => component.$set({ seq: "B" }));
+        expect(divA.getAttribute(SWAP_LEAVING_ATTR)).toBe("true");
+        expect(divA.style.position).toBe("absolute");
+        expect(divA.style.pointerEvents).toBe("none");
+
+        // 200ms 内迅速切回 B → A：Svelte 复用仍在 DOM 中的 divA
+        currentLabel = "A";
+        flushSync(() => component.$set({ seq: "A" }));
+        expect(layerOf("A")).toBe(divA);
+        expect(divA.getAttribute(SWAP_LEAVING_ATTR)).toBeNull();
+        expect(divA.style.position).toBe("");
+        expect(divA.style.inset).toBe("");
+        expect(divA.style.pointerEvents).toBe("");
+
+        // 再次 A → B：divA 必须重新打上 data-swap-leaving 并脱离文档流
+        currentLabel = "B";
+        flushSync(() => component.$set({ seq: "B" }));
+        expect(divA.getAttribute(SWAP_LEAVING_ATTR)).toBe("true");
+        expect(divA.style.position).toBe("absolute");
+        expect(divA.style.pointerEvents).toBe("none");
+
+        component.$destroy();
     });
 });

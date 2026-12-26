@@ -140,10 +140,13 @@
     });
     let editorModal = $state<EditorModalState>({ kind: "closed" });
 
+    // 收起管理面板时同步清空勾选；筛选或题库变更收窄可见集合时裁掉不可见/已失效 ID
     $effect(() => {
         if (!manageOpen) {
             selection.clear();
+            return;
         }
+        selection.prune(visibleQuestions.map((q) => q.id));
     });
 
     const copy = new QuestionCopyStatusStore(session);
@@ -320,7 +323,7 @@
     }
 
     function saveCard(originalId: string | null, next: Question): string | null {
-        return saveOverviewQuestion({
+        const error = saveOverviewQuestion({
             source,
             bankId: session.bank.id,
             questions: session.questions,
@@ -328,6 +331,10 @@
             next: next as MemoryQuestion,
             noun: "卡片",
         });
+        if (error === null && originalId !== null && originalId !== next.id) {
+            selection.replaceId(originalId, next.id);
+        }
+        return error;
     }
 
     function deleteCard(id: string): string | null {
@@ -340,6 +347,7 @@
         });
         if (error === null) {
             focus.prune([id]);
+            selection.remove(id);
         }
         return error;
     }

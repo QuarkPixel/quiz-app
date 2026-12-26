@@ -133,6 +133,12 @@ async function mountOverview(
     globalSettingsStore,
     { now: () => BASE_TIME },
   );
+  const unsubscribe = source.subscribe(() => {
+    const next = source.getActiveBank();
+    if (next && next.mode === "memory" && next.id === bank.id) {
+      session.updateBank(next);
+    }
+  });
 
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -157,6 +163,7 @@ async function mountOverview(
       flushSync();
     },
     destroy: () => {
+      unsubscribe();
       void unmount(app);
       host.remove();
     },
@@ -595,5 +602,85 @@ describe("记忆总览：学习模式进行中的「学习中」筛选与状态"
     expect(mounted.session.newCount).toBe(6);
     expect(resultCountText()).toBe("0 道");
     expect(renderedRowIds()).toEqual([]);
+  });
+});
+
+describe("记忆总览：管理模式多选同步", () => {
+  let view: Mounted | null = null;
+
+  afterEach(() => {
+    view?.destroy();
+    view = null;
+    localStorage.clear();
+    uiStateStore.resetCache();
+    document.body.innerHTML = "";
+  });
+
+  function selectionSummaryText(): string {
+    return dialog()?.textContent ?? "";
+  }
+
+  it("搜索收窄自动裁掉隐藏的已勾选卡片，清空搜索后不再复活", async () => {
+    const mounted = await mountOverview(PROGRESS);
+    view = mounted;
+
+    openManagePanel();
+    selectAllButton().click();
+    flushSync();
+    expect(selectionSummaryText()).toContain("已选 6 / 6 道");
+
+    setSearch("m4");
+    expect(selectionSummaryText()).toContain("已选 1 / 1 道");
+
+    setSearch("");
+    expect(selectionSummaryText()).toContain("已选 1 / 6 道");
+  });
+
+  it("单行删除与编辑改号同步清理/迁移勾选态", async () => {
+    const mounted = await mountOverview(PROGRESS);
+    view = mounted;
+
+    openManagePanel();
+    await vi.waitFor(() => expect(renderedRowIds()).toContain("m1"));
+
+    // 勾选 m1 后单行删除
+    const m1Row = rowEl("m1");
+    m1Row.querySelector<HTMLButtonElement>('button[aria-label="选择题目 m1"]')!.click();
+    flushSync();
+    expect(selectionSummaryText()).toContain("已选 1 / 6 道");
+
+    m1Row.querySelector<HTMLButtonElement>('button[aria-label="删除卡片"]')!.click();
+    flushSync();
+    m1Row.querySelector<HTMLButtonElement>('button[aria-label="再次点击确认删除卡片"]')!.click();
+    flushSync();
+    expect(selectionSummaryText()).not.toContain("已选 1 /");
+
+    // 勾选 m2 并编辑改号为 m99，勾选态应迁移至 m99
+    const m2Row = rowEl("m2");
+    m2Row.querySelector<HTMLButtonElement>('button[aria-label="选择题目 m2"]')!.click();
+    flushSync();
+    expect(selectionSummaryText()).toContain("已选 1 / 5 道");
+
+    m2Row.querySelector<HTMLButtonElement>('button[aria-label="编辑卡片"]')!.click();
+    flushSync();
+
+    const idInput = document.querySelector<HTMLInputElement>('input[placeholder="例如 q1"]')!;
+    idInput.value = "m99";
+    idInput.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+
+    const saveBtn = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent?.trim() === "保存修改",
+    )!;
+    saveBtn.click();
+    flushSync();
+
+    expect(selectionSummaryText()).toContain("已选 1 / 5 道");
+    await vi.waitFor(() => expect(renderedRowIds()).toContain("m99"));
+    rowEl("m99")
+      .querySelector<HTMLButtonElement>('button[aria-label="选择题目 m99"]')!
+      .click();
+    flushSync();
+    expect(selectionSummaryText()).not.toContain("已选 1 /");
   });
 });

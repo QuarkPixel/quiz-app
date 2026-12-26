@@ -55,6 +55,12 @@ async function mountQuizOverview() {
     { flash: () => {}, toast: () => {} },
     globalSettingsStore,
   );
+  const unsubscribe = source.subscribe(() => {
+    const next = source.getActiveBank();
+    if (next && next.mode === "quiz" && next.id === bank.id) {
+      session.updateBank(next);
+    }
+  });
 
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -77,6 +83,7 @@ async function mountQuizOverview() {
       flushSync();
     },
     destroy: () => {
+      unsubscribe();
       void unmount(instance);
       host.remove();
     },
@@ -229,5 +236,78 @@ describe("QuizOverview 组件交互", () => {
     expect(railSticky.dataset.collapsed).toBe("false");
     expect(railSticky.getAttribute("aria-hidden")).toBeNull();
     expect(toolbarSticky.dataset.stuck).toBe("false");
+  });
+
+  it("管理模式下搜索收窄自动裁掉隐藏的已勾选题，清空搜索后不再复活", async () => {
+    mounted = await mountQuizOverview();
+    dialog().querySelector<HTMLButtonElement>('button[aria-label="管理题目"]')!.click();
+    flushSync();
+
+    toggleButton("全选").click();
+    flushSync();
+    expect(dialog().textContent).toContain("已选 4 / 4 道");
+
+    const input = dialog().querySelector<HTMLInputElement>(
+      'input[type="search"], input[placeholder*="搜索"]',
+    )!;
+    input.value = "编译原理";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(dialog().textContent).toContain("已选 1 / 1 道");
+
+    // 清空搜索恢复全部 4 题：此前被隐藏的 q1~q3 已被裁掉，仅剩 q4 保持勾选
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(dialog().textContent).toContain("已选 1 / 4 道");
+  });
+
+  it("管理模式下单行删除与编辑改号同步清理/迁移勾选态", async () => {
+    mounted = await mountQuizOverview();
+    dialog().querySelector<HTMLButtonElement>('button[aria-label="管理题目"]')!.click();
+    flushSync();
+
+    // 勾选 q1 后单行删除 q1
+    const q1Row = dialog().querySelector<HTMLElement>('[data-review-question-id="q1"]')!;
+    q1Row.querySelector<HTMLButtonElement>('button[aria-label="选择题目 q1"]')!.click();
+    flushSync();
+    expect(dialog().textContent).toContain("已选 1 / 4 道");
+
+    q1Row.querySelector<HTMLButtonElement>('button[aria-label="删除题目"]')!.click();
+    flushSync();
+    q1Row.querySelector<HTMLButtonElement>('button[aria-label="再次点击确认删除题目"]')!.click();
+    flushSync();
+    expect(dialog().textContent).not.toContain("已选 1 /");
+
+    // 勾选 q2 并编辑将编号从 q2 改为 q99，勾选态应迁移至 q99 且不残留旧编号 q2
+    const q2Row = dialog().querySelector<HTMLElement>('[data-review-question-id="q2"]')!;
+    q2Row.querySelector<HTMLButtonElement>('button[aria-label="选择题目 q2"]')!.click();
+    flushSync();
+    expect(dialog().textContent).toContain("已选 1 / 3 道");
+
+    q2Row.querySelector<HTMLButtonElement>('button[aria-label="编辑题目"]')!.click();
+    flushSync();
+
+    const idInput = document.querySelector<HTMLInputElement>('input[placeholder="例如 q1"]')!;
+    idInput.value = "q99";
+    idInput.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+
+    const saveBtn = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent?.trim() === "保存修改",
+    )!;
+    saveBtn.click();
+    flushSync();
+
+    expect(dialog().textContent).toContain("已选 1 / 3 道");
+    expect(
+      dialog().querySelector('[data-review-question-id="q99"]'),
+    ).not.toBeNull();
+    // 确认真正勾选的是 q99（点击反选后已选清零）
+    dialog()
+      .querySelector<HTMLButtonElement>('button[aria-label="选择题目 q99"]')!
+      .click();
+    flushSync();
+    expect(dialog().textContent).not.toContain("已选 1 /");
   });
 });

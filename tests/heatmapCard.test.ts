@@ -426,6 +426,51 @@ describe("命中与 tooltip", () => {
     expect(tooltip()).toBeNull();
     expect(play).not.toHaveBeenCalled();
   });
+
+  it("看板滚动缩放时（getBoundingClientRect 尺寸小于逻辑尺寸），命中与 tooltip 坐标按缩放倍率对齐", async () => {
+    const onJump = vi.fn();
+    const view = mountCard({ onJump });
+    await waitForCells(view.grid, CELLS.length);
+
+    // 7 格 = 2 列（逻辑宽 32px，逻辑高 80px），模拟 OverviewLayout 滚动缩放 0.9
+    const scale = 0.9;
+    const rectLeft = 100;
+    const rectTop = 50;
+    vi.spyOn(view.grid, "getBoundingClientRect").mockReturnValue({
+      left: rectLeft,
+      top: rectTop,
+      width: 32 * scale,
+      height: 80 * scale,
+      right: rectLeft + 32 * scale,
+      bottom: rectTop + 80 * scale,
+      x: rectLeft,
+      y: rectTop,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    // 缩放后每格步长 14.4px；(rectLeft + 15, rectTop + 15) 位于第二列第二格 (1, 1) = g
+    // 若未按缩放换算，15 / 16 < 1 会误命中 (0, 0) = a
+    pointerAt(view.grid, rectLeft + 15, rectTop + 15);
+
+    const box = hoverBox(view.grid);
+    expect(box?.getAttribute("style")).toContain("left: 16px");
+    expect(box?.getAttribute("style")).toContain("top: 16px");
+    expect(tooltip()?.textContent).toContain("g");
+
+    const tip = tooltip();
+    expect(tip).not.toBeNull();
+    expect(Number.parseFloat(tip!.style.left)).toBeCloseTo(
+      rectLeft + (1 * STRIDE + STRIDE / 2) * scale,
+      2,
+    );
+    expect(Number.parseFloat(tip!.style.top)).toBeCloseTo(
+      rectTop + 1 * STRIDE * scale - 6,
+      2,
+    );
+
+    clickAt(view.grid, rectLeft + 15, rectTop + 15);
+    expect(onJump).toHaveBeenCalledWith("g");
+  });
 });
 
 describe("热力图音效", () => {
