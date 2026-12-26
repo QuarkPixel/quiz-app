@@ -427,6 +427,90 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
     expect(leftoverKeys).toEqual([]);
   });
 
+  it("importBank：内嵌跨模式 state 时拒绝写入进度并通过 stateError 显式回报", async () => {
+    const { exportProgress } = await import("@/features/importExport");
+    const { hashQuestionsJson } = await import("@/lib/hash");
+    const { createDefaultBankSettings } = await import("@/bankSettings");
+    const { createDefaultMemorySettings } = await import(
+      "@/features/memory/settings"
+    );
+
+    const source = new BankStore();
+
+    // 1. 刷题题库携带记忆模式进度 → 拒绝写入 state
+    const quizQuestions = [
+      { id: "q1", type: "judgment" as const, question: "1+1=2", answer: true },
+    ];
+    const quizHash = await hashQuestionsJson(JSON.stringify(quizQuestions));
+    const memoryStateCode = await exportProgress(
+      {
+        masteredIds: [],
+        masteredMistakes: {},
+        activePool: [],
+        currentRound: 1,
+        filterType: "all",
+        settings: createDefaultBankSettings(),
+        ui: { progressFocused: false, showPool: false },
+        memory: {
+          progress: {},
+          settings: createDefaultMemorySettings(),
+        },
+      },
+      quizHash,
+      quizQuestions,
+    );
+
+    const quizRes = await source.importBank(
+      "刷题库",
+      JSON.stringify({
+        mode: "quiz",
+        questions: quizQuestions,
+        state: memoryStateCode,
+      }),
+    );
+    expect(quizRes.kind).toBe("ok");
+    if (quizRes.kind !== "ok") return;
+    expect(quizRes.stateError).toMatch(/属于记忆模式，无法导入到刷题模式题库/);
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + quizRes.id)).toBeNull();
+
+    // 2. 记忆题库携带刷题模式进度 → 拒绝写入 state
+    const memHash = await hashQuestionsJson(JSON.stringify(memoryQuestions));
+    const quizStateCode = await exportProgress(
+      {
+        masteredIds: ["m1"],
+        masteredMistakes: {},
+        activePool: [],
+        currentRound: 2,
+        filterType: "all",
+        settings: createDefaultBankSettings(),
+        ui: { progressFocused: false, showPool: false },
+      },
+      memHash,
+      memoryQuestions,
+    );
+
+    const memRes = await source.importBank(
+      "记忆库",
+      JSON.stringify({
+        mode: "memory",
+        questions: memoryQuestions,
+        state: quizStateCode,
+      }),
+    );
+    expect(memRes.kind).toBe("ok");
+    if (memRes.kind !== "ok") return;
+    expect(memRes.stateError).toMatch(/属于刷题模式，无法导入到记忆模式题库/);
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + memRes.id)).toBeNull();
+
+    // 3. applyStateToBank 也拦截跨模式进度（即使内容哈希匹配）
+    const applyRes = await source.applyStateToBank(memRes.id, quizStateCode);
+    expect(applyRes.ok).toBe(false);
+    if (!applyRes.ok) {
+      expect(applyRes.error).toMatch(/属于刷题模式，无法导入到记忆模式题库/);
+    }
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + memRes.id)).toBeNull();
+  });
+
   it("importBank：内嵌损坏 state 时题库仍入库并通过 stateError 显式回报", async () => {
     const source = new BankStore();
     const res = await source.importBank(

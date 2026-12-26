@@ -185,7 +185,7 @@ export function decideBankSync(params: DecideBankParams): BankDecision {
       return {
         kind: "conflict",
         conflictKind: "remote-deleted",
-        reason: "云端改过题目，本机这边已经删了它",
+        reason: "云端已删或变更，本机仍保留该题库",
       };
     }
     return { kind: "remove-local", reason: "云端删掉了这个题库" };

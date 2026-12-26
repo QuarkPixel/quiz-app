@@ -248,6 +248,7 @@ export class BankStore implements QuizSource {
           parsed.state,
           contentHash,
           parsed.questions,
+          { expectedMode: parsed.mode },
         );
         try {
           localStorage.setItem(stateKey(id), JSON.stringify(decoded));
@@ -383,7 +384,8 @@ export class BankStore implements QuizSource {
     bankId: string,
     stateStr: string,
   ): Promise<ApplyStateResult> {
-    if (!this.index.some((b) => b.id === bankId)) {
+    const target = this.index.find((b) => b.id === bankId);
+    if (!target) {
       return { ok: false, error: "题库不存在" };
     }
     const questions = this.readQuestions(bankId);
@@ -395,6 +397,7 @@ export class BankStore implements QuizSource {
       const contentHash = await hashQuestionsJson(JSON.stringify(questions));
       decoded = await importProgress(stateStr, contentHash, questions, {
         verifyHash: true,
+        expectedMode: target.mode,
       });
     } catch (e) {
       return { ok: false, error: e instanceof Error ? e.message : "解码失败" };
@@ -441,9 +444,29 @@ export class BankStore implements QuizSource {
       // 进度编码失败（比如盘上还留着题库里已不存在的题目 id）不该让整份题库导不出去：
       // 丢掉的只是进度备份，题目本身照常导出，并附一句说明。
       try {
-        const { exportProgress } = await import("../features/importExport");
+        const [{ exportProgress }, { createDefaultMemorySettings }] =
+          await Promise.all([
+            import("../features/importExport"),
+            import("../features/memory/settings"),
+          ]);
+        // 从未打开过的记忆题库在 localStorage 里还没有 memory 段；
+        // 补上空 memory 骨架，确保导出走记忆分支而非误落刷题分支。
+        const exportableState =
+          summary.mode === "memory" && storedState.memory === undefined
+            ? {
+                ...storedState,
+                memory: {
+                  progress: {},
+                  settings: createDefaultMemorySettings(),
+                },
+              }
+            : storedState;
         const contentHash = await hashQuestionsJson(JSON.stringify(questions));
-        stateEncoded = await exportProgress(storedState, contentHash, questions);
+        stateEncoded = await exportProgress(
+          exportableState,
+          contentHash,
+          questions,
+        );
       } catch (e) {
         if (!includeQuestions) {
           throw new Error(

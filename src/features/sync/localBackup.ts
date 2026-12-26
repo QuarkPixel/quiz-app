@@ -17,6 +17,7 @@
 import {
   STORAGE_KEY_GENERAL,
   STORAGE_KEY_SYNC_PRE_BACKUP,
+  STORAGE_KEY_UI_STATE,
   STORAGE_PREFIX_QUESTIONS,
   STORAGE_PREFIX_STATE,
 } from "@/config";
@@ -25,6 +26,7 @@ import { notifyStorageWrite } from "@/lib/storageBus";
 import { nextRev } from "@/lib/rev";
 import { memoryModeDef } from "@/quiz/modes/memory";
 import { quizModeDef } from "@/quiz/modes/quiz";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { collectLocalState } from "./collect";
 import { attachDeviceLocal } from "./model/policy";
 import { mtimeOf } from "./storage";
@@ -198,21 +200,11 @@ function readLocalJson(key: string): unknown {
   }
 }
 
-function writeAndNotify(key: string, value: string): void {
-  localStorage.setItem(key, value);
-  notifyStorageWrite(key);
-}
-
-function removeAndNotify(key: string): void {
-  localStorage.removeItem(key);
-  notifyStorageWrite(key);
-}
-
 function writeBankStatePreservingLocal(
   bankId: string,
   syncable: unknown,
   stampResetRev = false,
-): void {
+): string {
   const stateKey = STORAGE_PREFIX_STATE + bankId;
   const existing = readLocalJson(stateKey);
   let payload = syncable;
@@ -230,10 +222,62 @@ function writeBankStatePreservingLocal(
   }
   const next = attachDeviceLocal(payload, existing);
   if (next === undefined) {
-    removeAndNotify(stateKey);
+    localStorage.removeItem(stateKey);
   } else {
-    writeAndNotify(stateKey, JSON.stringify(next));
+    localStorage.setItem(stateKey, JSON.stringify(next));
   }
+  return stateKey;
+}
+
+function snapshotAffectedKeys(
+  backupBankIds: readonly string[],
+): Map<string, string | null> {
+  const snapshot = new Map<string, string | null>();
+  snapshot.set(STORAGE_KEY_GENERAL, localStorage.getItem(STORAGE_KEY_GENERAL));
+  snapshot.set(STORAGE_KEY_UI_STATE, localStorage.getItem(STORAGE_KEY_UI_STATE));
+
+  for (let i = 0; i < localStorage.length; i += 1) {
+    const key = localStorage.key(i);
+    if (
+      key !== null &&
+      (key.startsWith(STORAGE_PREFIX_QUESTIONS) ||
+        key.startsWith(STORAGE_PREFIX_STATE))
+    ) {
+      snapshot.set(key, localStorage.getItem(key));
+    }
+  }
+
+  for (const bankId of backupBankIds) {
+    const qKey = STORAGE_PREFIX_QUESTIONS + bankId;
+    if (!snapshot.has(qKey)) snapshot.set(qKey, null);
+    const sKey = STORAGE_PREFIX_STATE + bankId;
+    if (!snapshot.has(sKey)) snapshot.set(sKey, null);
+  }
+
+  return snapshot;
+}
+
+function rollbackSnapshot(snapshot: ReadonlyMap<string, string | null>): void {
+  // 先删除恢复前不存在的新键以释放配额，再回填旧键值
+  for (const [key, prev] of snapshot) {
+    if (prev === null) {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        /* ignore rollback failure */
+      }
+    }
+  }
+  for (const [key, prev] of snapshot) {
+    if (prev !== null) {
+      try {
+        localStorage.setItem(key, prev);
+      } catch {
+        /* ignore rollback failure */
+      }
+    }
+  }
+  uiStateStore.resetCache();
 }
 
 function buildLibraryEntry(
@@ -252,7 +296,10 @@ function buildLibraryEntry(
 }
 
 /**
- * 将本地备份以覆盖方式恢复到 `localStorage`，并通过 `storageBus` 通知所有挂载视图刷新。
+ * 将本地备份以覆盖方式原子恢复到 `localStorage`，并通过 `storageBus` 通知所有挂载视图刷新。
+ *
+ * 写入前先快照所有受影响的键；若中途写入失败（如 `QuotaExceededError`），
+ * 自动回滚到恢复前的精确快照并重新同步 `uiStateStore` 与 `storageBus` 后再抛出异常。
  *
  * 写入走 `localStorage.setItem`，若开启了云同步会自动被感知为本地改动并排队上传。
  */
@@ -264,24 +311,16 @@ export function restoreLocalBackup(
     readLocalJson(STORAGE_KEY_GENERAL),
   );
 
-  let addedBanks = 0;
-  let removedBanks = 0;
-
+  const removedBankIds: string[] = [];
   for (const bankId of local.banks.keys()) {
     if (!(bankId in backup.banks)) {
-      removeAndNotify(STORAGE_PREFIX_QUESTIONS + bankId);
-      removeAndNotify(STORAGE_PREFIX_STATE + bankId);
-      removedBanks += 1;
+      removedBankIds.push(bankId);
     }
   }
 
-  for (const [bankId, bank] of Object.entries(backup.banks)) {
+  let addedBanks = 0;
+  for (const bankId of Object.keys(backup.banks)) {
     if (!local.banks.has(bankId)) addedBanks += 1;
-    writeAndNotify(
-      STORAGE_PREFIX_QUESTIONS + bankId,
-      JSON.stringify(bank.questions),
-    );
-    writeBankStatePreservingLocal(bankId, bank.state, true);
   }
 
   const library: LibraryEntry[] = [];
@@ -309,12 +348,51 @@ export function restoreLocalBackup(
     globalSettings: backup.general.globalSettings,
     library,
   };
-  writeAndNotify(STORAGE_KEY_GENERAL, JSON.stringify(nextGeneral));
+
+  const snapshot = snapshotAffectedKeys(Object.keys(backup.banks));
+  const touchedKeys = new Set<string>();
+
+  try {
+    for (const bankId of removedBankIds) {
+      const qKey = STORAGE_PREFIX_QUESTIONS + bankId;
+      const sKey = STORAGE_PREFIX_STATE + bankId;
+      localStorage.removeItem(qKey);
+      touchedKeys.add(qKey);
+      localStorage.removeItem(sKey);
+      touchedKeys.add(sKey);
+    }
+
+    for (const [bankId, bank] of Object.entries(backup.banks)) {
+      const qKey = STORAGE_PREFIX_QUESTIONS + bankId;
+      localStorage.setItem(qKey, JSON.stringify(bank.questions));
+      touchedKeys.add(qKey);
+
+      const sKey = writeBankStatePreservingLocal(bankId, bank.state, true);
+      touchedKeys.add(sKey);
+    }
+
+    localStorage.setItem(STORAGE_KEY_GENERAL, JSON.stringify(nextGeneral));
+    touchedKeys.add(STORAGE_KEY_GENERAL);
+
+    for (const bankId of removedBankIds) {
+      uiStateStore.removeBankState(bankId);
+    }
+  } catch (err) {
+    rollbackSnapshot(snapshot);
+    for (const key of touchedKeys) {
+      notifyStorageWrite(key);
+    }
+    throw err;
+  }
+
+  for (const key of touchedKeys) {
+    notifyStorageWrite(key);
+  }
 
   return {
     totalBanks: library.length,
     addedBanks,
-    removedBanks,
+    removedBanks: removedBankIds.length,
   };
 }
 

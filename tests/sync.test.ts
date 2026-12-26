@@ -551,15 +551,24 @@ describe("逐题库三方合并", () => {
   });
 
   test("只有本地有、云端改过题目（改完不在题库表里）→ 冲突，删除不压过编辑", () => {
-    expect(
-      decide({
-        local: localBank(HASH_A, "题库"),
-        remote: undefined,
-        baseContentHash: "旧哈希",
-        cloudContentHash: "新哈希",
-        hadBaseline: true,
-      }),
-    ).toBe("conflict");
+    const local = localBank(HASH_A, "题库");
+    const decision = decideBankSync({
+      local: {
+        contentHash: local.contentHash,
+        progressHash: local.progressHash,
+        snapshot: local.snapshot,
+        hasState: local.snapshot.state != null,
+      },
+      remote: undefined,
+      baseContentHash: "旧哈希",
+      cloudContentHash: "新哈希",
+      hadBaseline: true,
+    });
+    expect(decision).toEqual({
+      kind: "conflict",
+      conflictKind: "remote-deleted",
+      reason: "云端已删或变更，本机仍保留该题库",
+    });
   });
 
   test("只有云端有、没有基准 → 别的设备新增的，下载", () => {

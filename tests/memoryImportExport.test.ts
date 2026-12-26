@@ -429,4 +429,74 @@ describe("严格解码校验（防畸形或重复索引静默覆盖）", () => {
       /目标留存率格式错误/,
     );
   });
+
+  it("expectedMode 校验阻止跨模式导入进度", async () => {
+    const memoryEncoded = await exportProgress(
+      baseState({
+        progress: { m1: createLearningProgress(1) },
+        settings: createDefaultMemorySettings(),
+      }),
+      HASH,
+      QUESTIONS,
+    );
+    const quizEncoded = await exportProgress(
+      baseState(undefined),
+      HASH,
+      QUESTIONS,
+    );
+
+    await expect(
+      importProgress(memoryEncoded, HASH, QUESTIONS, { expectedMode: "quiz" }),
+    ).rejects.toThrow(/属于记忆模式，无法导入到刷题模式题库/);
+
+    await expect(
+      importProgress(quizEncoded, HASH, QUESTIONS, { expectedMode: "memory" }),
+    ).rejects.toThrow(/属于刷题模式，无法导入到记忆模式题库/);
+
+    const okMemory = await importProgress(memoryEncoded, HASH, QUESTIONS, {
+      expectedMode: "memory",
+    });
+    expect(okMemory.memory?.progress.m1?.streak).toBe(1);
+
+    const okQuiz = await importProgress(quizEncoded, HASH, QUESTIONS, {
+      expectedMode: "quiz",
+    });
+    expect(okQuiz.memory).toBeUndefined();
+  });
+
+  it("decodeBankSettings 导入时将越界数值钳制到合法范围", async () => {
+    // activePoolSize=0 (min 5), correctStreakToMaster=0 (min 1), correctStreakAfterMistake=0 (min 1)
+    const underflow = await encodeRawPayload([
+      10,
+      QUESTIONS.length,
+      "0",
+      [],
+      0,
+      0,
+      [0, 0, 0, "random", 0],
+      [0, 0],
+      "0",
+    ]);
+    const decodedLow = await importProgress(underflow, HASH, QUESTIONS);
+    expect(decodedLow.settings.activePoolSize).toBe(5);
+    expect(decodedLow.settings.correctStreakToMaster).toBe(1);
+    expect(decodedLow.settings.correctStreakAfterMistake).toBe(1);
+
+    // 超上界：activePoolSize=999 (max 100), correctStreakToMaster=99 (max 10), correctStreakAfterMistake=99 (max 20)
+    const overflow = await encodeRawPayload([
+      10,
+      QUESTIONS.length,
+      "0",
+      [],
+      0,
+      0,
+      [999, 99, 99, "sequential", 1],
+      [0, 0],
+      "0",
+    ]);
+    const decodedHigh = await importProgress(overflow, HASH, QUESTIONS);
+    expect(decodedHigh.settings.activePoolSize).toBe(100);
+    expect(decodedHigh.settings.correctStreakToMaster).toBe(10);
+    expect(decodedHigh.settings.correctStreakAfterMistake).toBe(20);
+  });
 });

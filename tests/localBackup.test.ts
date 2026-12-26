@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BankStore } from "@/source/bankStore";
 import { BankImportSession } from "@/features/bankFiles";
 import {
@@ -14,8 +14,16 @@ import {
 } from "@/features/sync/localBackup";
 import { exportProgress } from "@/features/importExport";
 import { hashQuestionsJson } from "@/lib/hash";
-import { STORAGE_PREFIX_STATE } from "@/config";
+import {
+  STORAGE_KEY_GENERAL,
+  STORAGE_KEY_UI_STATE,
+  STORAGE_PREFIX_QUESTIONS,
+  STORAGE_PREFIX_STATE,
+} from "@/config";
 import { loadStoredState } from "@/store";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
+import { subscribeStorageWrite } from "@/lib/storageBus";
+import { makeQuotaError } from "./helpers/fixtures";
 import type { Question, StoredState } from "@/types";
 
 function writeState(hash: string, state: StoredState): void {
@@ -33,6 +41,13 @@ const QUIZ_QUESTIONS_B: Question[] = [
 
 describe("本地完整备份与恢复（localBackup）", () => {
   beforeEach(() => {
+    localStorage.clear();
+    uiStateStore.resetCache();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    uiStateStore.resetCache();
     localStorage.clear();
   });
 
@@ -182,6 +197,124 @@ describe("本地完整备份与恢复（localBackup）", () => {
     const summary = restorePreSyncBackup();
     expect(summary).toEqual({ totalBanks: 1, addedBanks: 0, removedBanks: 0 });
     expect(loadStoredState(resA.id).masteredIds).toEqual(["q1"]);
+  });
+
+  it("覆盖恢复清理被移除题库的 uiStateStore 条目，并保留仍在备份中的题库 UI 状态", async () => {
+    const store = new BankStore();
+    const resA = await store.importBank(
+      "题库A",
+      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_A }),
+    );
+    expect(resA.kind).toBe("ok");
+    if (resA.kind !== "ok") return;
+
+    const backup = createLocalBackup();
+    const parsed = parseLocalBackup(backup.content);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    const resB = await store.importBank(
+      "题库B",
+      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_B }),
+    );
+    expect(resB.kind).toBe("ok");
+    if (resB.kind !== "ok") return;
+
+    uiStateStore.updateBankState(resA.id, { overviewSearch: "keep-a" });
+    uiStateStore.updateBankState(resB.id, { overviewSearch: "drop-b" });
+
+    restoreLocalBackup(parsed.data);
+
+    expect(uiStateStore.getBankState(resA.id).overviewSearch).toBe("keep-a");
+    expect(uiStateStore.getBankState(resB.id).overviewSearch).toBeUndefined();
+    const rawUi = JSON.parse(
+      localStorage.getItem(STORAGE_KEY_UI_STATE) ?? "{}",
+    ) as { banks?: Record<string, unknown> };
+    expect(rawUi.banks?.[resA.id]).toBeDefined();
+    expect(rawUi.banks?.[resB.id]).toBeUndefined();
+  });
+
+  it("恢复中途遇到 QuotaExceededError 时原子回滚 localStorage、uiStateStore 并广播 storageBus", async () => {
+    const store = new BankStore();
+    // 准备一份包含 B 的备份
+    const resB = await store.importBank(
+      "题库B",
+      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_B }),
+    );
+    expect(resB.kind).toBe("ok");
+    if (resB.kind !== "ok") return;
+
+    const backupWithB = createLocalBackup();
+    const parsedBackup = parseLocalBackup(backupWithB.content);
+    expect(parsedBackup.ok).toBe(true);
+    if (!parsedBackup.ok) return;
+
+    // 重置本地：只保留题库 A 与自定义进度及 UI 状态
+    localStorage.clear();
+    uiStateStore.resetCache();
+    const storeAfter = new BankStore();
+    const resA = await storeAfter.importBank(
+      "题库A",
+      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_A }),
+    );
+    expect(resA.kind).toBe("ok");
+    if (resA.kind !== "ok") return;
+
+    const stateA = loadStoredState(resA.id);
+    stateA.masteredIds = ["q1"];
+    writeState(resA.id, stateA);
+    uiStateStore.updateBankState(resA.id, { overviewSearch: "stay-a" });
+
+    const preGeneral = localStorage.getItem(STORAGE_KEY_GENERAL);
+    const preQuestionsA = localStorage.getItem(
+      STORAGE_PREFIX_QUESTIONS + resA.id,
+    );
+    const preStateA = localStorage.getItem(STORAGE_PREFIX_STATE + resA.id);
+    const preUiState = localStorage.getItem(STORAGE_KEY_UI_STATE);
+
+    // 模拟写入 general 时配额满（此时已删除 A 并写入了 B）
+    const origSet = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === STORAGE_KEY_GENERAL) {
+        // 仅拦截恢复阶段写入 nextGeneral，不拦截回滚阶段的还原
+        const parsedVal = JSON.parse(value) as {
+          library?: Array<{ id: string }>;
+        };
+        if (parsedVal.library?.some((b) => b.id === resB.id)) {
+          throw makeQuotaError();
+        }
+      }
+      return origSet.call(this, key, value);
+    });
+
+    const notified: string[] = [];
+    const unsubscribe = subscribeStorageWrite((key) => notified.push(key));
+    try {
+      expect(() => restoreLocalBackup(parsedBackup.data)).toThrow();
+    } finally {
+      unsubscribe();
+    }
+
+    // localStorage 精确回到恢复前快照：A 完整还原，B 不残留
+    expect(localStorage.getItem(STORAGE_KEY_GENERAL)).toBe(preGeneral);
+    expect(localStorage.getItem(STORAGE_PREFIX_QUESTIONS + resA.id)).toBe(
+      preQuestionsA,
+    );
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + resA.id)).toBe(
+      preStateA,
+    );
+    expect(localStorage.getItem(STORAGE_KEY_UI_STATE)).toBe(preUiState);
+    expect(localStorage.getItem(STORAGE_PREFIX_QUESTIONS + resB.id)).toBeNull();
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + resB.id)).toBeNull();
+
+    // uiStateStore 与 BankStore 状态完好，storageBus 也收到了回滚广播
+    expect(uiStateStore.getBankState(resA.id).overviewSearch).toBe("stay-a");
+    expect(storeAfter.listBanks().map((b) => b.id)).toEqual([resA.id]);
+    expect(notified).toContain(STORAGE_PREFIX_QUESTIONS + resA.id);
   });
 });
 

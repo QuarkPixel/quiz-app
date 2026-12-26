@@ -52,6 +52,7 @@
 import BitSet from "bitset";
 import type {
   ActivePoolItem,
+  BankMode,
   BankSettings,
   MemoryProgress,
   MemoryProgressMap,
@@ -66,6 +67,7 @@ import {
   inflateRaw,
   toBase64url,
 } from "../lib/compression";
+import { sanitizeBankSettings } from "../bankSettings";
 import { sanitizeMemorySettings } from "./memory/settings";
 import { MAX_DUE_TIMESTAMP } from "./memory/normalize";
 
@@ -497,7 +499,7 @@ async function encodeMemoryProgress(
  */
 function decodeBankSettings(raw: unknown[], version: number): BankSettings {
   if (version >= 8) {
-    return {
+    return sanitizeBankSettings({
       activePoolSize: requireNonNegativeInteger(
         raw[0],
         "数据格式无效：活动池大小设置格式错误。",
@@ -527,7 +529,7 @@ function decodeBankSettings(raw: unknown[], version: number): BankSettings {
         raw[7] !== undefined
           ? decodeFlag(raw[7], "数据格式无效：答对自动下一题设置格式错误。")
           : false,
-    };
+    });
   }
 
   const activePoolSizeIndex = version >= 6 ? 2 : 1;
@@ -535,7 +537,7 @@ function decodeBankSettings(raw: unknown[], version: number): BankSettings {
   const correctStreakAfterMistakeIndex = version >= 6 ? 4 : 3;
   const selectionModeIndex = version >= 6 ? 5 : 4;
 
-  return {
+  return sanitizeBankSettings({
     activePoolSize: requireNonNegativeInteger(
       raw[activePoolSizeIndex],
       "数据格式无效：活动池大小设置格式错误。",
@@ -557,12 +559,14 @@ function decodeBankSettings(raw: unknown[], version: number): BankSettings {
     autoSubmitOnSelection: true,
     autoNextOnCorrect: false,
     retryBlankOnWrong: false,
-  };
+  });
 }
 
 export interface ImportProgressOptions {
   /** 是否严格校验前缀内容哈希（右键「导入进度」时开启，防止把其他题库的进度导错库） */
   verifyHash?: boolean;
+  /** 期望的题库模式；不匹配时直接拒绝，防止跨模式导入进度 */
+  expectedMode?: BankMode;
 }
 
 /**
@@ -648,6 +652,12 @@ export async function importProgress(
   const isMemoryPayload = version >= 9 && memoryRaw !== undefined;
   if (version >= 9 && compact.length !== (isMemoryPayload ? 10 : 9)) {
     throw new Error("数据格式无效：结构不符合预期。");
+  }
+  if (options.expectedMode === "memory" && !isMemoryPayload) {
+    throw new Error("该进度备份属于刷题模式，无法导入到记忆模式题库。");
+  }
+  if (options.expectedMode === "quiz" && isMemoryPayload) {
+    throw new Error("该进度备份属于记忆模式，无法导入到刷题模式题库。");
   }
   const decodedQuestionCount = requireNonNegativeInteger(
     questionCount,

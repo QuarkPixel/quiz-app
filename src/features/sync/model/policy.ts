@@ -46,19 +46,11 @@ if (import.meta.env.DEV) {
 }
 
 /**
- * **明确不参与同步**的字段：只剩「我在哪、我在看什么」这类纯视图状态。
+ * **明确不参与同步**的字段：每台设备各自维护的纯视图与本地会话状态。
  *
- * 以前这里还躺着 `round` / `memory.review` / `memory.retry` / `activePool`，
- * 理由不是「不能传」，而是「当时没写合并规则」。现在它们各自有了确定的算法：
- *
- *   - 学习轮 / 今日复习 → `memory.sessions`，`day` 大的赢计数、集合取并集、
- *     `doneIds` 当墓碑（过关的卡不会被旧 `targets` 复活）；
- *   - 刷题活动池 → 按 id 合并，条目带 `rev`（连对次数 LWW，`hasEverMistaken`
- *     取 OR，`lastSelectedRound` 取 max）。
- *
- * 留在这一侧的三个字段是真的**每台设备各看各的**：
- *   - `ui` / `filterType`：面板开合、题型筛选，传了只会让另一台设备被动改变界面；
- *   - （general 里的 `activeBank` 同理，见 `DEVICE_LOCAL_GENERAL_FIELDS`）。
+ * - `ui` / `filterType`：面板开合、题型筛选，传了只会让另一台设备被动改变界面；
+ * - `quizSession`：刷题屏上临时会话草稿，由本机各自恢复；
+ * - （`general` 里的 `activeBank` 同理，见 `DEVICE_LOCAL_GENERAL_FIELDS`）。
  */
 export const DEVICE_LOCAL_BANK_FIELDS = [
   "ui",
