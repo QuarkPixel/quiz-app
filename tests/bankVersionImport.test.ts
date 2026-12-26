@@ -189,6 +189,61 @@ describe("pruneRemovedQuestionIdsFromState", () => {
     expect(pruned.memory!.sessions?.learning?.round.goal).toBe(1);
     expect(pruned.memory!.sessions?.learning?.currentId).toBeNull();
   });
+
+  it("保留题目改型或选项数量变化时清理不兼容的 quizSession，兼容时原样保留", () => {
+    const state: StoredState = makeStoredState({
+      activePool: [
+        {
+          id: "q1",
+          consecutiveCorrect: 0,
+          hasEverMistaken: false,
+          hasBeenShown: true,
+          lastSelectedRound: 1,
+        },
+      ],
+      quizSession: {
+        phase: "judged",
+        correct: false,
+        currentId: "q1",
+        selectedAnswers: [1],
+        blankAnswerInputs: [],
+        optionOrder: [0, 1, 2],
+        rev: 2,
+      },
+    });
+
+    // 同 ID 改为 blank → 不兼容，清空 quizSession
+    const blankMap = new Map<string, Question>([
+      ["q1", { id: "q1", type: "blank", question: "改为填空", answer: "ans" }],
+    ]);
+    const prunedOnTypeChange = pruneRemovedQuestionIdsFromState(
+      state,
+      new Set(["q1"]),
+      blankMap,
+    );
+    expect(prunedOnTypeChange.quizSession).toBeUndefined();
+
+    // 同 ID 仍为 single 且选项数量一致（仅改文案）→ 兼容，原样保留
+    const sameShapeMap = new Map<string, Question>([
+      [
+        "q1",
+        {
+          id: "q1",
+          type: "single",
+          question: "文案润色",
+          options: [{ text: "A1" }, { text: "B1" }, { text: "C1" }],
+          answer: [0],
+        },
+      ],
+    ]);
+    const kept = pruneRemovedQuestionIdsFromState(
+      state,
+      new Set(["q1"]),
+      sameShapeMap,
+    );
+    expect(kept).toBe(state);
+    expect(kept.quizSession).toEqual(state.quizSession);
+  });
 });
 
 describe("buildBankEditClipboardText & applyBankVersionImport", () => {

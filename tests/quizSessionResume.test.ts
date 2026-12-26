@@ -405,4 +405,74 @@ describe("刷题模式：会话失效时正常出题", () => {
     expect(session.currentQuestion?.id).toBe("blank_1");
     expect(session.blankAnswerInputs).toEqual(["first"]);
   });
+
+  it("题库改型后（single → blank / blank → single）拒绝恢复不兼容的 judged / retrying / asking 会话", () => {
+    // 1. 原本是 single 的 judged 会话，但题库里该 ID 已变成 blank
+    seed({
+      activePool: [createActivePoolItem("blank_1", 1)],
+      quizSession: {
+        currentId: "blank_1",
+        phase: "judged",
+        correct: false,
+        selectedAnswers: [1],
+        blankAnswerInputs: [],
+        optionOrder: [0, 1, 2],
+        rev: 3,
+      },
+    });
+    const sessionFromSingleToBlank = open();
+    expect(sessionFromSingleToBlank.showResult).toBe(false);
+    expect(sessionFromSingleToBlank.selectedAnswers).toEqual([]);
+
+    // 2. 原本是 single 的 judged 会话，选项数量变更（4 → 3）
+    seed({
+      activePool: [createActivePoolItem("single_1", 1)],
+      quizSession: {
+        currentId: "single_1",
+        phase: "judged",
+        correct: true,
+        selectedAnswers: [3],
+        blankAnswerInputs: [],
+        optionOrder: [3, 0, 1, 2],
+        rev: 3,
+      },
+    });
+    const sessionOptionCountChanged = open();
+    expect(sessionOptionCountChanged.showResult).toBe(false);
+    expect(sessionOptionCountChanged.selectedAnswers).toEqual([]);
+
+    // 3. 原本是 blank 的 retrying 会话，但题库里该 ID 已变成 single
+    seed({
+      activePool: [createActivePoolItem("single_1", 1)],
+      quizSession: {
+        currentId: "single_1",
+        phase: "retrying",
+        selectedAnswers: [],
+        blankAnswerInputs: [""],
+        optionOrder: [],
+        rev: 4,
+      },
+    });
+    const sessionFromBlankToSingle = open();
+    expect(sessionFromBlankToSingle.hasWorkInProgress).toBe(false);
+  });
+
+  it("asking 阶段选项数量变化时重新打乱并清空旧的 selectedAnswers", () => {
+    seed({
+      activePool: [createActivePoolItem("single_1", 1)],
+      quizSession: {
+        currentId: "single_1",
+        phase: "asking",
+        selectedAnswers: [3],
+        blankAnswerInputs: [],
+        optionOrder: [3, 0, 1, 2],
+        rev: 2,
+      },
+    });
+
+    const session = open();
+    expect(session.currentQuestion?.id).toBe("single_1");
+    expect(session.shuffledOptions).toHaveLength(3);
+    expect(session.selectedAnswers).toEqual([]);
+  });
 });

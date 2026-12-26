@@ -54,6 +54,88 @@ export interface RestoredQuizSession {
   blankAnswerInputs: string[];
 }
 
+function hasNonEmptyBlankInput(inputs: readonly string[]): boolean {
+  return inputs.some((value) => value.trim().length > 0);
+}
+
+/**
+ * 校验落盘的 `QuizSessionState` 与当前题库里的 `Question` 是否结构兼容。
+ *
+ * 题库版本导入或原地编辑可能改变同 ID 题目的题型（如 `single` → `blank`）或选项数量，
+ * 若仍按旧会话还原 `judged` / `retrying` 画面会导致选项越界或答案错位。
+ */
+export function isQuizSessionCompatibleWithQuestion(
+  session: QuizSessionState,
+  question: Question,
+): boolean {
+  if (question.type === "memory") return false;
+
+  switch (session.phase) {
+    case "retrying":
+      return (
+        question.type === "blank" &&
+        session.optionOrder.length === 0 &&
+        session.selectedAnswers.length === 0
+      );
+
+    case "judged": {
+      switch (question.type) {
+        case "single":
+        case "multiple": {
+          const optionCount = question.options?.length ?? 0;
+          if (optionCount === 0) return false;
+          if (restoreShuffledOptions(question, session.optionOrder) === null) {
+            return false;
+          }
+          if (session.selectedAnswers.length === 0) return false;
+          if (question.type === "single" && session.selectedAnswers.length !== 1) {
+            return false;
+          }
+          return session.selectedAnswers.every(
+            (idx) => Number.isInteger(idx) && idx >= 0 && idx < optionCount,
+          );
+        }
+        case "judgment":
+          return (
+            session.optionOrder.length === 0 &&
+            session.selectedAnswers.length === 1 &&
+            (session.selectedAnswers[0] === 0 || session.selectedAnswers[0] === 1)
+          );
+        case "blank": {
+          if (
+            session.optionOrder.length > 0 ||
+            session.selectedAnswers.length > 0
+          ) {
+            return false;
+          }
+          const answerCount = Array.isArray(question.answer)
+            ? question.answer.length
+            : 1;
+          return session.blankAnswerInputs.length === answerCount;
+        }
+      }
+    }
+
+    case "asking": {
+      switch (question.type) {
+        case "single":
+        case "multiple":
+          return !hasNonEmptyBlankInput(session.blankAnswerInputs);
+        case "judgment":
+          return (
+            session.optionOrder.length === 0 &&
+            !hasNonEmptyBlankInput(session.blankAnswerInputs)
+          );
+        case "blank":
+          return (
+            session.optionOrder.length === 0 &&
+            session.selectedAnswers.length === 0
+          );
+      }
+    }
+  }
+}
+
 /**
  * 纯函数还原「屏上停在哪」。
  *
@@ -68,11 +150,12 @@ export function resolveRestoredQuizSession(
   const inPool = activePool.some((item) => item.id === session.currentId);
   const question = questions.find((q) => q.id === session.currentId);
   if (!inPool || !question) return null;
+  if (!isQuizSessionCompatibleWithQuestion(session, question)) return null;
 
-  const shuffledOptions =
-    restoreShuffledOptions(question, session.optionOrder) ??
-    buildShuffledOptions(question);
-  const selectedAnswers = [...session.selectedAnswers];
+  const restoredOptions = restoreShuffledOptions(question, session.optionOrder);
+  const shuffledOptions = restoredOptions ?? buildShuffledOptions(question);
+  const selectedAnswers =
+    restoredOptions === null ? [] : [...session.selectedAnswers];
   const answerCount =
     question.type === "blank" && Array.isArray(question.answer)
       ? question.answer.length
@@ -91,7 +174,7 @@ export function resolveRestoredQuizSession(
           rewind: null,
           queued: [],
         }
-      : session.phase === "retrying" && question.type === "blank"
+      : session.phase === "retrying"
         ? {
             kind: "retrying",
             question,
@@ -170,9 +253,11 @@ export function rewindAnswerAndApplyCorrect(
 function refreshQueued(
   queued: readonly Question[],
   questionsById: ReadonlyMap<string, Question>,
+  activePoolIds: ReadonlySet<string>,
 ): Question[] {
   const refreshed: Question[] = [];
   for (const item of queued) {
+    if (!activePoolIds.has(item.id)) continue;
     const latest = questionsById.get(item.id);
     if (latest) refreshed.push(latest);
   }
@@ -197,6 +282,7 @@ export type QuizBankUpdatePlan =
   | {
       kind: "reset-current";
       appState: RuntimeState;
+      phase: "asking" | "retrying";
       question: Question;
       queued: readonly Question[];
       shuffledOptions: ShuffledOption[];
@@ -225,8 +311,10 @@ export function reconcileQuizBankUpdate(
         : { kind: "save-only", appState };
 
     case "preview": {
-      const refreshedQueued = refreshQueued(flow.queued, questionsById).filter(
-        (q) => activePoolIds.has(q.id),
+      const refreshedQueued = refreshQueued(
+        flow.queued,
+        questionsById,
+        activePoolIds,
       );
       if (refreshedQueued.length === 0) {
         return { kind: "select-next", appState };
@@ -246,14 +334,21 @@ export function reconcileQuizBankUpdate(
       if (!updated) {
         return { kind: "select-next", appState };
       }
-      const refreshedQueued = refreshQueued(flow.queued, questionsById);
-      if (updated.type !== flow.question.type) {
+      const refreshedQueued = refreshQueued(
+        flow.queued,
+        questionsById,
+        activePoolIds,
+      );
+      const optionCountChanged =
+        (updated.options?.length ?? 0) !== (flow.question.options?.length ?? 0);
+      if (updated.type !== flow.question.type || optionCountChanged) {
         if (!activePoolIds.has(updated.id)) {
           return { kind: "select-next", appState };
         }
         return {
           kind: "reset-current",
           appState,
+          phase: "asking",
           question: updated,
           queued: refreshedQueued,
           shuffledOptions: buildShuffledOptions(updated),
@@ -282,12 +377,21 @@ export function reconcileQuizBankUpdate(
         return { kind: "select-next", appState };
       }
 
-      const refreshedQueued = refreshQueued(flow.queued, questionsById);
+      const refreshedQueued = refreshQueued(
+        flow.queued,
+        questionsById,
+        activePoolIds,
+      );
 
       if (JSON.stringify(updated) !== JSON.stringify(target)) {
+        const phase =
+          flow.kind === "retrying" && updated.type === "blank"
+            ? "retrying"
+            : "asking";
         return {
           kind: "reset-current",
           appState,
+          phase,
           question: updated,
           queued: refreshedQueued,
           shuffledOptions: buildShuffledOptions(updated),

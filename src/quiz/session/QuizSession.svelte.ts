@@ -101,12 +101,16 @@ import {
   advance,
   answerIsCorrect,
   ask,
+  askRetrying,
+  dropQueuedIds,
   enqueue,
   judge,
   markCorrect,
   nextQueuedOf,
   questionOf,
+  queuedOf,
   resetFlow,
+  retainQueuedIds,
   retry,
   rewindOf,
   showsAnswer,
@@ -328,22 +332,24 @@ export class QuizSession extends ProgressSessionBase {
             current,
             this.shuffledOptions.map((opt) => opt.originalIndex),
           );
-          if (refreshedOptions !== null) {
-            this.shuffledOptions = refreshedOptions;
-          }
+          this.shuffledOptions =
+            refreshedOptions ?? buildShuffledOptions(current);
         }
         this.save();
         return;
       }
       case "reset-current":
-        this.flow = ask(plan.question, plan.queued);
+        this.flow =
+          plan.phase === "retrying"
+            ? askRetrying(plan.question, plan.queued)
+            : ask(plan.question, plan.queued);
         this.presentationSeq += 1;
         this.questionShownAt = Date.now();
         this.shuffledOptions = plan.shuffledOptions;
         this.selectedAnswers = [];
         this.blankAnswerInputs = plan.blankAnswerInputs;
         this.resetCopyQuestionStatus();
-        this.persistQuizSession({ phase: "asking" });
+        this.persistQuizSession({ phase: plan.phase });
         this.save();
         this.focusBlankInputIfNeeded();
         return;
@@ -559,11 +565,7 @@ export class QuizSession extends ProgressSessionBase {
    * 如果掌握的就是屏上这一道，自动进入下一步流程（必要时先展示新题预览）。
    */
   markAsMastered(questionId: string): void {
-    this.applyMastery(questionId);
-    // 预告态不动流程：屏上是预告卡，推进由「我知道了」/「标熟」自己那条路走
-    if (this.flow.kind !== "preview" && this.currentQuestion?.id === questionId) {
-      this.advanceToNext();
-    }
+    this.commitMasterQuestions([questionId]);
   }
 
   /**
@@ -571,24 +573,7 @@ export class QuizSession extends ProgressSessionBase {
    * 仅在至少新增一道已掌握题目时播放一次完成音，且若当前题也在其中则自动推进。
    */
   masterQuestions(ids: readonly string[]): void {
-    const result = applyMasterQuestions(this.appState, this.questions, ids);
-    if (result.newlyMastered.length === 0) return;
-
-    this.appState = result.state;
-    if (result.newlyPooled.length > 0) {
-      this.flow = enqueue(this.flow, result.newlyPooled);
-    }
-    this.save();
-    appSound.play("question-mastered");
-
-    const targetSet = new Set(result.newlyMastered);
-    if (
-      this.flow.kind !== "preview" &&
-      this.currentQuestion &&
-      targetSet.has(this.currentQuestion.id)
-    ) {
-      this.advanceToNext();
-    }
+    this.commitMasterQuestions(ids);
   }
 
   /**
@@ -629,18 +614,7 @@ export class QuizSession extends ProgressSessionBase {
 
   markPreviewQuestionAsMastered(): void {
     if (this.flow.kind !== "preview") return;
-    this.applyMastery(this.flow.queued[0].id);
-
-    const next = advance(this.flow);
-    this.resetCopyQuestionStatus();
-    if (next === null) {
-      this.selectNext();
-      return;
-    }
-    this.flow = next;
-    // 屏上换成了下一张预告：它不是「停在这道题等作答」，会话记录清掉
-    this.clearQuizSession();
-    this.save();
+    this.commitMasterQuestions([this.flow.queued[0].id]);
   }
 
   // ────────────────────────────────────────────────────────────────
@@ -813,15 +787,44 @@ export class QuizSession extends ProgressSessionBase {
 
   /** 算法相关设置变更：钳值、重 reconcile 活动池 */
   handleAlgorithmChange(): void {
+    const prevKind = this.flow.kind;
+    const prevPreviewHeadId =
+      this.flow.kind === "preview" ? this.flow.queued[0].id : null;
+    const protectedIds = new Set(queuedOf(this.flow).map((q) => q.id));
+
     const reconcileResult = reconcileAfterSettingsChange(
       this.questions,
       this.appState,
       this.currentQuestion?.id,
+      protectedIds.size > 0 ? { protectedIds } : undefined,
     );
     this.appState = reconcileResult.state;
+    this.flow = retainQueuedIds(this.flow, this.activePoolIdSet());
     this.saveSettingsChange();
-    if (reconcileResult.shouldSelectNext) {
-      this.selectNext();
+
+    switch (this.flow.kind) {
+      case "empty":
+        if (prevKind === "preview") {
+          this.resetCopyQuestionStatus();
+          this.selectNext();
+        }
+        return;
+      case "judged":
+        // 判分页可能展示刚掌握的题（已不在活动池），保持反馈页与剩余有效预告队列
+        return;
+      case "preview":
+        if (this.flow.queued[0].id !== prevPreviewHeadId) {
+          this.resetCopyQuestionStatus();
+          this.clearQuizSession();
+          this.save();
+        }
+        return;
+      case "asking":
+      case "retrying":
+        if (reconcileResult.shouldSelectNext) {
+          this.advanceToNext();
+        }
+        return;
     }
   }
 
@@ -874,18 +877,43 @@ export class QuizSession extends ProgressSessionBase {
     this.save({ updateDefaultSettings: true });
   }
 
-  private applyMastery(questionId: string): void {
-    const result = applyMasterQuestions(this.appState, this.questions, [
-      questionId,
-    ]);
+  private commitMasterQuestions(ids: readonly string[]): void {
+    const result = applyMasterQuestions(this.appState, this.questions, ids);
     if (result.newlyMastered.length === 0) return;
+
+    const prevPreviewHeadId =
+      this.flow.kind === "preview" ? this.flow.queued[0].id : null;
+    const wasPreview = prevPreviewHeadId !== null;
+    const masteredSet = new Set(result.newlyMastered);
 
     this.appState = result.state;
     if (result.newlyPooled.length > 0) {
       this.flow = enqueue(this.flow, result.newlyPooled);
     }
+    this.flow = dropQueuedIds(this.flow, masteredSet);
     this.save();
     appSound.play("question-mastered");
+
+    if (wasPreview) {
+      if (this.flow.kind === "empty") {
+        this.resetCopyQuestionStatus();
+        this.selectNext();
+        return;
+      }
+      if (
+        this.flow.kind === "preview" &&
+        this.flow.queued[0].id !== prevPreviewHeadId
+      ) {
+        this.resetCopyQuestionStatus();
+        this.clearQuizSession();
+        this.save();
+      }
+      return;
+    }
+
+    if (this.currentQuestion && masteredSet.has(this.currentQuestion.id)) {
+      this.advanceToNext();
+    }
   }
 
   // ────────────────────────────────────────────────────────────────
@@ -1022,6 +1050,14 @@ export class QuizSession extends ProgressSessionBase {
     const target = firstEmpty === -1 ? 0 : firstEmpty;
 
     void tick().then(() => {
+      // 有模态弹窗打开时不抢焦点（例如在总览/设置弹窗中触发重学、标熟或改题）
+      if (
+        document.querySelector(
+          '[role="dialog"]:not([hidden]):not([aria-hidden="true"])',
+        ) !== null
+      ) {
+        return;
+      }
       /*
        * 换题过渡期间，旧题那一层还留在 DOM 里 100ms（见 `swapOut`），
        * 它的输入框也还匹配 `.blank-input`。剔掉被标了 `SWAP_LEAVING_ATTR`

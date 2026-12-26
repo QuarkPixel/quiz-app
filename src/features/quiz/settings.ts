@@ -89,6 +89,14 @@ interface ReconcileSettingsResult {
   shouldSelectNext: boolean;
 }
 
+export interface ReconcileSettingsOptions {
+  /**
+   * 保留在活动池中、不因 `hasBeenShown === false` 被回流到 `pendingIds` 的题目 ID
+   *（例如当前正在预览的新题与待预告队列）。
+   */
+  protectedIds?: ReadonlySet<string>;
+}
+
 function trimActivePool(
   activePool: ActivePoolItem[],
   targetSize: number,
@@ -150,10 +158,14 @@ export function reconcileAfterSettingsChange(
   questions: Question[],
   runtimeState: RuntimeState,
   currentQuestionId?: string,
+  options?: ReconcileSettingsOptions,
 ): ReconcileSettingsResult {
   const sanitizedSettings = sanitizeBankSettings(runtimeState.settings);
+  const protectedIds = options?.protectedIds;
   const shownActivePool = runtimeState.activePool.filter(
-    (item) => !shouldRequeueActivePoolItem(item),
+    (item) =>
+      !shouldRequeueActivePoolItem(item) ||
+      (protectedIds?.has(item.id) ?? false),
   );
 
   const trimmedActivePool = trimActivePool(

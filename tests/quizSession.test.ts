@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import { flushSync } from "svelte";
+import { flushSync, tick } from "svelte";
 import {
   QuizSession,
   SUBMIT_COOLDOWN_MS,
@@ -1216,5 +1216,250 @@ describe("updateBank 与 judged / queued 状态收敛", () => {
 
     expect(session.currentNewQuestion?.id).toBe(editedQ.id);
     expect(session.currentNewQuestion?.question).toBe("edited-queued-stem");
+  });
+
+  it("updateBank 在 judged 屏上选项数量变化（4 → 3）时重置为新题干并重建合法 shuffledOptions", () => {
+    const { deps } = makeDeps();
+    const initialQuestions = [
+      q("single_1", "single", [0], [
+        { text: "A" },
+        { text: "B" },
+        { text: "C" },
+        { text: "D" },
+      ]),
+      q("judgment_1", "judgment", true),
+    ];
+    const session = new QuizSession(makeBank(initialQuestions), deps);
+    session.appState.settings.selectionMode = "sequential";
+    session.initialize();
+
+    expect(session.currentQuestion?.id).toBe("single_1");
+    session.selectedAnswers = [3];
+    session.submit();
+    expect(session.showResult).toBe(true);
+    expect(session.shuffledOptions).toHaveLength(4);
+
+    // 4 个选项缩成 3 个选项
+    const updatedQuestions = [
+      q("single_1", "single", [0], [
+        { text: "A'" },
+        { text: "B'" },
+        { text: "C'" },
+      ]),
+      q("judgment_1", "judgment", true),
+    ];
+    session.updateBank(makeBank(updatedQuestions));
+
+    expect(session.showResult).toBe(false);
+    expect(session.currentQuestion?.id).toBe("single_1");
+    expect(session.shuffledOptions).toHaveLength(3);
+    expect(
+      session.shuffledOptions.map((opt) => opt.originalIndex).sort(),
+    ).toEqual([0, 1, 2]);
+    expect(session.selectedAnswers).toEqual([]);
+  });
+
+  it("updateBank 在填空题 retrying 阶段编辑题干/答案时保持 retrying 态，提交不二次计分", () => {
+    const { deps } = makeDeps();
+    const initialQuestions = [
+      q("blank_1", "blank", "apple"),
+      q("blank_2", "blank", "banana"),
+    ];
+    const session = new QuizSession(makeBank(initialQuestions), deps);
+    session.appState.settings.selectionMode = "sequential";
+    session.appState.settings.retryBlankOnWrong = true;
+    session.initialize();
+
+    expect(session.currentQuestion?.id).toBe("blank_1");
+    session.blankAnswerInputs = ["wrong"];
+    session.submit();
+    const roundAfterFirstWrong = session.appState.currentRound;
+
+    // 进入 retrying
+    session.advanceQuestionFlow();
+    expect(session.showResult).toBe(false);
+    expect(session.hasWorkInProgress).toBe(true);
+
+    // 编辑该填空题的答案
+    const updatedQuestions = [
+      q("blank_1", "blank", "apple = apples"),
+      q("blank_2", "blank", "banana"),
+    ];
+    session.updateBank(makeBank(updatedQuestions));
+
+    // 仍处于 retrying 态（未退化为 asking）
+    expect(session.currentQuestion?.id).toBe("blank_1");
+    expect(session.hasWorkInProgress).toBe(true);
+    expect(loadStoredState(HASH).quizSession?.phase).toBe("retrying");
+
+    // 填对提交：不重复推进 currentRound、不增加 consecutiveCorrect
+    session.blankAnswerInputs = ["apples"];
+    session.submit();
+    expect(session.showResult).toBe(true);
+    expect(session.isCorrect).toBe(true);
+    expect(session.appState.currentRound).toBe(roundAfterFirstWrong);
+    expect(session.currentPoolItem?.consecutiveCorrect).toBe(0);
+  });
+});
+
+describe("handleAlgorithmChange 保护 judged / preview 与队列", () => {
+  it("掌握后的 judged 屏切换 selectionMode 不打断判分页且保留 flow.queued 预告队列", () => {
+    const { deps } = makeDeps();
+    const questions = [
+      q("q1", "judgment", true),
+      q("q2", "judgment", true),
+      q("q3", "judgment", true),
+      q("q4", "judgment", true),
+      q("q5", "judgment", true),
+      q("q6", "judgment", true),
+    ];
+    const session = new QuizSession(makeBank(questions), deps);
+    session.appState.settings.activePoolSize = 5;
+    session.appState.settings.selectionMode = "sequential";
+    session.appState.settings.correctStreakToMaster = 1;
+    session.appState.settings.notifyNewQuestionInPool = true;
+    session.initialize();
+
+    const firstId = session.currentQuestion!.id;
+    session.selectedAnswers = [0];
+    session.submit();
+
+    // q1 刚掌握（不在 activePool），q6 新入池进入 flow.queued
+    expect(session.showResult).toBe(true);
+    expect(session.appState.masteredIds).toContain(firstId);
+    expect(session.currentNewQuestion?.id).toBe("q6");
+
+    // 在 judged 屏修改 selectionMode 并 reconcile
+    session.appState.settings.selectionMode = "random";
+    session.handleAlgorithmChange();
+
+    // 仍停留在 judged 屏，且 q6 预告队列未被丢弃
+    expect(session.showResult).toBe(true);
+    expect(session.currentQuestion?.id).toBe(firstId);
+    expect(session.currentNewQuestion?.id).toBe("q6");
+
+    // 点击下一题正常进入 q6 预告
+    session.advanceQuestionFlow();
+    expect(session.isPreviewingNewQuestion).toBe(true);
+    expect(session.currentQuestion?.id).toBe("q6");
+  });
+
+  it("preview 屏切换 selectionMode 时保护当前预告题不被回流或打断", () => {
+    const { deps } = makeDeps();
+    const questions = [
+      q("q1", "judgment", true),
+      q("q2", "judgment", true),
+      q("q3", "judgment", true),
+      q("q4", "judgment", true),
+      q("q5", "judgment", true),
+      q("q6", "judgment", true),
+    ];
+    const session = new QuizSession(makeBank(questions), deps);
+    session.appState.settings.activePoolSize = 5;
+    session.appState.settings.selectionMode = "sequential";
+    session.appState.settings.correctStreakToMaster = 1;
+    session.appState.settings.notifyNewQuestionInPool = true;
+    session.initialize();
+
+    session.selectedAnswers = [0];
+    session.submit();
+    session.advanceQuestionFlow();
+    expect(session.isPreviewingNewQuestion).toBe(true);
+    expect(session.currentQuestion?.id).toBe("q6");
+
+    // 预告题 q6 的 hasBeenShown=false，改设置不应把它回流并打断预告屏
+    session.appState.settings.selectionMode = "random";
+    session.handleAlgorithmChange();
+
+    expect(session.isPreviewingNewQuestion).toBe(true);
+    expect(session.currentQuestion?.id).toBe("q6");
+    expect(session.appState.activePool.some((item) => item.id === "q6")).toBe(
+      true,
+    );
+  });
+});
+
+describe("markAsMastered / masterQuestions 同步剔除 flow.queued 中的已掌握题", () => {
+  it("标熟待预告队列里的题目后，推进流程不会再把它当作新题预告", () => {
+    const { deps } = makeDeps();
+    const questions = [
+      q("q1", "judgment", true),
+      q("q2", "judgment", false),
+      q("q3", "judgment", true),
+    ];
+    const session = new QuizSession(makeBank(questions), deps);
+    session.appState.settings.selectionMode = "sequential";
+    session.initialize();
+
+    const currentId = session.currentQuestion!.id;
+    const queuedQ = questions.find((item) => item.id !== currentId)!;
+    session.queueNewQuestions([queuedQ]);
+    expect(session.currentNewQuestion?.id).toBe(queuedQ.id);
+
+    session.markAsMastered(queuedQ.id);
+    expect(session.currentNewQuestion).toBeNull();
+
+    session.advanceQuestionFlow();
+    expect(session.isPreviewingNewQuestion).toBe(false);
+    expect(session.currentQuestion?.id).not.toBe(queuedQ.id);
+  });
+
+  it("批量 masterQuestions 同时标熟当前题与队列题时，不展示已掌握题的预告", () => {
+    const { deps } = makeDeps();
+    const questions = [
+      q("q1", "judgment", true),
+      q("q2", "judgment", false),
+      q("q3", "judgment", true),
+    ];
+    const session = new QuizSession(makeBank(questions), deps);
+    session.appState.settings.selectionMode = "sequential";
+    session.initialize();
+
+    const currentId = session.currentQuestion!.id;
+    const queuedQ = questions.find((item) => item.id !== currentId)!;
+    session.queueNewQuestions([queuedQ]);
+
+    session.masterQuestions([currentId, queuedQ.id]);
+
+    expect(session.isPreviewingNewQuestion).toBe(false);
+    expect(session.currentNewQuestion).toBeNull();
+    expect(session.currentQuestion?.id).not.toBe(currentId);
+    expect(session.currentQuestion?.id).not.toBe(queuedQ.id);
+  });
+});
+
+describe("focusBlankInputIfNeeded 与模态弹窗焦点保护", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("存在打开的 [role=dialog] 时不抢占焦点，弹窗关闭后恢复自动聚焦", async () => {
+    const { deps } = makeDeps();
+    const bank = makeBank([
+      q("blank_1", "blank", "apple"),
+      q("blank_2", "blank", "banana"),
+    ]);
+    const session = new QuizSession(bank, deps);
+
+    const blankInput = document.createElement("input");
+    blankInput.className = "blank-input";
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const dialogBtn = document.createElement("button");
+    dialog.appendChild(dialogBtn);
+    document.body.append(blankInput, dialog);
+
+    dialogBtn.focus();
+    expect(document.activeElement).toBe(dialogBtn);
+
+    session.initialize();
+    await tick();
+    expect(document.activeElement).toBe(dialogBtn);
+
+    // 移除弹窗后再次切题，恢复自动聚焦到填空输入框
+    dialog.remove();
+    session.selectNext();
+    await tick();
+    expect(document.activeElement).toBe(blankInput);
   });
 });

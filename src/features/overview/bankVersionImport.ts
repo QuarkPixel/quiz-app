@@ -3,6 +3,7 @@ import { same } from "@/features/sync/model/same";
 import { toastStore } from "@/features/toast.svelte";
 import { parseBankFileJson } from "@/lib/bankFile";
 import { notifyStorageWrite } from "@/lib/storageBus";
+import { isQuizSessionCompatibleWithQuestion } from "@/quiz/session/quizSessionRestore";
 import { appSound } from "@/sound";
 import type { QuizSource, UpdateBankQuestionsResult } from "@/source/types";
 import { loadStoredState, saveState } from "@/store";
@@ -196,9 +197,18 @@ function filterRecordByKeys<V>(
 function pruneQuizSession(
   session: QuizSessionState | undefined,
   validIds: ReadonlySet<string>,
+  nextQuestionsById?: ReadonlyMap<string, Question | MemoryQuestion>,
 ): { changed: boolean; value: QuizSessionState | undefined } {
   if (!session) return { changed: false, value: undefined };
   if (!validIds.has(session.currentId)) {
+    return { changed: true, value: undefined };
+  }
+  const nextQuestion = nextQuestionsById?.get(session.currentId);
+  if (
+    nextQuestion &&
+    nextQuestion.type !== "memory" &&
+    !isQuizSessionCompatibleWithQuestion(session, nextQuestion)
+  ) {
     return { changed: true, value: undefined };
   }
   if (session.lastAskedId !== undefined && !validIds.has(session.lastAskedId)) {
@@ -345,12 +355,14 @@ function pruneMemorySection(
 }
 
 /**
- * 清理 `StoredState` 中已不在 `validIds` 集合内的题目进度与会话残留。
+ * 清理 `StoredState` 中已不在 `validIds` 集合内的题目进度与会话残留；
+ * 传入 `nextQuestionsById` 时同时清理与新题型 / 选项结构不兼容的 `quizSession`。
  * 纯函数，不修改入参；若无需变更则原样返回 `state`。
  */
 export function pruneRemovedQuestionIdsFromState(
   state: StoredState,
   validIds: ReadonlySet<string>,
+  nextQuestionsById?: ReadonlyMap<string, Question | MemoryQuestion>,
 ): StoredState {
   const masteredIds = filterIds(state.masteredIds, validIds);
   const nextActivePool = state.activePool.filter((item) =>
@@ -358,7 +370,11 @@ export function pruneRemovedQuestionIdsFromState(
   );
   const activePoolChanged = nextActivePool.length !== state.activePool.length;
   const masteredMistakes = filterRecordByKeys(state.masteredMistakes, validIds);
-  const quizSession = pruneQuizSession(state.quizSession, validIds);
+  const quizSession = pruneQuizSession(
+    state.quizSession,
+    validIds,
+    nextQuestionsById,
+  );
   const memory = pruneMemorySection(state.memory, validIds);
 
   if (
@@ -434,8 +450,13 @@ export async function applyBankVersionImport(params: {
   }
 
   const validIds = new Set(analysis.questions.map((q) => q.id));
+  const nextQuestionsById = new Map(analysis.questions.map((q) => [q.id, q]));
   const currentState = loadStoredState(bankId);
-  const prunedState = pruneRemovedQuestionIdsFromState(currentState, validIds);
+  const prunedState = pruneRemovedQuestionIdsFromState(
+    currentState,
+    validIds,
+    nextQuestionsById,
+  );
   if (prunedState !== currentState) {
     saveState(bankId, prunedState);
     notifyStorageWrite(STORAGE_PREFIX_STATE + bankId);

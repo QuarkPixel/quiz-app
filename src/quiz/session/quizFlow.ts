@@ -139,6 +139,14 @@ export function ask(question: Question, queued: readonly Question[] = []): QuizF
   return { kind: "asking", question, queued };
 }
 
+/** 直接构造订正重填态（用于恢复或原地更新填空题时保持订正阶段，避免二次计分）。 */
+export function askRetrying(
+  question: Question,
+  queued: readonly Question[] = [],
+): QuizFlow {
+  return { kind: "retrying", question, queued };
+}
+
 /** 判分：只有出题中或订正重填中才转得动（重复提交、预告态提交都是空操作）。 */
 export function judge(
   flow: QuizFlow,
@@ -201,6 +209,47 @@ export function enqueue(flow: QuizFlow, questions: readonly Question[]): QuizFlo
     case "empty":
       return flow;
   }
+}
+
+/** 按条件过滤待提示队列（预告态队首被过滤后自动前移；队列清空则回到 `empty`）。 */
+export function filterQueued(
+  flow: QuizFlow,
+  predicate: (question: Question) => boolean,
+): QuizFlow {
+  switch (flow.kind) {
+    case "empty":
+      return flow;
+    case "asking":
+    case "retrying":
+    case "judged": {
+      const next = flow.queued.filter(predicate);
+      if (next.length === flow.queued.length) return flow;
+      return { ...flow, queued: next };
+    }
+    case "preview": {
+      const next = flow.queued.filter(predicate);
+      if (next.length === flow.queued.length) return flow;
+      if (next.length === 0) return EMPTY_QUIZ_FLOW;
+      return { kind: "preview", queued: next as [Question, ...Question[]] };
+    }
+  }
+}
+
+/** 从待提示队列中剔除指定题号（例如已掌握的题不再作为新题预告出现）。 */
+export function dropQueuedIds(
+  flow: QuizFlow,
+  excludedIds: ReadonlySet<string>,
+): QuizFlow {
+  if (excludedIds.size === 0) return flow;
+  return filterQueued(flow, (question) => !excludedIds.has(question.id));
+}
+
+/** 仅保留仍在允许集合内的待提示题目（例如设置变更后只保留仍在活动池内的预告题）。 */
+export function retainQueuedIds(
+  flow: QuizFlow,
+  allowedIds: ReadonlySet<string>,
+): QuizFlow {
+  return filterQueued(flow, (question) => allowedIds.has(question.id));
 }
 
 /**

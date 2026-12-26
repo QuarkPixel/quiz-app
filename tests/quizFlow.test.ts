@@ -5,12 +5,16 @@ import {
   advance,
   answerIsCorrect,
   ask,
+  askRetrying,
+  dropQueuedIds,
   enqueue,
+  filterQueued,
   judge,
   markCorrect,
   nextQueuedOf,
   questionOf,
   queuedOf,
+  retainQueuedIds,
   retry,
   rewindOf,
   showsAnswer,
@@ -161,5 +165,51 @@ describe("quizFlow：填空题订正重填（retrying）", () => {
 
     const askingBlank = ask(blankQ);
     expect(retry(askingBlank)).toBe(askingBlank);
+  });
+
+  it("askRetrying 直接构造 retrying 态并保留待提示队列", () => {
+    const retrying = askRetrying(blankQ, [q("b")]);
+    expect(retrying.kind).toBe("retrying");
+    expect(questionOf(retrying)?.id).toBe("blank_1");
+    expect(queuedOf(retrying).map((x) => x.id)).toEqual(["b"]);
+  });
+});
+
+describe("quizFlow：队列过滤（dropQueuedIds / retainQueuedIds / filterQueued）", () => {
+  it("dropQueuedIds 在 asking / judged / retrying 下剔除指定题号，未命中时保持引用不变", () => {
+    const asking = enqueue(ask(q("a")), [q("b"), q("c")]);
+    expect(dropQueuedIds(asking, new Set())).toBe(asking);
+    expect(dropQueuedIds(asking, new Set(["z"]))).toBe(asking);
+
+    const prunedAsking = dropQueuedIds(asking, new Set(["b"]));
+    expect(queuedOf(prunedAsking).map((x) => x.id)).toEqual(["c"]);
+
+    const judged = judge(asking, true, state("1"));
+    const prunedJudged = dropQueuedIds(judged, new Set(["b", "c"]));
+    expect(prunedJudged.kind).toBe("judged");
+    expect(queuedOf(prunedJudged)).toEqual([]);
+  });
+
+  it("dropQueuedIds 在 preview 态剔除队首时自动前移，队列清空后回到 empty", () => {
+    const preview = advance(enqueue(ask(q("a")), [q("b"), q("c")]))!;
+    const shifted = dropQueuedIds(preview, new Set(["b"]));
+    expect(shifted.kind).toBe("preview");
+    expect(questionOf(shifted)?.id).toBe("c");
+
+    const emptied = dropQueuedIds(shifted, new Set(["c"]));
+    expect(emptied).toBe(EMPTY_QUIZ_FLOW);
+  });
+
+  it("retainQueuedIds 与 filterQueued 只保留满足条件的预告题", () => {
+    const judged = enqueue(judge(ask(q("a")), true, state("1")), [
+      q("b"),
+      q("c"),
+      q("d"),
+    ]);
+    const retained = retainQueuedIds(judged, new Set(["c", "x"]));
+    expect(queuedOf(retained).map((x) => x.id)).toEqual(["c"]);
+
+    const filtered = filterQueued(EMPTY_QUIZ_FLOW, () => false);
+    expect(filtered).toBe(EMPTY_QUIZ_FLOW);
   });
 });
