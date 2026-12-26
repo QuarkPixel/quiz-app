@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Router, type RouterEnv } from "@/features/routing/router.svelte";
 import { uiStateStore } from "@/features/uiState/uiStateStore";
 import type { Bank, BankSummary, QuizSource } from "@/source/types";
+import type { BankMode } from "@/types";
 
 const HASH_A = "aaaabbbbccccdddd";
 const HASH_B = "eeeeffff00001111";
@@ -23,6 +24,7 @@ class FakeSource implements QuizSource {
   constructor(
     private banks: string[],
     active: string | null = null,
+    private modes: Record<string, BankMode> = {},
   ) {
     this.active = active;
   }
@@ -32,7 +34,13 @@ class FakeSource implements QuizSource {
   }
 
   listBanks(): BankSummary[] {
-    return this.banks.map((id) => ({ id, name: id, mode: "memory", count: 1, addedAt: 0 }));
+    return this.banks.map((id) => ({
+      id,
+      name: id,
+      mode: this.modes[id] ?? "memory",
+      count: 1,
+      addedAt: 0,
+    }));
   }
 
   getActiveBank(): Bank | null {
@@ -40,7 +48,7 @@ class FakeSource implements QuizSource {
     return {
       id: this.active,
       name: this.active,
-      mode: "memory",
+      mode: this.modes[this.active] ?? "memory",
       questions: [],
     } as unknown as Bank;
   }
@@ -107,9 +115,14 @@ function setup(options: {
   hash?: string;
   banks?: string[];
   active?: string | null;
+  modes?: Record<string, BankMode>;
 }) {
   const banks = options.banks ?? [HASH_A, HASH_B];
-  const source = new FakeSource(banks, options.active ?? banks[0] ?? null);
+  const source = new FakeSource(
+    banks,
+    options.active ?? banks[0] ?? null,
+    options.modes,
+  );
   const env = createEnv(
     options.pathname ?? "/",
     options.search ?? "",
@@ -365,5 +378,88 @@ describe("挂载在子路径下", () => {
     expect(env.writes).toEqual([
       { kind: "replace", url: `/quiz/?bank=${HASH_B}&mode=learn` },
     ]);
+  });
+});
+
+describe("刷题模式题库不允许子模式参数", () => {
+  const QUIZ_MODES: Record<string, BankMode> = {
+    [HASH_A]: "quiz",
+    [HASH_B]: "memory",
+  };
+
+  it("启动时 URL 带 &mode=learn：规整为 home、剥离 URL 参数且不写入 uiStateStore", () => {
+    const { env, router } = setup({
+      search: `?bank=${HASH_A}&mode=learn`,
+      active: HASH_A,
+      modes: QUIZ_MODES,
+    });
+
+    expect(router.route).toEqual({ bank: HASH_A, mode: "home" });
+    expect(env.url.search).toBe(`?bank=${HASH_A}`);
+    expect(env.writes).toEqual([{ kind: "replace", url: `/?bank=${HASH_A}` }]);
+    expect(uiStateStore.getBankState(HASH_A).routeMode).toBeUndefined();
+  });
+
+  it("启动或切库到 quiz 题库时，忽略 uiStateStore 中遗留的 routeMode", () => {
+    uiStateStore.updateBankState(HASH_A, { routeMode: "review" });
+
+    const { env, router } = setup({
+      active: HASH_B,
+      modes: QUIZ_MODES,
+    });
+    env.writes.length = 0;
+
+    router.setActiveBank(HASH_A);
+
+    expect(router.route).toEqual({ bank: HASH_A, mode: "home" });
+    expect(env.url.search).toBe(`?bank=${HASH_A}`);
+    expect(env.writes).toEqual([{ kind: "push", url: `/?bank=${HASH_A}` }]);
+  });
+
+  it("在 quiz 题库上调用 setMode 不会改动 URL 或持久化 routeMode", () => {
+    const { env, router } = setup({
+      active: HASH_A,
+      modes: QUIZ_MODES,
+    });
+    env.writes.length = 0;
+
+    router.setMode("learn");
+    router.setMode("review");
+
+    expect(router.route).toEqual({ bank: HASH_A, mode: "home" });
+    expect(env.writes).toEqual([]);
+    expect(uiStateStore.getBankState(HASH_A).routeMode).toBeUndefined();
+  });
+
+  it("popstate 落到 quiz 题库且带 &mode=review：剥离参数且不写入 uiStateStore", () => {
+    const { env, router } = setup({
+      active: HASH_B,
+      modes: QUIZ_MODES,
+    });
+    env.writes.length = 0;
+
+    env.url.search = `?bank=${HASH_A}&mode=review`;
+    env.popstate();
+
+    expect(router.route).toEqual({ bank: HASH_A, mode: "home" });
+    expect(env.url.search).toBe(`?bank=${HASH_A}`);
+    expect(env.writes).toEqual([{ kind: "replace", url: `/?bank=${HASH_A}` }]);
+    expect(uiStateStore.getBankState(HASH_A).routeMode).toBeUndefined();
+  });
+
+  it("仓库变动切到 quiz 题库时同样忽略遗留 routeMode", () => {
+    uiStateStore.updateBankState(HASH_A, { routeMode: "learn" });
+
+    const { env, router, source } = setup({
+      active: HASH_B,
+      modes: QUIZ_MODES,
+    });
+    env.writes.length = 0;
+
+    source.setBanks([HASH_A], HASH_A);
+    router.syncFromSource();
+
+    expect(router.route).toEqual({ bank: HASH_A, mode: "home" });
+    expect(env.writes).toEqual([{ kind: "replace", url: `/?bank=${HASH_A}` }]);
   });
 });

@@ -30,6 +30,7 @@
     import { globalSettingsStore } from "@/features/globalSettings.svelte";
     import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
     import { downloadTextFile } from "@/features/bankFiles";
+    import { formatLocationUrl, HOME_ROUTE } from "@/features/routing/route";
     import {
         clearAllLocalStorage,
         createLocalBackup,
@@ -224,7 +225,14 @@
         clearAllLocalStorage();
         settings.reload();
         onClose?.();
-        window.location.assign("/");
+        const base =
+            typeof import.meta.env?.BASE_URL === "string" &&
+            import.meta.env.BASE_URL.length > 0
+                ? import.meta.env.BASE_URL
+                : "/";
+        window.location.assign(
+            formatLocationUrl(window.location, HOME_ROUTE, base),
+        );
     }
 </script>
 

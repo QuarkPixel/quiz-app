@@ -17,6 +17,7 @@ import {
 } from "@/features/overview/questionMutations";
 import { subscribeStorageWrite } from "@/lib/storageBus";
 import { createEmptyStoredState, loadStoredState, saveState } from "@/store";
+import { blankLogic } from "@/quiz/types/blank/logic";
 import type { MemoryQuestion, Question, StoredState } from "@/types";
 
 describe("questionEditor pure helpers", () => {
@@ -287,7 +288,8 @@ describe("migrateQuestionIdInState & saveOverviewQuestion", () => {
             targets: { m1: 2, m2: 1 },
             penalties: {
               m1: {
-                baseline: {
+                kind: "fuzzy",
+                base: {
                   state: "reviewing",
                   level: 2,
                   streak: 0,
@@ -297,7 +299,6 @@ describe("migrateQuestionIdInState & saveOverviewQuestion", () => {
                   difficulty: 5,
                   lastReview: 50,
                 },
-                worst: "fuzzy",
               },
             },
             rev: 6,
@@ -447,5 +448,48 @@ describe("deleteOverviewQuestions", () => {
       "m1",
       "m2",
     ]);
+  });
+});
+
+describe("blankLogic validation and evaluation regressions", () => {
+  const ctx = "第 1 题（id=b1）";
+
+  it("rejects empty string, whitespace-only string, empty array, and blank array items", () => {
+    expect(blankLogic.validate({ answer: "" }, ctx)).not.toEqual([]);
+    expect(blankLogic.validate({ answer: "   " }, ctx)).not.toEqual([]);
+    expect(blankLogic.validate({ answer: [] }, ctx)).not.toEqual([]);
+    expect(blankLogic.validate({ answer: ["ok", ""] }, ctx)).not.toEqual([]);
+    expect(blankLogic.validate({ answer: ["ok", "  "] }, ctx)).not.toEqual([]);
+    expect(blankLogic.validate({ answer: "ok" }, ctx)).toEqual([]);
+    expect(blankLogic.validate({ answer: ["a", "b"] }, ctx)).toEqual([]);
+  });
+
+  it("evaluates valid answers even when blankAnswerInputs has trailing empty entries", () => {
+    const singleBlank: Question = {
+      id: "b1",
+      type: "blank",
+      question: "首都：___",
+      answer: "北京",
+    };
+    expect(blankLogic.evaluateAnswer(singleBlank, [], ["北京", ""])).toBe(true);
+    expect(blankLogic.evaluateAnswer(singleBlank, [], ["北京", "   "])).toBe(true);
+    expect(blankLogic.evaluateAnswer(singleBlank, [], ["", "北京"])).toBe(false);
+
+    const multiBlank: Question = {
+      id: "b2",
+      type: "blank",
+      question: "___和___",
+      answer: ["甲", "乙"],
+    };
+    expect(blankLogic.evaluateAnswer(multiBlank, [], ["甲", "乙", ""])).toBe(true);
+    expect(blankLogic.evaluateAnswer(multiBlank, [], ["甲", ""])).toBe(false);
+
+    const emptyAnswer: Question = {
+      id: "b3",
+      type: "blank",
+      question: "空答案",
+      answer: [],
+    };
+    expect(blankLogic.evaluateAnswer(emptyAnswer, [], [])).toBe(false);
   });
 });

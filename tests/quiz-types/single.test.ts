@@ -205,6 +205,21 @@ describe("singleType.getCorrectChoiceLetters", () => {
     ];
     expect(singleType.getCorrectChoiceLetters(q, shuffled)).toBe("B");
   });
+
+  it("答案索引不在 shuffledOptions 中时返回空串，不输出 '@'", () => {
+    const q: Question = {
+      id: "s1",
+      type: "single",
+      question: "?",
+      options: [{ text: "A" }, { text: "B" }],
+      answer: [5],
+    };
+    const shuffled: ShuffledOption[] = [
+      { text: "A", originalIndex: 0 },
+      { text: "B", originalIndex: 1 },
+    ];
+    expect(singleType.getCorrectChoiceLetters(q, shuffled)).toBe("");
+  });
 });
 
 describe("singleType.getKeyboardAction", () => {

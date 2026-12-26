@@ -37,6 +37,11 @@ export function validateChoiceQuestion(
   }
   if (isSingle && answer.length !== 1) {
     errors.push(`${ctx}：单选题 answer 必须只有一个索引。`);
+  } else if (!isSingle && answer.length === 0) {
+    errors.push(`${ctx}：多选题 answer 必须至少包含一个索引。`);
+  }
+  if (!isSingle && new Set(answer as number[]).size !== answer.length) {
+    errors.push(`${ctx}：多选题 answer 不能包含重复索引。`);
   }
   for (const n of answer as number[]) {
     if (n < 0 || n >= options.length) {
@@ -77,22 +82,13 @@ export function formatChoiceAnswerText(
 
 /**
  * 选择题（single / multiple）共享的答错反馈字母拼接。
- * 按正确索引在 shuffled 后的位置取字母，A 起始；排序后拼接。
+ * 按正确索引在 shuffled 后的位置取字母，A 起始；缺失索引忽略，排序后拼接。
  */
 export function choiceLetters(
   question: { answer: unknown },
   shuffledOptions: { originalIndex: number }[],
 ): string {
-  const correctAnswers = question.answer as number[];
-  return correctAnswers
-    .map((originalIndex) => {
-      const optionPosition = shuffledOptions.findIndex(
-        (o) => o.originalIndex === originalIndex,
-      );
-      return String.fromCharCode(65 + optionPosition);
-    })
-    .sort()
-    .join("");
+  return indicesToLetters(question.answer as number[], shuffledOptions);
 }
 
 function displayOptions(
@@ -145,12 +141,10 @@ function copyChoiceLetter(position: number): string {
   return String.fromCharCode(65 + position);
 }
 
-function choiceCopyLetters(
-  question: Question,
-  shuffledOptions: ShuffledOption[],
-  answers: number[],
+function indicesToLetters(
+  answers: readonly number[],
+  options: readonly { originalIndex: number }[],
 ): string {
-  const options = displayOptions(question, shuffledOptions);
   return answers
     .map((originalIndex) =>
       options.findIndex((opt) => opt.originalIndex === originalIndex),
@@ -159,6 +153,14 @@ function choiceCopyLetters(
     .sort((a, b) => a - b)
     .map(copyChoiceLetter)
     .join("");
+}
+
+function choiceCopyLetters(
+  question: Question,
+  shuffledOptions: ShuffledOption[],
+  answers: number[],
+): string {
+  return indicesToLetters(answers, displayOptions(question, shuffledOptions));
 }
 
 export function formatChoiceCopyText(

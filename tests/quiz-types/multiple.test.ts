@@ -58,6 +58,18 @@ describe("multipleType.validate", () => {
     const errs = multipleType.validate(item as Record<string, unknown>, ctx);
     expect(errs).toContain(`${ctx}：answer 索引 5 超出 options 范围。`);
   });
+
+  it("answer 为空数组报错", () => {
+    const item = { options: [{ text: "a" }, { text: "b" }], answer: [] };
+    const errs = multipleType.validate(item as Record<string, unknown>, ctx);
+    expect(errs).toContain(`${ctx}：多选题 answer 必须至少包含一个索引。`);
+  });
+
+  it("answer 包含重复索引报错", () => {
+    const item = { options: [{ text: "a" }, { text: "b" }], answer: [0, 0] };
+    const errs = multipleType.validate(item as Record<string, unknown>, ctx);
+    expect(errs).toContain(`${ctx}：多选题 answer 不能包含重复索引。`);
+  });
 });
 
 describe("multipleType.evaluateAnswer", () => {
@@ -219,6 +231,21 @@ describe("multipleType.getCorrectChoiceLetters", () => {
       { text: "D", originalIndex: 3 },
     ];
     expect(multipleType.getCorrectChoiceLetters(q, shuffled)).toBe("AC");
+  });
+
+  it("答案索引不在 shuffledOptions 中时忽略，不输出 '@'", () => {
+    const q: Question = {
+      id: "m1",
+      type: "multiple",
+      question: "?",
+      options: [{ text: "A" }, { text: "B" }],
+      answer: [0, 99],
+    };
+    const shuffled: ShuffledOption[] = [
+      { text: "B", originalIndex: 1 },
+      { text: "A", originalIndex: 0 },
+    ];
+    expect(multipleType.getCorrectChoiceLetters(q, shuffled)).toBe("B");
   });
 });
 

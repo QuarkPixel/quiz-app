@@ -15,6 +15,7 @@ import { STORAGE_KEY_GENERAL } from "@/config";
 import { createDefaultSettings } from "@/store";
 import { activeScreenText } from "./helpers/dom";
 import { router } from "@/features/routing/context";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
 
 const HASH_A = "aaaabbbbccccdddd";
 const HASH_B = "eeeeffff00001111";
@@ -87,6 +88,7 @@ let mountedApp: ReturnType<typeof mount> | null = null;
 
 beforeEach(() => {
   localStorage.clear();
+  uiStateStore.resetCache();
   window.history.replaceState(null, "", "/");
 });
 
@@ -97,6 +99,7 @@ afterEach(() => {
   }
   router.stop();
   localStorage.clear();
+  uiStateStore.resetCache();
   window.history.replaceState(null, "", "/");
 });
 
@@ -135,5 +138,16 @@ describe("App 启动对账与侧边栏切题库", () => {
     expect(isSidebarButtonActive("题库甲")).toBe(true);
     expect(isSidebarButtonActive("题库乙")).toBe(false);
     expect(window.location.search).toBe(`?bank=${HASH_A}`);
+  });
+
+  it("URL 对刷题题库携带 &mode=learn 时自动剥离且不写入 uiStateStore", async () => {
+    seedTwoQuizBanks(HASH_A);
+    window.history.replaceState(null, "", `/?bank=${HASH_A}&mode=learn`);
+
+    mountedApp = mount(App as Component, { target: document.body });
+    await waitForText("这是题库甲的题目");
+
+    expect(window.location.search).toBe(`?bank=${HASH_A}`);
+    expect(uiStateStore.getBankState(HASH_A).routeMode).toBeUndefined();
   });
 });

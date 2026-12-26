@@ -44,19 +44,26 @@ export const blankLogic: QuestionTypeLogic = {
 
   validate(item, ctx) {
     const answer = item.answer;
-    if (typeof answer === "string") return [];
+    if (typeof answer === "string") {
+      return answer.trim().length > 0
+        ? []
+        : [`${ctx}：填空题 answer 不能为空。`];
+    }
     if (Array.isArray(answer) && answer.every((s) => typeof s === "string")) {
-      return [];
+      return answer.length > 0 && answer.every((s) => s.trim().length > 0)
+        ? []
+        : [`${ctx}：填空题 answer 必须是非空字符串数组，且每空不能为空。`];
     }
     return [`${ctx}：填空题 answer 必须是字符串或字符串数组。`];
   },
 
   evaluateAnswer(question: Question, _selectedAnswers, blankAnswerInputs) {
     const answers = getBlankAnswers(question);
-    if (blankAnswerInputs.some((s) => s.trim().length === 0)) return false;
-    return answers.every((ans, i) =>
-      isBlankItemCorrect(ans, blankAnswerInputs[i] ?? ""),
-    );
+    if (answers.length === 0) return false;
+    return answers.every((ans, i) => {
+      const input = blankAnswerInputs[i] ?? "";
+      return input.trim().length > 0 && isBlankItemCorrect(ans, input);
+    });
   },
 
   formatAnswerText(question: Question) {

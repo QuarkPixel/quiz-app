@@ -27,8 +27,9 @@ describe("blankType.validate", () => {
     expect(blankType.validate({ answer: ["a", "b"] } as Record<string, unknown>, ctx)).toEqual([]);
   });
 
-  it("answer 是空字符串数组也通过（类型校验层不限内容）", () => {
-    expect(blankType.validate({ answer: [] } as Record<string, unknown>, ctx)).toEqual([]);
+  it("answer 是空字符串数组报错（与编辑器校验一致）", () => {
+    const errs = blankType.validate({ answer: [] } as Record<string, unknown>, ctx);
+    expect(errs.length).toBeGreaterThan(0);
   });
 
   it("answer 是 number 报错", () => {

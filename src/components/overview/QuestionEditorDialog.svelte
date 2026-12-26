@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { untrack } from "svelte";
     import type { BankMode, Question, QuizQuestionType } from "@/types";
     import * as Dialog from "$lib/components/ui/dialog";
     import * as Alert from "$lib/components/ui/alert";
@@ -126,7 +127,7 @@
             ? createDraftFromQuestion(question)
             : createEmptyDraft(
                   mode,
-                  generateNextQuestionId(existingQuestions, mode),
+                  untrack(() => generateNextQuestionId(existingQuestions, mode)),
               );
     });
 
