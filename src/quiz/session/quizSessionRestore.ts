@@ -1,6 +1,6 @@
 import type { Question, QuizSessionState, RuntimeState } from "@/types";
 import type { ShuffledOption } from "../types/types";
-import { fillActivePool } from "@/algorithm";
+import { applyAnswer, fillActivePool } from "@/algorithm";
 import { rebuildRuntimeState, shuffle } from "@/features/quiz";
 import { nextRev } from "@/lib/rev";
 import { ask, type QuizFlow } from "./quizFlow";
@@ -78,7 +78,7 @@ export function resolveRestoredQuizSession(
       ? question.answer.length
       : 1;
   const blankAnswerInputs = Array.from(
-    { length: Math.max(answerCount, session.blankAnswerInputs.length) },
+    { length: answerCount },
     (_, idx) => session.blankAnswerInputs[idx] ?? "",
   );
 
@@ -130,13 +130,75 @@ export function markQuestionShownInPool(
   return { state: { ...state, activePool }, changed: true };
 }
 
+/**
+ * 「视作正确」的纯状态重算：仅回滚目标题在提交前的池项状态并按答对重算，
+ * 保留判分后用户对 `ui`、`settings`、`filterType`、其他题目掌握/重学与
+ * `resetRev` 等做出的所有变更。
+ */
+export function rewindAnswerAndApplyCorrect(
+  currentState: RuntimeState,
+  rewindState: RuntimeState,
+  questionId: string,
+): RuntimeState {
+  const prevItem = rewindState.activePool.find(
+    (item) => item.id === questionId,
+  );
+  const currentIndex = currentState.activePool.findIndex(
+    (item) => item.id === questionId,
+  );
+  if (!prevItem || currentIndex === -1) return currentState;
+
+  const currentItem = currentState.activePool[currentIndex];
+  const restoredPool = [...currentState.activePool];
+  restoredPool[currentIndex] = {
+    ...prevItem,
+    rev: Math.max(prevItem.rev ?? 0, currentItem.rev ?? 0),
+  };
+
+  const baseState: RuntimeState = {
+    ...currentState,
+    currentRound: Math.max(
+      rewindState.currentRound,
+      currentState.currentRound - 1,
+    ),
+    activePool: restoredPool,
+  };
+
+  return applyAnswer(baseState, questionId, true);
+}
+
+function refreshQueued(
+  queued: readonly Question[],
+  questionsById: ReadonlyMap<string, Question>,
+): Question[] {
+  const refreshed: Question[] = [];
+  for (const item of queued) {
+    const latest = questionsById.get(item.id);
+    if (latest) refreshed.push(latest);
+  }
+  return refreshed;
+}
+
+function sameQuestionList(
+  prev: readonly Question[],
+  next: readonly Question[],
+): boolean {
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i += 1) {
+    if (prev[i] !== next[i]) return false;
+  }
+  return true;
+}
+
 export type QuizBankUpdatePlan =
   | { kind: "select-next"; appState: RuntimeState }
   | { kind: "save-only"; appState: RuntimeState }
+  | { kind: "update-flow"; appState: RuntimeState; flow: QuizFlow }
   | {
       kind: "reset-current";
       appState: RuntimeState;
       question: Question;
+      queued: readonly Question[];
       shuffledOptions: ShuffledOption[];
       blankAnswerInputs: string[];
     };
@@ -153,33 +215,99 @@ export function reconcileQuizBankUpdate(
   const appState = fillActivePool(
     rebuildRuntimeState(questions, prevState, prevState.filterType),
   );
+  const questionsById = new Map(questions.map((q) => [q.id, q]));
+  const activePoolIds = new Set(appState.activePool.map((item) => item.id));
 
-  if (flow.kind === "empty") {
-    return appState.activePool.length > 0
-      ? { kind: "select-next", appState }
-      : { kind: "save-only", appState };
+  switch (flow.kind) {
+    case "empty":
+      return appState.activePool.length > 0
+        ? { kind: "select-next", appState }
+        : { kind: "save-only", appState };
+
+    case "preview": {
+      const refreshedQueued = refreshQueued(flow.queued, questionsById).filter(
+        (q) => activePoolIds.has(q.id),
+      );
+      if (refreshedQueued.length === 0) {
+        return { kind: "select-next", appState };
+      }
+      return {
+        kind: "update-flow",
+        appState,
+        flow: {
+          kind: "preview",
+          queued: refreshedQueued as [Question, ...Question[]],
+        },
+      };
+    }
+
+    case "judged": {
+      const updated = questionsById.get(flow.question.id);
+      if (!updated) {
+        return { kind: "select-next", appState };
+      }
+      const refreshedQueued = refreshQueued(flow.queued, questionsById);
+      if (updated.type !== flow.question.type) {
+        if (!activePoolIds.has(updated.id)) {
+          return { kind: "select-next", appState };
+        }
+        return {
+          kind: "reset-current",
+          appState,
+          question: updated,
+          queued: refreshedQueued,
+          shuffledOptions: buildShuffledOptions(updated),
+          blankAnswerInputs: emptyBlankInputs(updated),
+        };
+      }
+      return {
+        kind: "update-flow",
+        appState,
+        flow: {
+          ...flow,
+          question: updated,
+          queued: refreshedQueued,
+        },
+      };
+    }
+
+    case "asking":
+    case "retrying": {
+      const target = prevCurrent ?? flow.question;
+      const updated = questionsById.get(target.id);
+      const stillInPool =
+        updated !== undefined && activePoolIds.has(updated.id);
+
+      if (!updated || !stillInPool) {
+        return { kind: "select-next", appState };
+      }
+
+      const refreshedQueued = refreshQueued(flow.queued, questionsById);
+
+      if (JSON.stringify(updated) !== JSON.stringify(target)) {
+        return {
+          kind: "reset-current",
+          appState,
+          question: updated,
+          queued: refreshedQueued,
+          shuffledOptions: buildShuffledOptions(updated),
+          blankAnswerInputs: emptyBlankInputs(updated),
+        };
+      }
+
+      if (!sameQuestionList(flow.queued, refreshedQueued)) {
+        return {
+          kind: "update-flow",
+          appState,
+          flow: {
+            ...flow,
+            question: updated,
+            queued: refreshedQueued,
+          },
+        };
+      }
+
+      return { kind: "save-only", appState };
+    }
   }
-
-  const updated = prevCurrent
-    ? questions.find((q) => q.id === prevCurrent.id)
-    : undefined;
-  const stillInPool =
-    updated !== undefined &&
-    appState.activePool.some((item) => item.id === updated.id);
-
-  if (!updated || !stillInPool) {
-    return { kind: "select-next", appState };
-  }
-
-  if (JSON.stringify(updated) !== JSON.stringify(prevCurrent)) {
-    return {
-      kind: "reset-current",
-      appState,
-      question: updated,
-      shuffledOptions: buildShuffledOptions(updated),
-      blankAnswerInputs: emptyBlankInputs(updated),
-    };
-  }
-
-  return { kind: "save-only", appState };
 }

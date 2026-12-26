@@ -387,4 +387,22 @@ describe("刷题模式：会话失效时正常出题", () => {
     expect(session.appState.filterType).toBe("single");
     expect(session.currentQuestion?.id).toBe("single_1");
   });
+
+  it("恢复填空题会话时，若题库空位数变少则截断多余的 blankAnswerInputs", () => {
+    seed({
+      activePool: [createActivePoolItem("blank_1", 1)],
+      quizSession: {
+        currentId: "blank_1",
+        phase: "asking",
+        selectedAnswers: [],
+        blankAnswerInputs: ["first", "stale-second", ""],
+        optionOrder: [],
+        rev: 1,
+      },
+    });
+
+    const session = open();
+    expect(session.currentQuestion?.id).toBe("blank_1");
+    expect(session.blankAnswerInputs).toEqual(["first"]);
+  });
 });

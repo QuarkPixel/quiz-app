@@ -232,6 +232,47 @@ describe("treatLastAnswerAsCorrect", () => {
     // flash 不应该被调用
     expect(flash).not.toHaveBeenCalled();
   });
+
+  it("rewind 仅回滚当前题结果，不覆盖判分后对 ui.showPool 和其他题目掌握态的修改", () => {
+    const { deps } = makeDeps();
+    const questions = [
+      q("q1", "judgment", true),
+      q("q2", "judgment", false),
+      q("q3", "judgment", true),
+    ];
+    const session = new QuizSession(makeBank(questions), deps);
+    session.appState.settings.selectionMode = "sequential";
+    session.appState.settings.correctStreakToMaster = 2;
+    session.initialize();
+
+    const currentId = session.currentQuestion!.id;
+    const otherId = questions.find((item) => item.id !== currentId)!.id;
+
+    // 判错进入 judged 屏
+    session.selectedAnswers = [currentId === "q2" ? 0 : 1];
+    session.submit();
+    expect(session.isCorrect).toBe(false);
+
+    // 判分页停留期间修改 ui.showPool 并掌握另一道题
+    session.togglePool();
+    session.markAsMastered(otherId);
+    expect(session.appState.ui.showPool).toBe(true);
+    expect(session.appState.masteredIds).toContain(otherId);
+
+    // 「视作正确」只回滚当前题，保留上面的所有变更
+    session.treatLastAnswerAsCorrect();
+    expect(session.isCorrect).toBe(true);
+    expect(session.appState.ui.showPool).toBe(true);
+    expect(session.appState.masteredIds).toContain(otherId);
+    expect(
+      session.appState.activePool.find((item) => item.id === otherId),
+    ).toBeUndefined();
+    const currentItem = session.appState.activePool.find(
+      (item) => item.id === currentId,
+    );
+    expect(currentItem?.hasEverMistaken).toBe(false);
+    expect(currentItem?.consecutiveCorrect).toBe(1);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -457,6 +498,28 @@ describe("reset", () => {
     expect(session.appState.masteredIds).toEqual([]);
     expect(session.appState.filterType).toBe("single"); // 保留
     expect(session.appState.settings.notifyNewQuestionInPool).toBe(true); // 保留
+  });
+
+  it("reset() 会将递增后的 resetRev 与保留的 settings / filterType / ui 落盘", () => {
+    const { deps } = makeDeps();
+    const session = new QuizSession(makeBank(), deps);
+    session.initialize();
+    session.togglePool();
+    if (!session.setFilter("single")) {
+      session.confirmPendingFilterChange("clear-active-pool");
+    }
+    session.appState.settings.notifyNewQuestionInPool = true;
+    session.handlePreferenceChange();
+    const prevResetRev = loadStoredState(HASH).resetRev ?? 0;
+
+    session.reset();
+
+    const persisted = loadStoredState(HASH);
+    expect(persisted.resetRev).toBeGreaterThan(prevResetRev);
+    expect(persisted.masteredIds).toEqual([]);
+    expect(persisted.filterType).toBe("single");
+    expect(persisted.settings.notifyNewQuestionInPool).toBe(true);
+    expect(persisted.ui.showPool).toBe(true);
   });
 });
 
@@ -1085,5 +1148,73 @@ describe("unmasterQuestion 与批量掌握 / 重学", () => {
         (item) => item.id === session.currentQuestion!.id,
       ),
     ).toBe(true);
+  });
+});
+
+describe("updateBank 与 judged / queued 状态收敛", () => {
+  it("填空题追加同义词 + treatLastAnswerAsCorrect + updateBank 后保留 judged 正确反馈页与新答案", () => {
+    const { deps } = makeDeps();
+    const initialQuestions = [
+      q("blank_1", "blank", "make progress"),
+      q("blank_2", "blank", "hello"),
+    ];
+    const session = new QuizSession(makeBank(initialQuestions), deps);
+    session.appState.settings.selectionMode = "sequential";
+    // 设 1 次即掌握：验证即使当前题已从 activePool 移入 masteredIds，也不应跳过 judged 屏
+    session.appState.settings.correctStreakToMaster = 1;
+    session.initialize();
+
+    expect(session.currentQuestion?.id).toBe("blank_1");
+    session.blankAnswerInputs = ["achieve progress"];
+    session.submit();
+    expect(session.showResult).toBe(true);
+    expect(session.isCorrect).toBe(false);
+
+    // 模拟 confirmBlankSynonym：先保存同义词（触发后续 updateBank），同步调用 treatLastAnswerAsCorrect
+    session.treatLastAnswerAsCorrect();
+    expect(session.showResult).toBe(true);
+    expect(session.isCorrect).toBe(true);
+    expect(session.appState.masteredIds).toContain("blank_1");
+
+    const updatedQuestions = [
+      q("blank_1", "blank", "make progress = achieve progress"),
+      q("blank_2", "blank", "hello"),
+    ];
+    session.updateBank(makeBank(updatedQuestions));
+
+    expect(session.showResult).toBe(true);
+    expect(session.isCorrect).toBe(true);
+    expect(session.currentQuestion?.id).toBe("blank_1");
+    expect(session.currentQuestion?.answer).toBe(
+      "make progress = achieve progress",
+    );
+  });
+
+  it("updateBank 会刷新已编辑的 queued 题目并剔除已删除的 queued 题目", () => {
+    const { deps } = makeDeps();
+    const initialQuestions = [
+      q("q1", "judgment", true),
+      q("q2", "judgment", false),
+      q("q3", "judgment", true),
+    ];
+    const session = new QuizSession(makeBank(initialQuestions), deps);
+    session.appState.settings.selectionMode = "sequential";
+    session.initialize();
+    const currentId = session.currentQuestion!.id;
+    const queued = initialQuestions.filter((item) => item.id !== currentId);
+    session.queueNewQuestions(queued);
+
+    // 删除队列首题，编辑队列第二题
+    const [deletedQ, editedQ] = queued;
+    const nextQuestions = [
+      initialQuestions.find((item) => item.id === currentId)!,
+      { ...editedQ, question: "edited-queued-stem" },
+    ];
+    expect(deletedQ.id).not.toBe(editedQ.id);
+
+    session.updateBank(makeBank(nextQuestions));
+
+    expect(session.currentNewQuestion?.id).toBe(editedQ.id);
+    expect(session.currentNewQuestion?.question).toBe("edited-queued-stem");
   });
 });

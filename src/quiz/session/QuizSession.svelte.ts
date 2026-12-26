@@ -93,6 +93,8 @@ import {
   markQuestionShownInPool,
   reconcileQuizBankUpdate,
   resolveRestoredQuizSession,
+  restoreShuffledOptions,
+  rewindAnswerAndApplyCorrect,
 } from "./quizSessionRestore";
 import {
   EMPTY_QUIZ_FLOW,
@@ -318,8 +320,23 @@ export class QuizSession extends ProgressSessionBase {
       case "save-only":
         this.save();
         return;
+      case "update-flow": {
+        this.flow = plan.flow;
+        const current = questionOf(plan.flow);
+        if (current) {
+          const refreshedOptions = restoreShuffledOptions(
+            current,
+            this.shuffledOptions.map((opt) => opt.originalIndex),
+          );
+          if (refreshedOptions !== null) {
+            this.shuffledOptions = refreshedOptions;
+          }
+        }
+        this.save();
+        return;
+      }
       case "reset-current":
-        this.flow = ask(plan.question);
+        this.flow = ask(plan.question, plan.queued);
         this.presentationSeq += 1;
         this.questionShownAt = Date.now();
         this.shuffledOptions = plan.shuffledOptions;
@@ -524,7 +541,11 @@ export class QuizSession extends ProgressSessionBase {
     const rewind = rewindOf(this.flow);
     if (!rewind) return;
     const poolIdsBeforeRewind = this.activePoolIdSet();
-    this.appState = applyAnswer(rewind, question.id, true);
+    this.appState = rewindAnswerAndApplyCorrect(
+      this.appState,
+      rewind,
+      question.id,
+    );
     this.enqueueNewlyPooled(poolIdsBeforeRewind);
     this.flow = markCorrect(this.flow);
     this.persistQuizSession({ phase: "judged", correct: true });
@@ -669,6 +690,7 @@ export class QuizSession extends ProgressSessionBase {
     this.completionSoundPlayed = false;
     this.appState = createResetRuntimeState(this.questions, this.bankId);
     this.initialize();
+    this.save();
     appSound.play("progress-reset");
   }
 
