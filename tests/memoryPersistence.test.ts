@@ -18,8 +18,9 @@ import {
 } from "@/features/memory/algorithm";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 
-import { dayKeyOf } from "@/features/memory/day";
+import { dayKeyOf, addDayKeys } from "@/features/memory/day";
 import { createReviewSession } from "@/features/memory/session";
+import { appSound } from "@/sound";
 
 import { loadStoredState, saveState } from "@/store";
 
@@ -1162,5 +1163,160 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
       "quiz",
     );
     expect(memoryIntoQuiz.ok).toBe(false);
+  });
+
+  it("复习中触发跨天 reloadFromStorage：同步更新 savedSessions 为今日会话，继续作答后刷新不丢进度", () => {
+    const hash = "memory_reload_review_cross_day";
+    const today = dayKeyOf(BASE_TIME);
+    const yesterday = addDayKeys(today, -1);
+    const dueYesterday = addDays(studyDay(BASE_TIME), -1);
+
+    saveState(hash, {
+      ...emptyState(),
+      memory: {
+        progress: {
+          a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+        },
+        settings: createDefaultMemorySettings(),
+      },
+    });
+
+    const session = makeSession(["a", "b"], { hash });
+    session.startReview();
+    expect(session.run).toBe("reviewing");
+
+    // 模拟外部落盘了昨天的旧复习会话（例如远端快照停留在昨天）
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 2 },
+            b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 2 },
+          },
+          settings: createDefaultMemorySettings(),
+          sessions: {
+            review: createReviewSession({
+              day: yesterday,
+              queue: ["a", "b"],
+              currentId: "a",
+              doneIds: ["old"],
+              touchedIds: ["old"],
+              rev: 3,
+            }),
+          },
+        },
+      }),
+    );
+
+    session.reloadFromStorage();
+    expect(session.run).toBe("reviewing");
+    expect(session.reviewDoneCount).toBe(0);
+
+    // 复习完成一道卡并退出：盘上必须记录今天的 day，刷新后进度保留
+    const firstId = session.currentQuestion!.id;
+    answer(session, true);
+    expect(session.reviewDoneCount).toBe(1);
+    session.exitSession();
+
+    const storedReview = loadStoredState(hash).memory?.sessions?.review;
+    expect(storedReview?.day).toBe(today);
+    expect(storedReview?.doneIds).toEqual([firstId]);
+
+    const resumed = makeSession(["a", "b"], { hash });
+    expect(resumed.reviewDoneCount).toBe(1);
+  });
+
+  it("学习态总览重学本轮卡片：队列与轮内剩余卡片保持同步，重学卡片可继续在本轮学完", () => {
+    const hash = "memory_learning_unmaster_queue_sync";
+    const session = makeSession(["a", "b"], { hash });
+    session.updateBankSettings({
+      selectionMode: "sequential",
+      correctStreakToMaster: 1,
+    });
+    session.updateMemorySettings({ roundTarget: 2, lockRoundPool: true });
+    session.startLearning();
+
+    // 先把第一张卡（a）在本轮里练会，使 a 进入 round.masteredIds
+    const firstId = session.currentQuestion!.id;
+    const secondId = firstId === "a" ? "b" : "a";
+    answer(session, true);
+    expect(session.run).toBe("learning");
+    expect(session.round?.masteredIds).toEqual([firstId]);
+    expect(session.currentQuestion?.id).toBe(secondId);
+
+    // 在学习态下将已掌握的 firstId 重学：必须重新进入本轮队列
+    session.unmasterQuestion(firstId);
+    expect(session.round?.masteredIds).toEqual([]);
+    expect(
+      loadStoredState(hash).memory?.sessions?.learning?.queue,
+    ).toContain(firstId);
+
+    // 继续答完当前卡（secondId），队列不能提前结束，必须接着出 firstId
+    answer(session, true);
+    expect(session.run).toBe("learning");
+    expect(session.currentQuestion?.id).toBe(firstId);
+  });
+
+  it("复习态唯一到期卡被删除或重学导致 0 道已复习时收尾：不播完成音、不庆祝 0 道卡片", () => {
+    const hash = "memory_review_finish_zero_toast";
+    const dueYesterday = addDays(studyDay(BASE_TIME), -1);
+    const toasts: { title: string; description?: string; variant?: string }[] = [];
+    const playSpy = vi.spyOn(appSound, "play").mockImplementation(() => {});
+
+    try {
+      // 场景 1：唯一到期卡在总览里被重学
+      saveState(hash, {
+        ...emptyState(),
+        memory: {
+          progress: {
+            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          },
+          settings: createDefaultMemorySettings(),
+        },
+      });
+      const session = makeSession(["a"], {
+        hash,
+        toast: (title, description, variant) =>
+          toasts.push({ title, description, variant }),
+      });
+      session.startReview();
+      expect(session.run).toBe("reviewing");
+      playSpy.mockClear();
+
+      session.unmasterQuestion("a");
+      expect(session.run).toBe("idle");
+      expect(toasts).toEqual([{ title: "今天没有需要复习的题目", description: undefined, variant: undefined }]);
+      expect(playSpy).not.toHaveBeenCalledWith("round-complete");
+
+      // 场景 2：唯一到期卡在题库编辑中被删除
+      toasts.length = 0;
+      saveState(hash, {
+        ...emptyState(),
+        memory: {
+          progress: {
+            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 2 },
+          },
+          settings: createDefaultMemorySettings(),
+        },
+      });
+      const session2 = makeSession(["a", "b"], {
+        hash,
+        toast: (title, description, variant) =>
+          toasts.push({ title, description, variant }),
+      });
+      session2.startReview();
+      expect(session2.run).toBe("reviewing");
+      playSpy.mockClear();
+
+      session2.updateBank(makeBank(["b"], hash));
+      expect(session2.run).toBe("idle");
+      expect(toasts).toEqual([{ title: "今天没有需要复习的题目", description: undefined, variant: undefined }]);
+      expect(playSpy).not.toHaveBeenCalledWith("round-complete");
+    } finally {
+      playSpy.mockRestore();
+    }
   });
 });

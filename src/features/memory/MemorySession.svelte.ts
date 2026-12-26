@@ -98,7 +98,6 @@ import {
   startLearning as beginLearningRun,
   startReview as beginReviewRun,
   correctnessOf,
-  appendQueue,
   type MemoryFlow,
   type MemoryRun,
 } from "@/features/memory/flow";
@@ -602,6 +601,7 @@ export class MemorySession extends ProgressSessionBase {
       return;
     }
 
+    this.savedSessions = buildSessions(this.savedSessions?.learning, session);
     this.mountReviewRun(session, stored, sameDay, { playStartSound: false });
   }
 
@@ -1775,12 +1775,16 @@ export class MemorySession extends ProgressSessionBase {
     this.selectedAnswers = [];
     this.appState = { ...this.appState, activePool: [] };
     this.save();
-    this.deps.toast(
-      "本轮复习完成",
-      `共复习 ${learned} 道卡片。`,
-      "success",
-    );
-    appSound.play("round-complete");
+    if (learned > 0) {
+      this.deps.toast(
+        "本轮复习完成",
+        `共复习 ${learned} 道卡片。`,
+        "success",
+      );
+      appSound.play("round-complete");
+    } else {
+      this.deps.toast("今天没有需要复习的题目");
+    }
   }
 
   // ── 设置（全局设置开关在基类） ──────────────────────────────────────
@@ -1848,23 +1852,31 @@ export class MemorySession extends ProgressSessionBase {
     }
 
     this.round = reconciled.round;
+    const remaining = memoryRoundRemaining(reconciled.round);
+    const remainingSet = new Set(remaining);
     if (this.savedSessions?.learning) {
       this.savedSessions = buildSessions(
         {
           ...this.savedSessions.learning,
           round: reconciled.round,
           queue: appendUniqueIds(
-            this.savedSessions.learning.queue,
-            reconciled.addedIds,
+            this.savedSessions.learning.queue.filter((id) =>
+              remainingSet.has(id),
+            ),
+            remaining,
           ),
         },
         this.savedSessions.review,
       );
     }
     if (this.run === "learning") {
-      if (reconciled.addedIds.length > 0) {
-        this.flow = appendQueue(this.flow, reconciled.addedIds);
-      }
+      this.flow = replaceQueue(
+        this.flow,
+        appendUniqueIds(
+          queueOf(this.flow).filter((id) => remainingSet.has(id)),
+          remaining,
+        ),
+      );
       this.syncPoolToRound();
     }
     this.save();

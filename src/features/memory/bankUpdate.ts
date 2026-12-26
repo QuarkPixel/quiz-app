@@ -6,7 +6,6 @@ import type {
 } from "@/types";
 import { buildRuntimeState } from "@/store";
 import {
-  appendQueue,
   cardIdOf,
   patchReview,
   queueOf,
@@ -14,6 +13,7 @@ import {
   reviewOf,
   type MemoryFlow,
 } from "./flow";
+import { memoryRoundRemaining } from "./round";
 import { filterReviewFields, normalizeSessions } from "./session";
 import { appendUniqueIds, reconcileMemoryRound } from "./roundActions";
 import { buildSessions, memorySectionOf } from "./sessionStore";
@@ -82,21 +82,31 @@ export function reconcileMemoryBankUpdate(params: {
         goal: Math.max(1, done),
       };
     }
-    if (savedSessions?.learning) {
-      const nextLearning = round
-        ? {
-            ...savedSessions.learning,
-            round,
-            queue: appendUniqueIds(
-              savedSessions.learning.queue,
-              reconciled.addedIds,
-            ),
-          }
-        : undefined;
-      savedSessions = buildSessions(nextLearning, savedSessions.review);
-    }
-    if (run === "learning" && round && reconciled.addedIds.length > 0) {
-      flow = appendQueue(flow, reconciled.addedIds);
+    if (round) {
+      const remaining = memoryRoundRemaining(round);
+      const remainingSet = new Set(remaining);
+      if (savedSessions?.learning) {
+        const nextLearning = {
+          ...savedSessions.learning,
+          round,
+          queue: appendUniqueIds(
+            savedSessions.learning.queue.filter((id) => remainingSet.has(id)),
+            remaining,
+          ),
+        };
+        savedSessions = buildSessions(nextLearning, savedSessions.review);
+      }
+      if (run === "learning") {
+        flow = replaceQueue(
+          flow,
+          appendUniqueIds(
+            queueOf(flow).filter((id) => remainingSet.has(id)),
+            remaining,
+          ),
+        );
+      }
+    } else if (savedSessions?.learning) {
+      savedSessions = buildSessions(undefined, savedSessions.review);
     }
     appState = {
       ...appState,

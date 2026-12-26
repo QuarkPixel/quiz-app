@@ -189,7 +189,7 @@ export function buildReviewSessionOf(params: {
   const review = reviewOf(params.flow);
   if (!review) return params.previous;
 
-  const day = params.previous?.day ?? dayKeyOf(params.now);
+  const day = dayKeyOf(params.now);
   const rev = nextRev(params.previous?.rev ?? 0);
 
   const penalties =

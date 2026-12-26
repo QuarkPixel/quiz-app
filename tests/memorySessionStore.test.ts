@@ -20,7 +20,7 @@ import { createReviewProgress, addDays, studyDay } from "@/features/memory/algor
 import { dayKeyOf, addDayKeys } from "@/features/memory/day";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 import { createLearningSession, createReviewSession } from "@/features/memory/session";
-import type { MemoryFlow } from "@/features/memory/flow";
+import { showCard, startReview, type MemoryFlow } from "@/features/memory/flow";
 import type { MemoryRoundState } from "@/types";
 import { FIXED_NOW, makeMemoryQuestion, makeStoredState } from "./helpers/fixtures";
 
@@ -218,6 +218,46 @@ describe("buildLearningSessionOf / buildReviewSessionOf / buildSessions", () => 
     ).toBe(prev);
     expect(buildSessions(undefined, undefined)).toBeUndefined();
     expect(buildSessions(undefined, prev)).toEqual({ review: prev });
+  });
+
+  it("buildReviewSessionOf：跨天活跃复习落盘时始终盖当天 day，不继承昨天的 previous.day", () => {
+    const today = dayKeyOf(FIXED_NOW);
+    const yesterday = addDayKeys(today, -1);
+    const prevYesterday = createReviewSession({
+      day: yesterday,
+      queue: ["q1"],
+      currentId: "q1",
+      answered: false,
+      doneIds: ["q0"],
+      touchedIds: ["q0"],
+      targets: {},
+      failed: [],
+      streaks: {},
+      rev: 5,
+    });
+    const activeReviewFlow = showCard(
+      startReview(["q1", "q2"], {
+        target: {},
+        reviewed: ["q1"],
+        touched: ["q1"],
+        failed: [],
+        streaks: {},
+      }),
+      "q2",
+    );
+
+    const built = buildReviewSessionOf({
+      run: "reviewing",
+      flow: activeReviewFlow,
+      previous: prevYesterday,
+      now: FIXED_NOW,
+    });
+
+    expect(built).toBeDefined();
+    expect(built!.day).toBe(today);
+    expect(built!.rev).toBeGreaterThan(5);
+    expect(built!.doneIds).toEqual(["q1"]);
+    expect(built!.queue).toEqual(["q1", "q2"]);
   });
 });
 

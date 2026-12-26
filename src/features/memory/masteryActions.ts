@@ -16,14 +16,16 @@ import {
 import {
   addReviewed,
   addTouched,
+  appendQueue,
   clearReviewStreak,
   clearReviewTarget,
   dropFromQueue,
   queueOf,
   removeFailed,
+  runKindOf,
   type MemoryFlow,
 } from "./flow";
-import { markMemoryRoundMastered } from "./round";
+import { markMemoryRoundMastered, memoryRoundRemaining } from "./round";
 import { removeCardFromReviewSession } from "./session";
 import {
   memorySectionOf,
@@ -284,8 +286,18 @@ export function applyMemoryUnmasterQuestions(
 
   let flow = input.flow;
   let savedSessions = input.savedSessions;
+  const learningRemainingSet =
+    runKindOf(flow) === "learning" && round
+      ? new Set(memoryRoundRemaining(round))
+      : null;
   for (const id of validIds) {
-    flow = dropFromQueue(flow, id);
+    if (learningRemainingSet?.has(id)) {
+      if (!queueOf(flow).includes(id)) {
+        flow = appendQueue(flow, [id]);
+      }
+    } else {
+      flow = dropFromQueue(flow, id);
+    }
     flow = removeFailed(flow, id);
     flow = clearReviewTarget(flow, id);
     flow = clearReviewStreak(flow, id);
