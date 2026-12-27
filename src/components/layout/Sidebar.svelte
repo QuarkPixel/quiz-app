@@ -136,6 +136,9 @@
     $effect(() => {
         if (sidebar.openMobile === mobileWasOpen) return;
         mobileWasOpen = sidebar.openMobile;
+        // 因打开弹窗（全局设置 / 关于 / 题库操作 / 导入报告 / 覆盖确认）而联动收起抽屉时，
+        // 新弹窗自身的 `dialog-open` 已发声，不再叠加 `sidebar-collapse`。
+        if (!mobileWasOpen && untrack(() => anyOverlayOpen)) return;
         appSound.play(mobileWasOpen ? "sidebar-expand" : "sidebar-collapse");
     });
 
@@ -201,6 +204,9 @@
             importCtrl.importMessage !== null ||
             importCtrl.overwriteRequest !== null,
     );
+    const anyOverlayOpen = $derived(
+        anyDialogOpen || globalSettingsDialog.open || aboutOpen,
+    );
 
     function dismissMobileDrawer(): void {
         if (sidebar.openMobile) sidebar.setOpenMobile(false);
@@ -209,7 +215,7 @@
     // 移动端抽屉层级（--z-drawer）高于 Dialog（--z-dialog），
     // 任意弹窗（含异步触发的导入报告 / 覆盖确认）打开时立即收起抽屉，避免遮挡。
     $effect(() => {
-        if (anyDialogOpen || globalSettingsDialog.open || aboutOpen) {
+        if (anyOverlayOpen) {
             untrack(() => dismissMobileDrawer());
         }
     });
