@@ -7,6 +7,7 @@
     import { onDestroy } from "svelte";
     import type { Stats } from "@/types";
     import type { LearningSegment } from "@/features/quiz";
+    import { getLearningLevelWeight } from "@/features/quiz/learningProgress";
     import { cn } from "$lib/utils";
     import AnimatedNumber from "$lib/components/AnimatedNumber.svelte";
     import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
@@ -98,9 +99,10 @@
 
         let weightedPercent = 0;
         for (const segment of learningSegments) {
-            const weight =
-                (learningSegments.length - segment.level) /
-                learningSegments.length;
+            const weight = getLearningLevelWeight(
+                segment.level,
+                learningSegments.length,
+            );
             weightedPercent += weight * segment.widthPercent;
         }
 

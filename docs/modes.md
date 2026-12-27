@@ -66,6 +66,7 @@
 
 - `doneIds`（今天已过关，进度条分子兼墓碑）、`touchedIds`（今天答过含模糊/忘记，仅统计）、`queue`（仅为顺序提示与当前题位置，**不是**今天待复习集合）。
 - 「今天要复习哪些卡」唯一判据是 `reviewQueueTodayOf`（到期 + 今日未补完连对）；首页 `reviewableCount`、开轮队列、进度条分母（`doneIds + reviewableCount`）共享同一口径。
+- 复习进度条与刷题模式复用同一套加权公式（`src/features/quiz/learningProgress.ts` 的 `getLearningLevelWeight` / `computeSegmentedProgressRatio`）：`done` / `aria-valuenow` 保持已完成整数，未完成但已答对部分次数的卡按权重计入百分比。`reviewRoundProgressOf` 取 `max(1, settings.correctStreakToMaster, ...seenTargets)` 作为 `maxLevel`，并在单卡 `target !== maxLevel` 时经 `remainingLevelForTarget` 按 `streak / target` 比例归一化，确保中途调整 `correctStreakToMaster` 不导致权重虚高或归零。
 - 队列走完后保留当天 `sessions.review`；跨天开轮重置计数、按 `reviewQueueTodayOf` 重建队列。首页标熟需同步剔除落盘复习会话（`dropFromSavedReview`）。
 
 ### 运行时投影、路由与调试时钟

@@ -533,6 +533,18 @@ export function learningRoundProgressOf(
   };
 }
 
+function remainingLevelForTarget(
+  streak: number,
+  target: number,
+  maxLevel: number,
+): number {
+  if (target === maxLevel) {
+    return Math.min(maxLevel, Math.max(1, target - streak));
+  }
+  const ratio = Math.min(1, Math.max(0, streak / target));
+  return Math.min(maxLevel, Math.max(1, Math.round((1 - ratio) * maxLevel)));
+}
+
 /**
  * 复习轮的三态进度：
  *   - `done`（绿）：今天已过关（首次即答对且目标为 1 的卡直接进 `done`，跳过中间态）
@@ -565,26 +577,36 @@ export function reviewRoundProgressOf(
         .filter((id) => !doneSet.has(id));
   const targets = live ? live.target : (stored?.targets ?? {});
   const streaks = live ? live.streaks : (stored?.streaks ?? {});
-  const maxLevel = Math.max(1, input.appState.settings.correctStreakToMaster);
+  const defaultMaxLevel = Math.max(
+    1,
+    input.appState.settings.correctStreakToMaster,
+  );
 
-  const seenLevels: number[] = [];
+  const seenEntries: Array<{ streak: number; target: number }> = [];
+  let maxLevel = defaultMaxLevel;
   for (const id of activeIds) {
     if (doneSet.has(id) || !touchedSet.has(id)) continue;
     const target = Math.max(1, targets[id] ?? 1);
     const streak = Math.max(0, streaks[id] ?? 0);
     // 已达标却不在答案页的卡（如刷新后停在题干页）等「下一题」结算，不计入中间态
     if (streak >= target) continue;
-    seenLevels.push(Math.max(1, target - streak));
+    seenEntries.push({ streak, target });
+    if (target > maxLevel) maxLevel = target;
   }
 
   const remainingSlots = Math.max(0, total - done);
-  const seen = Math.min(seenLevels.length, remainingSlots);
+  const seen = Math.min(seenEntries.length, remainingSlots);
+  const seenLevels = seenEntries
+    .slice(0, seen)
+    .map((entry) =>
+      remainingLevelForTarget(entry.streak, entry.target, maxLevel),
+    );
   return {
     done,
     seen,
     total,
     segments:
-      seen > 0 ? buildSegmentsFromLevels(seenLevels.slice(0, seen), maxLevel) : [],
+      seen > 0 ? buildSegmentsFromLevels(seenLevels, maxLevel) : [],
   };
 }
 

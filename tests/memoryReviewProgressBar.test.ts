@@ -205,4 +205,36 @@ describe("记忆模式：复习轮的进度条（跨会话）", () => {
     expect(bar()).toEqual({ done: "0", total: "3" });
     resumed.destroy();
   });
+
+  it("重学卡只答对一部分时：aria-valuenow 不把未完成卡计作已掌握，且保留学习色带", async () => {
+    const seed = await mountView();
+    saveState(seed.bank.id, {
+      ...emptyState(),
+      settings: {
+        ...createDefaultSettings(),
+        correctStreakToMaster: 2,
+      },
+      memory: {
+        progress: Object.fromEntries(
+          IDS.slice(0, 2).map((id) => [id, createReviewProgress(BASE_TIME)]),
+        ),
+        settings: createDefaultMemorySettings(),
+      },
+    });
+    seed.destroy();
+    document.body.innerHTML = "";
+
+    const view = await mountView();
+    buttonWithText("复习").click();
+    flushSync();
+    expect(bar()).toEqual({ done: "0", total: "2" });
+
+    // 第一题答「忘记」→ 进入重学（需连对 2 次）
+    buttonWithText("忘记").click();
+    flushSync();
+    expect(bar()).toEqual({ done: "0", total: "2" });
+    expect(document.querySelectorAll(".learning-segment").length).toBeGreaterThan(0);
+
+    view.destroy();
+  });
 });

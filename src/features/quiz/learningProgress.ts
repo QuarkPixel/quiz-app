@@ -216,6 +216,46 @@ export function getLearningLevelColor(
 }
 
 /**
+ * 计算单个「学习中」层级的完成权重（0..1，不包含 1；已掌握单独计 1）。
+ *
+ * 与 `ProgressBar` 的百分比算法保持同一口径：
+ *   - level = maxLevel（还差全部连对次数）→ 0
+ *   - level = 1（仅差最后 1 次连对）→ (maxLevel - 1) / maxLevel
+ */
+export function getLearningLevelWeight(level: number, maxLevel: number): number {
+  if (maxLevel <= 0) return 0;
+  return Math.max(0, Math.min(1, (maxLevel - level) / maxLevel));
+}
+
+/**
+ * 计算三态分段进度条的加权总进度比例（0..1）：
+ * 已完成（done）计 1，进行中（seen）按 `segments` 的层级权重计入。
+ */
+export function computeSegmentedProgressRatio(
+  progress: SegmentedProgress,
+): number {
+  const total = Math.max(0, progress.total);
+  if (total <= 0) return 0;
+
+  const done = Math.min(Math.max(0, progress.done), total);
+  const seen = Math.min(
+    Math.max(0, progress.seen),
+    Math.max(0, total - done),
+  );
+  const doneRatio = done / total;
+  if (seen <= 0 || progress.segments.length === 0) return doneRatio;
+
+  const maxLevel = progress.segments.length;
+  let weightedPercent = 0;
+  for (const segment of progress.segments) {
+    weightedPercent +=
+      getLearningLevelWeight(segment.level, maxLevel) * segment.widthPercent;
+  }
+
+  return doneRatio + (weightedPercent / 100) * (seen / total);
+}
+
+/**
  * 计算学习中进度条的颜色分段。
  *
  * 每道学习中的题目按"还需答对次数"（level = requiredStreak - consecutiveCorrect）

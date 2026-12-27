@@ -6,6 +6,7 @@ import {
   memoryCardProgressLevel,
 } from "../features/memory/sessionQueries";
 import {
+  getLearningLevelWeight,
   getMaxLearningLevel,
   getRemainingCorrectLevel,
 } from "../features/quiz/learningProgress";
@@ -39,8 +40,7 @@ export function computeBankProgressPercent(
         weighted += 1;
       } else {
         const level = memoryCardProgressLevel(item, graduateDays);
-        weighted +=
-          (MEMORY_PROGRESS_MAX_LEVEL - level) / MEMORY_PROGRESS_MAX_LEVEL;
+        weighted += getLearningLevelWeight(level, MEMORY_PROGRESS_MAX_LEVEL);
       }
     }
     return Math.round((weighted / total) * 100);
@@ -58,7 +58,7 @@ export function computeBankProgressPercent(
   for (const item of storedState.activePool) {
     if (!questionIds.has(item.id) || masteredSet.has(item.id)) continue;
     const level = getRemainingCorrectLevel(item, runtimeLike);
-    weighted += (maxLevel - level) / maxLevel;
+    weighted += getLearningLevelWeight(level, maxLevel);
   }
   return Math.round((weighted / total) * 100);
 }

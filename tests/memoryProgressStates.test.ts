@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
+import {
+  computeSegmentedProgressRatio,
+  getLearningLevelWeight,
+} from "@/features/quiz/learningProgress";
 import type { MemoryBank } from "@/source/types";
 import { saveState, loadStoredState } from "@/store";
 import { studyDay } from "@/features/memory/algorithm";
+import { dayKeyOf } from "@/features/memory/day";
 
 const NOW = new Date(2026, 5, 10, 10, 0, 0).getTime();
 
@@ -144,5 +149,128 @@ describe("Memory 3-state progress projection", () => {
     expect(overall.done).toBe(1); // m1 mastered
     expect(overall.seen).toBe(2); // m2 reviewing + m3 learning
     expect(overall.segments.filter((s) => s.widthPercent > 0)).toHaveLength(2);
+  });
+
+  it("review mode: weighted progress ratio counts partial streak without inflating mastered count", () => {
+    localStorage.clear();
+    const bank = createMemoryBank(2);
+    const stored = loadStoredState(bank.id);
+    stored.settings.correctStreakToMaster = 2;
+    const dueToday = studyDay(NOW);
+    stored.memory = {
+      progress: {
+        m1: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
+        m2: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
+      },
+      settings: { graduateLevel: 7, roundTarget: 5, lockRoundPool: false },
+    };
+    saveState(bank.id, stored);
+
+    // 边界：总数为 0 时百分比为 0
+    expect(
+      computeSegmentedProgressRatio({ done: 0, seen: 0, total: 0, segments: [] }),
+    ).toBe(0);
+    // 边界：层级权重符合 (maxLevel - level) / maxLevel
+    expect(getLearningLevelWeight(2, 2)).toBe(0);
+    expect(getLearningLevelWeight(1, 2)).toBe(0.5);
+
+    const session = createSession(bank);
+    session.startReview();
+    expect(computeSegmentedProgressRatio(session.reviewRoundProgress)).toBe(0);
+
+    // 答「忘记」进入重学（target = 2, streak = 0）：权重为 0
+    const targetCardId = session.currentQuestion!.id;
+    session.pick("forget");
+    expect(session.reviewRoundProgress.done).toBe(0);
+    expect(session.reviewRoundProgress.seen).toBe(1);
+    expect(computeSegmentedProgressRatio(session.reviewRoundProgress)).toBe(0);
+    session.advanceQuestionFlow();
+
+    // 等再次抽到该卡并答一次「知道」（streak = 1 / 2）：计入 0.5 题权重 → 25%，done 仍为 0
+    // （等待期间另一张卡也被标记为 forget，所以 seen 为 2，但另一张卡 streak = 0 权重为 0）
+    while (session.currentQuestion?.id !== targetCardId) {
+      session.pick("forget");
+      session.advanceQuestionFlow();
+    }
+    session.pick("know");
+    expect(session.reviewRoundProgress.done).toBe(0);
+    expect(session.reviewRoundProgress.seen).toBe(2);
+    expect(
+      computeSegmentedProgressRatio(session.reviewRoundProgress),
+    ).toBeCloseTo(0.25, 6);
+
+    // 改判「忘记」回退：streak 清零，进度回退到 0
+    session.changeAnswer("forget");
+    expect(session.reviewRoundProgress.done).toBe(0);
+    expect(computeSegmentedProgressRatio(session.reviewRoundProgress)).toBe(0);
+
+    // 改回「知道」→ 等待期间另一张卡也答对 1 次（0.5 权重）→ 再次抽到目标卡并答「知道」（达标 2 / 2）：
+    // done = 1（50%）+ 另一张卡 seen = 1 且 streak = 1/2（25%）= 75%
+    session.changeAnswer("know");
+    session.advanceQuestionFlow();
+    while (session.currentQuestion?.id !== targetCardId) {
+      session.pick("know");
+      session.advanceQuestionFlow();
+    }
+    session.pick("know");
+    expect(session.reviewRoundProgress.done).toBe(1);
+    expect(session.reviewRoundProgress.seen).toBe(1);
+    expect(
+      computeSegmentedProgressRatio(session.reviewRoundProgress),
+    ).toBeCloseTo(0.75, 6);
+  });
+
+  it("review mode: normalizes card progress weight when correctStreakToMaster changes mid-session", () => {
+    localStorage.clear();
+    const bank = createMemoryBank(2);
+    const stored = loadStoredState(bank.id);
+    stored.settings.correctStreakToMaster = 4;
+    const dueToday = studyDay(NOW);
+    stored.memory = {
+      progress: {
+        m1: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
+        m2: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
+      },
+      settings: { graduateLevel: 7, roundTarget: 5, lockRoundPool: false },
+      sessions: {
+        review: {
+          id: "rev-mid",
+          day: dayKeyOf(NOW),
+          queue: ["m1", "m2"],
+          currentId: "m1",
+          doneIds: [],
+          touchedIds: ["m1"],
+          failedIds: ["m1"],
+          targets: { m1: 2 },
+          streaks: { m1: 0 },
+          answered: false,
+          rev: 1,
+        },
+      },
+    };
+    saveState(bank.id, stored);
+
+    // target=2 < correctStreakToMaster=4，streak=0 不应被误算成 (4-2)/4 = 50% 权重
+    const sessionRaised = createSession(bank);
+    sessionRaised.startReview();
+    expect(sessionRaised.reviewRoundProgress.done).toBe(0);
+    expect(sessionRaised.reviewRoundProgress.seen).toBe(1);
+    expect(
+      computeSegmentedProgressRatio(sessionRaised.reviewRoundProgress),
+    ).toBe(0);
+
+    // 反过来：target=4 > correctStreakToMaster=2，streak=2 应保留 2/4 = 50% 权重（占 2 题中的 25%）
+    stored.settings.correctStreakToMaster = 2;
+    stored.memory!.sessions!.review!.targets = { m1: 4 };
+    stored.memory!.sessions!.review!.streaks = { m1: 2 };
+    saveState(bank.id, stored);
+
+    const sessionLowered = createSession(bank);
+    sessionLowered.startReview();
+    expect(sessionLowered.reviewRoundProgress.done).toBe(0);
+    expect(sessionLowered.reviewRoundProgress.seen).toBe(1);
+    expect(
+      computeSegmentedProgressRatio(sessionLowered.reviewRoundProgress),
+    ).toBeCloseTo(0.25, 6);
   });
 });
