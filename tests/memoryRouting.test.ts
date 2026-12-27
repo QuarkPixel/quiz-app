@@ -213,7 +213,7 @@ describe("地址 → 会话", () => {
     try {
       const state = memoryState();
       state.memory!.progress = {
-        m1: createReviewProgress(1, 1),
+        m1: createReviewProgress(Date.UTC(2025, 0, 1, 12, 0), 1),
       };
       mounted = openAt(`/?bank=${HASH}&mode=review`, state);
 
@@ -307,7 +307,7 @@ describe("会话 → 地址", () => {
       const state = memoryState(["m1", "m2"]);
       // 模拟这一轮已经作答过至少 1 次，退出时不会被 dropUntouchedRound 丢弃
       state.round = { ...state.round!, answers: 1 };
-      state.memory!.progress.m3 = createReviewProgress(1, 1);
+      state.memory!.progress.m3 = createReviewProgress(Date.UTC(2025, 0, 1, 12, 0), 1);
 
       mounted = openAt(`/?bank=${HASH}&mode=learn`, state);
       expect(questionOnScreen()).toBe(true);
@@ -365,7 +365,7 @@ describe("会话 → 地址", () => {
     const play = vi.spyOn(appSound, "play").mockReturnValue(false);
     try {
       const state = memoryState();
-      state.memory!.progress = { m1: createReviewProgress(1, 1) };
+      state.memory!.progress = { m1: createReviewProgress(Date.UTC(2025, 0, 1, 12, 0), 1) };
 
       mounted = openAt(`/?bank=${HASH}&mode=review`, state);
       expect(questionOnScreen()).toBe(true);

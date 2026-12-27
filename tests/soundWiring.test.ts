@@ -225,7 +225,7 @@ describe("记忆模式", () => {
       settings: createDefaultSettings(),
       ui: createDefaultUiPreferences(),
       memory: {
-        progress: { m1: createReviewProgress(1, 1) },
+        progress: { m1: createReviewProgress(Date.UTC(2025, 0, 1, 12, 0), 1) },
         settings: createDefaultMemorySettings(),
       },
     });

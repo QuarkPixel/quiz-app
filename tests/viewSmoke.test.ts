@@ -271,7 +271,7 @@ describe("刷题模式：设置面板", () => {
 
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
-            expect(dialogTitles().join()).toContain("当前题库设置");
+            expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
         });
     });
 
@@ -290,7 +290,7 @@ describe("刷题模式：设置面板", () => {
 
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
-            expect(dialogTitles().join()).toContain("当前题库设置");
+            expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
         });
 
         await closeDialogs();
@@ -303,7 +303,7 @@ describe("刷题模式：设置面板", () => {
 
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
-            expect(dialogTitles().join()).toContain("当前题库设置");
+            expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
         });
 
         // 键盘层在对话内整体早退，这是刻意的：否则「⌘I 打开 → 同一次按键又关掉」
@@ -322,7 +322,7 @@ describe("刷题模式：设置面板", () => {
 
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
-            expect(dialogTitles().join()).toContain("当前题库设置");
+            expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
         });
 
         // 模拟非 compact LazyDialog 阻止自动聚焦后焦点仍在 body
@@ -375,7 +375,7 @@ describe("记忆模式：设置面板", () => {
 
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
-            expect(dialogTitles().join()).toContain("当前题库设置");
+            expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
         });
     });
 
