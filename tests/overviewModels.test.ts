@@ -31,7 +31,6 @@ import type {
 const HASH = "overview_model_hash";
 
 /** 固定时间源：记忆模式要判「今天到期」，不能让测试跟着真实时钟漂 */
-const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date(2026, 5, 10, 9, 0, 0).getTime();
 
 function baseState(): StoredState {
@@ -87,8 +86,13 @@ const MEMORY_QUESTIONS: MemoryQuestion[] = [
   mq("m-done"),
 ];
 
-import { graduateDaysForSettings } from "@/features/memory/algorithm";
+import {
+  addDays,
+  graduateDaysForSettings,
+  studyDay,
+} from "@/features/memory/algorithm";
 
+const TODAY = studyDay(NOW);
 const MEMORY_GRADUATE_REVIEWS = 4;
 const MEMORY_GRADUATE_DAYS = graduateDaysForSettings(MEMORY_GRADUATE_REVIEWS, 0.9);
 
@@ -105,7 +109,7 @@ const MEMORY_PROGRESS: MemoryProgressMap = {
     state: "reviewing",
     level: 3,
     streak: 0,
-    nextDue: NOW + 3 * DAY,
+    nextDue: addDays(TODAY, 3),
     lapses: 1,
   },
   // 复习得深，今天到期
@@ -113,7 +117,7 @@ const MEMORY_PROGRESS: MemoryProgressMap = {
     state: "reviewing",
     level: 6,
     streak: 0,
-    nextDue: NOW - DAY,
+    nextDue: addDays(TODAY, -1),
     lapses: 0,
   },
   "m-done": { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 2 },

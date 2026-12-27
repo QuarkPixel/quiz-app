@@ -9,6 +9,7 @@ import type {
   StoredState,
   RuntimeState,
   ActivePoolItem,
+  DayKey,
   MemoryProgressMap,
   MemoryLearningSession,
   MemoryStoredState,
@@ -31,6 +32,7 @@ import {
 import {
   normalizeMemoryState,
 } from "./features/memory/normalize";
+import { dayKeyOf } from "./features/memory/day";
 import {
   createLearningSession,
   pruneLearningSession,
@@ -359,7 +361,10 @@ function stateKey(bankId: string): string {
 }
 
 /** 从 localStorage 加载指定 bank 的状态 */
-export function loadStoredState(bankId: string): StoredState {
+export function loadStoredState(
+  bankId: string,
+  today: DayKey = dayKeyOf(Date.now()),
+): StoredState {
   const defaultState = createDefaultStoredState();
 
   try {
@@ -369,7 +374,7 @@ export function loadStoredState(bankId: string): StoredState {
       const parsedState = isRecord(parsed)
         ? (parsed as Partial<StoredState>)
         : {};
-      const memoryBase = normalizeMemoryState(parsedState.memory);
+      const memoryBase = normalizeMemoryState(parsedState.memory, today);
       // 旧版本的「学习轮」是顶层 `round` / `roundGoal` / `roundPoolIds`：
       // 读盘时一次性搬进 `memory.sessions.learning`，之后只认会话这一份。
       const migratedLearning = normalizeStoredLearningSession(

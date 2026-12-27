@@ -10,45 +10,70 @@
  *   3. `MemorySettings.svelte` 里删掉「时间修改」那一段（含 devAddDay 的 import）
  */
 
-import { addDayKeys, dayAnchor, dayKeyOf } from "./day";
-import { studyDay } from "./algorithm";
+import {
+  MEMORY_DAY_START_HOUR,
+  addDayKeys,
+  dayAnchor,
+  dayKeyOf,
+} from "./day";
 
 const STORAGE_KEY = "quiz_app_debug_day_offset";
 
 /** 当前累积的快进天数（读完即忘，只用于 UI 显示） */
 export function devDayOffset(): number {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  return raw ? Number(raw) || 0 : 0;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? Number(raw) || 0 : 0;
+  } catch {
+    return 0;
+  }
 }
 
 /**
- * 在 `Date.now()` 的基础上加上已经快进的天数。
+ * 在 `baseNow`（默认 `Date.now()`）的基础上按本地日历推进 `dayOffset` 天。
  *
- * **按「学习日」快进，不是按 24 小时**：直接 `+ n * 86_400_000` 在凌晨 0–5 点
- * 会让时钟落在同一个学习日里（3 点 + 24h 还是 3 点，减 5 小时又回到前一天），
- * 表现成「点了加一天，界面没反应」。
- *
- * 这里先把当前时刻换算成「学习日内偏移」（以凌晨 5 点为 0），
- * 再落到目标学习日的 0 点 + 同一个偏移上：
- *   3 点（属于前一天）→ 目标学习日的 3 点，仍然是那个学习日
- *   10 点 → 目标学习日的 10 点
+ * 使用本地墙上时钟（`new Date(y, m, d + offsetDays, h, min, s, ms)`）平移，
+ * 避免夏令时 23/25 小时切换日用原始毫秒偏移跨越凌晨 5 点换日线，
+ * 保证 `dayKeyOf(devNow(k, now)) === addDayKeys(dayKeyOf(now), k)` 恒成立。
  */
-export function devNow(dayOffset: number): number {
-  if (!dayOffset) return Date.now();
-  const now = Date.now();
-  const targetKey = addDayKeys(dayKeyOf(now), dayOffset);
-  const offsetInStudyDay = now - studyDay(now);
-  return dayAnchor(targetKey) + offsetInStudyDay;
+export function devNow(dayOffset: number, baseNow = Date.now()): number {
+  const offsetDays = Math.trunc(dayOffset);
+  if (!Number.isFinite(offsetDays) || offsetDays === 0) return baseNow;
+  const date = new Date(baseNow);
+  if (Number.isNaN(date.getTime())) return baseNow;
+  const shifted = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() + offsetDays,
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds(),
+  ).getTime();
+  const expectedKey = addDayKeys(dayKeyOf(baseNow), offsetDays);
+  if (dayKeyOf(shifted) === expectedKey) return shifted;
+  // 极端时区若在 04:00→05:00 跳夏令时导致 04:xx 跨过换日线，回退到目标学习日 05:00
+  const anchor = new Date(dayAnchor(expectedKey));
+  anchor.setHours(MEMORY_DAY_START_HOUR, 0, 0, 0);
+  return anchor.getTime();
 }
 
 /** 快进一天 */
 export function devAddDay(): number {
   const next = devDayOffset() + 1;
-  localStorage.setItem(STORAGE_KEY, String(next));
+  try {
+    localStorage.setItem(STORAGE_KEY, String(next));
+  } catch {
+    // 存储不可用时忽略持久化错误
+  }
   return next;
 }
 
 /** 清零 */
 export function devResetDays(): void {
-  localStorage.removeItem(STORAGE_KEY);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // 存储不可用时忽略持久化错误
+  }
 }

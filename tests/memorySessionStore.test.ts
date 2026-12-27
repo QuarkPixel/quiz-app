@@ -3,7 +3,7 @@
  * 记忆模式持久化/水合纯函数层单元测试（`src/features/memory/sessionStore.ts`）。
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildLearningSessionOf,
   buildReviewSessionOf,
@@ -16,8 +16,23 @@ import {
   withProgress,
   withSyncedMasteredIds,
 } from "@/features/memory/sessionStore";
-import { createReviewProgress, addDays, studyDay } from "@/features/memory/algorithm";
-import { dayKeyOf, addDayKeys } from "@/features/memory/day";
+import {
+  addDays,
+  createReviewProgress,
+  isDue,
+  isDueOnDay,
+  overdueDays,
+  scheduleReviewOffsets,
+  studyDay,
+} from "@/features/memory/algorithm";
+import {
+  addDayKeys,
+  calendarKeyOf,
+  dayKeyOf,
+  normalizeDayKey,
+} from "@/features/memory/day";
+import { devDayOffset, devNow } from "@/features/memory/devClock";
+import { loadStoredState, saveState } from "@/store";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 import { createLearningSession, createReviewSession } from "@/features/memory/session";
 import { showCard, startReview, type MemoryFlow } from "@/features/memory/flow";
@@ -379,5 +394,115 @@ describe("dayKeyOf 凌晨 5 点本地墙上时钟换日", () => {
     // 非法时间戳返回 0
     expect(dayKeyOf(Number.NaN)).toBe(0);
     expect(dayKeyOf(1e20)).toBe(0);
+  });
+
+  it("calendarKeyOf 与 normalizeDayKey 对越界时间戳返回 0 / undefined（不产生 NaN）", () => {
+    expect(calendarKeyOf(Number.NaN)).toBe(0);
+    expect(calendarKeyOf(Number.POSITIVE_INFINITY)).toBe(0);
+    expect(calendarKeyOf(1e20)).toBe(0);
+    expect(calendarKeyOf(-1e20)).toBe(0);
+
+    expect(normalizeDayKey(1e20)).toBeUndefined();
+    // 1e15 是合法 Date（公元 33658 年），超出 DayKey 8 位上界 99991231，也应收窄为 undefined
+    expect(normalizeDayKey(1e15)).toBeUndefined();
+    expect(normalizeDayKey(Number.NaN)).toBeUndefined();
+    expect(normalizeDayKey(Number.POSITIVE_INFINITY)).toBeUndefined();
+    // 合法旧版 0 点时间戳仍正常换算
+    expect(normalizeDayKey(new Date(2026, 5, 10, 0, 0, 0, 0).getTime())).toBe(
+      20260610,
+    );
+  });
+});
+
+describe("devNow 夏令时切换与 devDayOffset 容错", () => {
+  it("跨夏令时春跳（23h）与秋回（25h）时，devNow 始终精确推进指定学习日数", () => {
+    const samples = [
+      // 2026-03-08 America/Los_Angeles 春跳（02:00→03:00）前后关键时刻
+      new Date(2026, 2, 7, 2, 30, 0, 0).getTime(),
+      new Date(2026, 2, 7, 4, 30, 0, 0).getTime(),
+      new Date(2026, 2, 8, 5, 30, 0, 0).getTime(),
+      new Date(2026, 2, 8, 12, 0, 0, 0).getTime(),
+      // 2026-11-01 America/Los_Angeles 秋回（02:00→01:00）前后关键时刻
+      new Date(2026, 9, 31, 4, 30, 0, 0).getTime(),
+      new Date(2026, 10, 1, 1, 30, 0, 0).getTime(),
+      new Date(2026, 10, 1, 5, 30, 0, 0).getTime(),
+      new Date(2026, 10, 1, 12, 0, 0, 0).getTime(),
+    ];
+
+    for (const sample of samples) {
+      const baseKey = dayKeyOf(sample);
+      for (const offset of [-2, -1, 0, 1, 2, 7]) {
+        expect(dayKeyOf(devNow(offset, sample))).toBe(
+          addDayKeys(baseKey, offset),
+        );
+      }
+    }
+  });
+
+  it("localStorage 被禁用时 devDayOffset 返回 0 而不抛异常", () => {
+    const spy = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("SecurityError: storage blocked");
+      });
+    try {
+      expect(devDayOffset()).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("nextDue <= 0 哨兵口径一致与 loadStoredState 钳位未来 learnedDay", () => {
+  it("nextDue <= 0（含 0 / 负数 / NaN）在 isDueOnDay、isDue、overdueDays 与 scheduleReviewOffsets 均视为未到期", () => {
+    const today = studyDay(FIXED_NOW);
+    for (const nextDue of [0, -86_400_000, Number.NaN]) {
+      const card = {
+        ...createReviewProgress(FIXED_NOW),
+        nextDue,
+      };
+      expect(isDueOnDay(card, today)).toBe(false);
+      expect(isDue(card, FIXED_NOW)).toBe(false);
+      expect(overdueDays(card, FIXED_NOW)).toBe(0);
+      expect(scheduleReviewOffsets({ q1: card }, FIXED_NOW).has("q1")).toBe(
+        false,
+      );
+    }
+  });
+
+  it("loadStoredState 读盘时将未来 learnedDay 钳位到 today", () => {
+    const bankId = "store_clamp_learned_day_test";
+    const today = dayKeyOf(FIXED_NOW);
+    const futureDay = addDayKeys(today, 30);
+    try {
+      saveState(
+        bankId,
+        makeStoredState({
+          memory: {
+            progress: {},
+            settings: createDefaultMemorySettings(),
+            learnedDay: futureDay,
+          },
+        }),
+      );
+      expect(loadStoredState(bankId, today).memory?.learnedDay).toBe(today);
+
+      // 默认参数使用 dayKeyOf(Date.now())，远未来的 20991231 也应被钳位
+      saveState(
+        bankId,
+        makeStoredState({
+          memory: {
+            progress: {},
+            settings: createDefaultMemorySettings(),
+            learnedDay: 20991231,
+          },
+        }),
+      );
+      expect(loadStoredState(bankId).memory?.learnedDay).toBe(
+        dayKeyOf(Date.now()),
+      );
+    } finally {
+      localStorage.clear();
+    }
   });
 });

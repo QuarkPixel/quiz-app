@@ -105,12 +105,12 @@ describe("记忆模式：持久化", () => {
     const before = session.now;
     session.debugAddDay();
     expect(session.debugDayOffset).toBe(1);
-    // 加一天之后 now 立刻往后走一天，不需要重建会话
-    expect(session.now - before).toBeGreaterThanOrEqual(86_400_000 - 1000);
+    // 加一天之后 now 立刻往后走一个学习日（不按 86_400_000ms 硬算，避免 23 小时 DST 日与 CI 抖动误报）
+    expect(dayKeyOf(session.now)).toBe(addDayKeys(dayKeyOf(before), 1));
 
-    // 回到第 0 天：now 退回原处
+    // 回到第 0 天：now 退回原学习日
     session.debugResetDays();
-    expect(session.now - before).toBeLessThan(1000);
+    expect(dayKeyOf(session.now)).toBe(dayKeyOf(before));
   });
 
   it("刷题题库的池子不会被当成「学习轮」（`round` 只在记忆模式里存在）", () => {

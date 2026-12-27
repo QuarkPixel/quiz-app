@@ -69,6 +69,7 @@ export function dayKeyOf(timestamp: number): DayKey {
 export function calendarKeyOf(timestamp: number): DayKey {
   if (!Number.isFinite(timestamp)) return 0;
   const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return 0;
   return (
     date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate()
   );
@@ -79,7 +80,7 @@ export function calendarKeyOf(timestamp: number): DayKey {
  *
  * 认两种形状：
  *   - 新的 `YYYYMMDD`（8 位，19000101–99991231）
- *   - 老的「本地 0 点绝对毫秒戳」（>= 1e11）→ 按 `dayKeyOf` 换算
+ *   - 老的「本地 0 点绝对毫秒戳」（>= 1e11）→ 按 `calendarKeyOf` 换算
  *
  * 其它一律 `undefined`，交给调用方按「没有这一天」处理。
  */
@@ -90,7 +91,10 @@ export function normalizeDayKey(value: unknown): DayKey | undefined {
   if (isDayKeyValue(floored)) return floored;
   // 旧版存的是「学习日 0 点的时间戳」——它本身已经是锚点，按日历日取即可
   // （再走 `dayKeyOf` 会多减 5 小时，日期前移一天）。
-  if (floored >= 1e11) return calendarKeyOf(floored);
+  if (floored >= 1e11) {
+    const key = calendarKeyOf(floored);
+    return isDayKeyValue(key) ? key : undefined;
+  }
   return undefined;
 }
 

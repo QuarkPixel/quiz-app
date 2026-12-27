@@ -220,7 +220,14 @@ export function scheduleReviewOffsets(
 
   for (const id of ids) {
     const item = progress[id];
-    if (!item || item.state !== "reviewing" || item.nextDue <= 0) continue;
+    if (
+      !item ||
+      item.state !== "reviewing" ||
+      !Number.isFinite(item.nextDue) ||
+      item.nextDue <= 0
+    ) {
+      continue;
+    }
     const origOffset = diffDays(today, item.nextDue);
     const hasExplicitLastReview =
       typeof item.lastReview === "number" &&
@@ -471,7 +478,13 @@ export function diffDays(from: number, to: number): number {
  * 业务与 UI 到期判断请统一走 `createMemorySchedule(progress, now)`。
  */
 export function isDueOnDay(progress: MemoryProgress, today: number): boolean {
-  if (progress.state !== "reviewing") return false;
+  if (
+    progress.state !== "reviewing" ||
+    !Number.isFinite(progress.nextDue) ||
+    progress.nextDue <= 0
+  ) {
+    return false;
+  }
   return startOfDay(progress.nextDue) <= today;
 }
 

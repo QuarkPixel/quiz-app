@@ -5,8 +5,8 @@ import {
   filterSidebarBanks,
   getBankSidebarBadge,
 } from "@/components/layout/sidebarBankSummary";
-import { studyDay } from "@/features/memory/algorithm";
-import { dayKeyOf } from "@/features/memory/day";
+import { addDays, studyDay } from "@/features/memory/algorithm";
+import { addDayKeys, dayKeyOf } from "@/features/memory/day";
 import type { BankSummary } from "@/source/types";
 import {
   createEmptyStoredState,
@@ -17,7 +17,6 @@ import {
 } from "@/store";
 import type { MemoryQuestion, Question, StoredState } from "@/types";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const FIXED_NOW = new Date(2026, 5, 10, 12, 0, 0).getTime();
 
 function makeBank(overrides: Partial<BankSummary> & Pick<BankSummary, "id" | "name" | "mode">): BankSummary {
@@ -97,9 +96,9 @@ describe("getBankSidebarBadge", () => {
       settings: { roundTarget: 10, targetRetention: 0.9, graduateReviews: 5, retryStreak: 2 },
       progress: {
         "due-today": { state: "reviewing", streak: 0, nextDue: today, stability: 2, difficulty: 5, reps: 1, lapses: 0 },
-        overdue: { state: "reviewing", streak: 0, nextDue: today - 2 * DAY_MS, stability: 2, difficulty: 5, reps: 1, lapses: 0 },
-        future: { state: "reviewing", streak: 0, nextDue: today + 2 * DAY_MS, stability: 4, difficulty: 5, reps: 2, lapses: 0 },
-        "retry-today": { state: "reviewing", streak: 0, nextDue: today + DAY_MS, stability: 1, difficulty: 6, reps: 2, lapses: 1 },
+        overdue: { state: "reviewing", streak: 0, nextDue: addDays(today, -2), stability: 2, difficulty: 5, reps: 1, lapses: 0 },
+        future: { state: "reviewing", streak: 0, nextDue: addDays(today, 2), stability: 4, difficulty: 5, reps: 2, lapses: 0 },
+        "retry-today": { state: "reviewing", streak: 0, nextDue: addDays(today, 1), stability: 1, difficulty: 6, reps: 2, lapses: 1 },
         "done-today": { state: "reviewing", streak: 0, nextDue: today, stability: 2, difficulty: 5, reps: 1, lapses: 0 },
         mastered: { state: "mastered", streak: 0, nextDue: 0, stability: 30, difficulty: 4, reps: 6, lapses: 0 },
         learning: { state: "learning", streak: 1, nextDue: 0 },
@@ -133,7 +132,7 @@ describe("getBankSidebarBadge", () => {
 
   it("ignores retry targets and doneIds from a previous day's review session", () => {
     const today = studyDay(FIXED_NOW);
-    const yesterdayKey = dayKeyOf(FIXED_NOW - DAY_MS);
+    const yesterdayKey = addDayKeys(dayKeyOf(FIXED_NOW), -1);
     const questions: MemoryQuestion[] = [
       { id: "c1", type: "memory", question: "q1", answer: "a1" },
       { id: "c2", type: "memory", question: "q2", answer: "a2" },
@@ -143,7 +142,7 @@ describe("getBankSidebarBadge", () => {
       settings: { roundTarget: 10, targetRetention: 0.9, graduateReviews: 5, retryStreak: 2 },
       progress: {
         c1: { state: "reviewing", streak: 0, nextDue: today, stability: 2, difficulty: 5, reps: 1, lapses: 0 },
-        c2: { state: "reviewing", streak: 0, nextDue: today + DAY_MS, stability: 2, difficulty: 5, reps: 1, lapses: 0 },
+        c2: { state: "reviewing", streak: 0, nextDue: addDays(today, 1), stability: 2, difficulty: 5, reps: 1, lapses: 0 },
       },
       sessions: {
         review: {
