@@ -1,11 +1,10 @@
+import "@/lib/vercel";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import { installDebugConsoleCommands } from "@/lib/debug";
 import { installStorageHook } from "./features/sync/storage";
 import { syncEngine } from "./features/sync/engine.svelte";
-import { injectSpeedInsights } from "@vercel/speed-insights";
 
-injectSpeedInsights();
 installDebugConsoleCommands();
 
 // 先装 localStorage 钩子再挂载：挂载过程里发生的写入（例如旧版配置迁移）
