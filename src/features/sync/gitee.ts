@@ -1,3 +1,4 @@
+import { debugLog } from "@/lib/debug";
 import { formatErrorMessage } from "@/lib/utils";
 
 /**
@@ -26,6 +27,19 @@ import { GIST_DESCRIPTION, type SyncTarget } from "./types";
 
 /** 错误类别：区分网络层失败、HTTP 响应错误与协议/参数异常。 */
 export type GiteeErrorKind = "network" | "http" | "invalid";
+
+/**
+ * `fetch(..., { keepalive: true })` 的安全载荷上限。
+ * 浏览器硬上限为 64 KiB，预留 4 KiB 给请求头与并发 keepalive 请求。
+ */
+export const FETCH_KEEPALIVE_MAX_BYTES = 60 * 1024;
+
+function utf8ByteLength(value: string): number {
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(value).byteLength;
+  }
+  return value.length;
+}
 
 /** 同步过程中的错误。`status` 为 0 表示请求根本没发出去或未取得有效 HTTP 响应。 */
 export class GiteeError extends Error {
@@ -104,7 +118,10 @@ export class GiteeClient {
   private readonly token: string;
   private gistId: string;
 
-  constructor(target: SyncTarget) {
+  constructor(
+    target: SyncTarget,
+    private readonly options: { keepalive?: boolean } = {},
+  ) {
     this.base = target.apiBase.replace(/\/+$/, "");
     this.token = target.token.trim();
     this.gistId = target.gistId.trim();
@@ -133,10 +150,27 @@ export class GiteeClient {
     path: string,
     init: RequestInit = {},
   ): Promise<Response> {
+    let useKeepalive = false;
+    if (this.options.keepalive) {
+      if (init.body === undefined) {
+        useKeepalive = true;
+      } else if (typeof init.body === "string") {
+        const size = utf8ByteLength(init.body);
+        if (size <= FETCH_KEEPALIVE_MAX_BYTES) {
+          useKeepalive = true;
+        } else {
+          debugLog(
+            "sync:keepalive",
+            `跳过 keepalive：请求体 ${size} B 超过 ${FETCH_KEEPALIVE_MAX_BYTES} B 上限`,
+          );
+        }
+      }
+    }
     try {
       return await fetch(this.url(path), {
         cache: "no-store",
         ...init,
+        ...(useKeepalive ? { keepalive: true } : {}),
         headers: this.headers(init.body !== undefined),
       });
     } catch (error) {

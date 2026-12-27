@@ -218,6 +218,8 @@ import {
 } from "@/quiz/types/types";
 import { appSound, type AppSoundEvent } from "@/sound";
 import { shuffle } from "@/features/quiz";
+import { activeWork } from "@/features/sync/activeWork.svelte";
+import { syncEngine } from "@/features/sync/engine.svelte";
 
 export type MemoryRunKind = MemoryRun["kind"];
 
@@ -1189,7 +1191,12 @@ export class MemorySession extends ProgressSessionBase {
     if (wasLearning) this.dropUntouchedRound();
     this.persistOrRemove();
 
-    if (wasActive && !options.silent) appSound.play("session-end");
+    if (wasActive) {
+      // Svelte `$effect` 尚未 flush，先同步释放活跃态，避免紧随其后的自动同步误判仍在作答
+      activeWork.setBusy(this.bankId, false);
+      void syncEngine.flush();
+      if (!options.silent) appSound.play("session-end");
+    }
   }
 
   /**
@@ -1372,6 +1379,8 @@ export class MemorySession extends ProgressSessionBase {
     // 落盘走 `persistOrRemove`：这一轮作废之后如果什么都不剩（没进度、设置也
     // 没改过），整份存档就该消失，而不是留一份空壳。
     this.persistOrRemove();
+    activeWork.setBusy(this.bankId, false);
+    void syncEngine.flush();
     appSound.play("session-end");
   }
 
@@ -1675,6 +1684,8 @@ export class MemorySession extends ProgressSessionBase {
       activePool: [],
     };
     this.save();
+    activeWork.setBusy(this.bankId, false);
+    void syncEngine.flush();
 
     if (exhausted && mastered < target) {
       this.deps.toast(
@@ -1820,7 +1831,9 @@ export class MemorySession extends ProgressSessionBase {
     this.selectedAnswers = [];
     this.appState = { ...this.appState, activePool: [] };
     this.save();
+    activeWork.setBusy(this.bankId, false);
     if (learned > 0) {
+      void syncEngine.flush();
       this.deps.toast(
         "本轮复习完成",
         `共复习 ${learned} 道卡片。`,

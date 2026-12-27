@@ -493,13 +493,26 @@ export class SyncEngine {
       if (document.visibilityState !== "visible") return;
       this.maybeCheckOnFocus();
     };
-    document.addEventListener("visibilitychange", onVisible);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        this.maybeCheckOnFocus();
+      } else if (document.visibilityState === "hidden") {
+        void this.flushOnExit();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     this.unlisten.push(() =>
-      document.removeEventListener("visibilitychange", onVisible),
+      document.removeEventListener("visibilitychange", onVisibilityChange),
     );
 
     window.addEventListener("focus", onVisible);
     this.unlisten.push(() => window.removeEventListener("focus", onVisible));
+
+    const onPageHide = () => {
+      void this.flushOnExit();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    this.unlisten.push(() => window.removeEventListener("pagehide", onPageHide));
 
     const onOnline = () => {
       void this.run("merge");
@@ -646,6 +659,64 @@ export class SyncEngine {
   /** 双向同步（默认入口；若已有同步在跑且期间产生了新改动，结束后自动补跑一轮，即使 autoSync 关闭）。 */
   sync(): Promise<SyncOutcome> {
     return this.run("merge", { manual: true });
+  }
+
+  /**
+   * 立即刷盘上传（跳过 20 秒防抖）：用于完成学习轮、完成复习、退出会话等节点。
+   *
+   * 安全守卫统一收敛在此处：未启用、关闭自动同步、未配令牌、存在未裁决冲突
+   * 或本地相对基准无实际改动时，一律为空操作且不发网络请求。
+   */
+  flush(): Promise<SyncOutcome> {
+    return this.flushInternal({ keepalive: false });
+  }
+
+  /**
+   * 页面隐藏 / 卸载时尽最大可能触发上传（`visibilitychange → hidden` / `pagehide`）。
+   *
+   * 与 `flush()` 共用全部状态守卫；额外为 `GiteeClient` 开启 `keepalive: true`
+   * （仅当请求体 ≤ 60 KiB 时生效，超限自动回退普通 fetch），并跳过跨标签页锁
+   * 以避免卸载窗口期被锁阻塞。
+   */
+  flushOnExit(): Promise<SyncOutcome> {
+    return this.flushInternal({ keepalive: true });
+  }
+
+  private flushInternal(options: { keepalive: boolean }): Promise<SyncOutcome> {
+    if (!this.isOn()) return Promise.resolve(IDLE_OUTCOME);
+    if (!this.config.value.autoSync) return Promise.resolve(IDLE_OUTCOME);
+    if (this.config.value.token.length === 0) {
+      return Promise.resolve(IDLE_OUTCOME);
+    }
+    if (this.status.phase === "conflict") {
+      return Promise.resolve(IDLE_OUTCOME);
+    }
+    if (this.pushTimer !== null) {
+      clearTimeout(this.pushTimer);
+      this.pushTimer = null;
+    }
+    if (this.running === null && !this.hasPendingChangesForFlush()) {
+      return Promise.resolve(IDLE_OUTCOME);
+    }
+    if (options.keepalive && this.running === null) {
+      const task = this.runOnce("merge", false, { keepalive: true }).finally(
+        () => {
+          if (this.running?.task === task) this.running = null;
+        },
+      );
+      this.running = { mode: "merge", task };
+      return task;
+    }
+    return this.run("merge", { manual: true });
+  }
+
+  private hasPendingChangesForFlush(): boolean {
+    if (this.delta === "clean" && !this.hasLocalDirtyKeys()) return false;
+    const hasPending = this.computePendingChanges();
+    if (!hasPending) {
+      this.markDelta("clean");
+    }
+    return hasPending;
   }
 
   /** 强制上传：本地覆盖云端，包括冲突的题库。 */
@@ -1188,6 +1259,7 @@ export class SyncEngine {
   private async runOnce(
     mode: SyncMode,
     acquiredCrossTabLock = false,
+    options: { keepalive?: boolean } = {},
   ): Promise<SyncOutcome> {
     // 拿到跨标签页锁后再核对一次盘上配置：若另一标签页刚建完 Gist 或改了开关，立刻同步过来
     if (acquiredCrossTabLock) {
@@ -1210,7 +1282,7 @@ export class SyncEngine {
       const target = this.ensureTarget();
       if (!target) return IDLE_OUTCOME;
 
-      const client = new GiteeClient(target);
+      const client = new GiteeClient(target, { keepalive: options.keepalive });
 
       // ── 还没有云端：建一条，把本地推上去 ──
       if (!client.id) {
