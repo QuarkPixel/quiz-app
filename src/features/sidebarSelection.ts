@@ -6,6 +6,7 @@ export type SidebarSelectionState = {
 export type SidebarSelectionModifiers = {
   shiftKey: boolean;
   metaKey: boolean;
+  ctrlKey?: boolean;
 };
 
 export function createEmptySidebarSelection(): SidebarSelectionState {
@@ -62,17 +63,19 @@ export function selectSidebarItem(
 ): SidebarSelectionState {
   if (!orderedIds.includes(bankId)) return selection;
 
+  const multiKey = modifiers.metaKey || Boolean(modifiers.ctrlKey);
+
   if (modifiers.shiftKey) {
     const anchorId = selection.anchorId ?? bankId;
     const range = findRange(orderedIds, anchorId, bankId);
-    const selectedIds = modifiers.metaKey
+    const selectedIds = multiKey
       ? filterKnownIds([...selection.selectedIds, ...range], orderedIds)
       : range;
 
     return { selectedIds, anchorId };
   }
 
-  if (modifiers.metaKey) {
+  if (multiKey) {
     const hasId = selection.selectedIds.includes(bankId);
     const selectedIds = hasId
       ? selection.selectedIds.filter((selectedId) => selectedId !== bankId)

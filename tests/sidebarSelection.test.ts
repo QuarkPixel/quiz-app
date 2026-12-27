@@ -73,6 +73,41 @@ describe("sidebar selection", () => {
     });
   });
 
+  it("ctrl click toggles items on Windows/Linux without changing the display order", () => {
+    const selected = selectSidebarItem(
+      { selectedIds: ["b"], anchorId: "b" },
+      ORDER,
+      "d",
+      { shiftKey: false, metaKey: false, ctrlKey: true },
+    );
+    const toggledOff = selectSidebarItem(
+      selected,
+      ORDER,
+      "b",
+      { shiftKey: false, metaKey: false, ctrlKey: true },
+    );
+
+    expect(selected.selectedIds).toEqual(["b", "d"]);
+    expect(toggledOff).toEqual({
+      selectedIds: ["d"],
+      anchorId: "b",
+    });
+  });
+
+  it("ctrl+shift click unions the range into the current selection on Windows/Linux", () => {
+    const next = selectSidebarItem(
+      { selectedIds: ["a"], anchorId: "b" },
+      ORDER,
+      "d",
+      { shiftKey: true, metaKey: false, ctrlKey: true },
+    );
+
+    expect(next).toEqual({
+      selectedIds: ["a", "b", "c", "d"],
+      anchorId: "b",
+    });
+  });
+
   it("context menu keeps an existing multi-selection", () => {
     const next = selectSidebarItemFromContextMenu(
       { selectedIds: ["b", "c"], anchorId: "b" },

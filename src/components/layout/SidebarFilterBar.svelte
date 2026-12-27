@@ -65,7 +65,7 @@
                         type="text"
                         placeholder="搜索题库…"
                         aria-label="搜索题库"
-                        class="bg-sidebar-accent/40 focus-visible:border-sidebar-ring focus-visible:bg-background h-7 rounded-md border-transparent pr-6 pl-7 text-xs shadow-none"
+                        class="bg-sidebar-accent/40 focus-visible:border-sidebar-ring focus-visible:bg-background h-7 rounded-md border-transparent pr-6 pl-7 text-base shadow-none md:text-xs"
                     />
                     {#if searchQuery.length > 0}
                         <button

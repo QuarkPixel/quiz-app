@@ -166,11 +166,18 @@ export function updateGeneralConfig(
 // ── 一次性迁移：旧版把配置拆成 quiz_app_library / active_bank / default_settings ──
 
 function readLegacyConfig(): GeneralConfig | null {
-  const legacyLibraryRaw = localStorage.getItem(LEGACY_STORAGE_KEY_LIBRARY);
-  const legacyActiveRaw = localStorage.getItem(LEGACY_STORAGE_KEY_ACTIVE_BANK);
-  const legacyDefaultsRaw = localStorage.getItem(
-    LEGACY_STORAGE_KEY_DEFAULT_SETTINGS,
-  );
+  let legacyLibraryRaw: string | null;
+  let legacyActiveRaw: string | null;
+  let legacyDefaultsRaw: string | null;
+  try {
+    legacyLibraryRaw = localStorage.getItem(LEGACY_STORAGE_KEY_LIBRARY);
+    legacyActiveRaw = localStorage.getItem(LEGACY_STORAGE_KEY_ACTIVE_BANK);
+    legacyDefaultsRaw = localStorage.getItem(
+      LEGACY_STORAGE_KEY_DEFAULT_SETTINGS,
+    );
+  } catch {
+    return null;
+  }
   if (
     legacyLibraryRaw === null &&
     legacyActiveRaw === null &&

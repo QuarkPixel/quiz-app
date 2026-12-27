@@ -179,10 +179,19 @@ function emptyState(): PersistedUiState {
   return { banks: {}, global: {} };
 }
 
-function readFromStorage(): PersistedUiState {
-  if (typeof localStorage === "undefined") return emptyState();
+function getLocalStorage(): Storage | null {
   try {
-    const rawText = localStorage.getItem(STORAGE_KEY_UI_STATE);
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readFromStorage(): PersistedUiState {
+  const storage = getLocalStorage();
+  if (!storage) return emptyState();
+  try {
+    const rawText = storage.getItem(STORAGE_KEY_UI_STATE);
     if (!rawText) return emptyState();
     const parsed: unknown = JSON.parse(rawText);
     if (!isRecord(parsed)) return emptyState();
@@ -205,9 +214,10 @@ function readFromStorage(): PersistedUiState {
 }
 
 function writeToStorage(state: PersistedUiState): void {
-  if (typeof localStorage === "undefined") return;
+  const storage = getLocalStorage();
+  if (!storage) return;
   try {
-    localStorage.setItem(STORAGE_KEY_UI_STATE, JSON.stringify(state));
+    storage.setItem(STORAGE_KEY_UI_STATE, JSON.stringify(state));
   } catch (e) {
     console.warn("Failed to persist UI state:", e);
   }

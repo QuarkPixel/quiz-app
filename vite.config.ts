@@ -119,6 +119,11 @@ function injectWebAppAssets(): Plugin {
     return base.endsWith("/") ? base : `${base}/`;
   }
 
+  function manifestAssetHref(fileNameRelativeToAssets: string): string {
+    if (base === "" || base === "./") return fileNameRelativeToAssets;
+    return `${base}assets/${fileNameRelativeToAssets}`;
+  }
+
   return {
     name: "inject-web-app-assets",
     configResolved(config) {
@@ -153,8 +158,8 @@ function injectWebAppAssets(): Plugin {
         fileName: "assets/site.webmanifest",
         source: createWebManifest({
           appHref: appHref(),
-          icon192Href: outputHref("assets/icons/pwa-192.png"),
-          icon512Href: outputHref("assets/icons/pwa-512.png"),
+          icon192Href: manifestAssetHref("icons/pwa-192.png"),
+          icon512Href: manifestAssetHref("icons/pwa-512.png"),
         }),
       });
     },

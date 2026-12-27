@@ -50,6 +50,15 @@ interface StorageHookState {
 
 let hookState: StorageHookState | null = null;
 
+/** 安全获取 `localStorage`：部分浏览器在拦截存储时访问 getter 本身即抛 `SecurityError`。 */
+function getLocalStorage(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
 /** 监听本地可同步键的变化。返回取消订阅函数。 */
 export function onLocalChange(listener: (key: string) => void): () => void {
   if (!hookState) return () => {};
@@ -57,48 +66,63 @@ export function onLocalChange(listener: (key: string) => void): () => void {
   return () => hookState?.listeners.delete(listener);
 }
 
-/** 装一次 localStorage 钩子；重复调用是空操作。 */
+/** 装一次 localStorage 钩子；重复调用或存储被系统拦截时均安全降级不抛异常。 */
 export function installStorageHook(): void {
   if (hookState) return;
-  if (typeof localStorage === "undefined") return;
+  const storage = getLocalStorage();
+  if (!storage) return;
 
-  const originalSetItem = localStorage.setItem.bind(localStorage);
-  const originalRemoveItem = localStorage.removeItem.bind(localStorage);
-  const state: StorageHookState = {
-    originalSetItem,
-    originalRemoveItem,
-    listeners: new Set(),
-  };
-  hookState = state;
+  try {
+    const originalSetItem = storage.setItem.bind(storage);
+    const originalRemoveItem = storage.removeItem.bind(storage);
+    const state: StorageHookState = {
+      originalSetItem,
+      originalRemoveItem,
+      listeners: new Set(),
+    };
 
-  localStorage.setItem = (key: string, value: string) => {
-    originalSetItem(key, value);
-    if (!isSyncableKey(key)) return;
-    touchMtime(state, key);
-    notify(state, key);
-  };
+    storage.setItem = (key: string, value: string) => {
+      originalSetItem(key, value);
+      if (!isSyncableKey(key)) return;
+      touchMtime(state, key);
+      notify(state, key);
+    };
 
-  localStorage.removeItem = (key: string) => {
-    originalRemoveItem(key);
-    if (!isSyncableKey(key)) return;
-    touchMtime(state, key);
-    notify(state, key);
-  };
+    storage.removeItem = (key: string) => {
+      originalRemoveItem(key);
+      if (!isSyncableKey(key)) return;
+      touchMtime(state, key);
+      notify(state, key);
+    };
+
+    hookState = state;
+  } catch {
+    hookState = null;
+  }
 }
 
 /** 走原始方法写入（供「拉取云端」使用），不触发本地改动通知。 */
 export function writeLocal(key: string, value: string): void {
   installStorageHook();
-  const write = hookState?.originalSetItem ?? localStorage.setItem.bind(localStorage);
-  write(key, value);
+  if (hookState) {
+    hookState.originalSetItem(key, value);
+    return;
+  }
+  const storage = getLocalStorage();
+  if (!storage) throw new Error("localStorage is unavailable");
+  storage.setItem(key, value);
 }
 
 /** 走原始方法删除（供「清理本地已消失的行」使用），不触发本地改动通知。 */
 export function removeLocal(key: string): void {
   installStorageHook();
-  const remove =
-    hookState?.originalRemoveItem ?? localStorage.removeItem.bind(localStorage);
-  remove(key);
+  if (hookState) {
+    hookState.originalRemoveItem(key);
+    return;
+  }
+  const storage = getLocalStorage();
+  if (!storage) return;
+  storage.removeItem(key);
 }
 
 /**
@@ -193,9 +217,13 @@ function notify(state: StorageHookState, key: string): void {
  * 「本地改过没有」要用后者，否则「同步完又改了」会被误判成没改。
  */
 function touchMtime(state: StorageHookState | null, key: string): void {
-  const write = state?.originalSetItem ?? localStorage.setItem.bind(localStorage);
   try {
-    write(MTIME_PREFIX + key, String(Date.now()));
+    if (state) {
+      state.originalSetItem(MTIME_PREFIX + key, String(Date.now()));
+      return;
+    }
+    const storage = getLocalStorage();
+    storage?.setItem(MTIME_PREFIX + key, String(Date.now()));
   } catch {
     /* 存不下就算了，最坏情况是这一行漏同步一次 */
   }
@@ -238,7 +266,11 @@ export function hasAnyDirtyMtime(): boolean {
 
 /** 清掉某个键的 mtime 记录。 */
 export function clearMtime(key: string): void {
-  removeLocal(MTIME_PREFIX + key);
+  try {
+    removeLocal(MTIME_PREFIX + key);
+  } catch {
+    /* ignore */
+  }
 }
 
 /** 清理已经不存在于本地的键所留下的 mtime，避免无限增长。 */

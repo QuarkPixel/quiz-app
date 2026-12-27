@@ -31,9 +31,9 @@ export const Z_LAYER = {
   contentChrome: "--z-content-chrome",
   /** shadcn Dialog（设置 / 总览） */
   dialog: "--z-dialog",
-  /** 说明抽屉：要盖住 Dialog，但低于 Toast */
+  /** 说明抽屉 / 移动端侧边栏抽屉：要盖住 Dialog，但低于 Toast */
   drawer: "--z-drawer",
-  /** Tooltip / 悬浮说明（同步指示点那颗也算） */
+  /** Tooltip、悬浮说明与挂在 body 的下拉/右键菜单（须高于移动端抽屉） */
   tooltip: "--z-tooltip",
   /**
    * 全局提示。**比 Tooltip 高一档**：提示落在 header 下沿，正好压在同步指示点

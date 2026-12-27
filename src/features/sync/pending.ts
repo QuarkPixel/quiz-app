@@ -6,20 +6,12 @@ import {
 import { bankIdFromRowKey, bankRowKey, type SyncMeta } from "./types";
 
 /**
- * SHA-1 十六进制。
+ * SHA-1 十六进制（复用 `@/lib/hash` 单一真相来源，含非 HTTPS 源兜底）。
  *
  * 只用于「不是我们格式的文件」那种兜底哈希——正常路径统一用 `stableHash`
  * （比的是**内容**，不受对象键序影响）。
  */
-export function sha1Hex(text: string): Promise<string> {
-  return crypto.subtle
-    .digest("SHA-1", new TextEncoder().encode(text))
-    .then((buf) =>
-      [...new Uint8Array(buf)]
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join(""),
-    );
-}
+export { sha1Hex } from "@/lib/hash";
 
 /**
  * 本地和「上次同步成功的基准」比，有没有对不上的地方。

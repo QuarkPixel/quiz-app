@@ -1,11 +1,19 @@
 // @vitest-environment node
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { createHash } from "node:crypto";
-import { hashQuestionsJson } from "@/lib/hash";
+import { hashQuestionsJson, sha1Hex, sha1HexFallback } from "@/lib/hash";
+
+function nodeSha1(input: string): string {
+  return createHash("sha1").update(input).digest("hex");
+}
 
 function nodeHash(input: string): string {
-  return createHash("sha1").update(input).digest("hex").slice(0, 16);
+  return nodeSha1(input).slice(0, 16);
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("hashQuestionsJson / 基本性质", () => {
   it("同一输入 → 同一 hash（确定性）", async () => {
@@ -80,5 +88,43 @@ describe("hashQuestionsJson / 敏感性", () => {
     const a = await hashQuestionsJson(minified);
     const b = await hashQuestionsJson(pretty);
     expect(a).not.toBe(b);
+  });
+});
+
+describe("sha1Hex / 纯 JS 兜底与 WebCrypto 逐字节一致", () => {
+  const cases: Array<[string, string]> = [
+    ["空字符串", ""],
+    ["短 ASCII", "abc"],
+    ["55 字节块边界", "a".repeat(55)],
+    ["56 字节块边界", "a".repeat(56)],
+    ["63 字节块边界", "a".repeat(63)],
+    ["64 字节块边界", "a".repeat(64)],
+    ["65 字节块边界", "a".repeat(65)],
+    ["128 字节双块边界", "b".repeat(128)],
+    ["UTF-8 中文字符串", '[{"id":"中1","question":"操作系统与计算机网络","answer":"进程调度"}]'],
+    ["Emoji 与中英混排", "Quiz! aPP. 🧠 记忆模式 + 刷题模式 🚀"],
+  ];
+
+  it.each(cases)("%s：纯 JS SHA-1 与 WebCrypto / Node SHA-1 完全一致", async (_label, input) => {
+    const webCryptoHex = await sha1Hex(input);
+    const fallbackHex = sha1HexFallback(input);
+    const expected = nodeSha1(input);
+
+    expect(webCryptoHex).toBe(expected);
+    expect(fallbackHex).toBe(webCryptoHex);
+  });
+
+  it("非 HTTPS 源（crypto.subtle 不可用）时 sha1Hex 与 hashQuestionsJson 自动回落且结果一致", async () => {
+    const input = '[{"id":"lan1","question":"局域网非 HTTPS 题目","answer":"一致"}]';
+    const expectedFull = nodeSha1(input);
+
+    vi.stubGlobal("crypto", {
+      getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+      subtle: undefined,
+    });
+
+    expect(await sha1Hex(input)).toBe(expectedFull);
+    expect(await hashQuestionsJson(input)).toBe(expectedFull.slice(0, 16));
+    expect(await sha1Hex("")).toBe(nodeSha1(""));
   });
 });

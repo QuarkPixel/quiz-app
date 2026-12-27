@@ -3,7 +3,9 @@ export const isMac =
 
 export const modKeyLabel = isMac ? "⌘" : "Ctrl";
 
-/** 把同按的多个键拼成单个 `<Kbd>` 的展示文本，如 `⌘ + O`、`⌘ + ⇧ + I`、`⌘ + Enter`。 */
+export const shiftKeyLabel = isMac ? "⇧" : "Shift";
+
+/** 把同按的多个键拼成单个 `<Kbd>` 的展示文本，如 `⌘ + O`、`⌘ + ⇧ + I`、`Ctrl + Shift + I`、`⌘ + Enter`。 */
 export function formatKeyCombo(...keys: string[]): string {
   return keys.join(" + ");
 }
@@ -15,5 +17,8 @@ export function formatModCombo(...keys: string[]): string {
 
 /** 把 `APP_SHORTCUTS` 里的 `kbd`（如 `"O"`、`"⇧I"`）格式化为当前平台的组合键文本。 */
 export function formatAppShortcut(kbd: string): string {
-  return formatModCombo(...kbd.split(""));
+  const keys = kbd
+    .split("")
+    .map((key) => (key === "⇧" ? shiftKeyLabel : key));
+  return formatModCombo(...keys);
 }

@@ -128,4 +128,24 @@ describe("浮层层级阶梯", () => {
       "这些地方写死了层级：改用 `z-(--z-…)`（见 src/app.css 的阶梯）",
     ).toEqual([]);
   });
+
+  test("下拉菜单与右键菜单浮层高于移动端抽屉（避免被 --z-drawer 遮挡）", () => {
+    const layers = cssLayerValues();
+    const drawerZ = layers[Z_LAYER.drawer][0];
+    const tooltipZ = layers[Z_LAYER.tooltip][0];
+    expect(tooltipZ).toBeGreaterThan(drawerZ);
+
+    for (const relPath of [
+      "src/lib/components/ui/dropdown-menu/dropdown-menu-content.svelte",
+      "src/lib/components/ui/context-menu/context-menu-content.svelte",
+    ]) {
+      const source = readFileSync(resolve(relPath), "utf8");
+      expect(source, `${relPath} 必须使用 z-(--z-tooltip)`).toContain(
+        "z-(--z-tooltip)",
+      );
+      expect(source, `${relPath} 不应保留低于抽屉的裸 z-50`).not.toMatch(
+        /(?<![-\w])z-50\b/,
+      );
+    }
+  });
 });

@@ -18,7 +18,7 @@
  */
 
 import { SHORTCUTS } from "@/config";
-import { isInsideDialog } from "@/features/quiz";
+import { isEditingTarget, isInsideDialog } from "@/features/quiz";
 
 /** 键位本身是否匹配（不含云同步开关 / 对话框这类上下文判定）。 */
 export function isSyncNowShortcut(event: KeyboardEvent): boolean {
@@ -42,11 +42,12 @@ export interface SyncShortcutHost {
 /**
  * 应用级处理：窗口收到 ⌘Y 就「点一下指示点」，返回这次按键是否被吃掉。
  *
- * 四种情况不介入：
+ * 五种情况不介入：
  *   - 云同步关着（指示点与这个快捷键都不存在）
  *   - 输入法组词中 / 已经被别人处理过
  *   - 按的不是这个键位
  *   - 焦点在某个对话框里——模态框里的按键归模态框（与 ⌘I / ⌘O / ⌘⇧I 一致）
+ *   - 焦点在文本输入框内——避免抢占 Windows / Linux 的 Ctrl+Y（重做）
  */
 export function handleSyncNowShortcut(
   event: KeyboardEvent,
@@ -56,6 +57,7 @@ export function handleSyncNowShortcut(
   if (event.defaultPrevented || event.isComposing) return false;
   if (!isSyncNowShortcut(event)) return false;
   if (isInsideDialog(event)) return false;
+  if (isEditingTarget(event)) return false;
 
   // 云同步开着时 ⌘Y 就是这个应用的键：**跑不跑得动都吃掉**——正在同步中按了
   // 没反应可以，但顺手弹出浏览器的历史记录不行

@@ -202,6 +202,18 @@
             importCtrl.overwriteRequest !== null,
     );
 
+    function dismissMobileDrawer(): void {
+        if (sidebar.openMobile) sidebar.setOpenMobile(false);
+    }
+
+    // 移动端抽屉层级（--z-drawer）高于 Dialog（--z-dialog），
+    // 任意弹窗（含异步触发的导入报告 / 覆盖确认）打开时立即收起抽屉，避免遮挡。
+    $effect(() => {
+        if (anyDialogOpen || globalSettingsDialog.open || aboutOpen) {
+            untrack(() => dismissMobileDrawer());
+        }
+    });
+
     let closeSoundHandled = false;
     let closeSoundTimer: ReturnType<typeof setTimeout> | null = null;
     function muteCloseSound(): void {
@@ -224,6 +236,7 @@
 
     function startRename(bankId: string, name: string): void {
         banksCtrl.closeMenus(true);
+        dismissMobileDrawer();
         bankDialog = { kind: "rename", bankId, name };
     }
 
@@ -261,6 +274,7 @@
 
     function startDelete(bankIds: string[]): void {
         banksCtrl.closeMenus(true);
+        dismissMobileDrawer();
         bankDialog = {
             kind: "delete",
             bankIds,
@@ -288,6 +302,7 @@
 
     function startExport(bankIds: string[]): void {
         banksCtrl.closeMenus(true);
+        dismissMobileDrawer();
         const hasProgress = bankIds.some(
             (bankId) => !isUntouchedStoredState(loadStoredState(bankId)),
         );
@@ -386,7 +401,10 @@
             class="group/about focus-visible:ring-sidebar-ring flex h-10 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2"
             aria-label="关于 Quiz! aPP."
             title="关于 Quiz! aPP."
-            onclick={() => (aboutOpen = true)}
+            onclick={() => {
+                dismissMobileDrawer();
+                aboutOpen = true;
+            }}
             onpointerenter={() => void aboutDialogLoader.load()}
             onfocus={() => void aboutDialogLoader.load()}
         >
@@ -513,7 +531,10 @@
         <Sidebar.Menu>
             <Sidebar.MenuItem>
                 <Sidebar.MenuButton
-                    onclick={() => globalSettingsDialog.show()}
+                    onclick={() => {
+                        dismissMobileDrawer();
+                        globalSettingsDialog.show();
+                    }}
                     onpointerenter={() => void globalSettingsLoader.load()}
                     onfocus={() => void globalSettingsLoader.load()}
                 >

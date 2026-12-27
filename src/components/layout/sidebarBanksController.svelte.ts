@@ -358,6 +358,7 @@ export class SidebarBanksController {
         {
           shiftKey: event.shiftKey,
           metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
         },
       ),
     );
