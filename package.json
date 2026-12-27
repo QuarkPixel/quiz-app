@@ -9,8 +9,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "verify": "pnpm check && pnpm test && pnpm build && pnpm test:e2e",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify": "pnpm check && pnpm test && pnpm test:e2e && pnpm build"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
