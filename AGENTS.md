@@ -66,7 +66,7 @@ This file provides guidance to coding agents working in this repository.
 - **外部落盘必须广播**：任何非当前会话发起的存储写入（如云同步 `applyRemoteState`、覆盖导入）都应经 `src/lib/storageBus.ts` 广播键名，由挂载中的会话调用 `reloadFromStorage()` 同步内存快照。
 - **同步覆盖不变量**：单边改动按整份快照覆盖另一端，双边改动一律进入 `conflict` 交用户二选一，绝不做进度逐字段合并；判定相等使用键序无关的 `canonicalJson`（`model/same.ts`）；每次远程覆盖本地前自动留存同步前快照（`quiz_app_sync_pre_backup`）（详见 [`docs/sync.md`](./docs/sync.md)）。
 - **音效唯一出口**：业务代码只调用 `appSound.play("<semantic-event>")`，所有事件到 uisfx cue 的映射集中在 `src/sound/cues.ts`；一次交互原则上只响一声，破坏性操作仅在确认提交后发声（详见 [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md)）。
-- **时间口径（凌晨 5 点换日）**：记忆模式使用两套明确分工的时间原语——`DayKey`（`YYYYMMDD` 整数，`dayKeyOf`）表示「哪一天」，`nextDue` / `studyDay`（本地 0 点毫秒戳）表示「何时到期」。不直接用 `startOfDay` 或硬减时间戳，也不在测试里写死 `Date.now()`。
+- **时间口径（凌晨 5 点换日）**：记忆模式使用两套明确分工的时间原语——`DayKey`（`YYYYMMDD` 整数，`dayKeyOf`）表示「哪一天」，`nextDue` / `lastReview` 写入时经 `dueAnchor` 锚定在 UTC 10:00（覆盖 UTC-10 至 UTC+13:59，跨时区同步不偏移且前后兼容），读取时统一用 `studyDay` / `startOfDay` / `diffDays` 按本地日历比较。不直接用 `startOfDay` 替代 `studyDay` 或硬减时间戳，也不在测试里写死 `Date.now()`。
 
 ### 测试与工具链规范
 

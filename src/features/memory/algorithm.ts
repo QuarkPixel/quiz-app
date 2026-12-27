@@ -22,7 +22,7 @@ import type {
   MemoryProgress,
   MemoryProgressMap,
 } from "@/types";
-import { dayAnchor, dayKeyOf } from "./day";
+import { addDayKeys, dayAnchor, dayKeyOf, dueAnchor } from "./day";
 import {
   FSRS_DEFAULT_RETENTION,
   FSRS_INITIAL_STABILITY,
@@ -524,18 +524,18 @@ export function createReviewProgress(
   lapses = 0,
   options?: { fuzzy?: boolean },
 ): MemoryProgress {
-  const today = studyDay(now);
+  const todayKey = dayKeyOf(now);
   const keepFuzzy = lapses === 0 && options?.fuzzy === true;
   return {
     state: "reviewing",
     level: 1,
     streak: 0,
-    nextDue: addDays(today, 1),
+    nextDue: dueAnchor(addDayKeys(todayKey, 1)),
     lapses,
     ...(keepFuzzy ? { fuzzy: true } : {}),
     stability: FSRS_INITIAL_STABILITY,
     difficulty: fsrsInitialDifficultyWithLapses(lapses),
-    lastReview: today,
+    lastReview: dueAnchor(todayKey),
   };
 }
 
@@ -556,13 +556,14 @@ export function createLearningProgress(
 }
 
 function reviewContextOf(progress: MemoryProgress, now: number) {
-  const today = studyDay(now);
+  const todayKey = dayKeyOf(now);
+  const today = dayAnchor(todayKey);
   const s = effectiveStability(progress);
   const d = effectiveDifficulty(progress);
   const last = effectiveLastReview(progress, now);
   const elapsed = Math.max(1, diffDays(last, today));
   const r = fsrsRetrievability(elapsed, s);
-  return { today, s, d, r };
+  return { todayKey, today, s, d, r };
 }
 
 /**
@@ -575,7 +576,7 @@ export function advanceReview(
   now: number,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): MemoryProgress {
-  const { today, s, d, r } = reviewContextOf(progress, now);
+  const { todayKey, s, d, r } = reviewContextOf(progress, now);
 
   const nextD = fsrsNextDifficulty(d, 3);
   const nextS = fsrsNextRecallStability(nextD, s, r, 3);
@@ -603,10 +604,10 @@ export function advanceReview(
     state: "reviewing",
     level: Math.max(1, progress.level) + 1,
     streak: 0,
-    nextDue: addDays(today, interval),
+    nextDue: dueAnchor(addDayKeys(todayKey, interval)),
     stability: nextS,
     difficulty: nextD,
-    lastReview: today,
+    lastReview: dueAnchor(todayKey),
   };
 }
 
@@ -621,7 +622,7 @@ export function resetReview(
   lapsesDelta = 1,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): MemoryProgress {
-  const { today, s, d, r } = reviewContextOf(progress, now);
+  const { todayKey, s, d, r } = reviewContextOf(progress, now);
 
   const nextD = fsrsNextDifficulty(d, 1);
   const nextS = fsrsNextForgetStability(nextD, s, r);
@@ -637,11 +638,11 @@ export function resetReview(
     state: "reviewing",
     level: 1,
     streak: 0,
-    nextDue: addDays(today, interval),
+    nextDue: dueAnchor(addDayKeys(todayKey, interval)),
     lapses: progress.lapses + lapsesDelta,
     stability: nextS,
     difficulty: nextD,
-    lastReview: today,
+    lastReview: dueAnchor(todayKey),
   };
 }
 
@@ -655,7 +656,7 @@ export function fuzzyReview(
   now: number,
   desiredRetention = MEMORY_DEFAULT_RETENTION,
 ): MemoryProgress {
-  const { today, s, d, r } = reviewContextOf(progress, now);
+  const { todayKey, s, d, r } = reviewContextOf(progress, now);
 
   const nextD = fsrsNextDifficulty(d, 2);
   const nextS = fsrsNextRecallStability(nextD, s, r, 2);
@@ -674,10 +675,10 @@ export function fuzzyReview(
     state: "reviewing",
     level: nextLevel,
     ...(keepFuzzy ? { fuzzy: true } : {}),
-    nextDue: addDays(today, interval),
+    nextDue: dueAnchor(addDayKeys(todayKey, interval)),
     stability: nextS,
     difficulty: nextD,
-    lastReview: today,
+    lastReview: dueAnchor(todayKey),
   };
 }
 

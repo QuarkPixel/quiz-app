@@ -12,6 +12,7 @@ import {
   addDays,
   advanceReview,
   createReviewProgress,
+  diffDays,
   effectiveDifficulty,
   effectiveStability,
   graduateDaysForSettings,
@@ -22,6 +23,7 @@ import {
   previewMemoryPlan,
   resetReview,
   reviewProgress,
+  startOfDay,
   stateOf,
   studyDay,
 } from "@/features/memory/algorithm";
@@ -129,9 +131,41 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
     const lateNight = jan10 + 24 * 3600_000 + 2 * 3600_000;
     const item = createReviewProgress(lateNight);
     // 锚点统一为「明天」= 1 月 11 日这个学习日，它从凌晨 5 点开始
-    expect(item.nextDue).toBe(jan10 + 24 * 3600_000);
+    expect(diffDays(jan10, item.nextDue)).toBe(1);
+    expect(new Date(item.nextDue).getUTCHours()).toBe(10);
     expect(isDue(item, lateNight)).toBe(false);
     expect(isDue(item, jan10 + 24 * 3600_000 + 5 * 3600_000)).toBe(true);
+  });
+
+  it("nextDue 与 lastReview 写入 UTC 10:00 锚点：在 UTC-10 至 UTC+13:59 全时区都落在同一自然日且兼容旧版 0 点戳", () => {
+    const progress = createReviewProgress(BASE_TIME);
+    expect(new Date(progress.nextDue).getUTCHours()).toBe(10);
+    expect(new Date(progress.lastReview!).getUTCHours()).toBe(10);
+
+    // 验证同一份 UTC 10:00 时间戳在 UTC-10（夏威夷）到 UTC+13（新西兰夏令时）之间都属于同一天
+    const dueDate = new Date(progress.nextDue);
+    const expectedY = dueDate.getUTCFullYear();
+    const expectedM = dueDate.getUTCMonth();
+    const expectedD = dueDate.getUTCDate();
+    for (const offsetMinutes of [-600, -480, -300, 0, 330, 480, 540, 660, 720, 780, 825]) {
+      const shifted = new Date(progress.nextDue + offsetMinutes * 60_000);
+      expect(shifted.getUTCFullYear()).toBe(expectedY);
+      expect(shifted.getUTCMonth()).toBe(expectedM);
+      expect(shifted.getUTCDate()).toBe(expectedD);
+    }
+
+    // 旧版存档的本地 0 点毫秒戳仍可正常判定到期与推进
+    const legacyDue = addDays(studyDay(BASE_TIME), 1);
+    const legacyCard = {
+      ...progress,
+      nextDue: legacyDue,
+      lastReview: studyDay(BASE_TIME),
+    };
+    expect(isDue(legacyCard, BASE_TIME)).toBe(false);
+    expect(isDue(legacyCard, legacyDue + 6 * 3600_000)).toBe(true);
+    const advanced = advanceReview(legacyCard, 90, legacyDue + 6 * 3600_000, 0.9);
+    expect(new Date(advanced.nextDue).getUTCHours()).toBe(10);
+    expect(new Date(advanced.lastReview!).getUTCHours()).toBe(10);
   });
 });
 
@@ -144,7 +178,7 @@ describe("记忆模式：状态流转", () => {
     const progress = createReviewProgress(BASE_TIME);
     expect(progress.state).toBe("reviewing");
     expect(progress.level).toBe(1);
-    expect(progress.nextDue).toBe(addDays(studyDay(BASE_TIME), 1));
+    expect(diffDays(studyDay(BASE_TIME), progress.nextDue)).toBe(1);
     expect(stateOf(progress)).toBe("reviewing");
   });
 
@@ -153,7 +187,7 @@ describe("记忆模式：状态流转", () => {
     let progress = createReviewProgress(now);
     let steps = 0;
     while (progress.state === "reviewing" && steps < 10) {
-      now = progress.nextDue + 6 * 3600_000;
+      now = startOfDay(progress.nextDue) + 6 * 3600_000;
       const prevStability = effectiveStability(progress);
       progress = advanceReview(progress, 90, now, 0.9);
       steps += 1;
@@ -174,7 +208,7 @@ describe("记忆模式：状态流转", () => {
     const onTime = advanceReview(
       after1,
       90,
-      after1.nextDue + 6 * 3600_000,
+      startOfDay(after1.nextDue) + 6 * 3600_000,
       0.9,
     );
     const overdue = advanceReview(

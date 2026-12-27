@@ -93,9 +93,7 @@ describe("记忆模式：复习流", () => {
     answer(session, false);
     expect(session.progress.a.level).toBe(1);
     expect(session.progress.a.lapses).toBe(1);
-    expect(session.progress.a.nextDue).toBe(
-      addDays(studyDay(BASE_TIME), 2),
-    );
+    expect(diffDays(studyDay(BASE_TIME), session.progress.a.nextDue)).toBe(2);
     expect(session.run).toBe("reviewing");
     expect(session.requiredStreak).toBe(3);
 
@@ -113,9 +111,7 @@ describe("记忆模式：复习流", () => {
     answer(session, true);
     expect(session.run).toBe("idle");
     expect(session.progress.a.level).toBe(1);
-    expect(session.progress.a.nextDue).toBe(
-      addDays(studyDay(BASE_TIME), 2),
-    );
+    expect(diffDays(studyDay(BASE_TIME), session.progress.a.nextDue)).toBe(2);
   });
 
   it("复习答错：第二天就到期（不是两天），阶梯停在第 1 级", () => {
@@ -138,9 +134,7 @@ describe("记忆模式：复习流", () => {
     session.submit();
     flushSync();
     expect(session.progress.a.level).toBe(1);
-    expect(session.progress.a.nextDue).toBe(
-      addDays(studyDay(BASE_TIME), 2),
-    );
+    expect(diffDays(studyDay(BASE_TIME), session.progress.a.nextDue)).toBe(2);
 
     // 本轮再连对 3 次「复习完成」——但本轮失败过，阶梯不许被推进
     session.advanceQuestionFlow();
@@ -151,9 +145,7 @@ describe("记忆模式：复习流", () => {
     expect(session.progress.a.level).toBe(1);
     expect(session.progress.a.streak).toBe(0);
     // 关键断言：下次复习是「明天」（BASE+2），而不是被推成 BASE+3
-    expect(session.progress.a.nextDue).toBe(
-      addDays(studyDay(BASE_TIME), 2),
-    );
+    expect(diffDays(studyDay(BASE_TIME), session.progress.a.nextDue)).toBe(2);
   });
 
   it("复习答错后连对完成本轮：进度条把这道算成已复习", () => {
@@ -191,9 +183,7 @@ describe("记忆模式：复习流", () => {
     }
     // 连对补完之后才真正算「过关」
     expect(session.reviewDoneCount).toBe(2);
-    expect(session.progress[failedId].nextDue).toBe(
-      addDays(studyDay(BASE_TIME), 2),
-    );
+    expect(diffDays(studyDay(BASE_TIME), session.progress[failedId].nextDue)).toBe(2);
   });
 
   it("复习中途再答错：连对清零，重新需要连对 N 次", () => {
@@ -227,9 +217,7 @@ describe("记忆模式：复习流", () => {
     expect(session.run).toBe("idle");
     // 本轮失败过 → 阶梯停在第 1 级（明天重来），不再往上推
     expect(session.progress.a.level).toBe(1);
-    expect(session.progress.a.nextDue).toBe(
-      addDays(studyDay(BASE_TIME), 2),
-    );
+    expect(diffDays(studyDay(BASE_TIME), session.progress.a.nextDue)).toBe(2);
   });
 
   it("到期题全部进入本轮，顺序随机（不再按逾期排序）", () => {
@@ -295,9 +283,7 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
 
     // 待办同时落盘：这一步退出后不会丢
     expect(session.progress.a.level).toBe(1);
-    expect(session.progress.a.nextDue).toBe(
-      addDays(studyDay(BASE_TIME), 2),
-    );
+    expect(diffDays(studyDay(BASE_TIME), session.progress.a.nextDue)).toBe(2);
     const stored = loadStoredState(hash);
     expect(stored.memory?.sessions?.review?.day).toBe(dayKeyOf(dayAfterBase));
     expect(stored.memory?.sessions?.review?.targets.a).toBe(3);
@@ -330,9 +316,7 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
 
     // 本轮失败过 → 阶梯不推进，仍是明天 1 天后再来
     expect(resumed.progress.a.level).toBe(1);
-    expect(resumed.progress.a.nextDue).toBe(
-      addDays(studyDay(BASE_TIME), 2),
-    );
+    expect(diffDays(studyDay(BASE_TIME), resumed.progress.a.nextDue)).toBe(2);
     // 待办清空，明天不会再被拉回本轮
     expect(
       loadStoredState(hash).memory?.sessions?.review?.targets,

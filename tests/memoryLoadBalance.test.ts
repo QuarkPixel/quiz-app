@@ -605,7 +605,7 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
     expect(graduated.state).toBe("reviewing");
     expect(graduated.level).toBe(1);
     expect(graduated.fuzzy).toBe(true);
-    expect(graduated.nextDue).toBe(addDays(TODAY, 1));
+    expect(diffDays(TODAY, graduated.nextDue)).toBe(1);
 
     const advanced = advanceReview(graduated, 116, addDays(TODAY, 1) + 6 * 3600_000);
     expect(advanced.fuzzy).toBeUndefined();

@@ -15,7 +15,9 @@
  * `nextDue` 仍然留在 `algorithm.ts`，两者分工明确：
  *
  *   - `DayKey`：回答「这是哪一天」（学习日、今日进度、连续天数）
- *   - `nextDue`：回答「什么时候到期」（0 点的绝对毫秒戳，给 `isDue` 用）
+ *   - `nextDue` / `lastReview`：回答「什么时候到期 / 上次复习日」
+ *     （写入时用 `dueAnchor` 锚定在 UTC 10:00，覆盖 UTC-10..UTC+13:59 全部常见时区；
+ *      读取时经 `startOfDay` / `diffDays` 按本地日历比较，兼容历史本地 0 点时间戳）
  */
 
 import type { DayKey } from "@/types";
@@ -107,14 +109,33 @@ export function dayAnchor(key: DayKey): number {
   return new Date(year, month - 1, day, 0, 0, 0, 0).getTime();
 }
 
-/** 在这个学习日上加减天数（按本地日历推进，跨月 / 跨年都安全）。 */
+/**
+ * 跨时区安全的「日期锚点」（UTC 10:00 毫秒戳）。
+ *
+ * 用于持久化写入 `MemoryProgress.nextDue` 与 `MemoryProgress.lastReview`：
+ *   - 仍是标准 Unix 毫秒时间戳，与既有本地存档、v4–v10 备份、老版本云同步完全前后兼容；
+ *   - 在 UTC-10:00 至 UTC+13:59（覆盖夏威夷、美洲、欧洲、亚洲、澳洲至新西兰夏令时）内，
+ *     同一个 UTC 10:00 时间戳经 `startOfDay()` / `calendarKeyOf()` 都落在同一自然日，
+ *     跨时区云同步不会产生 ±1 天偏移，且不同时区设备对同一天写出完全相同的整数。
+ */
+export function dueAnchor(key: DayKey): number {
+  if (!isDayKeyValue(key)) return 0;
+  const year = Math.floor(key / 10000);
+  const month = Math.floor((key % 10000) / 100);
+  const day = key % 100;
+  return Date.UTC(year, month - 1, day, 10, 0, 0, 0);
+}
+
+/** 在这个学习日上加减天数（按纯日历推进，不受本地时区或夏令时影响）。 */
 export function addDayKeys(key: DayKey, days: number): DayKey {
   if (!isDayKeyValue(key) || !Number.isFinite(days)) return key;
-  const date = new Date(dayAnchor(key));
-  date.setDate(date.getDate() + Math.trunc(days));
+  const year = Math.floor(key / 10000);
+  const month = Math.floor((key % 10000) / 100);
+  const day = key % 100;
+  const date = new Date(Date.UTC(year, month - 1, day + Math.trunc(days)));
   return (
-    date.getFullYear() * 10000 +
-    (date.getMonth() + 1) * 100 +
-    date.getDate()
+    date.getUTCFullYear() * 10000 +
+    (date.getUTCMonth() + 1) * 100 +
+    date.getUTCDate()
   );
 }

@@ -13,6 +13,7 @@ import {
   addDays,
   createLearningProgress,
   createReviewProgress,
+  diffDays,
   studyDay,
 } from "@/features/memory/algorithm";
 import { createDefaultMemorySettings, sanitizeMemorySettings } from "@/features/memory/settings";
@@ -66,16 +67,12 @@ describe("记忆模式：学习流", () => {
     expect(session.progress.a.state).toBe("reviewing");
     expect(session.progress.b.state).toBe("reviewing");
     // 两道一路知道的卡在 [1, 3] 窗口内（锚点第 1 天），两道都会落在 [1, 3] 天内
-    expect([
-      addDays(studyDay(BASE_TIME), 1),
-      addDays(studyDay(BASE_TIME), 2),
-      addDays(studyDay(BASE_TIME), 3),
-    ]).toContain(session.progress.a.nextDue);
-    expect([
-      addDays(studyDay(BASE_TIME), 1),
-      addDays(studyDay(BASE_TIME), 2),
-      addDays(studyDay(BASE_TIME), 3),
-    ]).toContain(session.progress.b.nextDue);
+    expect([1, 2, 3]).toContain(
+      diffDays(studyDay(BASE_TIME), session.progress.a.nextDue),
+    );
+    expect([1, 2, 3]).toContain(
+      diffDays(studyDay(BASE_TIME), session.progress.b.nextDue),
+    );
   });
 
   it("中途点「忘记」清零连对，本题在本轮稍后再来", () => {
