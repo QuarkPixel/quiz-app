@@ -129,6 +129,23 @@ describe("richText limited Markdown parser", () => {
       },
     ]);
   });
+
+  it("fast-paths plain single-line text in parseRichBlocks while preserving block syntax", () => {
+    expect(parseRichBlocks("纯文本 2026 年答案")).toEqual([
+      { kind: "paragraph", children: [{ kind: "text", text: "纯文本 2026 年答案" }] },
+    ]);
+    expect(parseRichBlocks("纯文本尾随空格  ")).toEqual([
+      { kind: "paragraph", children: [{ kind: "text", text: "纯文本尾随空格" }] },
+    ]);
+    expect(parseRichBlocks("1. 有序列表")).toEqual([
+      {
+        kind: "list",
+        ordered: true,
+        start: 1,
+        items: [[{ kind: "paragraph", children: [{ kind: "text", text: "有序列表" }] }]],
+      },
+    ]);
+  });
 });
 
 describe("isUntouchedStoredState activePool regression", () => {

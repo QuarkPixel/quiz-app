@@ -150,6 +150,8 @@ function mapTokensToBlocks(tokens: readonly Token[]): RichBlockNode[] {
 
 const MAX_CACHE_ENTRIES = 512;
 const INLINE_MARKDOWN_HINT = /[\r\n\\*_~`<\[!&]/;
+const BLOCK_MARKDOWN_HINT = /[\r\n\\*_~`<\[!&#>+\-|]/;
+const BLOCK_START_HINT = /^(?:\s|\d+[.)])/;
 const inlineCache = new Map<string, RichInlineNode[]>();
 const blockCache = new Map<string, RichBlockNode[]>();
 
@@ -198,6 +200,12 @@ export function parseRichInline(text: string): RichInlineNode[] {
 /** 将文本解析为块级富文本节点（适用于题干、记忆答案、总览预览等完整展示场景）。 */
 export function parseRichBlocks(text: string): RichBlockNode[] {
   if (!text) return [];
+  if (!BLOCK_MARKDOWN_HINT.test(text) && !BLOCK_START_HINT.test(text)) {
+    const trimmed = text.trimEnd();
+    return trimmed
+      ? [{ kind: "paragraph", children: [{ kind: "text", text: trimmed }] }]
+      : [];
+  }
   const cached = cacheGet(blockCache, text);
   if (cached) return cached;
 
