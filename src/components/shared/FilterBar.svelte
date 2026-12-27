@@ -159,13 +159,12 @@
     });
 
     function clearPanelOutroStyles(node: Element): void {
-        const el = node as HTMLElement;
-        if (el.style === undefined) return;
-        el.style.position = "";
-        el.style.top = "";
-        el.style.left = "";
-        el.style.right = "";
-        el.style.pointerEvents = "";
+        if (!(node instanceof HTMLElement)) return;
+        node.style.position = "";
+        node.style.top = "";
+        node.style.left = "";
+        node.style.right = "";
+        node.style.pointerEvents = "";
     }
 
     function panelFlyIn(
@@ -184,15 +183,12 @@
         node: Element,
         params: { x: number; duration: number },
     ) {
-        if (params.duration > 0) {
-            const el = node as HTMLElement;
-            if (el.style !== undefined) {
-                el.style.position = "absolute";
-                el.style.top = "0";
-                el.style.left = "0";
-                el.style.right = "0";
-                el.style.pointerEvents = "none";
-            }
+        if (params.duration > 0 && node instanceof HTMLElement) {
+            node.style.position = "absolute";
+            node.style.top = "0";
+            node.style.left = "0";
+            node.style.right = "0";
+            node.style.pointerEvents = "none";
         }
         return fly(node, {
             x: params.x,
