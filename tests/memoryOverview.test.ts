@@ -494,6 +494,8 @@ describe("记忆总览：首页热力图跳转", () => {
   afterEach(() => {
     view?.destroy();
     view = null;
+    localStorage.clear();
+    document.body.innerHTML = "";
     vi.restoreAllMocks();
   });
 
@@ -529,6 +531,8 @@ describe("记忆总览：近 7 日预计待复习日历条", () => {
   afterEach(() => {
     view?.destroy();
     view = null;
+    localStorage.clear();
+    document.body.innerHTML = "";
   });
 
   it("按今天星期顺延渲染 7 天列头与对应数量", async () => {
@@ -561,6 +565,8 @@ describe("记忆总览：学习模式进行中的「学习中」筛选与状态"
   afterEach(() => {
     view?.destroy();
     view = null;
+    localStorage.clear();
+    document.body.innerHTML = "";
   });
 
   it("开启学习轮后，本轮尚未学会的卡片即使未作答也命中「学习中」并显示学习中状态", async () => {

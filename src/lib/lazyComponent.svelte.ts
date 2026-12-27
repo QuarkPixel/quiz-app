@@ -60,6 +60,29 @@ export class LazyComponent<
     if (this.phase.kind === "loading") return this.phase.promise;
 
     let slowTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearTimer = () => {
+      if (slowTimer !== null) {
+        clearTimeout(slowTimer);
+        slowTimer = null;
+      }
+    };
+
+    const handleError = (error: unknown) => {
+      clearTimer();
+      const message = DEFAULT_ERROR_MESSAGE;
+      this.phase = { kind: "error", message };
+      console.error("Failed to load lazy component:", error);
+      this.onError?.(message, error);
+    };
+
+    let loaderPromise: Promise<{ default: Component<P> }>;
+    try {
+      loaderPromise = this.loader();
+    } catch (error) {
+      handleError(error);
+      return Promise.resolve();
+    }
+
     if (this.slowDelayMs > 0) {
       slowTimer = setTimeout(() => {
         if (this.phase.kind === "loading" && !this.phase.slow) {
@@ -68,25 +91,12 @@ export class LazyComponent<
       }, this.slowDelayMs);
     }
 
-    const clearTimer = () => {
-      if (slowTimer !== null) {
-        clearTimeout(slowTimer);
-        slowTimer = null;
-      }
-    };
-
-    const promise = this.loader()
+    const promise = loaderPromise
       .then((module) => {
         clearTimer();
         this.phase = { kind: "ready", component: module.default };
       })
-      .catch((error) => {
-        clearTimer();
-        const message = DEFAULT_ERROR_MESSAGE;
-        this.phase = { kind: "error", message };
-        console.error("Failed to load lazy component:", error);
-        this.onError?.(message, error);
-      });
+      .catch(handleError);
 
     this.phase = {
       kind: "loading",

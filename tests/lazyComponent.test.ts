@@ -70,4 +70,35 @@ describe("LazyComponent 状态机", () => {
     expect(loader.current).toBe(FakeComponent);
     expect(loader.error).toBeNull();
   });
+
+  it("loader 同步抛错时不泄漏 slowTimer，进入 error 态且再次调用 load() 可重试", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onError = vi.fn();
+    let attempt = 0;
+
+    const loader = new LazyComponent(
+      () => {
+        attempt += 1;
+        if (attempt === 1) throw new Error("sync boom");
+        return Promise.resolve({ default: FakeComponent });
+      },
+      { slowDelayMs: 180, onError },
+    );
+
+    await loader.load();
+    expect(loader.status).toBe("error");
+    expect(loader.isSlowLoading).toBe(false);
+    expect(loader.error).toBeTruthy();
+    expect(onError).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+
+    vi.advanceTimersByTime(500);
+    expect(loader.status).toBe("error");
+    expect(loader.isSlowLoading).toBe(false);
+
+    await loader.load();
+    expect(loader.status).toBe("ready");
+    expect(loader.current).toBe(FakeComponent);
+    expect(loader.error).toBeNull();
+  });
 });

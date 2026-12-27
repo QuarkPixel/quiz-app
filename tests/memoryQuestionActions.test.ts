@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 import ViewHarness from "./harnesses/ViewHarness.svelte";
 import { BankStore } from "@/source/bankStore";
@@ -38,6 +38,8 @@ function emptyState(): StoredState {
   };
 }
 
+const mountedViews = new Set<() => void>();
+
 async function mountMemoryView(): Promise<{
   bank: Bank;
   destroy: () => void;
@@ -52,13 +54,13 @@ async function mountMemoryView(): Promise<{
   document.body.appendChild(host);
   const app = mount(ViewHarness, { target: host, props: { bank, source } });
   flushSync();
-  return {
-    bank,
-    destroy: () => {
-      void unmount(app);
-      host.remove();
-    },
+  const destroy = () => {
+    if (!mountedViews.delete(destroy)) return;
+    void unmount(app);
+    host.remove();
   };
+  mountedViews.add(destroy);
+  return { bank, destroy };
 }
 
 function buttonWithText(text: string): HTMLButtonElement {
@@ -82,12 +84,18 @@ function buttonWithAriaLabel(label: string): HTMLButtonElement {
 }
 
 describe("MemoryQuestionActions 按钮 title 间隔预览", () => {
-  let cleanup: (() => void) | null = null;
+  beforeEach(() => {
+    localStorage.clear();
+  });
 
   afterEach(() => {
     vi.useRealTimers();
-    cleanup?.();
-    cleanup = null;
+    for (const destroy of [...mountedViews]) {
+      destroy();
+    }
+    mountedViews.clear();
+    localStorage.clear();
+    document.body.innerHTML = "";
   });
 
   it("复习模式：题干页与答案页的所有操作按钮均展示预计间隔 title", async () => {
@@ -118,8 +126,7 @@ describe("MemoryQuestionActions 按钮 title 间隔预览", () => {
       },
     });
 
-    const mounted = await mountMemoryView();
-    cleanup = mounted.destroy;
+    await mountMemoryView();
 
     buttonWithText("复习").click();
     flushSync();
@@ -196,8 +203,7 @@ describe("MemoryQuestionActions 按钮 title 间隔预览", () => {
   });
 
   it("学习模式：答案页常显其余两档图标按钮与基础 title，下一题不显示间隔预览", async () => {
-    const mounted = await mountMemoryView();
-    cleanup = mounted.destroy;
+    await mountMemoryView();
 
     buttonWithText("学习新的题目").click();
     flushSync();

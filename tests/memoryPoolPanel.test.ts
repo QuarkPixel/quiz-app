@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { flushSync, mount, tick, unmount } from "svelte";
 import ViewHarness from "./harnesses/ViewHarness.svelte";
+import { flushDialogClose } from "./helpers/dom";
 import { BankStore } from "@/source/bankStore";
 import {
   createDefaultSettings,
@@ -116,24 +117,36 @@ function buttonWithText(text: string): HTMLButtonElement {
 }
 
 async function waitForOverviewRow(id: string): Promise<HTMLElement> {
-  for (let i = 0; i < 40; i += 1) {
-    await tick();
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    const row = document.querySelector<HTMLElement>(
-      `[data-review-question-id="${id}"]`,
-    );
-    if (row) return row;
-  }
-  throw new Error(`总览里未找到题目行：${id}`);
+  return vi.waitFor(
+    () => {
+      const row = document.querySelector<HTMLElement>(
+        `[data-review-question-id="${id}"]`,
+      );
+      if (!row) throw new Error(`总览里未找到题目行：${id}`);
+      return row;
+    },
+    { timeout: 5000 },
+  );
+}
+
+async function closeOpenDialogs(): Promise<void> {
+  const close = document.querySelector<HTMLElement>(
+    '[role="dialog"] [data-slot="dialog-close"]',
+  );
+  if (!close) return;
+  close.click();
+  await flushDialogClose();
 }
 
 describe("MemoryPoolPanel 交互与总览联动", () => {
   let cleanup: (() => void) | null = null;
 
-  afterEach(() => {
+  afterEach(async () => {
+    await closeOpenDialogs();
     cleanup?.();
     cleanup = null;
     localStorage.clear();
+    document.body.innerHTML = "";
   });
 
   it("首页不渲染活动池；仅一侧有内容时隐藏分割线，两侧均有内容时显示分割线且不直接展示答案", async () => {
@@ -283,10 +296,12 @@ describe("MemoryPoolPanel 交互与总览联动", () => {
 describe("刷题模式 PoolPanel 题号跳转与只读 indicator", () => {
   let cleanup: (() => void) | null = null;
 
-  afterEach(() => {
+  afterEach(async () => {
+    await closeOpenDialogs();
     cleanup?.();
     cleanup = null;
     localStorage.clear();
+    document.body.innerHTML = "";
   });
 
   it("点击活动池题号打开总览且默认展开答案；池内 indicator 不可点击", async () => {

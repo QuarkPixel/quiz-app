@@ -1,3 +1,4 @@
+import { afterEach } from "vitest";
 import {
   CompressionStream as NodeCompressionStream,
   DecompressionStream as NodeDecompressionStream,
@@ -5,6 +6,7 @@ import {
   TransformStream as NodeTransformStream,
   WritableStream as NodeWritableStream,
 } from "node:stream/web";
+import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { installLocalStoragePolyfill } from "./_localStoragePolyfill";
 
 installLocalStoragePolyfill();
@@ -105,3 +107,11 @@ for (const method of ["warn", "error"] as const) {
         original(...args);
     };
 }
+
+/**
+ * 跨用例清空 `uiStateStore` 的内存缓存，避免任一用例在 `localStorage.clear()`
+ * 后仍读到上一用例残留在单例缓存里的页面 UI 状态。
+ */
+afterEach(() => {
+    uiStateStore.resetCache();
+});

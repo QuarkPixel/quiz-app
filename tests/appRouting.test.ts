@@ -59,10 +59,13 @@ function seedTwoQuizBanks(storedActive: string): void {
 
 /** 等懒加载的 `QuizView` 挂进 DOM，并跳过正在退场的过渡层。 */
 async function waitForText(expected: string): Promise<void> {
-  await vi.waitFor(() => {
-    flushSync();
-    expect(activeScreenText(document.body)).toContain(expected);
-  });
+  await vi.waitFor(
+    () => {
+      flushSync();
+      expect(activeScreenText(document.body)).toContain(expected);
+    },
+    { timeout: 5000 },
+  );
 }
 
 function liveText(): string {

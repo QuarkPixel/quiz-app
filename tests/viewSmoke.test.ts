@@ -243,6 +243,8 @@ async function expectTooltip(button: HTMLElement, expected: string): Promise<voi
     });
 }
 
+const LAZY_IMPORT_TIMEOUT = { timeout: 5000 };
+
 function pressModKey(key: string): void {
     window.dispatchEvent(
         new KeyboardEvent("keydown", {
@@ -272,7 +274,7 @@ describe("刷题模式：设置面板", () => {
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
             expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
-        });
+        }, LAZY_IMPORT_TIMEOUT);
     });
 
     it("⌘I 也能打开", async () => {
@@ -281,8 +283,8 @@ describe("刷题模式：设置面板", () => {
         pressModKey("i");
 
         await vi.waitFor(() => {
-            expect(dialogTitles().join()).toContain("当前题库设置");
-        });
+            expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
+        }, LAZY_IMPORT_TIMEOUT);
     });
 
     it("弹窗里自带的关闭按钮能把它关掉", async () => {
@@ -291,7 +293,7 @@ describe("刷题模式：设置面板", () => {
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
             expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
-        });
+        }, LAZY_IMPORT_TIMEOUT);
 
         await closeDialogs();
 
@@ -304,7 +306,7 @@ describe("刷题模式：设置面板", () => {
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
             expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
-        });
+        }, LAZY_IMPORT_TIMEOUT);
 
         // 键盘层在对话内整体早退，这是刻意的：否则「⌘I 打开 → 同一次按键又关掉」
         // 这类自相矛盾的回归会重新冒出来
@@ -323,7 +325,7 @@ describe("刷题模式：设置面板", () => {
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
             expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
-        });
+        }, LAZY_IMPORT_TIMEOUT);
 
         // 模拟非 compact LazyDialog 阻止自动聚焦后焦点仍在 body
         pressKey("a", "KeyA");
@@ -336,7 +338,7 @@ describe("刷题模式：设置面板", () => {
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
             expect(document.querySelector("#bank-name")).not.toBeNull();
-        });
+        }, LAZY_IMPORT_TIMEOUT);
 
         const input = document.querySelector<HTMLInputElement>("#bank-name")!;
         input.focus();
@@ -376,7 +378,7 @@ describe("记忆模式：设置面板", () => {
         toolbarButton("当前题库设置").click();
         await vi.waitFor(() => {
             expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
-        });
+        }, LAZY_IMPORT_TIMEOUT);
     });
 
     it("⌘I 也能打开", async () => {
@@ -385,8 +387,8 @@ describe("记忆模式：设置面板", () => {
         pressModKey("i");
 
         await vi.waitFor(() => {
-            expect(dialogTitles().join()).toContain("当前题库设置");
-        });
+            expect(dialogTitles().join()).toContain("当前题库设置 题库 名称");
+        }, LAZY_IMPORT_TIMEOUT);
     });
 });
 
@@ -415,7 +417,7 @@ describe("两个模式的其它工具栏入口", () => {
                 document.querySelector('button[aria-label="筛选"]'),
                 "总览里应当有筛选按钮",
             ).not.toBeNull();
-        });
+        }, LAZY_IMPORT_TIMEOUT);
 
         // 筛选面板在总览里：展开它就等于渲染了共享 FilterBar 的全部分组
         const filterButton = document.querySelector<HTMLElement>(
@@ -437,7 +439,7 @@ describe("两个模式的其它工具栏入口", () => {
                 document.querySelector('button[aria-label="筛选与排序"]'),
                 "记忆总览里应当有筛选按钮",
             ).not.toBeNull();
-        });
+        }, LAZY_IMPORT_TIMEOUT);
 
         const filterButton = document.querySelector<HTMLElement>(
             'button[aria-label="筛选与排序"]',

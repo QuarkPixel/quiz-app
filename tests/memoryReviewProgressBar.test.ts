@@ -52,6 +52,8 @@ function emptyState(): StoredState {
   };
 }
 
+const mountedViews = new Set<() => void>();
+
 async function mountView(): Promise<{
   bank: Bank;
   destroy: () => void;
@@ -66,13 +68,13 @@ async function mountView(): Promise<{
   document.body.appendChild(host);
   const app = mount(ViewHarness, { target: host, props: { bank, source } });
   flushSync();
-  return {
-    bank,
-    destroy: () => {
-      void unmount(app);
-      host.remove();
-    },
+  const destroy = () => {
+    if (!mountedViews.delete(destroy)) return;
+    void unmount(app);
+    host.remove();
   };
+  mountedViews.add(destroy);
+  return { bank, destroy };
 }
 
 function buttonWithText(text: string): HTMLButtonElement {
@@ -129,6 +131,10 @@ function seedDue(hash: string, count: number): void {
 }
 
 afterEach(() => {
+  for (const destroy of [...mountedViews]) {
+    destroy();
+  }
+  mountedViews.clear();
   localStorage.clear();
   document.body.innerHTML = "";
 });
