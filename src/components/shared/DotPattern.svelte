@@ -62,6 +62,7 @@
 
 <style>
     .dot-pattern {
+        contain: strict;
         --dot-soft: color-mix(in oklch, currentColor 20%, transparent);
         background-image:
             radial-gradient(currentColor 15%, transparent 16%),

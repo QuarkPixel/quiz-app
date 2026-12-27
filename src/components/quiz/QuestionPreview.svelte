@@ -160,7 +160,7 @@
     <DotPattern
         variant="corner"
         corner="bottom-right"
-        class="text-muted -z-1 top-auto h-24"
+        class="text-muted -z-1 top-auto h-24 transform-gpu"
     />
     <!-- 第一行：左（滑入式复选框 + 题号 + 状态），右（操作 + 展开按钮） -->
     <div class="flex h-6 items-center justify-between gap-2">

@@ -838,6 +838,64 @@ describe("VirtualScroll 共享 ResizeObserver 与单一版本号优化", () => {
 
     for (let i = 1; i < nodes.length; i++) nodes[i].action.destroy();
   });
+
+  it("非跳转态的折叠/展开动画进行中跳过中间帧高度写入，落停后一次性更新最终高度", async () => {
+    const questions = makeQuestions(6);
+    const expandedIds = new SvelteSet<string>();
+    const vs = new VirtualScroll({
+      withHeaders: false,
+      getGrouped: () => makeGroups(questions),
+      getExpandedIds: () => expandedIds,
+    });
+
+    const node = document.createElement("div");
+    let currentH = 98;
+    Object.defineProperty(node, "offsetHeight", {
+      configurable: true,
+      get: () => currentH,
+    });
+    const act = vs.measureHeight(node, "q0");
+    expect(vs.layouts[0].questionHeights[0]).toBe(98);
+
+    expandedIds.add("q0");
+    const initialExpandedEstimate = vs.layouts[0].questionHeights[0];
+
+    let resolveAnim!: () => void;
+    const finished = new Promise<void>((resolve) => {
+      resolveAnim = resolve;
+    });
+    let running = true;
+    const body = document.createElement("div");
+    body.setAttribute("data-preview-body", "");
+    body.getAnimations = () => [
+      {
+        get playState() {
+          return running ? "running" : "finished";
+        },
+        finished,
+      } as unknown as Animation,
+    ];
+    node.appendChild(body);
+
+    // 动画中间帧：即使 ResizeObserver 连续回调，layouts 也不会被中间帧改写
+    currentH = 140;
+    MockResizeObserver.notify(node, 140);
+    currentH = 180;
+    MockResizeObserver.notify(node, 180);
+    expect(vs.layouts[0].questionHeights[0]).toBe(initialExpandedEstimate);
+
+    // 动画落停：一次性写入最终实测高度
+    currentH = 260;
+    running = false;
+    resolveAnim();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(vs.layouts[0].questionHeights[0]).toBe(260);
+    expect(vs.layouts[0].questionOffsets[1]).toBe(260);
+
+    act.destroy();
+    vs.destroy();
+  });
 });
 
 describe("EASE_EMPHASIZED 缓动曲线（cubic-bezier(0.42, 0, 0, 1)）", () => {

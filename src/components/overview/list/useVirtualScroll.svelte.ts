@@ -44,10 +44,14 @@ function readLayoutHeight(
   return node.offsetHeight;
 }
 
-function isSlideAnimating(node: HTMLElement): boolean {
+function getSlideAnimations(node: HTMLElement): Animation[] {
   const body = node.querySelector<HTMLElement>("[data-preview-body]");
-  if (!body || typeof body.getAnimations !== "function") return false;
-  return body.getAnimations().some((anim) => anim.playState === "running");
+  if (!body || typeof body.getAnimations !== "function") return [];
+  return body.getAnimations().filter((anim) => anim.playState === "running");
+}
+
+function isSlideAnimating(node: HTMLElement): boolean {
+  return getSlideAnimations(node).length > 0;
 }
 
 function isClosingSlide(node: HTMLElement): boolean {
@@ -116,6 +120,8 @@ export class VirtualScroll {
   /** 所有已挂载行节点共用的单一 ResizeObserver 实例（避免每行创建/销毁独立观察器）。 */
   private nodeRo: ResizeObserver | null = null;
   private readonly observedNodeIds = new Map<Element, string>();
+  /** 正在执行折叠动画且等待落停后统一补测的节点（避免每帧递增 heightVersion 引发二次重排与视口切片抖动）。 */
+  private readonly pendingSettleNodes = new Set<HTMLElement>();
   /** 收起态统一固定高度（由首张收起卡实测校准，支持从整数粗校准升级为亚像素精校准）。 */
   private collapsedHeight = $state(COLLAPSED_ITEM_HEIGHT);
   private collapsedCalibration: "none" | "coarse" | "exact" = "none";
@@ -338,6 +344,28 @@ export class VirtualScroll {
     if (changed) this.heightVersion++;
   }
 
+  private scheduleSettleMeasure(
+    id: string,
+    node: HTMLElement,
+    anims: Animation[],
+  ): void {
+    if (this.pendingSettleNodes.has(node)) return;
+    this.pendingSettleNodes.add(node);
+    void Promise.allSettled(anims.map((anim) => anim.finished)).then(() => {
+      this.pendingSettleNodes.delete(node);
+      if (this.mountedNodes.get(id) !== node) return;
+      const remaining = getSlideAnimations(node);
+      if (remaining.length > 0 && !this.jumping) {
+        this.scheduleSettleMeasure(id, node, remaining);
+        return;
+      }
+      const h = readLayoutHeight(node);
+      if (h > 0) {
+        this.applyMeasuredHeight(id, h, node, true, false);
+      }
+    });
+  }
+
   private getNodeObserver(): ResizeObserver {
     if (this.nodeRo) return this.nodeRo;
     this.nodeRo = new ResizeObserver((entries) => {
@@ -346,6 +374,16 @@ export class VirtualScroll {
         const node = entry.target as HTMLElement;
         const id = this.observedNodeIds.get(node);
         if (!id) continue;
+        // 非跳转态的折叠/展开动画期间：跳过中间帧的 heightVersion 递增，
+        // 避免每帧重算 120+ 项布局及改写 sliceBottom 引发二次排版与缓冲卡片闪烁；
+        // 改为在动画落停后一次性写入最终实测高度。
+        if (!this.jumping) {
+          const anims = getSlideAnimations(node);
+          if (anims.length > 0) {
+            this.scheduleSettleMeasure(id, node, anims);
+            continue;
+          }
+        }
         const exact =
           typeof entry.borderBoxSize?.[0]?.blockSize === "number" &&
           entry.borderBoxSize[0].blockSize > 0;
@@ -424,6 +462,7 @@ export class VirtualScroll {
       destroy: () => {
         this.nodeRo?.unobserve(node);
         this.observedNodeIds.delete(node);
+        this.pendingSettleNodes.delete(node);
         if (this.mountedNodes.get(currentId) === node) {
           this.mountedNodes.delete(currentId);
           // 仅展开/过渡中节点才在 liveHeights 中；普通收起卡片卸载时零响应式写入
@@ -441,6 +480,7 @@ export class VirtualScroll {
     this.nodeRo?.disconnect();
     this.nodeRo = null;
     this.observedNodeIds.clear();
+    this.pendingSettleNodes.clear();
   }
 
   private syncViewportFromDom(): void {
