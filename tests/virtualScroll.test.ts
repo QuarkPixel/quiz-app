@@ -40,15 +40,18 @@ class MockResizeObserver {
   }
 
   static notify(target: Element, blockSize?: number): void {
-    const entries =
+    const entry = (
       blockSize !== undefined
-        ? ([
-            {
-              target,
-              borderBoxSize: [{ blockSize, inlineSize: 600 }],
-            },
-          ] as unknown as ResizeObserverEntry[])
-        : [];
+        ? {
+            target,
+            borderBoxSize: [{ blockSize, inlineSize: 600 }],
+          }
+        : {
+            target,
+            borderBoxSize: [],
+          }
+    ) as unknown as ResizeObserverEntry;
+    const entries = [entry];
     for (const inst of MockResizeObserver.instances) {
       if (inst.targets.has(target)) {
         inst.cb(entries, inst as unknown as ResizeObserver);
@@ -782,6 +785,58 @@ describe("OverviewFocusController：双模式共享展开、跳转防剧透与�
     expect(focus.highlightedId).toBe("q2");
 
     focus.destroy();
+  });
+});
+
+describe("VirtualScroll 共享 ResizeObserver 与单一版本号优化", () => {
+  const originalRO = globalThis.ResizeObserver;
+
+  beforeEach(() => {
+    MockResizeObserver.instances.clear();
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+  });
+
+  afterEach(() => {
+    globalThis.ResizeObserver = originalRO;
+    MockResizeObserver.instances.clear();
+  });
+
+  it("所有已挂载行节点共用单一 ResizeObserver 实例，destroy 后彻底断开释放", () => {
+    const questions = makeQuestions(12);
+    const expandedIds = new SvelteSet<string>();
+    const vs = new VirtualScroll({
+      withHeaders: false,
+      getGrouped: () => makeGroups(questions),
+      getExpandedIds: () => expandedIds,
+    });
+
+    const nodes = questions.map((q) => {
+      const el = document.createElement("div");
+      setElementBox(el, { offsetHeight: 98 });
+      return { id: q.id, el, action: vs.measureHeight(el, q.id) };
+    });
+
+    expect(MockResizeObserver.instances.size).toBe(1);
+    const [ro] = [...MockResizeObserver.instances];
+    expect(ro.targets.size).toBe(12);
+
+    // 卸载单行只 unobserve 该节点，不销毁共用观察器
+    nodes[0].action.destroy();
+    expect(MockResizeObserver.instances.size).toBe(1);
+    expect(ro.targets.size).toBe(11);
+
+    // 展开 q1 后通过共用观察器精准更新目标行高度
+    expandedIds.add("q1");
+    setElementBox(nodes[1].el, { offsetHeight: 240 });
+    MockResizeObserver.notify(nodes[1].el, 240);
+    expect(vs.layouts[0].questionHeights[1]).toBe(240);
+    expect(vs.layouts[0].questionOffsets[2]).toBe(98 + 240);
+
+    // destroy 断开共用观察器并清空引用
+    vs.destroy();
+    expect(MockResizeObserver.instances.size).toBe(0);
+
+    for (let i = 1; i < nodes.length; i++) nodes[i].action.destroy();
   });
 });
 

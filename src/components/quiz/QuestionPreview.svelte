@@ -1,7 +1,5 @@
 <script lang="ts">
-    import type { Snippet } from "svelte";
-    import { slide } from "svelte/transition";
-    import { EASE_OUT } from "@/config/motion";
+    import { type Snippet, untrack } from "svelte";
     import type { Question } from "@/types";
     import type { HTMLAttributes } from "svelte/elements";
     import { cn, prefersReducedMotion } from "$lib/utils";
@@ -55,6 +53,63 @@
     const isCollapsed = $derived(collapsible && !expanded);
     const showBody = $derived(!isCollapsed);
 
+    // 保留 DOM 至收起 CSS Grid 过渡结束，收起态彻底卸载 ReviewComponent 避免无谓内存占用。
+    let bodyMounted = $state(untrack(() => !isCollapsed));
+    let bodyOpen = $state(untrack(() => !isCollapsed));
+    let bodyCloseTimer: ReturnType<typeof setTimeout> | null = null;
+    let bodyOpenRaf: number | null = null;
+
+    function clearBodyTimers(): void {
+        if (bodyCloseTimer !== null) {
+            clearTimeout(bodyCloseTimer);
+            bodyCloseTimer = null;
+        }
+        if (bodyOpenRaf !== null) {
+            cancelAnimationFrame(bodyOpenRaf);
+            bodyOpenRaf = null;
+        }
+    }
+
+    function finishBodyClose(): void {
+        clearBodyTimers();
+        if (!showBody) bodyMounted = false;
+    }
+
+    $effect(() => {
+        const shouldShow = showBody;
+        untrack(() => {
+            clearBodyTimers();
+            if (shouldShow) {
+                const wasMounted = bodyMounted;
+                bodyMounted = true;
+                if (prefersReducedMotion || wasMounted) {
+                    bodyOpen = true;
+                } else {
+                    bodyOpen = false;
+                    bodyOpenRaf = requestAnimationFrame(() => {
+                        bodyOpenRaf = null;
+                        if (showBody) bodyOpen = true;
+                    });
+                }
+            } else {
+                bodyOpen = false;
+                if (prefersReducedMotion) {
+                    bodyMounted = false;
+                } else if (bodyMounted) {
+                    // 兜底：若 transitionend 未触发（如后台标签页 / 测试环境），超时后仍释放 DOM。
+                    bodyCloseTimer = setTimeout(finishBodyClose, 260);
+                }
+            }
+        });
+        return clearBodyTimers;
+    });
+
+    function handleBodyTransitionEnd(e: TransitionEvent): void {
+        if (e.target !== e.currentTarget) return;
+        if (e.propertyName !== "grid-template-rows") return;
+        if (!showBody) finishBodyClose();
+    }
+
     /** 收起态将多行/代码块题干压平为单行摘要，配合 `h-6 truncate` 保证所有收起卡片严格等高。 */
     const collapsedStem = $derived(
         isCollapsed
@@ -105,7 +160,7 @@
     <DotPattern
         variant="corner"
         corner="bottom-right"
-        class="text-muted -z-1"
+        class="text-muted -z-1 top-auto h-24"
     />
     <!-- 第一行：左（滑入式复选框 + 题号 + 状态），右（操作 + 展开按钮） -->
     <div class="flex h-6 items-center justify-between gap-2">
@@ -204,18 +259,38 @@
         />
     {/if}
 
-    <!-- 第三行：答案 / 选项预览（总览默认收起，带平滑展开/收起动画） -->
-    {#if showBody}
+    <!-- 第三行：答案 / 选项预览（总览默认收起，CSS Grid 0fr ↔ 1fr 过渡） -->
+    {#if bodyMounted}
         <div
             data-preview-body
-            transition:slide={{
-                duration: prefersReducedMotion ? 0 : 200,
-                easing: EASE_OUT,
-            }}
+            class={cn("preview-body", bodyOpen && "open")}
+            ontransitionend={handleBodyTransitionEnd}
         >
-            <div class="pt-2.5">
-                <ReviewComponent {question} />
+            <div class="preview-body-inner">
+                <div class="pt-2.5">
+                    <ReviewComponent {question} />
+                </div>
             </div>
         </div>
     {/if}
 </div>
+
+<style>
+    .preview-body {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition: grid-template-rows 200ms var(--ease-emphasized);
+    }
+    .preview-body.open {
+        grid-template-rows: 1fr;
+    }
+    .preview-body-inner {
+        overflow: hidden;
+        min-height: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .preview-body {
+            transition-duration: 0s;
+        }
+    }
+</style>

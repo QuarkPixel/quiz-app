@@ -139,6 +139,7 @@ export function buildSectionLayouts(
   options: BuildSectionLayoutsOptions = {},
 ): SectionLayout[] {
   const expandedIds = options.expandedIds;
+  const hasExpanded = expandedIds !== undefined && expandedIds.size > 0;
   const collapsedHeight = options.collapsedHeight ?? COLLAPSED_ITEM_HEIGHT;
 
   let y = 0;
@@ -153,16 +154,20 @@ export function buildSectionLayouts(
       ? resolveHeight(section.header.id, ESTIMATED_HEADER_HEIGHT)
       : 0;
 
-    const questionHeights: number[] = [];
-    const questionOffsets: number[] = [];
+    const items = section.questionItems;
+    const count = items.length;
+    const questionHeights = new Array<number>(count);
+    const questionOffsets = new Array<number>(count);
     let offset = 0;
-    for (const q of section.questionItems) {
-      const fallback = expandedIds?.has(q.id)
-        ? estimateExpandedQuestionHeight(q.question, collapsedHeight)
-        : collapsedHeight;
+    for (let i = 0; i < count; i++) {
+      const q = items[i];
+      const fallback =
+        hasExpanded && expandedIds.has(q.id)
+          ? estimateExpandedQuestionHeight(q.question, collapsedHeight)
+          : collapsedHeight;
       const h = resolveHeight(q.id, fallback);
-      questionHeights.push(h);
-      questionOffsets.push(offset);
+      questionHeights[i] = h;
+      questionOffsets[i] = offset;
       offset += h;
     }
 

@@ -1,4 +1,3 @@
-import { SvelteMap } from "svelte/reactivity";
 import { prefersReducedMotion } from "$lib/utils";
 import { EASE_EMPHASIZED } from "@/config/motion";
 import type { Question } from "@/types";
@@ -104,14 +103,19 @@ export class VirtualScroll {
   /** 当前已挂载包装节点（O(1) 查找）。 */
   private readonly mountedNodes = new Map<string, HTMLElement>();
   /** 仅记录高度不同于 `collapsedHeight` 的已挂载节点（展开态或 `out:slide` 退场中）。 */
-  private readonly liveHeights = new SvelteMap<string, number>();
+  private readonly liveHeights = new Map<string, number>();
   /** 已测得的分组头真实高度。 */
-  private readonly headerHeights = new SvelteMap<string, number>();
+  private readonly headerHeights = new Map<string, number>();
   /** 稀疏的已展开卡片真实高度缓存（卸载后仍可精确累加位置，题目对象替换时自动失效）。 */
-  private readonly expandedHeights = new SvelteMap<
+  private readonly expandedHeights = new Map<
     string,
     { height: number; question: Question }
   >();
+  /** 单一高度版本号：将 `layouts` 对高度表的 Svelte 依赖从 O(N) 按 key 订阅收敛为 O(1)。 */
+  private heightVersion = $state(0);
+  /** 所有已挂载行节点共用的单一 ResizeObserver 实例（避免每行创建/销毁独立观察器）。 */
+  private nodeRo: ResizeObserver | null = null;
+  private readonly observedNodeIds = new Map<Element, string>();
   /** 收起态统一固定高度（由首张收起卡实测校准，支持从整数粗校准升级为亚像素精校准）。 */
   private collapsedHeight = $state(COLLAPSED_ITEM_HEIGHT);
   private collapsedCalibration: "none" | "coarse" | "exact" = "none";
@@ -121,6 +125,7 @@ export class VirtualScroll {
 
   readonly currentGrouped: QuestionGroup[];
   readonly currentExpandedIds: ReadonlySet<string>;
+  private readonly expandedIdSnapshot: ReadonlySet<string>;
   readonly flatItems: FlatItem[];
   readonly questionById: Map<string, Question>;
   readonly sections: Section[];
@@ -130,7 +135,7 @@ export class VirtualScroll {
   /** 折算到列表局部坐标系后的可见视口高度（扣除上方未滚出区域与吸顶工具栏）。 */
   readonly effectiveViewportHeight: number;
 
-  /** 高度解析：稀疏实时高度 → 展开态缓存 → 定高收起常量/展开兜底估算。 */
+  /** 高度解析：稀疏实时高度 → 展开态缓存 → 定高收起常量/展开兜底估算（纯 Map/Set，零按 key 订阅）。 */
   resolveHeight: ResolveHeight = (id, fallback) => {
     const live = this.liveHeights.get(id);
     if (live !== undefined) return live;
@@ -140,7 +145,7 @@ export class VirtualScroll {
       return this.headerHeights.get(id) ?? fallback;
     }
 
-    if (this.currentExpandedIds.has(id)) {
+    if (this.expandedIdSnapshot.has(id)) {
       const cached = this.expandedHeights.get(id);
       if (cached && cached.question === q) return cached.height;
       return fallback;
@@ -161,6 +166,11 @@ export class VirtualScroll {
     this.currentExpandedIds = $derived(
       this.getExpandedIdsProp ? this.getExpandedIdsProp() : this.expandedIds,
     );
+    this.expandedIdSnapshot = $derived.by(() => {
+      const ids = this.currentExpandedIds;
+      // 一次迭代生成普通 Set 快照，避免在 buildSectionLayouts 内产生 O(N) 个按 key 信号订阅。
+      return ids.size === 0 ? EMPTY_SET : new Set(ids);
+    });
     this.flatItems = $derived<FlatItem[]>(
       buildFlatItems(this.currentGrouped, { withHeaders: this.withHeaders }),
     );
@@ -172,12 +182,15 @@ export class VirtualScroll {
       return map;
     });
     this.sections = $derived(buildSections(this.flatItems));
-    this.layouts = $derived<SectionLayout[]>(
-      buildSectionLayouts(this.sections, this.resolveHeight, {
-        expandedIds: this.currentExpandedIds,
+    this.layouts = $derived.by<SectionLayout[]>(() => {
+      // 仅依赖单一 heightVersion + 普通快照集合，高度变化时 O(1) 触发重算。
+      void this.heightVersion;
+      const expanded = this.expandedIdSnapshot;
+      return buildSectionLayouts(this.sections, this.resolveHeight, {
+        expandedIds: expanded,
         collapsedHeight: this.collapsedHeight,
-      }),
-    );
+      });
+    });
     this.effectiveScrollTop = $derived(
       Math.max(0, this.scrollTop + this.stickyTopInset - this.listOffsetTop),
     );
@@ -207,19 +220,23 @@ export class VirtualScroll {
     node: HTMLElement,
     allowAnchor: boolean,
     exact = false,
-  ): void {
+    bumpVersion = true,
+  ): boolean {
     const q = this.questionById.get(id);
     if (!q) {
       const prevH = this.headerHeights.get(id) ?? ESTIMATED_HEADER_HEIGHT;
       if (prevH !== h) {
         this.maybeAnchor(node, h - prevH, allowAnchor);
         this.headerHeights.set(id, h);
+        if (bumpVersion) this.heightVersion++;
+        return true;
       }
-      return;
+      return false;
     }
 
     const expanded = this.currentExpandedIds.has(id);
     const closing = !expanded && isClosingSlide(node);
+    let changed = false;
 
     // 稳态收起卡：仅在顶部或跳转态校准全局收起定高（允许首帧 ResizeObserver 亚像素值覆写挂载时的整数粗值）
     if (!expanded && !closing) {
@@ -233,20 +250,23 @@ export class VirtualScroll {
         this.collapsedCalibration = exact ? "exact" : "coarse";
         if (this.collapsedHeight !== h) {
           this.collapsedHeight = h;
+          changed = true;
         }
       }
 
       const prevH = this.currentResolvedHeight(id);
       if (h === this.collapsedHeight) {
-        if (this.liveHeights.has(id)) {
+        if (this.liveHeights.delete(id)) {
           this.maybeAnchor(node, h - prevH, allowAnchor);
-          this.liveHeights.delete(id);
+          changed = true;
         }
       } else if (this.liveHeights.get(id) !== h) {
         this.maybeAnchor(node, h - prevH, allowAnchor);
         this.liveHeights.set(id, h);
+        changed = true;
       }
-      return;
+      if (changed && bumpVersion) this.heightVersion++;
+      return changed;
     }
 
     // 展开态或正在收起过渡中：实时跟踪高度，保持后续分段总高同步平滑变化
@@ -254,6 +274,7 @@ export class VirtualScroll {
     if (this.liveHeights.get(id) !== h) {
       this.maybeAnchor(node, h - prevH, allowAnchor);
       this.liveHeights.set(id, h);
+      changed = true;
     }
 
     if (expanded) {
@@ -262,6 +283,9 @@ export class VirtualScroll {
         this.expandedHeights.set(id, { height: h, question: q });
       }
     }
+
+    if (changed && bumpVersion) this.heightVersion++;
+    return changed;
   }
 
   private maybeAnchor(
@@ -288,8 +312,14 @@ export class VirtualScroll {
     }
   }
 
-  /** 容器宽度变化时清空与折行相关的展开态缓存，并立即用当前挂载节点补测。 */
+  /** 容器宽度变化时清空与折行相关的展开态缓存，并立即用当前挂载节点补测（合并为单次版本递增）。 */
   private invalidateMeasuredCaches(): void {
+    let changed =
+      this.headerHeights.size > 0 ||
+      this.expandedHeights.size > 0 ||
+      this.liveHeights.size > 0 ||
+      this.collapsedHeight !== COLLAPSED_ITEM_HEIGHT;
+
     this.headerHeights.clear();
     this.expandedHeights.clear();
     this.liveHeights.clear();
@@ -299,9 +329,35 @@ export class VirtualScroll {
     for (const [id, node] of this.mountedNodes) {
       const h = node.offsetHeight;
       if (h > 0) {
-        this.applyMeasuredHeight(id, h, node, false);
+        if (this.applyMeasuredHeight(id, h, node, false, false, false)) {
+          changed = true;
+        }
       }
     }
+
+    if (changed) this.heightVersion++;
+  }
+
+  private getNodeObserver(): ResizeObserver {
+    if (this.nodeRo) return this.nodeRo;
+    this.nodeRo = new ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const node = entry.target as HTMLElement;
+        const id = this.observedNodeIds.get(node);
+        if (!id) continue;
+        const exact =
+          typeof entry.borderBoxSize?.[0]?.blockSize === "number" &&
+          entry.borderBoxSize[0].blockSize > 0;
+        const h = readLayoutHeight(node, entry);
+        if (h <= 0) continue;
+        if (this.applyMeasuredHeight(id, h, node, true, exact, false)) {
+          changed = true;
+        }
+      }
+      if (changed) this.heightVersion++;
+    });
+    return this.nodeRo;
   }
 
   /** Svelte Action（挂在滚动视口上）：监听容器宽高变化，宽度变化时使展开态缓存失效。 */
@@ -335,52 +391,56 @@ export class VirtualScroll {
     };
   };
 
-  /** Svelte Action：实时测量已挂载节点高度，并在非跳转状态下做上方锚点补偿。 */
+  /** Svelte Action：通过共用 ResizeObserver 实时测量已挂载节点高度，并在非跳转状态下做上方锚点补偿。 */
   measureHeight = (node: HTMLElement, id: string) => {
     let currentId = id;
     this.mountedNodes.set(currentId, node);
+    this.observedNodeIds.set(node, currentId);
 
-    const update = (entries?: ResizeObserverEntry[]) => {
-      const entry = entries?.[0];
-      const exact =
-        typeof entry?.borderBoxSize?.[0]?.blockSize === "number" &&
-        entry.borderBoxSize[0].blockSize > 0;
-      const h = readLayoutHeight(node, entry);
-      if (h <= 0) return;
-      this.applyMeasuredHeight(currentId, h, node, true, exact);
-    };
+    const h = readLayoutHeight(node);
+    if (h > 0) {
+      this.applyMeasuredHeight(currentId, h, node, true, false);
+    }
 
-    update();
-    const ro = new ResizeObserver((entries) => update(entries));
-    ro.observe(node);
+    this.getNodeObserver().observe(node);
 
     return {
       update: (nextId: string) => {
         if (nextId === currentId) return;
         if (this.mountedNodes.get(currentId) === node) {
           this.mountedNodes.delete(currentId);
-          this.liveHeights.delete(currentId);
+          if (this.liveHeights.delete(currentId)) {
+            this.heightVersion++;
+          }
         }
         currentId = nextId;
         this.mountedNodes.set(currentId, node);
-        update();
+        this.observedNodeIds.set(node, currentId);
+        const nextH = readLayoutHeight(node);
+        if (nextH > 0) {
+          this.applyMeasuredHeight(currentId, nextH, node, true, false);
+        }
       },
       destroy: () => {
-        ro.disconnect();
+        this.nodeRo?.unobserve(node);
+        this.observedNodeIds.delete(node);
         if (this.mountedNodes.get(currentId) === node) {
           this.mountedNodes.delete(currentId);
           // 仅展开/过渡中节点才在 liveHeights 中；普通收起卡片卸载时零响应式写入
-          if (this.liveHeights.has(currentId)) {
-            this.liveHeights.delete(currentId);
+          if (this.liveHeights.delete(currentId)) {
+            this.heightVersion++;
           }
         }
       },
     };
   };
 
-  /** 预留清理钩子，保持控制器生命周期契约稳定。 */
+  /** 清理控制器生命周期资源。 */
   destroy(): void {
     this.jumping = false;
+    this.nodeRo?.disconnect();
+    this.nodeRo = null;
+    this.observedNodeIds.clear();
   }
 
   private syncViewportFromDom(): void {

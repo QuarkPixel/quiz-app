@@ -180,7 +180,10 @@
                     ></div>
                 {/if}
                 {#each section.questionItems.slice(range.start, range.end + 1) as qItem (qItem.id)}
-                    <div use:vs.measureHeight={qItem.id}>
+                    <div
+                        use:vs.measureHeight={qItem.id}
+                        style="contain: layout style;"
+                    >
                         <div class="pt-2.5">
                             {@render row({
                                 question: qItem.question,
