@@ -383,11 +383,39 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
 
     // 2) 进入管理态勾选当前视口首张卡，搜索过滤隐藏它，再清空搜索 → 已被剪枝不再复活勾选
     await dialog.getByRole("tab", { name: "管理卡片" }).click();
-    await page.waitForTimeout(200);
-    const checkbox = dialog.getByRole("checkbox").first();
-    await expect(checkbox).toBeVisible();
-    await checkbox.click();
-    await expect(checkbox).toBeChecked();
+    await expect(dialog.getByRole("button", { name: "全选" })).toBeVisible();
+    // 等待热力图平滑滚动与「管理卡片」工具栏展开动画落停，避免虚拟列表几何偏移
+    await dialog.evaluate(async (el) => {
+      const scroller = Array.from(el.querySelectorAll<HTMLElement>("*")).find(
+        (node) => node.scrollHeight > node.clientHeight + 40,
+      );
+      if (!scroller) return;
+      let stableFrames = 0;
+      let lastTop = scroller.scrollTop;
+      let lastHeight = scroller.clientHeight;
+      while (stableFrames < 4) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const currTop = scroller.scrollTop;
+        const currHeight = scroller.clientHeight;
+        if (
+          Math.abs(currTop - lastTop) < 0.5 &&
+          Math.abs(currHeight - lastHeight) < 0.5
+        ) {
+          stableFrames += 1;
+        } else {
+          stableFrames = 0;
+          lastTop = currTop;
+          lastHeight = currHeight;
+        }
+      }
+    });
+    const firstCheckbox = dialog.getByRole("checkbox").first();
+    await expect(firstCheckbox).toBeVisible();
+    const targetLabel = await firstCheckbox.getAttribute("aria-label");
+    expect(targetLabel).toBeTruthy();
+    const targetCheckbox = dialog.getByRole("checkbox", { name: targetLabel! });
+    await targetCheckbox.click();
+    await expect(targetCheckbox).toBeChecked();
 
     const searchInput = dialog.getByPlaceholder(/搜索/);
     await searchInput.fill("__nomatch__");
