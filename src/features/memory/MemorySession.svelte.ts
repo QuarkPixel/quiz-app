@@ -402,7 +402,6 @@ export class MemorySession extends ProgressSessionBase {
    *   - `reviewing` → 按盘上复习会话重建队列与当前卡，今日待复习已清空则回到首页。
    */
   reloadFromStorage(): void {
-    let shouldSettle = false;
     this.runReload(() => {
       // 外部覆盖导入进度时会清零 devClock，同步内存里的偏移快照
       this.debugOffset = devDayOffset();
@@ -416,18 +415,27 @@ export class MemorySession extends ProgressSessionBase {
       const next = this.loadState(stored);
       const disk = next.memory?.sessions;
 
+      const prevRun = this.run;
       this.appState = next;
       this.savedSessions = disk;
       this.round = disk?.learning?.round ?? null;
+      // 先清空旧会话流，避免重读重建期间 `this.query` / `this.schedule` /
+      // `pendingLearningSettleId` 混入覆写前的旧 `flow`（例如复习排班误读旧的
+      // `live.reviewed` 作为今日已占槽位，把明日卡片提前拉回今天）。
+      if (prevRun !== "idle") {
+        this.flow = finishRun();
+        this.resetPoolRequeueOrder();
+        this.selectedAnswers = [];
+      }
 
-      switch (this.run) {
+      switch (prevRun) {
         case "idle":
           break;
         case "learning":
-          shouldSettle = this.reloadLearningFromDisk(disk?.learning);
+          this.reloadLearningFromDisk(disk?.learning);
           break;
         case "reviewing":
-          shouldSettle = this.reloadReviewFromDisk(disk?.review);
+          this.reloadReviewFromDisk(disk?.review);
           break;
       }
 
@@ -437,11 +445,6 @@ export class MemorySession extends ProgressSessionBase {
           ` queue:${queueOf(this.flow).length}`,
       );
     });
-    // 若盘上会话停在答案页，需在退出 `runReload` 守卫之后结算，
-    // 确保 `advanceQuestionFlow()` 推进的进度 / 轮次收尾能真正落盘。
-    if (shouldSettle) {
-      this.advanceQuestionFlow();
-    }
   }
 
   /** 按盘上学习会话组装当前轮队列（供 `startLearning` 与 `reloadFromStorage` 共用）。 */
@@ -486,10 +489,10 @@ export class MemorySession extends ProgressSessionBase {
     }
   }
 
-  /** 按盘上最新的学习会话重建当前学习轮；返回是否需要在退出重读守卫后结算答案页。 */
+  /** 按盘上最新的学习会话重建当前学习轮（在 `runReload` 守卫内完成，严格只读不反写盘）。 */
   private reloadLearningFromDisk(
     stored: MemoryLearningSession | undefined,
-  ): boolean {
+  ): void {
     const pendingSettleId = this.pendingLearningSettleId(stored);
     this.syncPoolToRound(pendingSettleId);
     if (
@@ -502,8 +505,11 @@ export class MemorySession extends ProgressSessionBase {
       this.resetPoolRequeueOrder();
       this.selectedAnswers = [];
       this.appState = { ...this.appState, activePool: [] };
-      this.deps.toast("本轮学习已完成");
-      return false;
+      activeWork.setBusy(this.bankId, false);
+      this.deps.toast(
+        this.learnedToday ? "本轮学习已完成" : "已退出当前学习轮",
+      );
+      return;
     }
 
     const queue = this.buildLearningQueueFromDisk(stored, this.round, true);
@@ -513,17 +519,17 @@ export class MemorySession extends ProgressSessionBase {
       this.resetPoolRequeueOrder();
       this.selectedAnswers = [];
       this.appState = { ...this.appState, activePool: [] };
-      this.deps.toast("本轮学习已完成");
-      return false;
+      activeWork.setBusy(this.bankId, false);
+      this.deps.toast(
+        this.learnedToday ? "本轮学习已完成" : "已退出当前学习轮",
+      );
+      return;
     }
 
     this.mountLearningRun(queue, stored, {
       playStartSound: false,
-      settleAnswered: false,
+      settleAnswered: true,
     });
-    return Boolean(
-      stored?.answered && stored.currentId === cardIdOf(this.flow),
-    );
   }
 
   /**
@@ -589,10 +595,8 @@ export class MemorySession extends ProgressSessionBase {
     }
   }
 
-  /** 按盘上最新的复习会话重建当前复习轮；返回是否需要在退出重读守卫后结算答案页。 */
-  private reloadReviewFromDisk(
-    stored: MemoryReviewSession | undefined,
-  ): boolean {
+  /** 按盘上最新的复习会话重建当前复习轮（在 `runReload` 守卫内完成，严格只读不反写盘）。 */
+  private reloadReviewFromDisk(stored: MemoryReviewSession | undefined): void {
     const { todayIds, sameDay, session } = this.buildReviewSessionFromDisk(
       stored,
       { bumpRevOnNewDay: false },
@@ -603,6 +607,7 @@ export class MemorySession extends ProgressSessionBase {
       this.resetPoolRequeueOrder();
       this.selectedAnswers = [];
       this.appState = { ...this.appState, activePool: [] };
+      activeWork.setBusy(this.bankId, false);
       if (session.doneIds.length > 0) {
         this.deps.toast(
           "本轮复习完成",
@@ -612,17 +617,14 @@ export class MemorySession extends ProgressSessionBase {
       } else {
         this.deps.toast("今天没有需要复习的题目");
       }
-      return false;
+      return;
     }
 
     this.savedSessions = buildSessions(this.savedSessions?.learning, session);
     this.mountReviewRun(session, stored, sameDay, {
       playStartSound: false,
-      settleAnswered: false,
+      settleAnswered: true,
     });
-    return Boolean(
-      sameDay && stored?.answered && stored.currentId === cardIdOf(this.flow),
-    );
   }
 
   // ── ProgressSessionBase 的三个挂钩 ──────────────────────────────────
@@ -1691,7 +1693,7 @@ export class MemorySession extends ProgressSessionBase {
     };
     this.save();
     activeWork.setBusy(this.bankId, false);
-    void syncEngine.flush();
+    if (!this.isReloading) void syncEngine.flush();
 
     if (exhausted && mastered < target) {
       this.deps.toast(
@@ -1839,7 +1841,7 @@ export class MemorySession extends ProgressSessionBase {
     this.save();
     activeWork.setBusy(this.bankId, false);
     if (learned > 0) {
-      void syncEngine.flush();
+      if (!this.isReloading) void syncEngine.flush();
       this.deps.toast("本轮复习完成", `共复习 ${learned} 道卡片。`, "success");
       appSound.play("round-complete");
     } else {

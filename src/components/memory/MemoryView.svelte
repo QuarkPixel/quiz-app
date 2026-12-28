@@ -229,25 +229,27 @@
   $effect(() => {
     if (router.activeBank !== bank.id) return;
     const mode = router.mode;
-    const run = untrack(() => session.run);
 
-    switch (mode) {
-      case "home":
-        if (run !== "idle") session.exitSession({ silent: true });
-        return;
-      case "learn":
-        if (run === "learning") return;
-        if (run !== "idle") session.exitSession({ silent: true });
-        if (session.hasOngoingRound) session.startLearning({ silent: true });
-        if (session.run === "idle") router.setMode("home");
-        return;
-      case "review":
-        if (run === "reviewing") return;
-        if (run !== "idle") session.exitSession({ silent: true });
-        session.startReview({ silent: true });
-        if (session.run === "idle") router.setMode("home");
-        return;
-    }
+    untrack(() => {
+      const run = session.run;
+      switch (mode) {
+        case "home":
+          if (run !== "idle") session.exitSession({ silent: true });
+          return;
+        case "learn":
+          if (run === "learning") return;
+          if (run !== "idle") session.exitSession({ silent: true });
+          if (session.hasOngoingRound) session.startLearning({ silent: true });
+          if (session.run === "idle") router.setMode("home");
+          return;
+        case "review":
+          if (run === "reviewing") return;
+          if (run !== "idle") session.exitSession({ silent: true });
+          session.startReview({ silent: true });
+          if (session.run === "idle") router.setMode("home");
+          return;
+      }
+    });
   });
 
   /** 底部那几行的进场时长（和换屏同一个值，`SwapFade` 内部也是这个口径） */

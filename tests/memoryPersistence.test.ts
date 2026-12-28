@@ -11,7 +11,10 @@ import {
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 
 import { dayKeyOf, addDayKeys } from "@/features/memory/day";
-import { createReviewSession } from "@/features/memory/session";
+import {
+  createLearningSession,
+  createReviewSession,
+} from "@/features/memory/session";
 import { appSound } from "@/sound";
 
 import { loadStoredState, saveState } from "@/store";
@@ -912,6 +915,7 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
             },
             b: {
               ...createReviewProgress(BASE_TIME),
+              level: 2,
               nextDue: dueYesterday,
               rev: 1,
             },
@@ -1011,6 +1015,165 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     expect(toasts).toContain("本轮复习完成");
   });
 
+  it("复习中存在明日可提前均衡卡：远端已完成今日复习 → 重读按云端已占槽位排班并立刻退出回首页", () => {
+    const hash = "memory_reload_review_done_with_tomorrow_cards";
+    const today = dayKeyOf(BASE_TIME);
+    const todayStart = studyDay(BASE_TIME);
+    const dueYesterday = addDays(todayStart, -1);
+    const dueTomorrow = addDays(todayStart, 1);
+    const dueIn4Days = addDays(todayStart, 4);
+    const lastReview3DaysAgo = addDays(todayStart, -3);
+    const toasts: string[] = [];
+
+    const todayCards = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8"];
+    const tomorrowCards = ["b1", "b2", "b3", "b4"];
+    const allIds = [...todayCards, ...tomorrowCards];
+
+    const tomorrowProgress = Object.fromEntries(
+      tomorrowCards.map((id) => [
+        id,
+        {
+          ...createReviewProgress(BASE_TIME),
+          level: 3,
+          stability: 4,
+          lastReview: lastReview3DaysAgo,
+          nextDue: dueTomorrow,
+          rev: 1,
+        },
+      ]),
+    );
+
+    // 初始盘上：todayCards 今天到期，tomorrowCards 明天到期（均衡窗口包含今天）
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            ...Object.fromEntries(
+              todayCards.map((id) => [
+                id,
+                {
+                  ...createReviewProgress(BASE_TIME),
+                  nextDue: dueYesterday,
+                  rev: 1,
+                },
+              ]),
+            ),
+            ...tomorrowProgress,
+          },
+          settings: createDefaultMemorySettings(),
+        },
+      }),
+    );
+
+    // 本机进入复习界面，尚未答完任何一题（live.reviewed 为空）
+    const session = makeSession(allIds, {
+      hash,
+      toast: (title) => toasts.push(title),
+    });
+    session.startReview();
+    expect(session.run).toBe("reviewing");
+    expect(session.reviewDoneCount).toBe(0);
+
+    // 模拟用户选择「保留云端」：云端已完成今日全部 8 道复习，明日 4 道仍在明天
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            ...Object.fromEntries(
+              todayCards.map((id) => [
+                id,
+                {
+                  ...createReviewProgress(BASE_TIME),
+                  level: 3,
+                  stability: 4,
+                  lastReview: BASE_TIME,
+                  nextDue: dueIn4Days,
+                  rev: 2,
+                },
+              ]),
+            ),
+            ...tomorrowProgress,
+          },
+          settings: createDefaultMemorySettings(),
+          sessions: {
+            review: createReviewSession({
+              day: today,
+              queue: [],
+              currentId: null,
+              doneIds: todayCards,
+              touchedIds: todayCards,
+              rev: 2,
+            }),
+          },
+        },
+      }),
+    );
+
+    session.reloadFromStorage();
+    expect(session.run).toBe("idle");
+    expect(session.currentQuestion).toBeNull();
+    expect(session.reviewableCount).toBe(0);
+    expect(toasts).toContain("本轮复习完成");
+  });
+
+  it("学习中停在答案页：远端已学完本卡并切到下一卡 → 重读不把旧答案页卡误当待结算保留在池中", () => {
+    const hash = "memory_reload_learning_stale_answered";
+    const today = dayKeyOf(BASE_TIME);
+    const dueTomorrow = addDays(studyDay(BASE_TIME), 1);
+
+    const session = makeSession(["a", "b"], { hash });
+    session.startLearning();
+    const firstId = session.currentQuestion!.id;
+    const secondId = firstId === "a" ? "b" : "a";
+    session.pick("know");
+    expect(session.showResult).toBe(true);
+
+    // 模拟云端：firstId 已学完进入 reviewing 且已记入 masteredIds，当前停在 secondId 的题干页
+    localStorage.setItem(
+      STORAGE_PREFIX_STATE + hash,
+      JSON.stringify({
+        ...emptyState(),
+        memory: {
+          progress: {
+            [firstId]: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueTomorrow,
+              rev: 2,
+            },
+          },
+          settings: createDefaultMemorySettings(),
+          sessions: {
+            learning: createLearningSession({
+              day: today,
+              round: {
+                goal: 2,
+                cardIds: [firstId, secondId],
+                masteredIds: [firstId],
+                answers: 3,
+              },
+              queue: [secondId],
+              currentId: secondId,
+              answered: false,
+              rev: 2,
+            }),
+          },
+        },
+      }),
+    );
+
+    session.reloadFromStorage();
+    expect(session.run).toBe("learning");
+    expect(session.currentQuestion?.id).toBe(secondId);
+    expect(session.showResult).toBe(false);
+    expect(session.appState.activePool.map((item) => item.id)).toEqual([
+      secondId,
+    ]);
+  });
+
   it("学习中：远端已学完本轮 → 重读后立刻收尾回首页", () => {
     const hash = "memory_reload_learning_done";
     const today = dayKeyOf(BASE_TIME);
@@ -1048,6 +1211,28 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     expect(session.run).toBe("idle");
     expect(session.currentQuestion).toBeNull();
     expect(session.hasOngoingRound).toBe(false);
+  });
+
+  it("学习中：远端清空进度（state 为空且今日未学完）→ 重读退出回首页且不误报「本轮学习已完成」", () => {
+    const hash = "memory_reload_learning_reset";
+    const toasts: string[] = [];
+
+    const session = makeSession(["a", "b"], {
+      hash,
+      toast: (title) => toasts.push(title),
+    });
+    session.startLearning();
+    expect(session.run).toBe("learning");
+
+    // 模拟远端重置进度（盘上 state 被移除）
+    localStorage.removeItem(STORAGE_PREFIX_STATE + hash);
+
+    session.reloadFromStorage();
+    expect(session.run).toBe("idle");
+    expect(session.currentQuestion).toBeNull();
+    expect(session.hasOngoingRound).toBe(false);
+    expect(toasts).toContain("已退出当前学习轮");
+    expect(toasts).not.toContain("本轮学习已完成");
   });
 
   it("同步拉取新增题目与进度时，reloadFromStorage 先读盘上最新题表不裁进度，随后 updateBank 不重复写盘", () => {
@@ -1455,7 +1640,7 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     expect(session.currentQuestion?.id).toBe(secondId);
   });
 
-  it("reloadFromStorage 恢复停在答案页的学习/复习会话：退出重读守卫后结算并真正落盘", () => {
+  it("reloadFromStorage 恢复停在答案页的学习/复习会话：在内存中完成结算且不反写盘触发同步脏标", () => {
     // 1) 学习态：盘上写入最后一张卡已达标停在答案页
     const learnHash = "memory_reload_settle_learning_persists";
     const learnSession = makeSession(["a"], { hash: learnHash });
@@ -1463,39 +1648,34 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     learnSession.updateMemorySettings({ roundTarget: 1 });
     learnSession.startLearning();
 
-    localStorage.setItem(
-      STORAGE_PREFIX_STATE + learnHash,
-      JSON.stringify({
-        ...emptyState(),
-        settings: { ...emptyState().settings, correctStreakToMaster: 1 },
-        memory: {
-          progress: { a: createReviewProgress(BASE_TIME) },
-          settings: { ...createDefaultMemorySettings(), roundTarget: 1 },
-          sessions: {
-            learning: {
-              id: "l-settle",
-              day: dayKeyOf(BASE_TIME),
-              round: { goal: 1, cardIds: ["a"], masteredIds: [], answers: 1 },
-              queue: ["a"],
-              currentId: "a",
-              answered: true,
-              rev: 2,
-            },
+    const learnDiskPayload = JSON.stringify({
+      ...emptyState(),
+      settings: { ...emptyState().settings, correctStreakToMaster: 1 },
+      memory: {
+        progress: { a: createReviewProgress(BASE_TIME) },
+        settings: { ...createDefaultMemorySettings(), roundTarget: 1 },
+        sessions: {
+          learning: {
+            id: "l-settle",
+            day: dayKeyOf(BASE_TIME),
+            round: { goal: 1, cardIds: ["a"], masteredIds: [], answers: 1 },
+            queue: ["a"],
+            currentId: "a",
+            answered: true,
+            rev: 2,
           },
         },
-      }),
-    );
+      },
+    });
+    localStorage.setItem(STORAGE_PREFIX_STATE + learnHash, learnDiskPayload);
 
     learnSession.reloadFromStorage();
     expect(learnSession.run).toBe("idle");
     expect(learnSession.learnedToday).toBe(true);
-    // 必须真正落盘，而不是在 isReloading=true 时被静默跳过
-    expect(loadStoredState(learnHash).memory?.learnedDay).toBe(
-      dayKeyOf(BASE_TIME),
+    // 重读必须保持只读，不篡改刚拉取的云端快照，避免标脏并回传冲突
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + learnHash)).toBe(
+      learnDiskPayload,
     );
-    expect(
-      loadStoredState(learnHash).memory?.sessions?.learning,
-    ).toBeUndefined();
 
     // 2) 复习态：盘上写入最后一张卡已答对停在答案页
     const reviewHash = "memory_reload_settle_review_persists";
@@ -1516,43 +1696,41 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     const reviewSession = makeSession(["a"], { hash: reviewHash });
     reviewSession.startReview();
 
-    localStorage.setItem(
-      STORAGE_PREFIX_STATE + reviewHash,
-      JSON.stringify({
-        ...emptyState(),
-        memory: {
-          progress: {
-            a: {
-              ...createReviewProgress(BASE_TIME),
-              nextDue: dueYesterday,
-              rev: 1,
-            },
-          },
-          settings: createDefaultMemorySettings(),
-          sessions: {
-            review: createReviewSession({
-              day: dayKeyOf(BASE_TIME),
-              queue: ["a"],
-              currentId: "a",
-              answered: true,
-              doneIds: [],
-              touchedIds: ["a"],
-              targets: {},
-              failed: [],
-              streaks: { a: 1 },
-              rev: 3,
-            }),
+    const reviewDiskPayload = JSON.stringify({
+      ...emptyState(),
+      memory: {
+        progress: {
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: dueYesterday,
+            rev: 1,
           },
         },
-      }),
-    );
+        settings: createDefaultMemorySettings(),
+        sessions: {
+          review: createReviewSession({
+            day: dayKeyOf(BASE_TIME),
+            queue: ["a"],
+            currentId: "a",
+            answered: true,
+            doneIds: [],
+            touchedIds: ["a"],
+            targets: {},
+            failed: [],
+            streaks: { a: 1 },
+            rev: 3,
+          }),
+        },
+      },
+    });
+    localStorage.setItem(STORAGE_PREFIX_STATE + reviewHash, reviewDiskPayload);
 
     reviewSession.reloadFromStorage();
     expect(reviewSession.run).toBe("idle");
     expect(reviewSession.reviewDoneCount).toBe(1);
-    expect(
-      loadStoredState(reviewHash).memory?.sessions?.review?.doneIds,
-    ).toEqual(["a"]);
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + reviewHash)).toBe(
+      reviewDiskPayload,
+    );
   });
 
   it("复习态中在总览重学今日已过关的卡片：实时 reviewed / touched 同步清理，落盘后不再复活", () => {
