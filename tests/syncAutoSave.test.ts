@@ -5,6 +5,7 @@ import {
   STORAGE_PREFIX_QUESTIONS,
   STORAGE_PREFIX_STATE,
 } from "@/config";
+import { addDayKeys, dayKeyOf, dueAnchor } from "@/features/memory/day";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import { activeWork } from "@/features/sync/activeWork.svelte";
 import { SyncConfigStore } from "@/features/sync/config.svelte";
@@ -52,7 +53,10 @@ function seedLocalBank(bank: MemoryBank): void {
   );
 }
 
-function createMemorySession(bank: MemoryBank, nowMs = Date.UTC(2026, 9, 10, 4, 0, 0)): MemorySession {
+function createMemorySession(
+  bank: MemoryBank,
+  nowMs = Date.UTC(2026, 9, 10, 12, 0, 0),
+): MemorySession {
   const deps = {
     toast: vi.fn(),
     flash: vi.fn(),
@@ -383,7 +387,9 @@ describe("MemorySession 退出与完成任务触发同步 flush", () => {
 
   test("退出复习与完成复习均释放 activeWork 并触发 flush", () => {
     const bank = makeMemoryBank(1);
-    const nowMs = Date.UTC(2026, 9, 10, 4, 0, 0);
+    const nowMs = Date.UTC(2026, 9, 10, 12, 0, 0);
+    const todayKey = dayKeyOf(nowMs);
+    const yesterdayKey = addDayKeys(todayKey, -1);
     seedLocalBank(bank);
     localStorage.setItem(
       STORAGE_PREFIX_STATE + bank.id,
@@ -395,8 +401,8 @@ describe("MemorySession 退出与完成任务触发同步 flush", () => {
               level: 1,
               streak: 0,
               lapses: 0,
-              lastReview: nowMs - 86_400_000,
-              nextDue: nowMs - 3_600_000,
+              lastReview: dueAnchor(yesterdayKey),
+              nextDue: dueAnchor(yesterdayKey),
             },
           },
         },

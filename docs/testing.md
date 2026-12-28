@@ -67,6 +67,7 @@
 ### `vite.config.ts`
 
 - 默认使用 `pool: "vmThreads"` 与 `environment: "happy-dom"`；纯逻辑测试文件可通过顶部注释 `// @vitest-environment node` 跳过 DOM 环境初始化以提升运行速度。
+- 多时区测试已内化到 `vite.config.ts` 的 `test.projects`：每次 `pnpm test` 都会使用 `pool: "forks"` + `env: { TZ }` 在 `tz:UTC`、`tz:Asia/Shanghai`、`tz:America/Los_Angeles`、`tz:Pacific/Auckland` 四个显式声明的时区下复用并执行时区敏感用例（`tests/timezone.test.ts`、`tests/syncAutoSave.test.ts`）。
 - 测试模式设 `resolve.conditions: ["browser"]` 并 inline `bits-ui` / `vaul-svelte` / `runed` / `svelte-toolbelt`（防动态 `import()` 挂死）。
 
 ### `tests/_setup.ts` 与断言注意事项

@@ -4,6 +4,7 @@ import { appSound } from "@/sound";
 import { QuizSession } from "@/quiz/session/QuizSession.svelte";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import { createReviewProgress } from "@/features/memory/algorithm";
+import { dueAnchor } from "@/features/memory/day";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 import {
   createDefaultSettings,
@@ -225,7 +226,7 @@ describe("记忆模式", () => {
       settings: createDefaultSettings(),
       ui: createDefaultUiPreferences(),
       memory: {
-        progress: { m1: createReviewProgress(Date.UTC(2025, 0, 1, 12, 0), 1) },
+        progress: { m1: createReviewProgress(dueAnchor(20250101), 1) },
         settings: createDefaultMemorySettings(),
       },
     });

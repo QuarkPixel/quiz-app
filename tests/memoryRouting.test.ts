@@ -25,6 +25,7 @@ import { STORAGE_KEY_GENERAL } from "@/config";
 import { createDefaultSettings, createDefaultUiPreferences } from "@/store";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 import { createReviewProgress } from "@/features/memory/algorithm";
+import { dueAnchor } from "@/features/memory/day";
 import type { MemoryBank } from "@/source/types";
 import type { StoredState } from "@/types";
 
@@ -213,7 +214,7 @@ describe("地址 → 会话", () => {
     try {
       const state = memoryState();
       state.memory!.progress = {
-        m1: createReviewProgress(Date.UTC(2025, 0, 1, 12, 0), 1),
+        m1: createReviewProgress(dueAnchor(20250101), 1),
       };
       mounted = openAt(`/?bank=${HASH}&mode=review`, state);
 
@@ -307,7 +308,7 @@ describe("会话 → 地址", () => {
       const state = memoryState(["m1", "m2"]);
       // 模拟这一轮已经作答过至少 1 次，退出时不会被 dropUntouchedRound 丢弃
       state.round = { ...state.round!, answers: 1 };
-      state.memory!.progress.m3 = createReviewProgress(Date.UTC(2025, 0, 1, 12, 0), 1);
+      state.memory!.progress.m3 = createReviewProgress(dueAnchor(20250101), 1);
 
       mounted = openAt(`/?bank=${HASH}&mode=learn`, state);
       expect(questionOnScreen()).toBe(true);
@@ -365,7 +366,7 @@ describe("会话 → 地址", () => {
     const play = vi.spyOn(appSound, "play").mockReturnValue(false);
     try {
       const state = memoryState();
-      state.memory!.progress = { m1: createReviewProgress(Date.UTC(2025, 0, 1, 12, 0), 1) };
+      state.memory!.progress = { m1: createReviewProgress(dueAnchor(20250101), 1) };
 
       mounted = openAt(`/?bank=${HASH}&mode=review`, state);
       expect(questionOnScreen()).toBe(true);

@@ -211,7 +211,6 @@ export default defineConfig(async () => ({
     open: "/",
   },
   test: {
-    include: ["tests/**/*.test.ts"],
     pool: "vmThreads",
     environment: "happy-dom",
     setupFiles: ["./tests/_setup.ts"],
@@ -231,6 +230,34 @@ export default defineConfig(async () => ({
         inline: [/bits-ui/, /vaul-svelte/, /runed/, /svelte-toolbelt/],
       },
     },
+    // 多时区测试内化为 Vitest projects：同一组时区敏感测试在四个显式声明的时区下各跑一遍。
+    // 由于 worker_threads（vmThreads）无法在运行时切换系统时区，tz:* 项目统一使用 forks 进程池。
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "default",
+          include: ["tests/**/*.test.ts"],
+          exclude: ["tests/timezone.test.ts", "tests/syncAutoSave.test.ts"],
+        },
+      },
+      ...(
+        [
+          "UTC",
+          "Asia/Shanghai",
+          "America/Los_Angeles",
+          "Pacific/Auckland",
+        ] as const
+      ).map((tz) => ({
+        extends: true,
+        test: {
+          name: `tz:${tz}`,
+          include: ["tests/timezone.test.ts", "tests/syncAutoSave.test.ts"],
+          pool: "forks" as const,
+          env: { TZ: tz },
+        },
+      })),
+    ],
   },
   build: {
     target: "esnext",
