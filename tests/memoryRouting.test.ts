@@ -24,6 +24,7 @@ import { appSound } from "@/sound";
 import { STORAGE_KEY_GENERAL } from "@/config";
 import { createDefaultSettings, createDefaultUiPreferences } from "@/store";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
+import { createLearningSession } from "@/features/memory/session";
 import { createReviewProgress } from "@/features/memory/algorithm";
 import { dueAnchor } from "@/features/memory/day";
 import type { MemoryBank } from "@/source/types";
@@ -61,10 +62,6 @@ function memoryState(pool: string[] = []): StoredState {
     settings: { ...createDefaultSettings(), selectionMode: "sequential" },
     ui: createDefaultUiPreferences(),
     // 学到一半的一轮：这一批就是池子里那几道（轮模型的规矩见 `@/features/memory/round`）
-    round:
-      pool.length > 0
-        ? { goal: Math.min(5, pool.length), cardIds: [...pool], masteredIds: [] }
-        : undefined,
     memory: {
       progress: Object.fromEntries(
         pool.map((id) => [
@@ -73,6 +70,23 @@ function memoryState(pool: string[] = []): StoredState {
         ]),
       ),
       settings: createDefaultMemorySettings(),
+      ...(pool.length > 0
+        ? {
+            sessions: {
+              learning: createLearningSession({
+                day: 20250101,
+                round: {
+                  goal: Math.min(5, pool.length),
+                  cardIds: [...pool],
+                  masteredIds: [],
+                  answers: 0,
+                },
+                queue: [...pool],
+                currentId: pool[0],
+              }),
+            },
+          }
+        : {}),
     },
   };
 }
@@ -307,7 +321,7 @@ describe("会话 → 地址", () => {
     try {
       const state = memoryState(["m1", "m2"]);
       // 模拟这一轮已经作答过至少 1 次，退出时不会被 dropUntouchedRound 丢弃
-      state.round = { ...state.round!, answers: 1 };
+      state.memory!.sessions!.learning!.round.answers = 1;
       state.memory!.progress.m3 = createReviewProgress(dueAnchor(20250101), 1);
 
       mounted = openAt(`/?bank=${HASH}&mode=learn`, state);

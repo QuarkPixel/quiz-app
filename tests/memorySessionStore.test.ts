@@ -47,7 +47,7 @@ describe("memorySectionOf / withProgress / withSyncedMasteredIds", () => {
       learning: createLearningSession({
         id: "s1",
         day: dayKeyOf(FIXED_NOW),
-        round: { cardIds: ["q1"], masteredIds: [] },
+        round: { goal: 1, cardIds: ["q1"], masteredIds: [], answers: 0 },
         queue: ["q1"],
         currentId: "q1",
         answered: false,
@@ -151,7 +151,12 @@ describe("loadMemoryState 边界与水合", () => {
             learning: createLearningSession({
               id: "s1",
               day: today,
-              round: { cardIds: ["q1", "deleted"], masteredIds: [] },
+              round: {
+                goal: 1,
+                cardIds: ["q1", "deleted"],
+                masteredIds: [],
+                answers: 0,
+              },
               queue: ["deleted", "q1"],
               currentId: "deleted",
               answered: true,
@@ -174,17 +179,22 @@ describe("loadMemoryState 边界与水合", () => {
 
 describe("buildLearningSessionOf / buildReviewSessionOf / buildSessions", () => {
   it("buildLearningSessionOf：同轮复用 id/day 并递增 rev，补齐缺失的未学卡", () => {
-    const round: MemoryRoundState = { cardIds: ["q1", "q2", "q3"], masteredIds: ["q1"] };
+    const round: MemoryRoundState = {
+      goal: 3,
+      cardIds: ["q1", "q2", "q3"],
+      masteredIds: ["q1"],
+      answers: 0,
+    };
     const previous = createLearningSession({
       id: "sess-1",
       day: dayKeyOf(FIXED_NOW),
-      round: { cardIds: ["q1", "q2", "q3"], masteredIds: [] },
+      round: { goal: 3, cardIds: ["q1", "q2", "q3"], masteredIds: [], answers: 0 },
       queue: ["q1", "q2"],
       currentId: "q2",
       answered: false,
       rev: 4,
     });
-    const idleFlow: MemoryFlow = { run: { kind: "idle" } };
+    const idleFlow: MemoryFlow = { run: { kind: "idle" }, card: null };
 
     const built = buildLearningSessionOf({
       round,
@@ -226,7 +236,7 @@ describe("buildLearningSessionOf / buildReviewSessionOf / buildSessions", () => 
       streaks: {},
       rev: 3,
     });
-    const idleFlow: MemoryFlow = { run: { kind: "idle" } };
+    const idleFlow: MemoryFlow = { run: { kind: "idle" }, card: null };
 
     expect(
       buildReviewSessionOf({ run: "idle", flow: idleFlow, previous: prev, now: FIXED_NOW }),
@@ -284,7 +294,12 @@ describe("promoteToHead / planLearningQueueFromDisk / planReviewSessionFromDisk"
   });
 
   it("planLearningQueueFromDisk：可续做时保留队列顺序、补齐缺漏并把 currentId 提到队头", () => {
-    const round: MemoryRoundState = { cardIds: ["q1", "q2", "q3"], masteredIds: [] };
+    const round: MemoryRoundState = {
+      goal: 3,
+      cardIds: ["q1", "q2", "q3"],
+      masteredIds: [],
+      answers: 0,
+    };
     const stored = createLearningSession({
       id: "s1",
       day: dayKeyOf(FIXED_NOW),

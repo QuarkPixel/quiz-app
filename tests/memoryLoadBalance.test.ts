@@ -27,17 +27,21 @@ const TODAY = studyDay(BASE_TIME);
 function baseRuntime(progress: Record<string, MemoryProgress>): RuntimeState {
   return {
     activePool: [],
+    pendingIds: [],
     masteredIds: [],
     masteredMistakes: {},
     currentRound: 0,
     settings: {
       activePoolSize: 5,
       correctStreakToMaster: 3,
+      correctStreakAfterMistake: 4,
       selectionMode: "random",
-      autoAdvanceCorrect: false,
-      allowSkip: false,
+      notifyNewQuestionInPool: false,
+      autoSubmitOnSelection: false,
+      autoNextOnCorrect: false,
+      retryBlankOnWrong: false,
     },
-    ui: { sidebarCollapsed: false },
+    ui: { progressFocused: false, showPool: false },
     filterType: "all",
     memory: {
       progress,

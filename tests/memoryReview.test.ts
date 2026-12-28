@@ -24,7 +24,6 @@ import { createReviewSession } from "@/features/memory/session";
 import { MEMORY_ANSWER_CODE } from "@/quiz/types/memory/logic";
 import { loadStoredState, saveState } from "@/store";
 
-import type { MemoryProgressMap } from "@/types";
 import {
   BASE_TIME,
   answer,
@@ -1171,13 +1170,3 @@ describe("记忆模式：复习流答案页双向改判", () => {
     expect(session.progress.a.stability).toBeGreaterThan(initialCard.stability);
   });
 });
-
-// ---------------------------------------------------------------------------
-// 总览里的「标熟」与答题区的「结束本轮」：两个都在总览 / 容器那边触发，
-// 但状态变迁全在会话层，所以在这里钉住不变量
-// ---------------------------------------------------------------------------
-
-/** 今天到期的一张复习卡（`createReviewProgress` 排的是明天，用不了） */
-function dueCard(): MemoryProgressMap[string] {
-  return { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) };
-}

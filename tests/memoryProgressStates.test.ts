@@ -75,7 +75,12 @@ describe("Memory 3-state progress projection", () => {
         m2: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
         m3: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
       },
-      settings: { graduateLevel: 7, roundTarget: 5, lockRoundPool: false },
+      settings: {
+        graduateReviews: 4,
+        targetRetention: 0.9,
+        roundTarget: 5,
+        lockRoundPool: false,
+      },
     };
     saveState(bank.id, stored);
 
@@ -139,7 +144,12 @@ describe("Memory 3-state progress projection", () => {
         m2: { state: "reviewing", level: 5, streak: 0, nextDue: NOW, lapses: 0 },
         m3: { state: "learning", level: 0, streak: 1, nextDue: 0, lapses: 0 },
       },
-      settings: { graduateLevel: 7, roundTarget: 5, lockRoundPool: false },
+      settings: {
+        graduateReviews: 4,
+        targetRetention: 0.9,
+        roundTarget: 5,
+        lockRoundPool: false,
+      },
     };
     saveState(bank.id, stored);
 
@@ -162,7 +172,12 @@ describe("Memory 3-state progress projection", () => {
         m1: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
         m2: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
       },
-      settings: { graduateLevel: 7, roundTarget: 5, lockRoundPool: false },
+      settings: {
+        graduateReviews: 4,
+        targetRetention: 0.9,
+        roundTarget: 5,
+        lockRoundPool: false,
+      },
     };
     saveState(bank.id, stored);
 
@@ -231,16 +246,20 @@ describe("Memory 3-state progress projection", () => {
         m1: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
         m2: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
       },
-      settings: { graduateLevel: 7, roundTarget: 5, lockRoundPool: false },
+      settings: {
+        graduateReviews: 4,
+        targetRetention: 0.9,
+        roundTarget: 5,
+        lockRoundPool: false,
+      },
       sessions: {
         review: {
-          id: "rev-mid",
           day: dayKeyOf(NOW),
           queue: ["m1", "m2"],
           currentId: "m1",
           doneIds: [],
           touchedIds: ["m1"],
-          failedIds: ["m1"],
+          failed: ["m1"],
           targets: { m1: 2 },
           streaks: { m1: 0 },
           answered: false,

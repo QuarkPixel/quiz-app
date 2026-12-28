@@ -45,6 +45,9 @@ export function emptyState(): StoredState {
       correctStreakAfterMistake: 4,
       selectionMode: "random",
       notifyNewQuestionInPool: false,
+      autoSubmitOnSelection: false,
+      autoNextOnCorrect: false,
+      retryBlankOnWrong: false,
     },
     ui: { progressFocused: false, showPool: false },
   });

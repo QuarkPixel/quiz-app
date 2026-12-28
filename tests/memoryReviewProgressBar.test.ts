@@ -8,11 +8,7 @@ import {
   saveState,
 } from "@/store";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
-import {
-  addDays,
-  createReviewProgress,
-  studyDay,
-} from "@/features/memory/algorithm";
+import { createReviewProgress } from "@/features/memory/algorithm";
 import type { Bank } from "@/source/types";
 import type { StoredState } from "@/types";
 
@@ -27,8 +23,6 @@ import type { StoredState } from "@/types";
 
 const IDS = "abcdefghij".split("");
 const BASE_TIME = new Date(2025, 0, 1, 10, 30, 0).getTime();
-/** 「今天」= 次日 06:00（一天从凌晨 5 点开始算） */
-const DAY_AFTER_BASE = addDays(studyDay(BASE_TIME), 1) + 6 * 60 * 60_000;
 
 const MEMORY_BANK = JSON.stringify({
   mode: "memory",

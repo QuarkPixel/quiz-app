@@ -117,7 +117,6 @@ describe("MemoryQuestionActions 按钮 title 间隔预览", () => {
             level: 3,
             stability: 10,
             difficulty: 5,
-            reps: 3,
             lastReview: tenDaysAgo,
             nextDue: today,
           },

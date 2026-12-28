@@ -18,10 +18,10 @@ const HASH = "mem0abcdef123456";
 const BASE_TIME = new Date(2025, 2, 10, 8, 0, 0).getTime();
 
 const QUESTIONS: MemoryQuestion[] = [
-  { id: "m1", question: "取得进步", answer: "make progress" },
-  { id: "m2", question: "1+1", answer: "2" },
-  { id: "m3", question: "地球最大行星", answer: "错，是木星" },
-  { id: "m4", question: "静夜思作者", answer: "李白" },
+  { id: "m1", type: "memory", question: "取得进步", answer: "make progress" },
+  { id: "m2", type: "memory", question: "1+1", answer: "2" },
+  { id: "m3", type: "memory", question: "地球最大行星", answer: "错，是木星" },
+  { id: "m4", type: "memory", question: "静夜思作者", answer: "李白" },
 ];
 
 function baseState(memory?: MemoryStoredState): StoredState {
@@ -37,6 +37,9 @@ function baseState(memory?: MemoryStoredState): StoredState {
       correctStreakAfterMistake: 4,
       selectionMode: "random",
       notifyNewQuestionInPool: false,
+      autoSubmitOnSelection: false,
+      autoNextOnCorrect: false,
+      retryBlankOnWrong: false,
     },
     ui: { progressFocused: true, showPool: false },
     memory,

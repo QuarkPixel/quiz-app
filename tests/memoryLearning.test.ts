@@ -23,7 +23,6 @@ import { dayKeyOf, addDayKeys } from "@/features/memory/day";
 import { loadStoredState, saveState } from "@/store";
 import { memoryStatusLabel } from "@/features/memory/status";
 import { STORAGE_PREFIX_STATE } from "@/config";
-import { exportProgress } from "@/features/importExport";
 
 import {
   BASE_TIME,
@@ -429,7 +428,9 @@ describe("记忆模式：每轮限定题数", () => {
     expect(session.roundGoal).toBe(0);
     // 下一轮开轮时才重新挑，导入后不该留着上一轮那份
     expect(session.round).toBeNull();
-    expect(loadStoredState(hash).round).toBeUndefined();
+    expect(
+      loadStoredState(hash).memory?.sessions?.learning?.round,
+    ).toBeUndefined();
   });
 });
 
@@ -611,7 +612,9 @@ describe("记忆模式：结束本轮（本轮作废并退出到首页）", () =
     // 没学完的一轮不算「今天学过一轮」，首页学习入口该保持高亮
     expect(session.learnedToday).toBe(false);
     // 落盘
-    expect(loadStoredState(hash).round).toBeUndefined();
+    expect(
+      loadStoredState(hash).memory?.sessions?.learning?.round,
+    ).toBeUndefined();
     expect(loadStoredState(hash).activePool).toEqual([]);
     expect(loadStoredState(hash).memory?.progress).toEqual({});
   });

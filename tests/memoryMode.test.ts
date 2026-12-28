@@ -189,9 +189,9 @@ describe("记忆模式：三选自评（知道 / 模糊 / 忘记）", () => {
 
   it("只有「知道」算答对", () => {
     const question = { id: "m1", type: "memory" as const, question: "q", answer: "a" };
-    expect(memoryLogic.evaluateAnswer(question, [1])).toBe(true);
-    expect(memoryLogic.evaluateAnswer(question, [2])).toBe(false);
-    expect(memoryLogic.evaluateAnswer(question, [0])).toBe(false);
+    expect(memoryLogic.evaluateAnswer(question, [1], [])).toBe(true);
+    expect(memoryLogic.evaluateAnswer(question, [2], [])).toBe(false);
+    expect(memoryLogic.evaluateAnswer(question, [0], [])).toBe(false);
   });
 
   it("题干页快捷键：空格 / 回车 = 知道，' = 模糊，; = 忘记", () => {

@@ -21,7 +21,6 @@ function makeMemoryQuestions(ids: string[]): MemoryQuestion[] {
 function makeMemoryBank(ids: string[], bankId = "mem-pool-test"): MemoryBank {
   return {
     id: bankId,
-    hash: `hash-${bankId}`,
     name: "记忆活动池测试",
     mode: "memory",
     questions: makeMemoryQuestions(ids),

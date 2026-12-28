@@ -11,7 +11,6 @@ import { flushSync } from "svelte";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import {
   addDays,
-  advanceReview,
   createLearningProgress,
   createReviewProgress,
   studyDay,
@@ -263,37 +262,40 @@ describe("记忆模式：持久化", () => {
   it("复习留下的到期队列不会被当成学习池（旧版落盘的半轮按「还能学的卡」重开）", () => {
     const hash = "memory_review_queue_hash";
     const ids = ["a", "b", "c", "d", "e"];
-    saveState(hash, {
-      ...emptyState(),
-      // 上一轮学到一半，中途去复习了一趟：
-      // activePool 里现在是到期队列，不是学习池
-      activePool: [
-        {
-          id: "a",
-          consecutiveCorrect: 0,
-          hasEverMistaken: false,
-          hasBeenShown: false,
-          lastSelectedRound: 0,
+    localStorage.setItem(
+      `${STORAGE_PREFIX_STATE}${hash}`,
+      JSON.stringify({
+        ...emptyState(),
+        // 上一轮学到一半，中途去复习了一趟：
+        // activePool 里现在是到期队列，不是学习池
+        activePool: [
+          {
+            id: "a",
+            consecutiveCorrect: 0,
+            hasEverMistaken: false,
+            hasBeenShown: false,
+            lastSelectedRound: 0,
+          },
+          {
+            id: "b",
+            consecutiveCorrect: 0,
+            hasEverMistaken: false,
+            hasBeenShown: false,
+            lastSelectedRound: 0,
+          },
+        ],
+        // 旧版落盘的那两份计数（迁移时只用来推目标，推不出「哪几道已掌握」）
+        roundMastered: 2,
+        roundGoal: 5,
+        memory: {
+          progress: {
+            a: createReviewProgress(BASE_TIME),
+            b: createReviewProgress(BASE_TIME),
+          },
+          settings: createDefaultMemorySettings(),
         },
-        {
-          id: "b",
-          consecutiveCorrect: 0,
-          hasEverMistaken: false,
-          hasBeenShown: false,
-          lastSelectedRound: 0,
-        },
-      ],
-      // 旧版落盘的那两份计数（迁移时只用来推目标，推不出「哪几道已掌握」）
-      roundMastered: 2,
-      roundGoal: 5,
-      memory: {
-        progress: {
-          a: createReviewProgress(BASE_TIME),
-          b: createReviewProgress(BASE_TIME),
-        },
-        settings: createDefaultMemorySettings(),
-      },
-    });
+      }),
+    );
 
     const session = makeSession(ids, { hash });
     // 池子里那两道已经进入复习中，不属于「还能学」的卡 → 没有可续的一轮
@@ -1264,7 +1266,7 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     const hash = "memory_review_finish_zero_toast";
     const dueYesterday = addDays(studyDay(BASE_TIME), -1);
     const toasts: { title: string; description?: string; variant?: string }[] = [];
-    const playSpy = vi.spyOn(appSound, "play").mockImplementation(() => {});
+    const playSpy = vi.spyOn(appSound, "play").mockImplementation(() => false);
 
     try {
       // 场景 1：唯一到期卡在总览里被重学

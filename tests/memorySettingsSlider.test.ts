@@ -85,7 +85,7 @@ async function mountSettings(
     document.body.appendChild(host);
     const app = mount(MemorySettingsHarness, {
         target: host,
-        props: { session, source, bankId: bank.id, bankName: bank.title },
+        props: { session, source, bankId: bank.id, bankName: bank.name },
     });
     flushSync();
 
