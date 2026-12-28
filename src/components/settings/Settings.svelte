@@ -181,6 +181,10 @@
       label: "视作正确",
       keys: [formatModCombo("Space"), formatModCombo("Enter")],
     },
+    {
+      label: "跳过当前重写",
+      keys: [formatModCombo("Enter")],
+    },
   ]}
 />
 

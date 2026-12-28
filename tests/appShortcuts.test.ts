@@ -3,6 +3,7 @@ import {
   createAppKeyboardHandler,
   type KeyboardSession,
 } from "@/features/appShortcuts";
+import type { QuizSecondaryAction } from "@/quiz/session/QuizSession.svelte";
 import type { KeyboardUiActions } from "@/quiz/session/types";
 import { SHORTCUTS } from "@/config";
 import type { Question } from "@/types";
@@ -88,8 +89,8 @@ function makeSessionStub(
     copyPreviewQuestion: vi.fn(),
     copyQuestion: vi.fn(),
     togglePool: vi.fn(),
-    canTreatAsCorrect: false,
-    treatLastAnswerAsCorrect: vi.fn(),
+    secondaryAction: "none" as QuizSecondaryAction,
+    runSecondaryAction: vi.fn(),
   } as unknown as KeyboardSession & {
     submit: ReturnType<typeof vi.fn>;
     selectNext: ReturnType<typeof vi.fn>;
@@ -98,8 +99,8 @@ function makeSessionStub(
     copyPreviewQuestion: ReturnType<typeof vi.fn>;
     copyQuestion: ReturnType<typeof vi.fn>;
     togglePool: ReturnType<typeof vi.fn>;
-    canTreatAsCorrect: boolean;
-    treatLastAnswerAsCorrect: ReturnType<typeof vi.fn>;
+    secondaryAction: QuizSecondaryAction;
+    runSecondaryAction: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -228,33 +229,74 @@ describe("Mod 快捷键派发", () => {
     expect(ev.preventDefault).toHaveBeenCalledOnce();
   });
 
-  it("Cmd+Enter / Cmd+Space → canTreatAsCorrect 时触发 treatLastAnswerAsCorrect", () => {
+  it("Cmd+Enter / Cmd+Space → secondaryAction=treat-as-correct 时触发 runSecondaryAction", () => {
     const session = makeSessionStub(true);
-    session.canTreatAsCorrect = true;
+    session.secondaryAction = "treat-as-correct";
     const ui = makeUiStub();
     const handler = createAppKeyboardHandler(session, ui);
 
     const enterEv = mkEvent({ metaKey: true, code: "Enter", key: "Enter" });
     handler(enterEv);
-    expect(session.treatLastAnswerAsCorrect).toHaveBeenCalledTimes(1);
+    expect(session.runSecondaryAction).toHaveBeenCalledTimes(1);
     expect(enterEv.preventDefault).toHaveBeenCalledOnce();
 
     const spaceEv = mkEvent({ metaKey: true, code: "Space", key: " " });
     handler(spaceEv);
-    expect(session.treatLastAnswerAsCorrect).toHaveBeenCalledTimes(2);
+    expect(session.runSecondaryAction).toHaveBeenCalledTimes(2);
     expect(spaceEv.preventDefault).toHaveBeenCalledOnce();
   });
 
-  it("Cmd+Enter / Cmd+Space → 不可视作正确时不触发且不吃按键", () => {
+  it("Cmd+Enter / Cmd+Space → secondaryAction=none 时不触发且不吃按键", () => {
     const session = makeSessionStub(false);
-    session.canTreatAsCorrect = false;
+    session.secondaryAction = "none";
     const ui = makeUiStub();
     const ev = mkEvent({ metaKey: true, code: "Enter", key: "Enter" });
 
     createAppKeyboardHandler(session, ui)(ev);
 
-    expect(session.treatLastAnswerAsCorrect).not.toHaveBeenCalled();
+    expect(session.runSecondaryAction).not.toHaveBeenCalled();
     expect(ev.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it("Cmd+Enter / Ctrl+Enter → secondaryAction=skip-retry 时触发 runSecondaryAction（含填空输入框聚焦态），Cmd+Space 不触发", () => {
+    const session = makeSessionStub(false, { questionType: "blank" });
+    session.secondaryAction = "skip-retry";
+    const ui = makeUiStub();
+    const handler = createAppKeyboardHandler(session, ui);
+
+    const blankInput = document.createElement("input");
+    blankInput.className = "blank-input";
+
+    const cmdEnterEv = mkEvent({
+      metaKey: true,
+      code: "Enter",
+      key: "Enter",
+      target: blankInput,
+    });
+    handler(cmdEnterEv);
+    expect(session.runSecondaryAction).toHaveBeenCalledTimes(1);
+    expect(cmdEnterEv.preventDefault).toHaveBeenCalledOnce();
+
+    const ctrlEnterEv = mkEvent({
+      ctrlKey: true,
+      code: "NumpadEnter",
+      key: "Enter",
+      target: blankInput,
+    });
+    handler(ctrlEnterEv);
+    expect(session.runSecondaryAction).toHaveBeenCalledTimes(2);
+    expect(ctrlEnterEv.preventDefault).toHaveBeenCalledOnce();
+
+    // Cmd+Space 不应触发跳过当前重写
+    const cmdSpaceEv = mkEvent({
+      metaKey: true,
+      code: "Space",
+      key: " ",
+      target: blankInput,
+    });
+    handler(cmdSpaceEv);
+    expect(session.runSecondaryAction).toHaveBeenCalledTimes(2);
+    expect(cmdSpaceEv.preventDefault).not.toHaveBeenCalled();
   });
 
   it("Cmd+N / Cmd+S 已移除，不再拦截或触发动作", () => {

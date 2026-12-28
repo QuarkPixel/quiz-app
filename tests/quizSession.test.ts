@@ -893,18 +893,20 @@ describe("填空答错后需重写（retryBlankOnWrong）", () => {
     session.advanceQuestionFlow();
     expect(session.currentQuestion?.id).toBe(firstId);
     expect(session.showResult).toBe(false);
+    expect(session.flowKind).toBe("retrying");
+    expect(session.secondaryAction).toBe("skip-retry");
     expect(session.needsBlankRetry).toBe(false);
     expect(session.blankAnswerInputs).toEqual([""]);
     expect(session.hasWorkInProgress).toBe(true);
 
-    // 3. 重填再次答错 → 不推进轮次、「视作正确」退化为跳过重写模式、仍需继续重填
+    // 3. 重填再次答错 → 不推进轮次、次级动作保持为「跳过当前重写」（不可「视作正确」）、仍需继续重填
     session.blankAnswerInputs = ["still_wrong"];
     session.submit();
     expect(session.showResult).toBe(true);
     expect(session.isCorrect).toBe(false);
     expect(session.needsBlankRetry).toBe(true);
-    expect(session.canTreatAsCorrect).toBe(true);
-    expect(session.treatAsCorrectMode).toBe("skip-retry");
+    expect(session.canTreatAsCorrect).toBe(false);
+    expect(session.secondaryAction).toBe("skip-retry");
     expect(session.appState.currentRound).toBe(roundAfterFirstWrong);
 
     // 4. 再次点击「继续」并填对 → 亮绿、不增加 consecutiveCorrect、不推进轮次
@@ -981,8 +983,8 @@ describe("填空答错后需重写（retryBlankOnWrong）", () => {
     expect(session.currentQuestion?.id).not.toBe(firstId);
   });
 
-  it("重填再次答错后点击「视作正确」转到回答正确页（不回滚首次答错进度），手动点下一题才换题", () => {
-    const { deps, flash } = makeDeps();
+  it("重填再次答错后次级动作变为「跳过当前重写」，执行后直接进入下一题且不回滚首次答错记录", () => {
+    const { deps } = makeDeps();
     const session = new QuizSession(blankBank(), deps);
     session.appState.settings.selectionMode = "sequential";
     session.appState.settings.retryBlankOnWrong = true;
@@ -998,50 +1000,56 @@ describe("填空答错后需重写（retryBlankOnWrong）", () => {
     session.blankAnswerInputs = ["still_wrong"];
     session.submit();
 
-    expect(session.canTreatAsCorrect).toBe(true);
-    expect(session.treatAsCorrectMode).toBe("skip-retry");
-
-    // 点击「视作正确」→ 绿闪 + 停在「回答正确」页（按钮变为「下一题」），且不回滚首次答错记录
-    session.treatLastAnswerAsCorrect();
-    expect(flash).toHaveBeenLastCalledWith("correct");
-    expect(session.currentQuestion?.id).toBe(firstId);
-    expect(session.showResult).toBe(true);
-    expect(session.isCorrect).toBe(true);
-    expect(session.needsBlankRetry).toBe(false);
     expect(session.canTreatAsCorrect).toBe(false);
+    expect(session.secondaryAction).toBe("skip-retry");
+
+    // 跳过当前重写 → 直接切到下一题，且不回滚首次答错记录
+    session.runSecondaryAction();
+    expect(session.currentQuestion?.id).not.toBe(firstId);
+    expect(session.showResult).toBe(false);
+    expect(session.secondaryAction).toBe("none");
     expect(session.appState.currentRound).toBe(roundAfterFirstWrong);
     const firstPoolItem = session.appState.activePool.find(
       (item) => item.id === firstId,
     );
     expect(firstPoolItem?.hasEverMistaken).toBe(true);
     expect(firstPoolItem?.consecutiveCorrect).toBe(0);
-
-    // 手动点击「下一题」→ 换题
-    session.advanceQuestionFlow();
-    expect(session.currentQuestion?.id).not.toBe(firstId);
   });
 
-  it("重填再次答错后点击「视作正确」在开启 autoNextOnCorrect 时自动下一题", () => {
+  it("重写输入页调用 skipBlankRetry 直接进入下一题且保留首次答错进度", () => {
     const { deps } = makeDeps();
     const session = new QuizSession(blankBank(), deps);
     session.appState.settings.selectionMode = "sequential";
     session.appState.settings.retryBlankOnWrong = true;
-    session.appState.settings.autoNextOnCorrect = true;
     session.initialize();
 
     const firstId = session.currentQuestion!.id;
 
+    // 首次作答态：无次级动作，skipBlankRetry 为空操作
+    expect(session.secondaryAction).toBe("none");
+    session.skipBlankRetry();
+    expect(session.currentQuestion?.id).toBe(firstId);
+
+    // 首次答错 → 次级动作是「视作正确」；点击「继续」进入重写输入页 → 变为「跳过当前重写」
     session.blankAnswerInputs = ["wrong"];
     session.submit();
     const roundAfterFirstWrong = session.appState.currentRound;
+    expect(session.secondaryAction).toBe("treat-as-correct");
     session.advanceQuestionFlow();
-    session.blankAnswerInputs = ["still_wrong"];
-    session.submit();
+    expect(session.flowKind).toBe("retrying");
+    expect(session.secondaryAction).toBe("skip-retry");
 
-    session.treatLastAnswerAsCorrect();
-    expect(session.currentQuestion?.id).not.toBe(firstId);
+    // 跳过当前重写 → 切到下一题，不回滚首次答错记录，不推进轮次
+    session.skipBlankRetry();
+    expect(session.secondaryAction).toBe("none");
     expect(session.showResult).toBe(false);
+    expect(session.currentQuestion?.id).not.toBe(firstId);
     expect(session.appState.currentRound).toBe(roundAfterFirstWrong);
+    const firstPoolItem = session.appState.activePool.find(
+      (item) => item.id === firstId,
+    );
+    expect(firstPoolItem?.hasEverMistaken).toBe(true);
+    expect(firstPoolItem?.consecutiveCorrect).toBe(0);
   });
 
   it("关闭开关时答错直接下一题（不进入重写）", () => {

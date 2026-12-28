@@ -13,6 +13,7 @@
   import { useQuizSession } from "@/quiz/session/context";
   import { fade, slide } from "svelte/transition";
   import { EASE_OUT } from "@/config/motion";
+  import IconArrowForwardUp from "@tabler/icons-svelte/icons/arrow-forward-up";
   import IconCircleCheck from "@tabler/icons-svelte/icons/circle-check";
   import IconCircleCheckFilled from "@tabler/icons-svelte/icons/circle-check-filled";
   import IconCircleDashedCheck from "@tabler/icons-svelte/icons/circle-dashed-check";
@@ -141,8 +142,41 @@
     {/if}
   </div>
 
+  {#snippet secondaryActionButton()}
+    {#if session.secondaryAction === "treat-as-correct"}
+      <ConfirmActionButton
+        variant="outline"
+        size="icon-lg"
+        onConfirm={() => session.runSecondaryAction()}
+        idleTitle="视作正确"
+        confirmTitle="再次点击确认"
+        idleAriaLabel="视作正确"
+        confirmAriaLabel="再次点击确认"
+        confirmClass="border-success text-success ring-success/30 ring-2"
+      >
+        {#snippet children({ confirming })}
+          {#if confirming}
+            <IconCircleCheckFilled stroke={1.75} />
+          {:else}
+            <IconCircleCheck stroke={1.75} />
+          {/if}
+        {/snippet}
+      </ConfirmActionButton>
+    {:else if session.secondaryAction === "skip-retry"}
+      <PointerBlurButton
+        variant="outline"
+        size="icon-lg"
+        aria-label="跳过当前重写"
+        title="跳过当前重写"
+        onclick={() => session.runSecondaryAction()}
+      >
+        <IconArrowForwardUp stroke={1.75} />
+      </PointerBlurButton>
+    {/if}
+  {/snippet}
+
   <div class="flex min-h-11 items-center justify-end gap-2">
-    {#key previewing ? "preview" : session.showResult ? "result" : "asking"}
+    {#key session.flowKind}
       <div
         class="flex items-center justify-end gap-2"
         in:fade={{
@@ -176,30 +210,12 @@
               </Tooltip.Content>
             </Tooltip.Root>
           {/if}
-          {#if !session.isCorrect && session.canTreatAsCorrect}
-            <ConfirmActionButton
-              variant="outline"
-              size="icon-lg"
-              onConfirm={() => session.treatLastAnswerAsCorrect()}
-              idleTitle="视作正确"
-              confirmTitle="再次点击确认"
-              idleAriaLabel="视作正确"
-              confirmAriaLabel="再次点击确认"
-              confirmClass="border-success text-success ring-success/30 ring-2"
-            >
-              {#snippet children({ confirming })}
-                {#if confirming}
-                  <IconCircleCheckFilled stroke={1.75} />
-                {:else}
-                  <IconCircleCheck stroke={1.75} />
-                {/if}
-              {/snippet}
-            </ConfirmActionButton>
-          {/if}
+          {@render secondaryActionButton()}
           <PointerBlurButton size="lg" class="px-8" onclick={nextQuestion}>
             {session.needsBlankRetry ? "继续" : "下一题"}
           </PointerBlurButton>
         {:else}
+          {@render secondaryActionButton()}
           <PointerBlurButton
             size="lg"
             class="px-8"

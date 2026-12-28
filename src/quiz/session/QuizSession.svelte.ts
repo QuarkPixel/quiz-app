@@ -122,12 +122,13 @@ import { createQuizSession } from "./quizSession";
 export type QuizSessionDeps = SessionDeps;
 
 /**
- * 判分页「视作正确」按钮的可用模式：
- * - `none`：不可用（不渲染按钮）
- * - `rewind`：首次判错且有判分前快照 → 回滚并按答对重算算法
- * - `skip-retry`：填空重写模式下的判错（无快照）→ 不改算法进度，转到「回答正确」页（开启自动下一题时直接跳走）
+ * 刷题模式底部主按钮左侧的次级辅助动作（单一真相源，与 `QuizFlow` 互斥一一对应）：
+ * - `none`：无辅助动作
+ * - `treat-as-correct`：首次判错且持有判分前快照 → 回滚并按答对重算
+ * - `skip-retry`：填空订正重写流程中（重写输入页 `retrying`，或重填再次答错/恢复后的判分页）
+ *   → 不改首次答错已结算的进度，直接跳过重写进入下一题
  */
-export type TreatAsCorrectMode = "none" | "rewind" | "skip-retry";
+export type QuizSecondaryAction = "none" | "treat-as-correct" | "skip-retry";
 
 export const SUBMIT_COOLDOWN_MS = 500;
 
@@ -246,6 +247,11 @@ export class QuizSession extends ProgressSessionBase {
     return this.appState.settings.autoSubmitOnSelection;
   }
 
+  /** 当前屏上所处的显式状态机阶段。 */
+  get flowKind(): QuizFlow["kind"] {
+    return this.flow.kind;
+  }
+
   /**
    * 当前判分页是否需要先清空重填（填空题答错且开启了「填空答错后需重写」）。
    *
@@ -262,21 +268,30 @@ export class QuizSession extends ProgressSessionBase {
   }
 
   /**
-   * 「视作正确」当前所处的模式：
-   * - 首次判错且持有判分前快照 → `rewind`（回滚并按答对重算）；
-   * - 填空重写模式下的判错（无快照）→ `skip-retry`（不改进度，转到「回答正确」页，开启自动下一题时直接下一题）；
-   * - 其余情况（非判错态、或普通题刷新恢复后快照已丢）→ `none`。
+   * 底部主按钮左侧的次级辅助动作（单一真相源）：
+   * - 首次判错且持有判分前快照 → `treat-as-correct`（回滚并按答对重算）；
+   * - 填空重写流程（重写输入页 `retrying`，或重填再次答错/恢复后的判分页）→ `skip-retry`（直接跳过重写进入下一题）；
+   * - 其余情况 → `none`。
    */
-  get treatAsCorrectMode(): TreatAsCorrectMode {
-    if (this.flow.kind !== "judged" || this.flow.correct) return "none";
-    if (rewindOf(this.flow) !== null) return "rewind";
-    if (this.needsBlankRetry) return "skip-retry";
-    return "none";
+  get secondaryAction(): QuizSecondaryAction {
+    switch (this.flow.kind) {
+      case "empty":
+      case "asking":
+      case "preview":
+        return "none";
+      case "retrying":
+        return "skip-retry";
+      case "judged":
+        if (this.flow.correct) return "none";
+        if (rewindOf(this.flow) !== null) return "treat-as-correct";
+        if (this.needsBlankRetry) return "skip-retry";
+        return "none";
+    }
   }
 
-  /** 「视作正确」按钮现在是否可用。 */
+  /** 「视作正确」当前是否可用（仅首次判错且持有判分前快照）。 */
   get canTreatAsCorrect(): boolean {
-    return this.treatAsCorrectMode !== "none";
+    return this.secondaryAction === "treat-as-correct";
   }
 
   constructor(
@@ -527,27 +542,11 @@ export class QuizSession extends ProgressSessionBase {
   }
 
   /**
-   * 「当作正确」：
-   * - `rewind`：把上次 submit 时记下的快照当起点，以 isCorrect=true 重新走 applyAnswer；
-   * - `skip-retry`：填空重写模式下不回滚首次答错记录，只将本次判分转为「回答正确」页，
-   *   由用户点「下一题」（开启「答对自动下一题」时自动推进）。
+   * 「当作正确」：把上次 submit 时记下的快照当起点，以 isCorrect=true 重新走 applyAnswer。
    */
   treatLastAnswerAsCorrect(): void {
-    const mode = this.treatAsCorrectMode;
     const question = this.currentQuestion;
-    if (mode === "none" || !question) return;
-
-    if (mode === "skip-retry") {
-      this.flow = markCorrect(this.flow);
-      this.persistQuizSession({ phase: "judged", correct: true });
-      this.save();
-      this.deps.flash("correct");
-      appSound.play("answer-correct");
-      if (this.appState.settings.autoNextOnCorrect) {
-        this.advanceQuestionFlow();
-      }
-      return;
-    }
+    if (this.secondaryAction !== "treat-as-correct" || !question) return;
 
     const rewind = rewindOf(this.flow);
     if (!rewind) return;
@@ -563,6 +562,22 @@ export class QuizSession extends ProgressSessionBase {
     this.save();
     this.deps.flash("correct");
     appSound.play("answer-correct");
+  }
+
+  /**
+   * 执行当前次级辅助动作（按钮与快捷键共用同一出口）。
+   */
+  runSecondaryAction(): void {
+    switch (this.secondaryAction) {
+      case "none":
+        return;
+      case "treat-as-correct":
+        this.treatLastAnswerAsCorrect();
+        return;
+      case "skip-retry":
+        this.skipBlankRetry();
+        return;
+    }
   }
 
   /**
@@ -724,6 +739,13 @@ export class QuizSession extends ProgressSessionBase {
       this.startBlankRetry();
       return;
     }
+    this.advanceToNext();
+  }
+
+  /** 跳过当前填空订正重填（重写输入页或重填再错判分页），直接进入下一题（不改动首次答错已结算的进度）。 */
+  skipBlankRetry(): void {
+    if (this.secondaryAction !== "skip-retry") return;
+    appSound.play("next-question");
     this.advanceToNext();
   }
 

@@ -168,7 +168,7 @@
   }
 
   function confirmBlankSynonym(nextQuestion: BlankQuestion): string | null {
-    const willTreatCorrect = session.canTreatAsCorrect;
+    const hasSecondaryAction = session.secondaryAction !== "none";
     const err = saveOverviewQuestion({
       source,
       bankId: bank.id,
@@ -176,12 +176,10 @@
       originalId: nextQuestion.id,
       next: nextQuestion,
       noun: "题目",
-      silentSound: willTreatCorrect,
+      silentSound: hasSecondaryAction,
     });
     if (err !== null) return err;
-    if (willTreatCorrect) {
-      session.treatLastAnswerAsCorrect();
-    }
+    session.runSecondaryAction();
     return null;
   }
 

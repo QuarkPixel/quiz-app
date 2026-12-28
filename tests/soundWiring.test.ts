@@ -99,6 +99,38 @@ describe("刷题模式", () => {
     expect(play).toHaveBeenCalledWith("answer-correct");
   });
 
+  it("跳过当前填空重写响 next-question，非重写态不响", () => {
+    const blankBank: QuizBank = {
+      id: "sound_wiring_blank_retry",
+      name: "填空重写接线",
+      mode: "quiz",
+      questions: [
+        { id: "b1", type: "blank", question: "一", answer: "one" },
+        { id: "b2", type: "blank", question: "二", answer: "two" },
+      ],
+    };
+    const session = new QuizSession(blankBank, {
+      flash: () => {},
+      toast: () => {},
+    });
+    session.appState.settings.retryBlankOnWrong = true;
+    session.initialize();
+    play.mockClear();
+
+    // 非重写态调用不响
+    session.skipBlankRetry();
+    expect(play).not.toHaveBeenCalled();
+
+    // 答错 → 进入重写 → 跳过重写
+    session.blankAnswerInputs = ["wrong"];
+    session.submit();
+    session.advanceQuestionFlow();
+    play.mockClear();
+
+    session.skipBlankRetry();
+    expect(play).toHaveBeenCalledWith("next-question");
+  });
+
   it("标熟响 question-mastered；重复标同一道不再响", () => {
     const session = quizSession();
     session.markCurrentAsMastered();

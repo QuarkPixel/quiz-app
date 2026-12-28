@@ -32,6 +32,7 @@ import type {
   CopyQuestionResult,
   KeyboardUiActions,
 } from "@/quiz/session/types";
+import type { QuizSecondaryAction } from "@/quiz/session/QuizSession.svelte";
 import { QUESTION_TYPES_LOGIC } from "@/quiz/types/registry-logic";
 import { QuestionCopyPattern } from "@/quiz/types/types";
 import type {
@@ -83,10 +84,10 @@ export interface KeyboardSession {
   changeAnswer?(kind: MemoryAnswerKind): void;
   exitSession?(): void;
 
-  /** 刷题模式才有：判错后是否可「视作正确」 */
-  readonly canTreatAsCorrect?: boolean;
-  /** 刷题模式才有：将判错改为「视作正确」 */
-  treatLastAnswerAsCorrect?(): void;
+  /** 刷题模式才有：底部主按钮左侧的次级辅助动作（视作正确 / 跳过当前重写） */
+  readonly secondaryAction?: QuizSecondaryAction;
+  /** 刷题模式才有：执行当前次级辅助动作 */
+  runSecondaryAction?(): void;
   /** 刷题模式才有：展开 / 收起活动池 */
   togglePool?(): void;
 }
@@ -199,15 +200,26 @@ export function createAppKeyboardHandler(
         if (modHandlers[id]?.(event)) event.preventDefault();
         return;
       }
-      if (
+      const isEnter =
         event.code === "Enter" ||
         event.code === "NumpadEnter" ||
-        event.key === "Enter" ||
-        event.key === " "
-      ) {
-        if (session.canTreatAsCorrect && session.treatLastAnswerAsCorrect) {
-          session.treatLastAnswerAsCorrect();
-          event.preventDefault();
+        event.key === "Enter";
+      const isSpace = event.key === " ";
+      if (isEnter || isSpace) {
+        const action = session.secondaryAction ?? "none";
+        switch (action) {
+          case "none":
+            break;
+          case "treat-as-correct":
+            session.runSecondaryAction?.();
+            event.preventDefault();
+            break;
+          case "skip-retry":
+            if (isEnter) {
+              session.runSecondaryAction?.();
+              event.preventDefault();
+            }
+            break;
         }
       }
       return;

@@ -756,3 +756,127 @@ describe("记忆模式：本轮两颗按钮的 tooltip", () => {
     await expectTooltip(toolbarButton("结束本轮"), "完全退出 下次开启新一轮");
   });
 });
+
+// ---------------------------------------------------------------------------
+// 刷题模式：填空答错重写页的「跳过当前重写」按钮与 Cmd + Enter 快捷键
+// ---------------------------------------------------------------------------
+
+describe("刷题模式：填空重写页支持跳过当前重写", () => {
+  const RETRY_BLANK_BANK = JSON.stringify({
+    mode: "quiz",
+    title: "填空重写测试",
+    questions: [
+      { id: "b1", type: "blank", question: "题目一", answer: "apple" },
+      { id: "b2", type: "blank", question: "题目二", answer: "banana" },
+    ],
+  });
+
+  let view: Awaited<ReturnType<typeof mountView>> | null = null;
+
+  afterEach(async () => {
+    await closeDialogs();
+    view?.destroy();
+    view = null;
+    localStorage.clear();
+    document.body.innerHTML = "";
+  });
+
+  function querySkipRetryButton(): HTMLButtonElement | null {
+    return document.querySelector<HTMLButtonElement>(
+      'button[aria-label="跳过当前重写"]',
+    );
+  }
+
+  async function enterRetryPage(): Promise<void> {
+    view = await mountView(RETRY_BLANK_BANK, (bankId) => {
+      const state = emptyState();
+      state.settings.selectionMode = "sequential";
+      state.settings.retryBlankOnWrong = true;
+      saveState(bankId, state);
+    });
+
+    // 首次作答页不显示「跳过当前重写」
+    expect(querySkipRetryButton()).toBeNull();
+
+    const input = document.querySelector<HTMLInputElement>(".blank-input");
+    expect(input).not.toBeNull();
+    input!.value = "wrong";
+    input!.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+
+    // 等冷却期过后再点提交或直接按 Enter（通过时间推进绕过 500ms 防误触）
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(600);
+    buttonWithText("提交答案").click();
+    flushSync();
+    vi.useRealTimers();
+
+    // 判错页点击「继续」进入重写页
+    buttonWithText("继续").click();
+    flushSync();
+  }
+
+  it("点击「跳过当前重写」按钮直接进入下一题", async () => {
+    await enterRetryPage();
+
+    const skipBtn = querySkipRetryButton();
+    expect(skipBtn).not.toBeNull();
+    const beforeQuestion = document.body.textContent;
+    expect(beforeQuestion).toContain("题目一");
+
+    skipBtn!.click();
+    flushSync();
+
+    expect(querySkipRetryButton()).toBeNull();
+    expect(document.body.textContent).toContain("题目二");
+  });
+
+  it("在重写页按 Command + Enter 快捷键跳过当前重写", async () => {
+    await enterRetryPage();
+
+    expect(querySkipRetryButton()).not.toBeNull();
+    const input = document.querySelector<HTMLInputElement>(".blank-input");
+    expect(input).not.toBeNull();
+
+    input!.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        code: "Enter",
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    flushSync();
+
+    expect(querySkipRetryButton()).toBeNull();
+    expect(document.body.textContent).toContain("题目二");
+  });
+
+  it("重填再次答错后的判分页也替换为「跳过当前重写」（不再显示「视作正确」），点击可直接下一题", async () => {
+    await enterRetryPage();
+
+    const input = document.querySelector<HTMLInputElement>(".blank-input");
+    expect(input).not.toBeNull();
+    input!.value = "still_wrong";
+    input!.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(600);
+    buttonWithText("提交答案").click();
+    flushSync();
+    vi.useRealTimers();
+
+    // 重填再错判分页：无「视作正确」，只显示「跳过当前重写」
+    expect(document.querySelector('button[aria-label="视作正确"]')).toBeNull();
+    const skipBtn = querySkipRetryButton();
+    expect(skipBtn).not.toBeNull();
+
+    skipBtn!.click();
+    flushSync();
+
+    expect(querySkipRetryButton()).toBeNull();
+    expect(document.body.textContent).toContain("题目二");
+  });
+});
