@@ -132,8 +132,20 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
       d3: reviewingAt(SUNDAY_MORNING, 3),
       d6: reviewingAt(SUNDAY_MORNING, 6),
       d7: reviewingAt(SUNDAY_MORNING, 7),
-      learning: { state: "learning", level: 0, streak: 1, nextDue: 0, lapses: 0 },
-      mastered: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 0 },
+      learning: {
+        state: "learning",
+        level: 0,
+        streak: 1,
+        nextDue: 0,
+        lapses: 0,
+      },
+      mastered: {
+        state: "mastered",
+        level: 0,
+        streak: 0,
+        nextDue: 0,
+        lapses: 0,
+      },
     };
 
     const forecast = reviewForecastOf(
@@ -148,7 +160,11 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
 
   it("遵循凌晨 5 点换日规则：周一凌晨 3 点首列仍为周日（SUN）", () => {
     const forecast = reviewForecastOf(
-      makeQueryInput(["q1"], { q1: reviewingAt(MONDAY_PRE_DAWN, 0) }, MONDAY_PRE_DAWN),
+      makeQueryInput(
+        ["q1"],
+        { q1: reviewingAt(MONDAY_PRE_DAWN, 0) },
+        MONDAY_PRE_DAWN,
+      ),
       7,
     );
 
@@ -163,8 +179,16 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
     const ids = ["q1", "q2", "q3", "q4"];
     // 假设 q1 / q2 今天已经复习完（nextDue 被推到 4 天后），q3 / q4 仍待复习
     const progress: MemoryProgressMap = {
-      q1: reviewingAt(SUNDAY_MORNING, 4, { level: 2, stability: 4, lastReviewOffset: 0 }),
-      q2: reviewingAt(SUNDAY_MORNING, 4, { level: 2, stability: 4, lastReviewOffset: 0 }),
+      q1: reviewingAt(SUNDAY_MORNING, 4, {
+        level: 2,
+        stability: 4,
+        lastReviewOffset: 0,
+      }),
+      q2: reviewingAt(SUNDAY_MORNING, 4, {
+        level: 2,
+        stability: 4,
+        lastReviewOffset: 0,
+      }),
       q3: reviewingAt(SUNDAY_MORNING, 0),
       q4: reviewingAt(SUNDAY_MORNING, 0),
     };
@@ -254,7 +278,11 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
   it("明天待复习的卡按「知道」顺延推算，窗口内再次到期日也计入预计待复习量", () => {
     // q1 今天刚学完出池（S=1，明天首夜验货）；明天标「知道」后基准间隔 4 天 → 第 5 天再次出现
     const progress: MemoryProgressMap = {
-      q1: reviewingAt(SUNDAY_MORNING, 1, { level: 1, stability: 1, lastReviewOffset: 0 }),
+      q1: reviewingAt(SUNDAY_MORNING, 1, {
+        level: 1,
+        stability: 1,
+        lastReviewOffset: 0,
+      }),
     };
     const forecast = reviewForecastOf(
       makeQueryInput(["q1"], progress, SUNDAY_MORNING),
@@ -267,7 +295,11 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
   it("今天尚未复习的卡按「知道」顺延推算，实际完成前后未来柱条保持一致", () => {
     const today = studyDay(SUNDAY_MORNING);
     const progress: MemoryProgressMap = {
-      q1: reviewingAt(SUNDAY_MORNING, 0, { level: 1, stability: 1, lastReviewOffset: -1 }),
+      q1: reviewingAt(SUNDAY_MORNING, 0, {
+        level: 1,
+        stability: 1,
+        lastReviewOffset: -1,
+      }),
     };
 
     const before = reviewForecastOf(
@@ -313,14 +345,24 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
 
   it("高留存率下间隔更短时，同一张卡在 7 日窗口内可连续多次计入", () => {
     const progress: MemoryProgressMap = {
-      q1: reviewingAt(SUNDAY_MORNING, 0, { level: 1, stability: 1, lastReviewOffset: -1 }),
+      q1: reviewingAt(SUNDAY_MORNING, 0, {
+        level: 1,
+        stability: 1,
+        lastReviewOffset: -1,
+      }),
     };
     const highRetention = {
       ...createDefaultMemorySettings(),
       targetRetention: 0.95,
     };
     const forecast = reviewForecastOf(
-      makeQueryInput(["q1"], progress, SUNDAY_MORNING, undefined, highRetention),
+      makeQueryInput(
+        ["q1"],
+        progress,
+        SUNDAY_MORNING,
+        undefined,
+        highRetention,
+      ),
       7,
     );
 
@@ -337,7 +379,11 @@ describe("reviewForecastOf & todayReviewSummaryOf", () => {
       graduateReviews: 2,
     };
     const progress: MemoryProgressMap = {
-      q1: reviewingAt(SUNDAY_MORNING, 1, { level: 2, stability: 4, lastReviewOffset: -3 }),
+      q1: reviewingAt(SUNDAY_MORNING, 1, {
+        level: 2,
+        stability: 4,
+        lastReviewOffset: -3,
+      }),
     };
     const forecast = reviewForecastOf(
       makeQueryInput(["q1"], progress, SUNDAY_MORNING, undefined, fastGraduate),

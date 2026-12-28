@@ -18,8 +18,7 @@ function request(fileName: string): ImportResolveRequest {
   };
 }
 
-const ok = (fileName: string) =>
-  ({ kind: "success", fileName }) as const;
+const ok = (fileName: string) => ({ kind: "success", fileName }) as const;
 
 const declined = (fileName: string) =>
   ({

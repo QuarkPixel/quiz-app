@@ -93,9 +93,7 @@ describe("BankStore", () => {
   it("imports a unified bank file and records its mode", async () => {
     const source = new BankStore();
     const raw = JSON.stringify({
-      questions: [
-        { id: "j1", type: "judgment", question: "q", answer: true },
-      ],
+      questions: [{ id: "j1", type: "judgment", question: "q", answer: true }],
     });
 
     const result = await source.importBank("测试题库", raw);
@@ -111,9 +109,7 @@ describe("BankStore", () => {
     const source = new BankStore();
     const raw = JSON.stringify({
       title: "文件里的标题",
-      questions: [
-        { id: "j1", type: "judgment", question: "q", answer: true },
-      ],
+      questions: [{ id: "j1", type: "judgment", question: "q", answer: true }],
     });
 
     await source.importBank("文件名", raw);
@@ -124,9 +120,7 @@ describe("BankStore", () => {
   it("没有 title 时回退到传入的名称（文件名 / 剪贴板名）", async () => {
     const source = new BankStore();
     const raw = JSON.stringify({
-      questions: [
-        { id: "j1", type: "judgment", question: "q", answer: true },
-      ],
+      questions: [{ id: "j1", type: "judgment", question: "q", answer: true }],
     });
 
     await source.importBank("文件名", raw);
@@ -276,7 +270,10 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
     const stateStr = JSON.parse(exported!.content).state as string;
 
     const stateKey = STORAGE_PREFIX_STATE + bankId;
-    localStorage.setItem(stateKey, JSON.stringify({ masteredIds: [], resetRev: 50 }));
+    localStorage.setItem(
+      stateKey,
+      JSON.stringify({ masteredIds: [], resetRev: 50 }),
+    );
 
     const notified: string[] = [];
     const unsubscribe = subscribeStorageWrite((key) => notified.push(key));
@@ -331,17 +328,11 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
     const exportedState = exportedJson.state as string;
 
     // 同内容不同随机 ID：校验通过
-    const okResult = await source.applyStateToBank(
-      res2.id,
-      exportedState,
-    );
+    const okResult = await source.applyStateToBank(res2.id, exportedState);
     expect(okResult).toEqual({ ok: true });
 
     // 不同内容：内容哈希不匹配，拒绝导入
-    const badResult = await source.applyStateToBank(
-      resOther.id,
-      exportedState,
-    );
+    const badResult = await source.applyStateToBank(resOther.id, exportedState);
     expect(badResult.ok).toBe(false);
     if (!badResult.ok) {
       expect(badResult.error).toContain("题库内容不匹配");
@@ -406,7 +397,9 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       if (key.startsWith(STORAGE_PREFIX_QUESTIONS)) throw makeQuotaError();
       return origSet.call(this, key, value);
     });
-    expect(await source.importBank("大题库", rawJson)).toEqual({ kind: "quota" });
+    expect(await source.importBank("大题库", rawJson)).toEqual({
+      kind: "quota",
+    });
     expect(source.listBanks()).toHaveLength(0);
 
     // 2. 题目写成功但 general 索引写入配额满 → 原子回滚题目键
@@ -419,7 +412,9 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       if (key === STORAGE_KEY_GENERAL) throw makeQuotaError();
       return origSet.call(this, key, value);
     });
-    expect(await source.importBank("大题库", rawJson)).toEqual({ kind: "quota" });
+    expect(await source.importBank("大题库", rawJson)).toEqual({
+      kind: "quota",
+    });
     expect(source.listBanks()).toHaveLength(0);
     const leftoverKeys = Array.from({ length: localStorage.length }, (_, i) =>
       localStorage.key(i),
@@ -431,9 +426,8 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
     const { exportProgress } = await import("@/features/importExport");
     const { hashQuestionsJson } = await import("@/lib/hash");
     const { createDefaultBankSettings } = await import("@/bankSettings");
-    const { createDefaultMemorySettings } = await import(
-      "@/features/memory/settings"
-    );
+    const { createDefaultMemorySettings } =
+      await import("@/features/memory/settings");
 
     const source = new BankStore();
 
@@ -518,7 +512,9 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       JSON.stringify({
         mode: "quiz",
         title: "带坏进度",
-        questions: [{ id: "j1", type: "judgment", question: "q1", answer: true }],
+        questions: [
+          { id: "j1", type: "judgment", question: "q1", answer: true },
+        ],
         state: "invalid-progress-payload",
       }),
     );
@@ -534,7 +530,9 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       "源库",
       JSON.stringify({
         mode: "quiz",
-        questions: [{ id: "j1", type: "judgment", question: "q1", answer: true }],
+        questions: [
+          { id: "j1", type: "judgment", question: "q1", answer: true },
+        ],
       }),
     );
     if (imported.kind !== "ok") throw new Error("import failed");
@@ -550,7 +548,10 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       key: string,
       value: string,
     ) {
-      if (key.startsWith(STORAGE_PREFIX_STATE) && key !== STORAGE_PREFIX_STATE + imported.id) {
+      if (
+        key.startsWith(STORAGE_PREFIX_STATE) &&
+        key !== STORAGE_PREFIX_STATE + imported.id
+      ) {
         throw makeQuotaError();
       }
       return origSet.call(this, key, value);
@@ -570,10 +571,12 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
     });
     expect(await source.duplicateBank(imported.id)).toEqual({ kind: "quota" });
     expect(source.listBanks()).toHaveLength(1);
-    const allKeys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
-    expect(allKeys.filter((k) => k?.startsWith(STORAGE_PREFIX_QUESTIONS))).toEqual([
-      STORAGE_PREFIX_QUESTIONS + imported.id,
-    ]);
+    const allKeys = Array.from({ length: localStorage.length }, (_, i) =>
+      localStorage.key(i),
+    );
+    expect(
+      allKeys.filter((k) => k?.startsWith(STORAGE_PREFIX_QUESTIONS)),
+    ).toEqual([STORAGE_PREFIX_QUESTIONS + imported.id]);
     expect(allKeys.filter((k) => k?.startsWith(STORAGE_PREFIX_STATE))).toEqual([
       STORAGE_PREFIX_STATE + imported.id,
     ]);
@@ -590,7 +593,9 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       "可编辑库",
       JSON.stringify({
         mode: "quiz",
-        questions: [{ id: "j1", type: "judgment", question: "旧题干", answer: true }],
+        questions: [
+          { id: "j1", type: "judgment", question: "旧题干", answer: true },
+        ],
       }),
     );
     if (imported.kind !== "ok") throw new Error("import failed");
@@ -628,14 +633,18 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       "库一",
       JSON.stringify({
         mode: "quiz",
-        questions: [{ id: "j1", type: "judgment", question: "q1", answer: true }],
+        questions: [
+          { id: "j1", type: "judgment", question: "q1", answer: true },
+        ],
       }),
     );
     const b2 = await source.importBank(
       "库二",
       JSON.stringify({
         mode: "quiz",
-        questions: [{ id: "j2", type: "judgment", question: "q2", answer: false }],
+        questions: [
+          { id: "j2", type: "judgment", question: "q2", answer: false },
+        ],
       }),
     );
     if (b1.kind !== "ok" || b2.kind !== "ok") throw new Error("import failed");
@@ -654,7 +663,9 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
     });
     source.removeBank(b1.id);
     expect(source.listBanks()).toHaveLength(2);
-    expect(localStorage.getItem(STORAGE_PREFIX_QUESTIONS + b1.id)).not.toBeNull();
+    expect(
+      localStorage.getItem(STORAGE_PREFIX_QUESTIONS + b1.id),
+    ).not.toBeNull();
     expect(warnSpy).toHaveBeenCalled();
 
     // 正常删除当前激活库 b1 → activeBank 切到 b2，相关键全清
@@ -673,7 +684,9 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       "导出库",
       JSON.stringify({
         mode: "quiz",
-        questions: [{ id: "j1", type: "judgment", question: "q1", answer: true }],
+        questions: [
+          { id: "j1", type: "judgment", question: "q1", answer: true },
+        ],
       }),
     );
     if (imported.kind !== "ok") throw new Error("import failed");
@@ -691,9 +704,10 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
       filename: "my-backup",
     });
     expect(progressOnlyJson?.filename).toBe("my-backup.json");
-    const parsedProgressOnly = JSON.parse(
-      progressOnlyJson!.content,
-    ) as Record<string, unknown>;
+    const parsedProgressOnly = JSON.parse(progressOnlyJson!.content) as Record<
+      string,
+      unknown
+    >;
     expect(parsedProgressOnly.mode).toBe("quiz");
     expect(parsedProgressOnly.title).toBe("导出库");
     expect(parsedProgressOnly.questions).toBeUndefined();

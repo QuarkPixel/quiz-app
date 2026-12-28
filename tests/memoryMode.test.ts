@@ -10,7 +10,11 @@ import { QUESTION_TYPES } from "@/quiz/types/registry";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import type { MemoryBank } from "@/source/types";
-import { parseBankFile, parseBankFileJson, formatBankFile } from "@/lib/bankFile";
+import {
+  parseBankFile,
+  parseBankFileJson,
+  formatBankFile,
+} from "@/lib/bankFile";
 
 describe("记忆模式：模式注册", () => {
   it("BANK_MODES 里注册的是 memoryModeDef", () => {
@@ -92,7 +96,11 @@ describe("记忆模式：题库文件解析", () => {
         mode: "memory",
         questions: [
           { id: "memory_1", question: "取得进步", answer: "make progress" },
-          { id: "memory_2", question: "《静夜思》的作者是谁？", answer: "李白" },
+          {
+            id: "memory_2",
+            question: "《静夜思》的作者是谁？",
+            answer: "李白",
+          },
         ],
       }),
     );
@@ -101,7 +109,9 @@ describe("记忆模式：题库文件解析", () => {
     // 漏写 mode：程序按 quiz 解析，记忆卡片会因为缺少 type 而报错
     const missingMode = parseBankFileJson(
       JSON.stringify({
-        questions: [{ id: "memory_1", question: "取得进步", answer: "make progress" }],
+        questions: [
+          { id: "memory_1", question: "取得进步", answer: "make progress" },
+        ],
       }),
     );
     expect(missingMode.ok).toBe(false);
@@ -160,9 +170,7 @@ describe("记忆模式：旧题库兼容", () => {
 
     // 所有题目都被补上 type: "memory"，QUESTION_TYPES 才能查到 icon/Input/Review
     expect(session.questions.every((q) => q.type === "memory")).toBe(true);
-    expect(
-      QUESTION_TYPES[session.questions[0].type].icon,
-    ).toBeTruthy();
+    expect(QUESTION_TYPES[session.questions[0].type].icon).toBeTruthy();
 
     // 修正后的题库也写回了 localStorage，下次读不再缺字段
     const stored = JSON.parse(
@@ -188,7 +196,12 @@ describe("记忆模式：三选自评（知道 / 模糊 / 忘记）", () => {
   });
 
   it("只有「知道」算答对", () => {
-    const question = { id: "m1", type: "memory" as const, question: "q", answer: "a" };
+    const question = {
+      id: "m1",
+      type: "memory" as const,
+      question: "q",
+      answer: "a",
+    };
     expect(memoryLogic.evaluateAnswer(question, [1], [])).toBe(true);
     expect(memoryLogic.evaluateAnswer(question, [2], [])).toBe(false);
     expect(memoryLogic.evaluateAnswer(question, [0], [])).toBe(false);
@@ -196,7 +209,12 @@ describe("记忆模式：三选自评（知道 / 模糊 / 忘记）", () => {
 
   it("题干页快捷键：空格 / 回车 = 知道，' = 模糊，; = 忘记", () => {
     const context = {
-      question: { id: "m1", type: "memory" as const, question: "q", answer: "a" },
+      question: {
+        id: "m1",
+        type: "memory" as const,
+        question: "q",
+        answer: "a",
+      },
       showResult: false,
       autoSubmitOnSelection: false,
       shuffledOptions: [],
@@ -227,7 +245,12 @@ describe("记忆模式：三选自评（知道 / 模糊 / 忘记）", () => {
 
   it("答案页快捷键：空格 / 回车 = 下一题，' = 模糊，; = 记错了", () => {
     const context = {
-      question: { id: "m1", type: "memory" as const, question: "q", answer: "a" },
+      question: {
+        id: "m1",
+        type: "memory" as const,
+        question: "q",
+        answer: "a",
+      },
       showResult: true,
       autoSubmitOnSelection: false,
       shuffledOptions: [],
@@ -239,13 +262,20 @@ describe("记忆模式：三选自评（知道 / 模糊 / 忘记）", () => {
 
     expect(key({ key: "Enter", code: "Enter" })).toEqual({ kind: "next" });
     expect(key({ key: "'", code: "Quote" })).toEqual({ kind: "mark-fuzzy" });
-    expect(key({ key: ";", code: "Semicolon" })).toEqual({ kind: "mark-wrong" });
+    expect(key({ key: ";", code: "Semicolon" })).toEqual({
+      kind: "mark-wrong",
+    });
     expect(key({ key: "m", code: "KeyM" })).toBeNull();
   });
 
   it("中文输入法下仍可通过物理键位 code 或全角标点触发模糊 / 忘记", () => {
     const baseContext = {
-      question: { id: "m1", type: "memory" as const, question: "q", answer: "a" },
+      question: {
+        id: "m1",
+        type: "memory" as const,
+        question: "q",
+        answer: "a",
+      },
       showResult: false,
       autoSubmitOnSelection: false,
       shuffledOptions: [],

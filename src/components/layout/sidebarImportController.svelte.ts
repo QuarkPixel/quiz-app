@@ -42,7 +42,9 @@ export class SidebarImportController {
   readonly importInFlight = $derived(isImportInFlight(this.importState));
   readonly overwriteRequest = $derived(overwriteRequestOf(this.importState));
   readonly importMessage = $derived(reportMessageOf(this.importState));
-  readonly isDraggingFile = $derived(this.dragDepth > 0 && !this.importInFlight);
+  readonly isDraggingFile = $derived(
+    this.dragDepth > 0 && !this.importInFlight,
+  );
 
   constructor(private readonly source: QuizSource) {}
 
@@ -121,11 +123,7 @@ export class SidebarImportController {
       );
       appSound.play("clipboard-copy");
     } catch {
-      toastStore.show(
-        "复制失败",
-        "剪贴板不可用，请检查权限",
-        "destructive",
-      );
+      toastStore.show("复制失败", "剪贴板不可用，请检查权限", "destructive");
       appSound.play("action-failed");
     }
   };

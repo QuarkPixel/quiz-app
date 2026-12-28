@@ -20,16 +20,24 @@ describe("singleType.validate", () => {
 
   it("合法 single 通过", () => {
     const item = { options: [{ text: "a" }, { text: "b" }], answer: [0] };
-    expect(singleType.validate(item as Record<string, unknown>, ctx)).toEqual([]);
+    expect(singleType.validate(item as Record<string, unknown>, ctx)).toEqual(
+      [],
+    );
   });
 
   it("options 缺失报错", () => {
-    const errs = singleType.validate({ answer: [0] } as Record<string, unknown>, ctx);
+    const errs = singleType.validate(
+      { answer: [0] } as Record<string, unknown>,
+      ctx,
+    );
     expect(errs).toContain(`${ctx}：选择题 options 必须是非空数组。`);
   });
 
   it("options 空数组报错", () => {
-    const errs = singleType.validate({ options: [], answer: [0] } as Record<string, unknown>, ctx);
+    const errs = singleType.validate(
+      { options: [], answer: [0] } as Record<string, unknown>,
+      ctx,
+    );
     expect(errs).toContain(`${ctx}：选择题 options 必须是非空数组。`);
   });
 
@@ -139,23 +147,37 @@ describe("singleType.formatCopyText", () => {
 
   it("答对时追加正确答案字母", () => {
     expect(
-      singleType.formatCopyText(q, {
-        ...baseContext,
-        selectedAnswers: [2],
-      }, QuestionCopyPattern.QuestionWithAnswer),
-    ).toBe(
-      ["单选题：", "请选择正确说法", "A. 丙", "B. 甲", "C. 乙", "", "答案：A"].join(
-        "\n",
+      singleType.formatCopyText(
+        q,
+        {
+          ...baseContext,
+          selectedAnswers: [2],
+        },
+        QuestionCopyPattern.QuestionWithAnswer,
       ),
+    ).toBe(
+      [
+        "单选题：",
+        "请选择正确说法",
+        "A. 丙",
+        "B. 甲",
+        "C. 乙",
+        "",
+        "答案：A",
+      ].join("\n"),
     );
   });
 
   it("答错时追加我的答案和正确答案字母", () => {
     expect(
-      singleType.formatCopyText(q, {
-        ...baseContext,
-        selectedAnswers: [0],
-      }, QuestionCopyPattern.QuestionWithMyAnswerAndAnswer),
+      singleType.formatCopyText(
+        q,
+        {
+          ...baseContext,
+          selectedAnswers: [0],
+        },
+        QuestionCopyPattern.QuestionWithMyAnswerAndAnswer,
+      ),
     ).toBe(
       [
         "单选题：",

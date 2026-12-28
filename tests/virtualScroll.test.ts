@@ -40,17 +40,15 @@ class MockResizeObserver {
   }
 
   static notify(target: Element, blockSize?: number): void {
-    const entry = (
-      blockSize !== undefined
-        ? {
-            target,
-            borderBoxSize: [{ blockSize, inlineSize: 600 }],
-          }
-        : {
-            target,
-            borderBoxSize: [],
-          }
-    ) as unknown as ResizeObserverEntry;
+    const entry = (blockSize !== undefined
+      ? {
+          target,
+          borderBoxSize: [{ blockSize, inlineSize: 600 }],
+        }
+      : {
+          target,
+          borderBoxSize: [],
+        }) as unknown as ResizeObserverEntry;
     const entries = [entry];
     for (const inst of MockResizeObserver.instances) {
       if (inst.targets.has(target)) {
@@ -71,7 +69,9 @@ function makeQuestions(count: number): Question[] {
 }
 
 function makeGroups(questions: Question[]): QuestionGroup[] {
-  return [{ type: "single", items: questions.map((question) => ({ question })) }];
+  return [
+    { type: "single", items: questions.map((question) => ({ question })) },
+  ];
 }
 
 function setElementBox(
@@ -292,9 +292,16 @@ describe("VirtualScroll 控制器：定高收起 + 稀疏展开实时追踪 + �
     vs.listEl = container.el;
     vs.viewportHeight = 400;
 
-    const mountedActions = new Map<string, { destroy: () => void; node: HTMLElement }>();
+    const mountedActions = new Map<
+      string,
+      { destroy: () => void; node: HTMLElement }
+    >();
     const syncVirtualWindow = () => {
-      const range = getVisibleRange(vs.layouts[0], vs.scrollTop, vs.viewportHeight);
+      const range = getVisibleRange(
+        vs.layouts[0],
+        vs.scrollTop,
+        vs.viewportHeight,
+      );
       const keep = new Set<string>();
       if (range) {
         for (let i = range.start; i <= range.end; i++) {
@@ -414,8 +421,9 @@ describe("VirtualScroll 控制器：定高收起 + 稀疏展开实时追踪 + �
     const body = document.createElement("div");
     body.setAttribute("data-preview-body", "");
     let animating = true;
-    body.getAnimations = () =>
-      [{ playState: animating ? "running" : "finished" } as Animation];
+    body.getAnimations = () => [
+      { playState: animating ? "running" : "finished" } as Animation,
+    ];
     q3Node.appendChild(body);
     MockResizeObserver.notify(q3Node);
 
@@ -793,7 +801,8 @@ describe("VirtualScroll 共享 ResizeObserver 与单一版本号优化", () => {
 
   beforeEach(() => {
     MockResizeObserver.instances.clear();
-    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    globalThis.ResizeObserver =
+      MockResizeObserver as unknown as typeof ResizeObserver;
   });
 
   afterEach(() => {

@@ -22,20 +22,14 @@ export {
   getLearningStatus,
   hasEverMistakenQuestion,
 } from "./questionClassification";
-export type {
-  Correctness,
-  LearningStatus,
-} from "./questionClassification";
+export type { Correctness, LearningStatus } from "./questionClassification";
 export {
   QUIZ_BEHAVIOR_SETTINGS,
   getVisibleQuizBehaviorSettings,
   reconcileAfterSettingsChange,
   sanitizeBankSettings,
 } from "./settings";
-export type {
-  BooleanBankSettingKey,
-  QuizBehaviorSettingDef,
-} from "./settings";
+export type { BooleanBankSettingKey, QuizBehaviorSettingDef } from "./settings";
 export {
   applyAnswer,
   computeLearningSegments,
@@ -52,7 +46,4 @@ export {
   selectNextFromPool,
   shuffle,
 } from "./runtime";
-export type {
-  FilterChangeActivePoolPolicy,
-  LearningSegment,
-} from "./runtime";
+export type { FilterChangeActivePoolPolicy, LearningSegment } from "./runtime";

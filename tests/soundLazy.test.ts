@@ -84,7 +84,10 @@ describe("音效引擎懒加载", () => {
     await preloadSound();
 
     const engine = created[0]!;
-    expect(engine.attachUnlockGesture, "解锁监听随引擎一起装").toHaveBeenCalled();
+    expect(
+      engine.attachUnlockGesture,
+      "解锁监听随引擎一起装",
+    ).toHaveBeenCalled();
 
     expect(appSound.play("heatmap-hover", { cooldownMs: 55 })).toBe(true);
     expect(engine.play).toHaveBeenCalledWith("heatmap-hover", {

@@ -176,7 +176,9 @@ export class QuizSession extends ProgressSessionBase {
   // === derived ===
   stats = $derived(getStats(this.questions, this.appState));
   currentTypeDef = $derived(
-    this.currentQuestion ? QUESTION_TYPES_LOGIC[this.currentQuestion.type] : null,
+    this.currentQuestion
+      ? QUESTION_TYPES_LOGIC[this.currentQuestion.type]
+      : null,
   );
   currentPoolItem: ActivePoolItem | undefined = $derived(
     this.currentQuestion
@@ -234,7 +236,8 @@ export class QuizSession extends ProgressSessionBase {
    * 换题、覆盖进度会把这些抹掉，所以这时才需要问一句。
    */
   get hasWorkInProgress(): boolean {
-    if (this.flow.kind === "judged" || this.flow.kind === "retrying") return true;
+    if (this.flow.kind === "judged" || this.flow.kind === "retrying")
+      return true;
     if (this.selectedAnswers.length > 0) return true;
     return this.blankAnswerInputs.some((value) => value.trim().length > 0);
   }
@@ -387,7 +390,9 @@ export class QuizSession extends ProgressSessionBase {
       if (diskQuestions !== null) {
         this.questions = diskQuestions;
       }
-      const next = fillActivePool(loadRuntimeState(this.questions, this.bankId));
+      const next = fillActivePool(
+        loadRuntimeState(this.questions, this.bankId),
+      );
       this.appState = next;
       this.flow = resetFlow();
       if (!this.restoreQuizSession()) {
@@ -679,9 +684,7 @@ export class QuizSession extends ProgressSessionBase {
   togglePool(): void {
     this.appState.ui.showPool = !this.appState.ui.showPool;
     this.save();
-    appSound.play(
-      this.appState.ui.showPool ? "pool-expand" : "pool-collapse",
-    );
+    appSound.play(this.appState.ui.showPool ? "pool-expand" : "pool-collapse");
   }
 
   /**
@@ -1003,7 +1006,9 @@ export class QuizSession extends ProgressSessionBase {
       : QuestionCopyPattern.QuestionWithMyAnswerAndAnswer;
   }
 
-  private markCurrentQuestionAsShown(options: { persist?: boolean } = {}): void {
+  private markCurrentQuestionAsShown(
+    options: { persist?: boolean } = {},
+  ): void {
     if (!this.currentQuestion) return;
 
     const { state, changed } = markQuestionShownInPool(

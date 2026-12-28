@@ -28,12 +28,7 @@ import type {
 import { isRecord } from "@/lib/utils";
 import { normalizeDayKey } from "./day";
 import { normalizeMemoryProgress } from "./normalize";
-import {
-  memoryRoundRemaining,
-  normalizeMemoryRound,
-} from "./round";
-
-
+import { memoryRoundRemaining, normalizeMemoryRound } from "./round";
 
 function toNonNegativeInt(value: unknown, fallback = 0): number {
   const numberValue = typeof value === "number" ? value : Number(value);
@@ -106,7 +101,9 @@ export function createLearningSession(params: {
     }
   }
   const currentId =
-    params.currentId && queueSet.has(params.currentId) ? params.currentId : null;
+    params.currentId && queueSet.has(params.currentId)
+      ? params.currentId
+      : null;
   return {
     id: params.id?.trim() || createSessionId(),
     day: normalizeDayKey(params.day) ?? 0,
@@ -129,7 +126,9 @@ export function normalizeLearningSession(
 
   const remainingList = memoryRoundRemaining(round);
   const remaining = new Set(remainingList);
-  const queue = uniqueIds(raw.queue, validIds).filter((id) => remaining.has(id));
+  const queue = uniqueIds(raw.queue, validIds).filter((id) =>
+    remaining.has(id),
+  );
   const queueSet = new Set(queue);
   for (const id of remainingList) {
     if (!queueSet.has(id)) {
@@ -195,7 +194,9 @@ export function createReviewSession(params: {
   const done = new Set(doneIds);
   const queue = uniqueIds(params.queue).filter((id) => !done.has(id));
   const currentId =
-    params.currentId && queue.includes(params.currentId) ? params.currentId : null;
+    params.currentId && queue.includes(params.currentId)
+      ? params.currentId
+      : null;
   const penalties = filteredPenalties(params.penalties, (id) => !done.has(id));
   return {
     day: normalizeDayKey(params.day) ?? 0,
@@ -258,7 +259,9 @@ export function pruneReviewSession(
   const queue = session.queue.filter((id) => validIds.has(id) && !done.has(id));
   const inQueue = new Set(queue);
   const currentId =
-    session.currentId && inQueue.has(session.currentId) ? session.currentId : null;
+    session.currentId && inQueue.has(session.currentId)
+      ? session.currentId
+      : null;
   const penalties = filteredPenalties(
     session.penalties,
     (id) => validIds.has(id) && !done.has(id),
@@ -310,7 +313,8 @@ export function removeCardFromReviewSession(
   nextRevValue: number,
 ): MemoryReviewSession {
   const { penalties: _prevPenalties, ...rest } = session;
-  const without = (ids: readonly string[]) => ids.filter((other) => other !== id);
+  const without = (ids: readonly string[]) =>
+    ids.filter((other) => other !== id);
   const filtered = filterReviewFields(session, (other) => other !== id);
   return {
     ...rest,

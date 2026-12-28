@@ -18,12 +18,12 @@
 
 `policy.ts` 是字段归属的唯一声明处，附带编译期穷尽护栏：
 
-| 归属 | 说明 | 现有字段 |
-|---|---|---|
-| 可同步题库字段（`SYNCED_BANK_FIELDS`） | 参与进度哈希比对与同步传输 | `masteredIds`、`masteredMistakes`、`activePool`、`currentRound`、`settings`、`resetRev`、`memory.progress`、`memory.settings`、`memory.learnedDay`、`memory.sessions` |
-| 设备本地题库字段（`DEVICE_LOCAL_BANK_FIELDS`） | **不同步**，落盘贴回本机值 | `ui`、`filterType`、`quizSession` |
-| 可同步全局字段（`SYNCED_GENERAL_FIELDS`） | 经 `general.ts` 同步 | `library`、`defaultSettings`、`globalSettings` |
-| 设备本地全局字段（`DEVICE_LOCAL_GENERAL_FIELDS`） | **不同步**，保留本机值 | `activeBank` |
+| 归属                                              | 说明                       | 现有字段                                                                                                                                                              |
+| ------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 可同步题库字段（`SYNCED_BANK_FIELDS`）            | 参与进度哈希比对与同步传输 | `masteredIds`、`masteredMistakes`、`activePool`、`currentRound`、`settings`、`resetRev`、`memory.progress`、`memory.settings`、`memory.learnedDay`、`memory.sessions` |
+| 设备本地题库字段（`DEVICE_LOCAL_BANK_FIELDS`）    | **不同步**，落盘贴回本机值 | `ui`、`filterType`、`quizSession`                                                                                                                                     |
+| 可同步全局字段（`SYNCED_GENERAL_FIELDS`）         | 经 `general.ts` 同步       | `library`、`defaultSettings`、`globalSettings`                                                                                                                        |
+| 设备本地全局字段（`DEVICE_LOCAL_GENERAL_FIELDS`） | **不同步**，保留本机值     | `activeBank`                                                                                                                                                          |
 
 判定两份进度是否一致统一使用键序无关的 `sameProgress`（剥离设备本地字段后经 `model/same.ts` 深度比较）。
 

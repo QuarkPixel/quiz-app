@@ -20,10 +20,7 @@ import { buildSessions, memorySectionOf } from "./sessionStore";
 import type { MemoryActiveRunKind } from "./masteryActions";
 
 export type MemoryBankUpdateAction =
-  | "save"
-  | "select-next"
-  | "finish-session"
-  | "complete-round";
+  "save" | "select-next" | "finish-session" | "complete-round";
 
 export interface MemoryBankUpdateResult {
   appState: RuntimeState;

@@ -38,7 +38,8 @@ export const judgmentLogic: QuestionTypeLogic = {
     const selected = context.selectedAnswers[0];
     return finalizeQuestionCopyText(lines, pattern, {
       correctAnswer,
-      myAnswer: selected === undefined ? null : selected === 0 ? "正确" : "错误",
+      myAnswer:
+        selected === undefined ? null : selected === 0 ? "正确" : "错误",
     });
   },
 

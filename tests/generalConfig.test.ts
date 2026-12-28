@@ -70,11 +70,16 @@ describe("generalConfig 读写与归一化", () => {
     saveGeneralConfig({
       ...createDefaultGeneralConfig(),
       activeBank: "b1",
-      library: [{ id: "b1", name: "库一", mode: "quiz", count: 3, addedAt: 10 }],
+      library: [
+        { id: "b1", name: "库一", mode: "quiz", count: 3, addedAt: 10 },
+      ],
     });
 
     const updated = updateGeneralConfig({
-      globalSettings: { ...createDefaultGeneralConfig().globalSettings, soundEnabled: true },
+      globalSettings: {
+        ...createDefaultGeneralConfig().globalSettings,
+        soundEnabled: true,
+      },
     });
     expect(updated.activeBank).toBe("b1");
     expect(updated.library).toHaveLength(1);
@@ -113,7 +118,9 @@ describe("旧版三键一次性迁移", () => {
     expect(localStorage.getItem(STORAGE_KEY_GENERAL)).not.toBeNull();
     expect(localStorage.getItem(LEGACY_STORAGE_KEY_LIBRARY)).toBeNull();
     expect(localStorage.getItem(LEGACY_STORAGE_KEY_ACTIVE_BANK)).toBeNull();
-    expect(localStorage.getItem(LEGACY_STORAGE_KEY_DEFAULT_SETTINGS)).toBeNull();
+    expect(
+      localStorage.getItem(LEGACY_STORAGE_KEY_DEFAULT_SETTINGS),
+    ).toBeNull();
   });
 
   it("旧键损坏或迁移写盘遭遇配额满时优雅降级，不抛异常且保留可读结果", () => {

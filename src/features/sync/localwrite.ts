@@ -33,11 +33,7 @@ import {
   type SyncPlan,
   type SyncRowMeta,
 } from "./types";
-import {
-  bankFullHash,
-  type BankRecord,
-  type CollectedState,
-} from "./collect";
+import { bankFullHash, type BankRecord, type CollectedState } from "./collect";
 import type { GeneralSnapshot } from "./types";
 import { attachDeviceLocal } from "./model/policy";
 import {
@@ -210,7 +206,10 @@ export function writeBankLocally(bank: {
  * 库列表的权威是 `_general.json`（下一轮合并会把它补全），这里只是**先把哈希
  * 口径对齐**，不碰名字 / 顺序那些真正的列表内容。
  */
-export function ensureLibraryEntry(bankId: string, mode: "quiz" | "memory"): void {
+export function ensureLibraryEntry(
+  bankId: string,
+  mode: "quiz" | "memory",
+): void {
   const raw = readLocal(STORAGE_KEY_GENERAL);
   if (raw === null) return;
   let general: { library?: unknown };
@@ -220,11 +219,13 @@ export function ensureLibraryEntry(bankId: string, mode: "quiz" | "memory"): voi
     return;
   }
   if (!Array.isArray(general.library)) return;
-  const entry = general.library.find((item): item is { id?: unknown; hash?: unknown } => {
-    if (item === null || typeof item !== "object") return false;
-    const record = item as { id?: unknown; hash?: unknown };
-    return record.id === bankId || record.hash === bankId;
-  });
+  const entry = general.library.find(
+    (item): item is { id?: unknown; hash?: unknown } => {
+      if (item === null || typeof item !== "object") return false;
+      const record = item as { id?: unknown; hash?: unknown };
+      return record.id === bankId || record.hash === bankId;
+    },
+  );
   if (entry === undefined) return; // 列表里没有它：那是 general 的事，别在这里插队
   if ((entry as { mode?: unknown }).mode === mode) return;
   (entry as { mode?: unknown }).mode = mode;
@@ -242,7 +243,9 @@ export function removeBankLocally(bankId: string): void {
   uiStateStore.removeBankState(bankId);
 }
 
-function rollbackLocalSnapshot(snapshot: ReadonlyMap<string, string | null>): void {
+function rollbackLocalSnapshot(
+  snapshot: ReadonlyMap<string, string | null>,
+): void {
   // 先删除本轮新增的键以释放配额，再回填既有键值
   for (const [key, prev] of snapshot) {
     if (prev === null) {
@@ -286,7 +289,10 @@ function writeRemoteStateRaw(bankId: string, syncable: unknown): string {
   return stateKey;
 }
 
-function ensureLibraryEntryRaw(bankId: string, mode: "quiz" | "memory"): boolean {
+function ensureLibraryEntryRaw(
+  bankId: string,
+  mode: "quiz" | "memory",
+): boolean {
   const raw = readLocal(STORAGE_KEY_GENERAL);
   if (raw === null) return false;
   let general: { library?: unknown };
@@ -296,11 +302,13 @@ function ensureLibraryEntryRaw(bankId: string, mode: "quiz" | "memory"): boolean
     return false;
   }
   if (!Array.isArray(general.library)) return false;
-  const entry = general.library.find((item): item is { id?: unknown; hash?: unknown } => {
-    if (item === null || typeof item !== "object") return false;
-    const record = item as { id?: unknown; hash?: unknown };
-    return record.id === bankId || record.hash === bankId;
-  });
+  const entry = general.library.find(
+    (item): item is { id?: unknown; hash?: unknown } => {
+      if (item === null || typeof item !== "object") return false;
+      const record = item as { id?: unknown; hash?: unknown };
+      return record.id === bankId || record.hash === bankId;
+    },
+  );
   if (entry === undefined) return false;
   if ((entry as { mode?: unknown }).mode === mode) return false;
   (entry as { mode?: unknown }).mode = mode;
@@ -332,7 +340,11 @@ export function applyPlanLocally(params: {
     }
   }
 
-  if (!plan.generalChangedLocal && removals.length === 0 && downloads.length === 0) {
+  if (
+    !plan.generalChangedLocal &&
+    removals.length === 0 &&
+    downloads.length === 0
+  ) {
     return;
   }
 
@@ -411,7 +423,10 @@ export function applyPlanLocally(params: {
 }
 
 /** 「本地就是云端」时的基准线（第一次创建云端之后写一次）。 */
-export function baselineMeta(state: CollectedState, remoteUpdatedAt: number): SyncMeta {
+export function baselineMeta(
+  state: CollectedState,
+  remoteUpdatedAt: number,
+): SyncMeta {
   const now = Date.now();
   const rows: Record<string, SyncRowMeta> = {};
   for (const bank of state.banks.values()) {
@@ -435,7 +450,6 @@ export function baselineMeta(state: CollectedState, remoteUpdatedAt: number): Sy
     conflicts: {},
   };
 }
-
 
 /**
  * 记账里那份「上次同步成功时这个题库长什么样」——**只留三方合并真正要用的部分**。
@@ -462,7 +476,10 @@ function ledgerSnapshot(snapshot: {
 /** 本轮结束后确认与云端一致的快照（记账用，不含未上传的并发本地改动）。 */
 export interface SettledState {
   general: GeneralSnapshot;
-  banks: ReadonlyMap<string, Pick<BankRecord, "shard" | "contentHash" | "snapshot">>;
+  banks: ReadonlyMap<
+    string,
+    Pick<BankRecord, "shard" | "contentHash" | "snapshot">
+  >;
 }
 
 /**
@@ -528,7 +545,8 @@ export function nextMeta(params: {
     if (bankId === null) continue;
     const aligned = settled.banks.get(bankId);
     if (aligned === undefined) continue;
-    if (row.snapshot === undefined) row.snapshot = ledgerSnapshot(aligned.snapshot);
+    if (row.snapshot === undefined)
+      row.snapshot = ledgerSnapshot(aligned.snapshot);
     row.mode ??= aligned.snapshot.mode;
   }
 

@@ -66,7 +66,13 @@ function memoryState(pool: string[] = []): StoredState {
       progress: Object.fromEntries(
         pool.map((id) => [
           id,
-          { state: "learning" as const, level: 0, streak: 0, nextDue: 0, lapses: 0 },
+          {
+            state: "learning" as const,
+            level: 0,
+            streak: 0,
+            nextDue: 0,
+            lapses: 0,
+          },
         ]),
       ),
       settings: createDefaultMemorySettings(),
@@ -327,7 +333,9 @@ describe("会话 → 地址", () => {
       mounted = openAt(`/?bank=${HASH}&mode=learn`, state);
       expect(questionOnScreen()).toBe(true);
       expect(
-        document.querySelector('[role="progressbar"]')?.getAttribute("aria-label"),
+        document
+          .querySelector('[role="progressbar"]')
+          ?.getAttribute("aria-label"),
       ).toBe("本轮学习进度");
       play.mockClear();
 
@@ -337,7 +345,9 @@ describe("会话 → 地址", () => {
       expect(questionOnScreen()).toBe(true);
       expect(mounted.router.route).toEqual({ bank: HASH, mode: "review" });
       expect(
-        document.querySelector('[role="progressbar"]')?.getAttribute("aria-label"),
+        document
+          .querySelector('[role="progressbar"]')
+          ?.getAttribute("aria-label"),
       ).toBe("本轮复习进度");
       expect(play).not.toHaveBeenCalledWith("session-start");
       expect(play).not.toHaveBeenCalledWith("session-end");
@@ -348,7 +358,9 @@ describe("会话 → 地址", () => {
       expect(questionOnScreen()).toBe(true);
       expect(mounted.router.route).toEqual({ bank: HASH, mode: "learn" });
       expect(
-        document.querySelector('[role="progressbar"]')?.getAttribute("aria-label"),
+        document
+          .querySelector('[role="progressbar"]')
+          ?.getAttribute("aria-label"),
       ).toBe("本轮学习进度");
       expect(play).not.toHaveBeenCalledWith("session-start");
       expect(play).not.toHaveBeenCalledWith("session-end");
@@ -380,7 +392,9 @@ describe("会话 → 地址", () => {
     const play = vi.spyOn(appSound, "play").mockReturnValue(false);
     try {
       const state = memoryState();
-      state.memory!.progress = { m1: createReviewProgress(dueAnchor(20250101), 1) };
+      state.memory!.progress = {
+        m1: createReviewProgress(dueAnchor(20250101), 1),
+      };
 
       mounted = openAt(`/?bank=${HASH}&mode=review`, state);
       expect(questionOnScreen()).toBe(true);

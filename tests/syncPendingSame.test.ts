@@ -23,7 +23,9 @@ import {
   type SyncMeta,
 } from "@/features/sync/types";
 
-function makeGeneral(overrides: Partial<GeneralSnapshot> = {}): GeneralSnapshot {
+function makeGeneral(
+  overrides: Partial<GeneralSnapshot> = {},
+): GeneralSnapshot {
   return {
     activeBank: null,
     defaultSettings: {},
@@ -55,7 +57,15 @@ function makeCleanStateAndMeta(bank: BankRecord): {
   meta: SyncMeta;
 } {
   const general = makeGeneral({
-    library: [{ id: bank.bankId, name: bank.snapshot.name, mode: "memory", count: 1, addedAt: 1 }],
+    library: [
+      {
+        id: bank.bankId,
+        name: bank.snapshot.name,
+        mode: "memory",
+        count: 1,
+        addedAt: 1,
+      },
+    ],
   });
   const local: CollectedState = {
     general,
@@ -68,7 +78,15 @@ function makeCleanStateAndMeta(bank: BankRecord): {
     lastSyncedAt: 1000,
     bootstrapped: true,
     generalBaseline: makeGeneral({
-      library: [{ id: bank.bankId, name: bank.snapshot.name, mode: "memory", count: 1, addedAt: 1 }],
+      library: [
+        {
+          id: bank.bankId,
+          name: bank.snapshot.name,
+          mode: "memory",
+          count: 1,
+          addedAt: 1,
+        },
+      ],
     }),
     rows: {
       [bankRowKey(bank.bankId)]: {
@@ -90,13 +108,23 @@ describe("hasPendingLocalChanges & sha1Hex", () => {
     expect(hasPendingLocalChanges(meta, local)).toBe(false);
 
     // 1. 从未同步过（generalBaseline === null）
-    expect(hasPendingLocalChanges({ ...meta, generalBaseline: null }, local)).toBe(true);
+    expect(
+      hasPendingLocalChanges({ ...meta, generalBaseline: null }, local),
+    ).toBe(true);
 
     // 2. general 改动
     const editedGeneral: CollectedState = {
       ...local,
       general: makeGeneral({
-        library: [{ id: bank.bankId, name: "改名", mode: "memory", count: 1, addedAt: 1 }],
+        library: [
+          {
+            id: bank.bankId,
+            name: "改名",
+            mode: "memory",
+            count: 1,
+            addedAt: 1,
+          },
+        ],
       }),
     };
     expect(hasPendingLocalChanges(meta, editedGeneral)).toBe(true);
@@ -122,18 +150,24 @@ describe("hasPendingLocalChanges & sha1Hex", () => {
     ).toBe(true);
 
     // 5. 本地已删除但 meta.rows 里仍有记录
-    expect(hasPendingLocalChanges(meta, { ...local, banks: new Map() })).toBe(true);
+    expect(hasPendingLocalChanges(meta, { ...local, banks: new Map() })).toBe(
+      true,
+    );
   });
 
   it("sha1Hex 产出标准 40 位小写十六进制摘要", async () => {
     expect(await sha1Hex("")).toBe("da39a3ee5e6b4b0d3255bfef95601890afd80709");
-    expect(await sha1Hex("abc")).toBe("a9993e364706816aba3e25717850c26c9cd0d89d");
+    expect(await sha1Hex("abc")).toBe(
+      "a9993e364706816aba3e25717850c26c9cd0d89d",
+    );
   });
 });
 
 describe("same 键序无关深相等", () => {
   it("对象键序不同视为相等，嵌套数组顺序敏感，非有限数与 null 视为等价", () => {
-    expect(same({ a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1 })).toBe(true);
+    expect(same({ a: 1, b: { c: 2, d: 3 } }, { b: { d: 3, c: 2 }, a: 1 })).toBe(
+      true,
+    );
     expect(same([1, 2], [2, 1])).toBe(false);
     expect(same([1, undefined, Number.NaN], [1, null, null])).toBe(true);
     expect(same({ a: 1 }, [1])).toBe(false);

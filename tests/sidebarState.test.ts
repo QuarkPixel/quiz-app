@@ -51,13 +51,19 @@ describe("sidebarState 显式状态机", () => {
   });
 
   it("promptState：按 prompt.kind 路由到 asking / report / idle，彼此严格互斥", () => {
-    const asking = promptState(fakeSession, { kind: "overwrite", request: fakeRequest });
+    const asking = promptState(fakeSession, {
+      kind: "overwrite",
+      request: fakeRequest,
+    });
     expect(asking.kind).toBe("asking");
     expect(isImportInFlight(asking)).toBe(true);
     expect(overwriteRequestOf(asking)).toBe(fakeRequest);
     expect(reportMessageOf(asking)).toBeNull();
 
-    const summary = promptState(fakeSession, { kind: "summary", message: fakeMessage });
+    const summary = promptState(fakeSession, {
+      kind: "summary",
+      message: fakeMessage,
+    });
     expect(summary.kind).toBe("report");
     expect(reportMessageOf(summary)).toBe(fakeMessage);
     expect(overwriteRequestOf(summary)).toBeNull();
@@ -71,7 +77,10 @@ describe("sidebarState 显式状态机", () => {
     expect(startAnswering(idle)).toBe(idle);
     expect(stopAnswering(idle)).toBe(idle);
 
-    const asking = promptState(fakeSession, { kind: "overwrite", request: fakeRequest });
+    const asking = promptState(fakeSession, {
+      kind: "overwrite",
+      request: fakeRequest,
+    });
     expect(stopAnswering(asking)).toBe(asking); // 非 busy 原样返回
 
     const busy = startAnswering(asking);

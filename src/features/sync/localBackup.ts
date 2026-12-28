@@ -103,8 +103,6 @@ export function createLocalBackup(now = new Date()): {
   };
 }
 
-
-
 /** 校验并解析本地备份 JSON。 */
 export function parseLocalBackup(raw: string): ParseLocalBackupResult {
   let parsed: unknown;
@@ -234,7 +232,10 @@ function snapshotAffectedKeys(
 ): Map<string, string | null> {
   const snapshot = new Map<string, string | null>();
   snapshot.set(STORAGE_KEY_GENERAL, localStorage.getItem(STORAGE_KEY_GENERAL));
-  snapshot.set(STORAGE_KEY_UI_STATE, localStorage.getItem(STORAGE_KEY_UI_STATE));
+  snapshot.set(
+    STORAGE_KEY_UI_STATE,
+    localStorage.getItem(STORAGE_KEY_UI_STATE),
+  );
 
   for (let i = 0; i < localStorage.length; i += 1) {
     const key = localStorage.key(i);
@@ -340,7 +341,7 @@ export function restoreLocalBackup(
   const activeBank =
     currentGeneral.activeBank && currentGeneral.activeBank in backup.banks
       ? currentGeneral.activeBank
-      : library[0]?.id ?? null;
+      : (library[0]?.id ?? null);
 
   const nextGeneral: GeneralSnapshot = {
     activeBank,

@@ -165,9 +165,9 @@ export function normalizeMemoryRound(
   if (raw === null || typeof raw !== "object") return undefined;
   const value = raw as Partial<Record<keyof MemoryRoundState, unknown>>;
 
-  const cardIds = uniqueIds(Array.isArray(value.cardIds) ? value.cardIds : []).filter(
-    (id) => validIds === undefined || validIds.has(id),
-  );
+  const cardIds = uniqueIds(
+    Array.isArray(value.cardIds) ? value.cardIds : [],
+  ).filter((id) => validIds === undefined || validIds.has(id));
   if (cardIds.length === 0) return undefined;
 
   const inBatch = new Set(cardIds);
@@ -238,7 +238,9 @@ export function migrateLegacyMemoryRound(input: {
   activePoolIds: readonly string[];
   validIds?: ReadonlySet<string>;
 }): MemoryRoundState | undefined {
-  const firstNonEmpty = (...candidates: readonly unknown[]): readonly unknown[] =>
+  const firstNonEmpty = (
+    ...candidates: readonly unknown[]
+  ): readonly unknown[] =>
     candidates.find(
       (ids): ids is readonly unknown[] => Array.isArray(ids) && ids.length > 0,
     ) ?? [];

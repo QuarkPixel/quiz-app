@@ -21,7 +21,8 @@ if (!token) {
   process.exit(1);
 }
 
-const q = (extra = "") => `access_token=${encodeURIComponent(token)}${extra ? `&${extra}` : ""}`;
+const q = (extra = "") =>
+  `access_token=${encodeURIComponent(token)}${extra ? `&${extra}` : ""}`;
 
 /**
  * @param {string} label
@@ -32,9 +33,15 @@ async function call(label, path, init) {
   const res = await fetch(`${API}${path}`, init);
   const text = await res.text();
   let body;
-  try { body = JSON.parse(text); } catch { body = text; }
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = text;
+  }
   console.log(`\n── ${label}`);
-  console.log(`   ${init?.method ?? "GET"} ${path.split("?")[0]} → HTTP ${res.status}`);
+  console.log(
+    `   ${init?.method ?? "GET"} ${path.split("?")[0]} → HTTP ${res.status}`,
+  );
   return { res, body };
 }
 
@@ -55,7 +62,8 @@ function fileContent(gist, name) {
 /** @param {{ files?: Record<string, string | { content?: string }> } | undefined} gist */
 function summarize(gist) {
   const files = gist?.files;
-  if (!files || typeof files !== "object") return `files 形状异常: ${JSON.stringify(files)?.slice(0, 120)}`;
+  if (!files || typeof files !== "object")
+    return `files 形状异常: ${JSON.stringify(files)?.slice(0, 120)}`;
   return Object.entries(files)
     .map(([name, entry]) => {
       const c = typeof entry === "string" ? entry : entry?.content;
@@ -101,20 +109,41 @@ try {
   // ── 2. 读单条 ──
   const got = await call("2. 读取单条", `/gists/${gistId}?${q()}`);
   console.log("   文件:", summarize(got.body));
-  console.log("   updated_at =", got.body?.updated_at, "| truncated =", got.body?.truncated);
-  console.log("   ✅ files 的取值路径:", got.body?.files?.[NAME_A] === undefined
-    ? "取不到（形状要再研究）"
-    : (typeof got.body.files[NAME_A] === "string" ? "files[名] 直接是字符串" : "files[名].content"));
+  console.log(
+    "   updated_at =",
+    got.body?.updated_at,
+    "| truncated =",
+    got.body?.truncated,
+  );
+  console.log(
+    "   ✅ files 的取值路径:",
+    got.body?.files?.[NAME_A] === undefined
+      ? "取不到（形状要再研究）"
+      : typeof got.body.files[NAME_A] === "string"
+        ? "files[名] 直接是字符串"
+        : "files[名].content",
+  );
 
   // ── 3. 尝试 PATCH 写法 ①：multipart + files 为 JSON 字符串 ──
   {
     const fd = new FormData();
     fd.set("access_token", token);
     fd.set("files", JSON.stringify({ [NAME_B]: { content: B2 } }));
-    const r = await call("3a. PATCH multipart，files=JSON字符串", `/gists/${gistId}`, { method: "PATCH", body: fd });
+    const r = await call(
+      "3a. PATCH multipart，files=JSON字符串",
+      `/gists/${gistId}`,
+      { method: "PATCH", body: fd },
+    );
     console.log("   返回:", JSON.stringify(r.body)?.slice(0, 200));
-    const after = await fetch(`${API}/gists/${gistId}?${q()}`).then((x) => x.json());
-    console.log("   B 已更新:", fileContent(after, NAME_B) === B2, "| A 还在:", fileContent(after, NAME_A) === A1);
+    const after = await fetch(`${API}/gists/${gistId}?${q()}`).then((x) =>
+      x.json(),
+    );
+    console.log(
+      "   B 已更新:",
+      fileContent(after, NAME_B) === B2,
+      "| A 还在:",
+      fileContent(after, NAME_A) === A1,
+    );
   }
 
   // ── 4. 尝试 PATCH 写法 ②：multipart + files[名][content] ──
@@ -122,19 +151,34 @@ try {
     const fd = new FormData();
     fd.set("access_token", token);
     fd.set(`files[${NAME_B}][content]`, B2);
-    const r = await call("3b. PATCH multipart，files[名][content]", `/gists/${gistId}`, { method: "PATCH", body: fd });
+    const r = await call(
+      "3b. PATCH multipart，files[名][content]",
+      `/gists/${gistId}`,
+      { method: "PATCH", body: fd },
+    );
     console.log("   返回:", JSON.stringify(r.body)?.slice(0, 200));
-    const after = await fetch(`${API}/gists/${gistId}?${q()}`).then((x) => x.json());
-    console.log("   B 已更新:", fileContent(after, NAME_B) === B2, "| A 还在:", fileContent(after, NAME_A) === A1);
+    const after = await fetch(`${API}/gists/${gistId}?${q()}`).then((x) =>
+      x.json(),
+    );
+    console.log(
+      "   B 已更新:",
+      fileContent(after, NAME_B) === B2,
+      "| A 还在:",
+      fileContent(after, NAME_A) === A1,
+    );
   }
 
   // ── 5. 尝试 PATCH 写法 ③：JSON body（spec 说 multipart，验证一下）──
   {
-    const r = await call("3c. PATCH application/json", `/gists/${gistId}?${q()}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ files: { [NAME_B]: { content: B2 } } }),
-    });
+    const r = await call(
+      "3c. PATCH application/json",
+      `/gists/${gistId}?${q()}`,
+      {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ files: { [NAME_B]: { content: B2 } } }),
+      },
+    );
     console.log("   返回:", JSON.stringify(r.body)?.slice(0, 200));
   }
 
@@ -149,7 +193,11 @@ try {
   if (!(error instanceof Error && error.message === "__abort__")) throw error;
 } finally {
   if (gistId) {
-    const del = await call("5. 清理：删除探针 Gist", `/gists/${gistId}?${q()}`, { method: "DELETE" });
+    const del = await call(
+      "5. 清理：删除探针 Gist",
+      `/gists/${gistId}?${q()}`,
+      { method: "DELETE" },
+    );
     console.log("   → HTTP", del.res.status, "(204 = 删除成功)");
   }
 }

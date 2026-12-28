@@ -13,7 +13,11 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import { STORAGE_KEY_SYNC_CONFIG, STORAGE_KEY_SYNC_META } from "@/config";
 import { sanitizeSyncConfig } from "@/features/sync/config.svelte";
-import { giteeApiBase, maskToken, resolveSyncTarget } from "@/features/sync/target";
+import {
+  giteeApiBase,
+  maskToken,
+  resolveSyncTarget,
+} from "@/features/sync/target";
 import { decodePayload, encodePayload } from "@/features/sync/payload";
 import {
   bankContentHash,
@@ -125,7 +129,8 @@ function localState(
     general: normalized,
     generalHash: syncableGeneralHash(normalized),
     generalLocalAt: 0,
-    generalHasEdits: normalized.library.length > 0 || normalized.activeBank !== null,
+    generalHasEdits:
+      normalized.library.length > 0 || normalized.activeBank !== null,
     banks: new Map(banks.map((bank) => [bank.bankId, bank])),
   };
 }
@@ -156,9 +161,11 @@ function remoteState(
       }),
     });
   }
-  const normalized = general === null ? null : normalizeGeneralSnapshot(general);
+  const normalized =
+    general === null ? null : normalizeGeneralSnapshot(general);
   // 哈希口径要和引擎一致：对可同步的 general 字段取 syncableGeneralHash
-  const generalHash = normalized === null ? "" : syncableGeneralHash(normalized);
+  const generalHash =
+    normalized === null ? "" : syncableGeneralHash(normalized);
   if (normalized !== null) {
     files.push({
       name: GIST_GENERAL_FILE,
@@ -275,7 +282,10 @@ describe("认出「可同步的代码片段」", () => {
 
   test("描述对但里面没有 _general.json → 不是", () => {
     expect(
-      looksLikeSyncGist({ description: GIST_DESCRIPTION, fileNames: ["notes.md"] }),
+      looksLikeSyncGist({
+        description: GIST_DESCRIPTION,
+        fileNames: ["notes.md"],
+      }),
     ).toBe(false);
   });
 
@@ -301,7 +311,12 @@ describe("压缩往返", () => {
       mode: "memory",
       name: "英语短语",
       questions: [
-        { id: "m1", type: "memory", question: "取得进步", answer: "make progress" },
+        {
+          id: "m1",
+          type: "memory",
+          question: "取得进步",
+          answer: "make progress",
+        },
       ],
       state: { memory: { progress: { m1: { state: "learning", streak: 1 } } } },
     };
@@ -321,7 +336,9 @@ describe("压缩往返", () => {
     const encoded = await encodePayload({ questions });
     const payload = JSON.parse(encoded) as { v: number; d: string };
     expect(payload.v).toBe(SYNC_PAYLOAD_VERSION);
-    expect(encoded.length).toBeLessThan(JSON.stringify({ questions }).length / 2);
+    expect(encoded.length).toBeLessThan(
+      JSON.stringify({ questions }).length / 2,
+    );
   });
 
   test("不是我们的格式时返回 null，而不是抛错", async () => {
@@ -603,9 +620,15 @@ describe("逐题库三方合并", () => {
 
 describe("合并计划", () => {
   test("本地改了 A、云端改了 B → 各走各的，互不牵连", () => {
-    const localA = localBank(HASH_A, "题库一", { localAt: 900, state: { round: 2 } });
+    const localA = localBank(HASH_A, "题库一", {
+      localAt: 900,
+      state: { round: 2 },
+    });
     const remoteA = remoteBank(HASH_A, "题库一");
-    const localB = localBank(HASH_B, "题库二", { localAt: 100, marker: "本地题干" });
+    const localB = localBank(HASH_B, "题库二", {
+      localAt: 100,
+      marker: "本地题干",
+    });
     const remoteB = remoteBank(HASH_B, "题库二", { marker: "云端题干" });
 
     const plan = buildSyncPlan({
@@ -632,9 +655,15 @@ describe("合并计划", () => {
     // 就等于替用户选了「保留本地」。
     const sameShard = findSameShardHashes(2);
     const [hash1, hash2] = sameShard;
-    const local1 = localBank(hash1, "题库一", { localAt: 900, marker: "本地题干" });
+    const local1 = localBank(hash1, "题库一", {
+      localAt: 900,
+      marker: "本地题干",
+    });
     const remote1 = remoteBank(hash1, "题库一", { marker: "云端题干" });
-    const local2 = localBank(hash2, "题库二", { localAt: 900, state: { round: 5 } });
+    const local2 = localBank(hash2, "题库二", {
+      localAt: 900,
+      state: { round: 5 },
+    });
     const remote2 = remoteBank(hash2, "题库二");
 
     const plan = buildSyncPlan({
@@ -662,7 +691,9 @@ describe("合并计划", () => {
     });
 
     expect(plan.actions[0].kind).toBe("remove-remote");
-    expect(plan.deleteRemoteFiles).toEqual([shardFileName(shardIndexOf(HASH_A))]);
+    expect(plan.deleteRemoteFiles).toEqual([
+      shardFileName(shardIndexOf(HASH_A)),
+    ]);
   });
 
   test("旧版「每题库一个文件」的残留一律回收", () => {
@@ -693,7 +724,9 @@ describe("合并计划", () => {
     const local = localBank(HASH_A, "题库一", { localAt: 100 });
     const remote = remoteBank(HASH_A, "题库一");
     const general = {
-      library: [{ id: HASH_A, name: "题库一", mode: "memory" as const, count: 1 }],
+      library: [
+        { id: HASH_A, name: "题库一", mode: "memory" as const, count: 1 },
+      ],
     };
     const plan = buildSyncPlan({
       local: localState([local], general),
@@ -704,14 +737,22 @@ describe("合并计划", () => {
   });
 
   test("强制上传 / 强制下载：无条件按一边来，不算冲突", () => {
-    const local = localBank(HASH_A, "题库一", { localAt: 900, state: { round: 2 } });
+    const local = localBank(HASH_A, "题库一", {
+      localAt: 900,
+      state: { round: 2 },
+    });
     const remote = remoteBank(HASH_A, "题库一", { state: { round: 3 } });
     const remote2 = remoteBank(HASH_B, "题库二");
 
-    const push = forcePushPlan(localState([local]), remoteState([remote, remote2]));
+    const push = forcePushPlan(
+      localState([local]),
+      remoteState([remote, remote2]),
+    );
     expect(push.conflicts).toEqual([]);
     expect(push.actions.find((a) => a.bankId === HASH_A)?.kind).toBe("upload");
-    expect(push.actions.find((a) => a.bankId === HASH_B)?.kind).toBe("remove-remote");
+    expect(push.actions.find((a) => a.bankId === HASH_B)?.kind).toBe(
+      "remove-remote",
+    );
 
     const pull = forcePullPlan(localState([local]), remoteState([remote]));
     expect(pull.conflicts).toEqual([]);
@@ -719,7 +760,10 @@ describe("合并计划", () => {
   });
 
   test("冲突裁决后重算计划：keepLocal 全推、keepRemote 全拉", () => {
-    const local = localBank(HASH_A, "题库一", { localAt: 900, marker: "本地题干" });
+    const local = localBank(HASH_A, "题库一", {
+      localAt: 900,
+      marker: "本地题干",
+    });
     const remote = remoteBank(HASH_A, "题库一", { marker: "云端题干" });
     const plan = buildSyncPlan({
       local: localState([local]),
@@ -744,9 +788,15 @@ describe("合并计划", () => {
     // 顺手把它也裁决掉——用户没见过的冲突必须重新问。
     const sameShard = findSameShardHashes(2);
     const [hash1, hash2] = sameShard;
-    const local1 = localBank(hash1, "题库一", { localAt: 900, marker: "本地题干" });
+    const local1 = localBank(hash1, "题库一", {
+      localAt: 900,
+      marker: "本地题干",
+    });
     const remote1 = remoteBank(hash1, "题库一", { marker: "云端题干" });
-    const local2 = localBank(hash2, "题库二", { localAt: 900, marker: "本地题干" });
+    const local2 = localBank(hash2, "题库二", {
+      localAt: 900,
+      marker: "本地题干",
+    });
     const remote2 = remoteBank(hash2, "题库二", { marker: "云端题干" });
 
     const plan = buildSyncPlan({
@@ -761,8 +811,12 @@ describe("合并计划", () => {
 
     // 用户只对题库一做了选择
     const resolved = applyResolution(plan, new Map([[hash1, "keepLocal"]]));
-    expect(resolved.actions.find((a) => a.bankId === hash1)?.kind).toBe("upload");
-    expect(resolved.actions.find((a) => a.bankId === hash2)?.kind).toBe("conflict");
+    expect(resolved.actions.find((a) => a.bankId === hash1)?.kind).toBe(
+      "upload",
+    );
+    expect(resolved.actions.find((a) => a.bankId === hash2)?.kind).toBe(
+      "conflict",
+    );
     expect(resolved.conflicts.map((c) => c.bankId)).toEqual([hash2]);
     // 还剩冲突 → 那一片不能动
     expect(resolved.pushShards).toEqual([]);
@@ -847,8 +901,20 @@ describe("general 的合并", () => {
       remote: remoteGeneral,
       base: null,
       actions: [
-        { bankId: HASH_A, name: "题库一", kind: "download", localAt: 0, reason: "测试" },
-        { bankId: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
+        {
+          bankId: HASH_A,
+          name: "题库一",
+          kind: "download",
+          localAt: 0,
+          reason: "测试",
+        },
+        {
+          bankId: HASH_B,
+          name: "题库二",
+          kind: "in-sync",
+          localAt: 0,
+          reason: "测试",
+        },
       ],
       localBanks: new Map([[HASH_B, localBank(HASH_B, "题库二")]]),
       remoteBanks: new Map([[HASH_A, remoteBank(HASH_A, "题库一")]]),
@@ -869,8 +935,20 @@ describe("general 的合并", () => {
       remote: remoteGeneral,
       base: null,
       actions: [
-        { bankId: HASH_A, name: "题库一", kind: "in-sync", localAt: 0, reason: "测试" },
-        { bankId: HASH_B, name: "题库二", kind: "remove-local", localAt: 0, reason: "测试" },
+        {
+          bankId: HASH_A,
+          name: "题库一",
+          kind: "in-sync",
+          localAt: 0,
+          reason: "测试",
+        },
+        {
+          bankId: HASH_B,
+          name: "题库二",
+          kind: "remove-local",
+          localAt: 0,
+          reason: "测试",
+        },
       ],
       localBanks: new Map([[HASH_B, localBank(HASH_B, "题库二")]]),
       remoteBanks: new Map([[HASH_A, remoteBank(HASH_A, "题库一")]]),
@@ -880,9 +958,15 @@ describe("general 的合并", () => {
   });
 
   test("全局设置逐字段三方合并：只有云端改过就听云端的", () => {
-    const base = normalizeGeneralSnapshot({ globalSettings: { soundEnabled: true } });
-    const local = normalizeGeneralSnapshot({ globalSettings: { soundEnabled: true } });
-    const remote = normalizeGeneralSnapshot({ globalSettings: { soundEnabled: false } });
+    const base = normalizeGeneralSnapshot({
+      globalSettings: { soundEnabled: true },
+    });
+    const local = normalizeGeneralSnapshot({
+      globalSettings: { soundEnabled: true },
+    });
+    const remote = normalizeGeneralSnapshot({
+      globalSettings: { soundEnabled: false },
+    });
     const merged = mergeGeneral({
       local,
       remote,
@@ -896,9 +980,15 @@ describe("general 的合并", () => {
   });
 
   test("全局设置逐字段三方合并：只有本地改过就听本地的", () => {
-    const base = normalizeGeneralSnapshot({ globalSettings: { soundEnabled: true } });
-    const local = normalizeGeneralSnapshot({ globalSettings: { soundEnabled: false } });
-    const remote = normalizeGeneralSnapshot({ globalSettings: { soundEnabled: true } });
+    const base = normalizeGeneralSnapshot({
+      globalSettings: { soundEnabled: true },
+    });
+    const local = normalizeGeneralSnapshot({
+      globalSettings: { soundEnabled: false },
+    });
+    const remote = normalizeGeneralSnapshot({
+      globalSettings: { soundEnabled: true },
+    });
     const merged = mergeGeneral({
       local,
       remote,
@@ -931,8 +1021,20 @@ describe("general 的合并", () => {
       remote,
       base,
       actions: [
-        { bankId: HASH_A, name: "题库一", kind: "in-sync", localAt: 0, reason: "测试" },
-        { bankId: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
+        {
+          bankId: HASH_A,
+          name: "题库一",
+          kind: "in-sync",
+          localAt: 0,
+          reason: "测试",
+        },
+        {
+          bankId: HASH_B,
+          name: "题库二",
+          kind: "in-sync",
+          localAt: 0,
+          reason: "测试",
+        },
       ],
       localBanks: new Map([
         [HASH_A, localBank(HASH_A, "题库一")],
@@ -968,8 +1070,20 @@ describe("general 的合并", () => {
       remote,
       base,
       actions: [
-        { bankId: HASH_A, name: "题库一", kind: "in-sync", localAt: 0, reason: "测试" },
-        { bankId: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
+        {
+          bankId: HASH_A,
+          name: "题库一",
+          kind: "in-sync",
+          localAt: 0,
+          reason: "测试",
+        },
+        {
+          bankId: HASH_B,
+          name: "题库二",
+          kind: "in-sync",
+          localAt: 0,
+          reason: "测试",
+        },
       ],
       localBanks: new Map([
         [HASH_A, localBank(HASH_A, "题库一")],
@@ -1002,8 +1116,20 @@ describe("general 的合并", () => {
       remote,
       base,
       actions: [
-        { bankId: HASH_A, name: "题库一", kind: "remove-local", localAt: 0, reason: "测试" },
-        { bankId: HASH_B, name: "题库二", kind: "in-sync", localAt: 0, reason: "测试" },
+        {
+          bankId: HASH_A,
+          name: "题库一",
+          kind: "remove-local",
+          localAt: 0,
+          reason: "测试",
+        },
+        {
+          bankId: HASH_B,
+          name: "题库二",
+          kind: "in-sync",
+          localAt: 0,
+          reason: "测试",
+        },
       ],
       localBanks: new Map([[HASH_B, localBank(HASH_B, "题库二")]]),
       remoteBanks: new Map([
@@ -1030,7 +1156,15 @@ describe("general 的合并", () => {
       local,
       remote,
       base,
-      actions: [{ bankId: HASH_A, name: "新名字", kind: "in-sync", localAt: 0, reason: "测试" }],
+      actions: [
+        {
+          bankId: HASH_A,
+          name: "新名字",
+          kind: "in-sync",
+          localAt: 0,
+          reason: "测试",
+        },
+      ],
       localBanks: new Map([[HASH_A, localBank(HASH_A, "旧名字")]]),
       remoteBanks: new Map([[HASH_A, remoteBank(HASH_A, "新名字")]]),
       localHasEdits: true,
@@ -1083,7 +1217,9 @@ describe("「设置也变了」这条信号", () => {
       ),
     });
 
-    expect(plan.actions.every((action) => action.kind === "in-sync")).toBe(true);
+    expect(plan.actions.every((action) => action.kind === "in-sync")).toBe(
+      true,
+    );
     expect(plan.settingsChanged, "顺序也是要同步的东西").toBe(true);
     expect(plan.generalPush).toBe(true);
   });
@@ -1100,7 +1236,9 @@ describe("「设置也变了」这条信号", () => {
     expect(plan.generalPush, "列表里多一条，云端那份 general 当然要更新").toBe(
       true,
     );
-    expect(plan.settingsChanged, "题库的增删不该说成「设置已更新」").toBe(false);
+    expect(plan.settingsChanged, "题库的增删不该说成「设置已更新」").toBe(
+      false,
+    );
   });
 
   test("只有云端改过设置 → 设置变了", () => {
@@ -1221,7 +1359,9 @@ describe("把云端文件解成状态", () => {
     );
     localStorage.setItem(
       "quiz_app_general",
-      JSON.stringify({ library: [{ hash: HASH_A, name: "题库一", mode: "memory" }] }),
+      JSON.stringify({
+        library: [{ hash: HASH_A, name: "题库一", mode: "memory" }],
+      }),
     );
 
     const local = collectLocalState(mtimeOf);
@@ -1230,7 +1370,9 @@ describe("把云端文件解成状态", () => {
         name: shardFileName(shardIndexOf(HASH_A)),
         hash: "s",
         json: JSON.stringify({
-          banks: { [HASH_A]: makeBankSnapshot("题库一", { state: { round: 2 } }) },
+          banks: {
+            [HASH_A]: makeBankSnapshot("题库一", { state: { round: 2 } }),
+          },
         }),
       },
     ]);
@@ -1253,7 +1395,7 @@ describe("把云端文件解成状态", () => {
    * `JSON.stringify(null)` 写成 `"null"`。收集阶段不归一的话，`state: null`
    * 会一路带着走，而 `merge.ts` 的判定会把它读成「有进度」。
    */
-  test("盘上 state 是字符串 \"null\" → 收集出的快照不带 state（与缺字段同义）", () => {
+  test('盘上 state 是字符串 "null" → 收集出的快照不带 state（与缺字段同义）', () => {
     localStorage.setItem(
       `quiz_app_questions_${HASH_A}`,
       JSON.stringify(makeBankSnapshot("题库一").questions),
@@ -1272,7 +1414,7 @@ describe("把云端文件解成状态", () => {
     );
   });
 
-  test("云端分片里写着 \"state\": null → 解出来同样不带 state", () => {
+  test('云端分片里写着 "state": null → 解出来同样不带 state', () => {
     const remote = buildRemoteState([
       {
         name: shardFileName(shardIndexOf(HASH_A)),
@@ -1378,7 +1520,10 @@ describe("同步目标", () => {
 
 describe("同步元数据", () => {
   test("读写一轮保持不变（题库行 + general 基准）", () => {
-    const baseline = normalizeGeneralSnapshot({ activeBank: HASH_A, library: [] });
+    const baseline = normalizeGeneralSnapshot({
+      activeBank: HASH_A,
+      library: [],
+    });
     saveSyncMeta({
       lastSyncedAt: 123,
       bootstrapped: true,
@@ -1629,7 +1774,11 @@ describe("本地改动时间", () => {
       snapshot: { mode: "quiz" },
     };
 
-    const plan = buildSyncPlan({ local: localState, remote: remoteState, meta });
+    const plan = buildSyncPlan({
+      local: localState,
+      remote: remoteState,
+      meta,
+    });
     expect(plan.pushShards).toContain(shardIdx);
     expect(plan.deleteRemoteFiles).not.toContain(shardFileName(shardIdx));
   });
@@ -1645,7 +1794,9 @@ describe("本地改动时间", () => {
         activeBank: localNew.bankId,
         defaultSettings: {},
         globalSettings: {},
-        library: [{ id: localNew.bankId, name: "本地新库", mode: "quiz", count: 1 }],
+        library: [
+          { id: localNew.bankId, name: "本地新库", mode: "quiz", count: 1 },
+        ],
       }),
       generalHash: "gl",
       generalLocalAt: 100,
@@ -1776,8 +1927,16 @@ describe("本地改动时间", () => {
       meta,
     });
 
-    expect(p1.general.library.map((e) => e.id)).toEqual([HASH_B, HASH_A, c.bankId]);
-    expect(p2.general.library.map((e) => e.id)).toEqual([HASH_B, HASH_A, c.bankId]);
+    expect(p1.general.library.map((e) => e.id)).toEqual([
+      HASH_B,
+      HASH_A,
+      c.bankId,
+    ]);
+    expect(p2.general.library.map((e) => e.id)).toEqual([
+      HASH_B,
+      HASH_A,
+      c.bankId,
+    ]);
   });
 
   test("buildRemoteState：拒绝数组 banks、损坏题库条目与非对象 _general.json 并触发 remoteReadDamage", () => {

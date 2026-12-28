@@ -24,9 +24,18 @@ const show = (label, res) => {
   const h = (n) => res.headers.get(n);
   console.log(`\n── ${label}`);
   console.log("   HTTP", res.status);
-  console.log("   access-control-allow-origin :", h("access-control-allow-origin") ?? "（无）");
-  console.log("   access-control-allow-headers:", h("access-control-allow-headers") ?? "（无）");
-  console.log("   access-control-allow-methods:", h("access-control-allow-methods") ?? "（无）");
+  console.log(
+    "   access-control-allow-origin :",
+    h("access-control-allow-origin") ?? "（无）",
+  );
+  console.log(
+    "   access-control-allow-headers:",
+    h("access-control-allow-headers") ?? "（无）",
+  );
+  console.log(
+    "   access-control-allow-methods:",
+    h("access-control-allow-methods") ?? "（无）",
+  );
   return h("access-control-allow-origin");
 };
 
@@ -40,25 +49,47 @@ const preflight = await fetch(`${API}/gists/whatever`, {
   },
 });
 const allowOrigin = show("① 预检 OPTIONS", preflight);
-console.log("   → 浏览器直连可行:", allowOrigin ? `是（放行 ${allowOrigin}）` : "否（没有 CORS 头，会被浏览器拦下）");
+console.log(
+  "   → 浏览器直连可行:",
+  allowOrigin
+    ? `是（放行 ${allowOrigin}）`
+    : "否（没有 CORS 头，会被浏览器拦下）",
+);
 
 // ② 真正的 GET，带 Origin
 const got = await fetch(`${API}/gists?per_page=1`, {
   headers: { origin: ORIGIN, authorization: `Bearer ${token}` },
 });
 show("② 带 Origin 的 GET", got);
-console.log("   → Authorization 头对读取有效:", got.status === 200 ? "是" : `否（HTTP ${got.status}）`);
+console.log(
+  "   → Authorization 头对读取有效:",
+  got.status === 200 ? "是" : `否（HTTP ${got.status}）`,
+);
 
 // ③ 带 Origin 的 POST（创建）——验证 Authorization 头对写操作也有效
 const post = await fetch(`${API}/gists`, {
   method: "POST",
-  headers: { origin: ORIGIN, authorization: `Bearer ${token}`, "content-type": "application/json" },
-  body: JSON.stringify({ description: `cors-probe-${Date.now()}`.slice(0, 30), public: false, files: { "a.txt": { content: "hi" } } }),
+  headers: {
+    origin: ORIGIN,
+    authorization: `Bearer ${token}`,
+    "content-type": "application/json",
+  },
+  body: JSON.stringify({
+    description: `cors-probe-${Date.now()}`.slice(0, 30),
+    public: false,
+    files: { "a.txt": { content: "hi" } },
+  }),
 });
 show("③ 带 Origin 的 POST（创建）", post);
 const created = await post.json().catch(() => null);
-console.log("   → Authorization 头对写入有效:", created?.id ? "是" : `否（${JSON.stringify(created)?.slice(0, 100)}）`);
+console.log(
+  "   → Authorization 头对写入有效:",
+  created?.id ? "是" : `否（${JSON.stringify(created)?.slice(0, 100)}）`,
+);
 if (created?.id) {
-  const del = await fetch(`${API}/gists/${created.id}`, { method: "DELETE", headers: { authorization: `Bearer ${token}` } });
+  const del = await fetch(`${API}/gists/${created.id}`, {
+    method: "DELETE",
+    headers: { authorization: `Bearer ${token}` },
+  });
   console.log("   清理:", del.status);
 }

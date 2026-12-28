@@ -71,9 +71,27 @@ describe("Memory 3-state progress projection", () => {
     const dueToday = studyDay(NOW);
     stored.memory = {
       progress: {
-        m1: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
-        m2: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
-        m3: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
+        m1: {
+          state: "reviewing",
+          level: 2,
+          streak: 0,
+          nextDue: dueToday,
+          lapses: 0,
+        },
+        m2: {
+          state: "reviewing",
+          level: 2,
+          streak: 0,
+          nextDue: dueToday,
+          lapses: 0,
+        },
+        m3: {
+          state: "reviewing",
+          level: 2,
+          streak: 0,
+          nextDue: dueToday,
+          lapses: 0,
+        },
       },
       settings: {
         graduateReviews: 4,
@@ -141,7 +159,13 @@ describe("Memory 3-state progress projection", () => {
     stored.memory = {
       progress: {
         m1: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 0 },
-        m2: { state: "reviewing", level: 5, streak: 0, nextDue: NOW, lapses: 0 },
+        m2: {
+          state: "reviewing",
+          level: 5,
+          streak: 0,
+          nextDue: NOW,
+          lapses: 0,
+        },
         m3: { state: "learning", level: 0, streak: 1, nextDue: 0, lapses: 0 },
       },
       settings: {
@@ -169,8 +193,20 @@ describe("Memory 3-state progress projection", () => {
     const dueToday = studyDay(NOW);
     stored.memory = {
       progress: {
-        m1: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
-        m2: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
+        m1: {
+          state: "reviewing",
+          level: 2,
+          streak: 0,
+          nextDue: dueToday,
+          lapses: 0,
+        },
+        m2: {
+          state: "reviewing",
+          level: 2,
+          streak: 0,
+          nextDue: dueToday,
+          lapses: 0,
+        },
       },
       settings: {
         graduateReviews: 4,
@@ -183,7 +219,12 @@ describe("Memory 3-state progress projection", () => {
 
     // 边界：总数为 0 时百分比为 0
     expect(
-      computeSegmentedProgressRatio({ done: 0, seen: 0, total: 0, segments: [] }),
+      computeSegmentedProgressRatio({
+        done: 0,
+        seen: 0,
+        total: 0,
+        segments: [],
+      }),
     ).toBe(0);
     // 边界：层级权重符合 (maxLevel - level) / maxLevel
     expect(getLearningLevelWeight(2, 2)).toBe(0);
@@ -243,8 +284,20 @@ describe("Memory 3-state progress projection", () => {
     const dueToday = studyDay(NOW);
     stored.memory = {
       progress: {
-        m1: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
-        m2: { state: "reviewing", level: 2, streak: 0, nextDue: dueToday, lapses: 0 },
+        m1: {
+          state: "reviewing",
+          level: 2,
+          streak: 0,
+          nextDue: dueToday,
+          lapses: 0,
+        },
+        m2: {
+          state: "reviewing",
+          level: 2,
+          streak: 0,
+          nextDue: dueToday,
+          lapses: 0,
+        },
       },
       settings: {
         graduateReviews: 4,

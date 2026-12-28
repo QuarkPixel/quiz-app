@@ -50,12 +50,20 @@ describe("学习色带", () => {
   test("两端点就是 low / high（t 的方向和 mixLearningColor 一致）", () => {
     expect(mixLearningColorHex(0)).toBe(LEARNING_COLOR_HEX.light.low);
     expect(mixLearningColorHex(1)).toBe(LEARNING_COLOR_HEX.light.high);
-    expect(mixLearningColorHex(0, LEARNING_COLOR_HEX.dark.high, LEARNING_COLOR_HEX.dark.low)).toBe(
-      LEARNING_COLOR_HEX.dark.low,
-    );
-    expect(mixLearningColorHex(1, LEARNING_COLOR_HEX.dark.high, LEARNING_COLOR_HEX.dark.low)).toBe(
-      LEARNING_COLOR_HEX.dark.high,
-    );
+    expect(
+      mixLearningColorHex(
+        0,
+        LEARNING_COLOR_HEX.dark.high,
+        LEARNING_COLOR_HEX.dark.low,
+      ),
+    ).toBe(LEARNING_COLOR_HEX.dark.low);
+    expect(
+      mixLearningColorHex(
+        1,
+        LEARNING_COLOR_HEX.dark.high,
+        LEARNING_COLOR_HEX.dark.low,
+      ),
+    ).toBe(LEARNING_COLOR_HEX.dark.high);
     // t 越界按端点截断
     expect(mixLearningColorHex(-3)).toBe(LEARNING_COLOR_HEX.light.low);
     expect(mixLearningColorHex(9)).toBe(LEARNING_COLOR_HEX.light.high);
@@ -69,13 +77,21 @@ describe("学习色带", () => {
     expect(mixLearningColorHex(0.5)).toBe("#b59927");
     expect(mixLearningColorHex(0.75)).toBe("#ce9c30");
     expect(
-      mixLearningColorHex(0.5, LEARNING_COLOR_HEX.dark.high, LEARNING_COLOR_HEX.dark.low),
+      mixLearningColorHex(
+        0.5,
+        LEARNING_COLOR_HEX.dark.high,
+        LEARNING_COLOR_HEX.dark.low,
+      ),
     ).toBe("#ccb848");
   });
 
   test("认不出的色值退回更重的一端，不抛错", () => {
-    expect(mixLearningColorHex(0.9, "not-a-color", "#000000")).toBe("not-a-color");
-    expect(mixLearningColorHex(0.1, "#ffffff", "rgb(0 0 0)")).toBe("rgb(0 0 0)");
+    expect(mixLearningColorHex(0.9, "not-a-color", "#000000")).toBe(
+      "not-a-color",
+    );
+    expect(mixLearningColorHex(0.1, "#ffffff", "rgb(0 0 0)")).toBe(
+      "rgb(0 0 0)",
+    );
   });
 
   test("调色板：16 个值，从浅到深两头对齐端点", () => {
@@ -90,8 +106,12 @@ describe("学习色带", () => {
     expect(dark[0]).toBe(LEARNING_COLOR_HEX.dark.low);
     expect(dark[15]).toBe(LEARNING_COLOR_HEX.dark.high);
 
-    expect(getLearningColorPaletteHex(1)).toEqual([LEARNING_COLOR_HEX.light.low]);
-    expect(getLearningColorPaletteHex(0)).toEqual([LEARNING_COLOR_HEX.light.low]);
+    expect(getLearningColorPaletteHex(1)).toEqual([
+      LEARNING_COLOR_HEX.light.low,
+    ]);
+    expect(getLearningColorPaletteHex(0)).toEqual([
+      LEARNING_COLOR_HEX.light.low,
+    ]);
   });
 
   test("调色板从头到尾单调变亮", () => {
@@ -100,7 +120,9 @@ describe("学习色带", () => {
         (index) => parseInt(hex.slice(index, index + 2), 16) / 255,
       );
       const [r, g, b] = channels.map((channel) =>
-        channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
+        channel <= 0.04045
+          ? channel / 12.92
+          : ((channel + 0.055) / 1.055) ** 2.4,
       );
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };

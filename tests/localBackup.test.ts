@@ -419,7 +419,12 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
       kind: LOCAL_BACKUP_KIND,
       version: LOCAL_BACKUP_VERSION,
       exportedAt: 1700000000000,
-      general: { activeBank: null, library: [], defaultSettings: {}, globalSettings: {} },
+      general: {
+        activeBank: null,
+        library: [],
+        defaultSettings: {},
+        globalSettings: {},
+      },
       banks: {
         badhash: {
           mode: "quiz",

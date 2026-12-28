@@ -96,7 +96,10 @@ export function normalizeReviewSearchTerm(value: string): string {
   return value.trim().toLocaleLowerCase();
 }
 
-export function matchesReviewSearch(question: Question, query: string): boolean {
+export function matchesReviewSearch(
+  question: Question,
+  query: string,
+): boolean {
   if (query.length === 0) return true;
   const typeDef = QUESTION_TYPES_LOGIC[question.type];
   const optionTexts =
@@ -108,7 +111,11 @@ export function matchesReviewSearch(question: Question, query: string): boolean 
     question.question,
     typeDef.formatAnswerText(question),
     ...optionTexts,
-  ].some((text) => String(text ?? "").toLocaleLowerCase().includes(query));
+  ].some((text) =>
+    String(text ?? "")
+      .toLocaleLowerCase()
+      .includes(query),
+  );
 }
 
 /**

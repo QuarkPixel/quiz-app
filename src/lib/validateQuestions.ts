@@ -5,8 +5,7 @@ import {
 } from "../quiz/types/registry-logic";
 
 export type ValidateQuizQuestionsResult =
-  | { ok: true; questions: Question[] }
-  | { ok: false; errors: string[] };
+  { ok: true; questions: Question[] } | { ok: false; errors: string[] };
 
 const VALID_QUIZ_TYPES = new Set<string>(QUESTION_TYPE_ORDER);
 

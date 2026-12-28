@@ -31,17 +31,21 @@ const mounted: Array<() => void> = [];
  * `scrollHeight` / `clientHeight` 恒为 0。这里临时把原型上的取值改掉，
  * 外壳里的 ResizeObserver 在挂载时就会读到「可滚动」。
  */
-function stubMetrics({ scrollHeight = 0, clientHeight = 0, scrollTop = 0 } = {}) {
+function stubMetrics({
+  scrollHeight = 0,
+  clientHeight = 0,
+  scrollTop = 0,
+} = {}) {
   // 这两个取值挂在不同的原型上（happy-dom 的实现细节）：
   // scrollHeight / scrollTop 在 Element.prototype，clientHeight 在 HTMLElement.prototype
   const spies = [
-    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(
-      scrollHeight,
-    ),
+    vi
+      .spyOn(Element.prototype, "scrollHeight", "get")
+      .mockReturnValue(scrollHeight),
     vi.spyOn(Element.prototype, "scrollTop", "get").mockReturnValue(scrollTop),
-    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
-      clientHeight,
-    ),
+    vi
+      .spyOn(HTMLElement.prototype, "clientHeight", "get")
+      .mockReturnValue(clientHeight),
   ];
   return () => spies.forEach((spy) => spy.mockRestore());
 }
@@ -73,7 +77,11 @@ function stubMatchMedia(matches: boolean) {
 }
 
 function render(
-    props: { scrollTopButton?: boolean; asideOpen?: boolean; withAside?: boolean } = {},
+  props: {
+    scrollTopButton?: boolean;
+    asideOpen?: boolean;
+    withAside?: boolean;
+  } = {},
 ) {
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -84,7 +92,9 @@ function render(
     host.remove();
   });
 
-  const viewport = host.querySelector<HTMLElement>("[data-main-scroll-viewport]");
+  const viewport = host.querySelector<HTMLElement>(
+    "[data-main-scroll-viewport]",
+  );
   if (!viewport) throw new Error("找不到滚动容器");
   return { host, viewport };
 }
@@ -129,9 +139,10 @@ describe("只有中间那块在滚", () => {
       const { host, viewport } = render();
 
       for (const id of ["header", "actions", "progress"]) {
-        expect(viewport.contains(byTestId(host, id)), `${id} 不该在滚动区里`).toBe(
-          false,
-        );
+        expect(
+          viewport.contains(byTestId(host, id)),
+          `${id} 不该在滚动区里`,
+        ).toBe(false);
       }
       // 题面本身当然在里面
       expect(viewport.contains(byTestId(host, "body"))).toBe(true);
@@ -150,9 +161,9 @@ describe("裁切边遮罩", () => {
       expect(fadePx(host, "start")).toBe("0px");
       expect(fadePx(host, "end")).toBe("0px");
       expect(
-        host.querySelector('[data-shell-scrollable]')!.getAttribute(
-          "data-shell-scrollable",
-        ),
+        host
+          .querySelector("[data-shell-scrollable]")!
+          .getAttribute("data-shell-scrollable"),
       ).toBe("false");
     } finally {
       restore();
@@ -167,9 +178,9 @@ describe("裁切边遮罩", () => {
       expect(fadePx(host, "start")).toBe("0px");
       expect(fadePx(host, "end")).toBe("32px");
       expect(
-        host.querySelector('[data-shell-scrollable]')!.getAttribute(
-          "data-shell-scrollable",
-        ),
+        host
+          .querySelector("[data-shell-scrollable]")!
+          .getAttribute("data-shell-scrollable"),
       ).toBe("true");
     } finally {
       restore();
@@ -180,10 +191,12 @@ describe("裁切边遮罩", () => {
     let scrollTop = 300;
     const spies = [
       vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(1000),
-      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(400),
-      vi.spyOn(Element.prototype, "scrollTop", "get").mockImplementation(
-        () => scrollTop,
-      ),
+      vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(400),
+      vi
+        .spyOn(Element.prototype, "scrollTop", "get")
+        .mockImplementation(() => scrollTop),
     ];
     try {
       const { host, viewport } = render();
@@ -305,12 +318,12 @@ describe("回到顶部按钮", () => {
     let scrollTop = 0;
     const spies = [
       vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(2000),
-      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
-        400,
-      ),
-      vi.spyOn(Element.prototype, "scrollTop", "get").mockImplementation(
-        () => scrollTop,
-      ),
+      vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(400),
+      vi
+        .spyOn(Element.prototype, "scrollTop", "get")
+        .mockImplementation(() => scrollTop),
     ];
     try {
       const { host, viewport } = render({ scrollTopButton: true });

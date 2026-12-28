@@ -64,9 +64,9 @@ async function mountMemoryView(): Promise<{
 }
 
 function buttonWithText(text: string): HTMLButtonElement {
-  const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (candidate) => candidate.textContent?.includes(text),
-  );
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>("button"),
+  ].find((candidate) => candidate.textContent?.includes(text));
   if (!button) throw new Error(`找不到按钮：${text}`);
   return button;
 }

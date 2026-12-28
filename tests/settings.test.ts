@@ -169,15 +169,20 @@ describe("sanitizeBankSettings / activePoolSize", () => {
   });
 
   it("范围内保留", () => {
-    expect(sanitizeBankSettings(makeSettings({ activePoolSize: 25 })).activePoolSize).toBe(25);
-    expect(sanitizeBankSettings(makeSettings({ activePoolSize: 5 })).activePoolSize).toBe(5);
-    expect(sanitizeBankSettings(makeSettings({ activePoolSize: 100 })).activePoolSize).toBe(100);
+    expect(
+      sanitizeBankSettings(makeSettings({ activePoolSize: 25 })).activePoolSize,
+    ).toBe(25);
+    expect(
+      sanitizeBankSettings(makeSettings({ activePoolSize: 5 })).activePoolSize,
+    ).toBe(5);
+    expect(
+      sanitizeBankSettings(makeSettings({ activePoolSize: 100 }))
+        .activePoolSize,
+    ).toBe(100);
   });
 
   it("非数字/NaN → 回退默认值", () => {
-    const r1 = sanitizeBankSettings(
-      makeSettings({ activePoolSize: NaN }),
-    );
+    const r1 = sanitizeBankSettings(makeSettings({ activePoolSize: NaN }));
     expect(r1.activePoolSize).toBe(ACTIVE_POOL_SIZE);
     const r2 = sanitizeBankSettings(
       makeSettings({ activePoolSize: "foo" as unknown as number }),
@@ -362,11 +367,7 @@ describe("reconcileAfterSettingsChange / 池缩小", () => {
 
 describe("reconcileAfterSettingsChange / 阈值变化导致掌握", () => {
   it("streak 阈值变低使某些题已达标 → 进 mastered、从 池移除", () => {
-    const questions = [
-      makeQuestion("a"),
-      makeQuestion("b"),
-      makeQuestion("c"),
-    ];
+    const questions = [makeQuestion("a"), makeQuestion("b"), makeQuestion("c")];
     // 设置阈值改为 2，且 a 已经连续答对 2 次 → 应当被视为已掌握
     const state = makeState({
       activePool: [

@@ -27,9 +27,26 @@ function q(
 ): Question {
   const base: Question =
     type === "single"
-      ? { id, type: "single", question: `q-${id}`, options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }], answer: [0] }
+      ? {
+          id,
+          type: "single",
+          question: `q-${id}`,
+          options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }],
+          answer: [0],
+        }
       : type === "multiple"
-        ? { id, type: "multiple", question: `q-${id}`, options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }], answer: [0, 1] }
+        ? {
+            id,
+            type: "multiple",
+            question: `q-${id}`,
+            options: [
+              { text: "A" },
+              { text: "B" },
+              { text: "C" },
+              { text: "D" },
+            ],
+            answer: [0, 1],
+          }
         : type === "memory"
           ? { id, type: "memory", question: `q-${id}`, answer: "记忆答案内容" }
           : type === "blank"
@@ -61,19 +78,32 @@ describe("定高收起态 + 展开态兜底估算", () => {
       {
         header: null,
         questionItems: [
-          { type: "question", id: "j1", question: q("j1", "judgment", { question: "短题干" }) },
+          {
+            type: "question",
+            id: "j1",
+            question: q("j1", "judgment", { question: "短题干" }),
+          },
           {
             type: "question",
             id: "s1",
             question: q("s1", "single", {
               question: "第一行\n第二行\n第三行\n第四行",
-              options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }, { text: "E" }, { text: "F" }],
+              options: [
+                { text: "A" },
+                { text: "B" },
+                { text: "C" },
+                { text: "D" },
+                { text: "E" },
+                { text: "F" },
+              ],
             }),
           },
           {
             type: "question",
             id: "m1",
-            question: q("m1", "memory", { answer: "很长的记忆答案".repeat(30) }),
+            question: q("m1", "memory", {
+              answer: "很长的记忆答案".repeat(30),
+            }),
           },
         ],
       },
@@ -94,8 +124,19 @@ describe("定高收起态 + 展开态兜底估算", () => {
   });
 
   it("展开态估算大于收起态，且随选项数与多行题干增长", () => {
-    const fourOpts = q("s4", "single", { options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }] });
-    const sixOpts = q("s6", "single", { options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }, { text: "E" }, { text: "F" }] });
+    const fourOpts = q("s4", "single", {
+      options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }],
+    });
+    const sixOpts = q("s6", "single", {
+      options: [
+        { text: "A" },
+        { text: "B" },
+        { text: "C" },
+        { text: "D" },
+        { text: "E" },
+        { text: "F" },
+      ],
+    });
     const multiLine = q("sm", "single", {
       question: "第一行\n第二行\n第三行",
       options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }],
@@ -210,7 +251,10 @@ describe("buildSectionLayouts", () => {
 });
 
 describe("getVisibleRange", () => {
-  function manyItemsLayout(count: number, expandedIndex?: number): SectionLayout {
+  function manyItemsLayout(
+    count: number,
+    expandedIndex?: number,
+  ): SectionLayout {
     const items = Array.from({ length: count }, (_, i) => ({
       question: q(`q${i}`, "single"),
     }));

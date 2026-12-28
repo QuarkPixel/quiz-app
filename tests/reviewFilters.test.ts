@@ -305,9 +305,9 @@ describe("applyReviewFilter", () => {
 describe("applyReviewScope", () => {
   it("search alone narrows result set", () => {
     const { questions, state } = fixture();
-    expect(
-      ids(applyReviewScope(questions, filter(), state, "q-u1")),
-    ).toEqual(["u1"]);
+    expect(ids(applyReviewScope(questions, filter(), state, "q-u1"))).toEqual([
+      "u1",
+    ]);
   });
 
   it("search is applied after structured filters", () => {
@@ -351,11 +351,7 @@ describe("applyReviewScope", () => {
         id: "m1",
         type: "multiple",
         question: "多选题题干",
-        options: [
-          { text: "正确一" },
-          { text: "干扰项乙" },
-          { text: "正确二" },
-        ],
+        options: [{ text: "正确一" }, { text: "干扰项乙" }, { text: "正确二" }],
         answer: [0, 2],
       },
     ];

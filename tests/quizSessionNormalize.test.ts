@@ -40,9 +40,9 @@ describe("createQuizSession", () => {
       rev: 3,
     });
 
-    expect(createQuizSession({ currentId: "q1", phase: "retrying" }).phase).toBe(
-      "retrying",
-    );
+    expect(
+      createQuizSession({ currentId: "q1", phase: "retrying" }).phase,
+    ).toBe("retrying");
   });
 });
 

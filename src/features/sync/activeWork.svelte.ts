@@ -23,7 +23,11 @@
  */
 
 class ActiveWorkStore {
-  private current = $state<{ token: symbol; bankId: string; busy: boolean } | null>(null);
+  private current = $state<{
+    token: symbol;
+    bankId: string;
+    busy: boolean;
+  } | null>(null);
 
   /**
    * 声明"当前视图在看这个题库"。返回卸载时调用的清理函数。

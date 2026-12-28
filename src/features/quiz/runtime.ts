@@ -19,7 +19,12 @@ import {
   saveState,
   shouldRequeueActivePoolItem,
 } from "@/store";
-import type { Question, QuestionType, RuntimeState, StoredState } from "@/types";
+import type {
+  Question,
+  QuestionType,
+  RuntimeState,
+  StoredState,
+} from "@/types";
 import { normalizeFilterType } from "./filters";
 import { sanitizeBankSettings } from "@/bankSettings";
 
@@ -50,8 +55,7 @@ export function hasShownActivePoolOutsideFilter(
   );
 
   return state.activePool.some(
-    (item) =>
-      !shouldRequeueActivePoolItem(item) && !filteredIds.has(item.id),
+    (item) => !shouldRequeueActivePoolItem(item) && !filteredIds.has(item.id),
   );
 }
 
@@ -60,7 +64,10 @@ export function loadRuntimeState(
   hash: string,
 ): RuntimeState {
   const storedState = loadStoredState(hash);
-  storedState.filterType = normalizeFilterType(storedState.filterType, questions);
+  storedState.filterType = normalizeFilterType(
+    storedState.filterType,
+    questions,
+  );
   storedState.settings = sanitizeBankSettings(storedState.settings);
   return buildRuntimeState(questions, storedState);
 }

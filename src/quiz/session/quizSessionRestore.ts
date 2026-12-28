@@ -88,7 +88,10 @@ export function isQuizSessionCompatibleWithQuestion(
             return false;
           }
           if (session.selectedAnswers.length === 0) return false;
-          if (question.type === "single" && session.selectedAnswers.length !== 1) {
+          if (
+            question.type === "single" &&
+            session.selectedAnswers.length !== 1
+          ) {
             return false;
           }
           return session.selectedAnswers.every(
@@ -99,7 +102,8 @@ export function isQuizSessionCompatibleWithQuestion(
           return (
             session.optionOrder.length === 0 &&
             session.selectedAnswers.length === 1 &&
-            (session.selectedAnswers[0] === 0 || session.selectedAnswers[0] === 1)
+            (session.selectedAnswers[0] === 0 ||
+              session.selectedAnswers[0] === 1)
           );
         case "blank": {
           if (

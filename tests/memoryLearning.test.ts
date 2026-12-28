@@ -1,12 +1,5 @@
 // @vitest-environment node
-import {
-  describe,
-  it,
-  expect,
-  beforeEach,
-  afterEach,
-  vi,
-} from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushSync } from "svelte";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import {
@@ -16,7 +9,10 @@ import {
   diffDays,
   studyDay,
 } from "@/features/memory/algorithm";
-import { createDefaultMemorySettings, sanitizeMemorySettings } from "@/features/memory/settings";
+import {
+  createDefaultMemorySettings,
+  sanitizeMemorySettings,
+} from "@/features/memory/settings";
 
 import { dayKeyOf, addDayKeys } from "@/features/memory/day";
 
@@ -293,7 +289,14 @@ describe("记忆模式：每轮限定题数", () => {
     session.startLearning();
 
     expect(session.appState.activePool.map((i) => i.id).sort()).toEqual([
-      "a", "b", "c", "d", "e", "f", "g", "h",
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
     ]);
 
     // 池子始终维持本轮目标数量（掌握一题补一题）
@@ -394,9 +397,9 @@ describe("记忆模式：每轮限定题数", () => {
   });
 
   it("旧进度净化：没写过这个字段就是关，只认真正的 true", () => {
-    expect(
-      sanitizeMemorySettings({ graduateLevel: 5 }).lockRoundPool,
-    ).toBe(false);
+    expect(sanitizeMemorySettings({ graduateLevel: 5 }).lockRoundPool).toBe(
+      false,
+    );
     expect(
       sanitizeMemorySettings({ graduateLevel: 5, lockRoundPool: "yes" })
         .lockRoundPool,
@@ -555,7 +558,10 @@ describe("记忆模式：今天是否学过一轮（首页学习按钮的配色�
       memory: {
         // 今天到期，方便验证「复习一遍也不会把 learnedDay 抹掉」
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) },
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: studyDay(BASE_TIME),
+          },
         },
         settings: createDefaultMemorySettings(),
         learnedDay: dayKeyOf(BASE_TIME),

@@ -1,37 +1,37 @@
 <script lang="ts">
-    import { hashQuestionsJson } from "$lib/hash";
-    import IdLabel from "../shared/IdLabel.svelte";
-    import type { Bank } from "@/source/types";
+  import { hashQuestionsJson } from "$lib/hash";
+  import IdLabel from "../shared/IdLabel.svelte";
+  import type { Bank } from "@/source/types";
 
-    interface Props {
-        /** 当前题库（展示其随机 ID 与按题目内容计算的 SHA-1 前 16 位哈希） */
-        bank: Bank;
-    }
+  interface Props {
+    /** 当前题库（展示其随机 ID 与按题目内容计算的 SHA-1 前 16 位哈希） */
+    bank: Bank;
+  }
 
-    let { bank }: Props = $props();
+  let { bank }: Props = $props();
 
-    let contentHash = $state<string | null>(null);
+  let contentHash = $state<string | null>(null);
 
-    // 按当前题库的 questions 异步计算内容哈希；题库切换或原地编辑题目后自动刷新
-    $effect(() => {
-        const questions = bank.questions;
-        let cancelled = false;
+  // 按当前题库的 questions 异步计算内容哈希；题库切换或原地编辑题目后自动刷新
+  $effect(() => {
+    const questions = bank.questions;
+    let cancelled = false;
 
-        void hashQuestionsJson(JSON.stringify(questions)).then((next) => {
-            if (!cancelled) contentHash = next;
-        });
-
-        return () => {
-            cancelled = true;
-        };
+    void hashQuestionsJson(JSON.stringify(questions)).then((next) => {
+      if (!cancelled) contentHash = next;
     });
+
+    return () => {
+      cancelled = true;
+    };
+  });
 </script>
 
 <div
-    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 leading-none"
+  class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 leading-none"
 >
-    <IdLabel label="ID" value={bank.id} />
-    {#if contentHash !== null}
-        <IdLabel label="HASH" value={contentHash} />
-    {/if}
+  <IdLabel label="ID" value={bank.id} />
+  {#if contentHash !== null}
+    <IdLabel label="HASH" value={contentHash} />
+  {/if}
 </div>

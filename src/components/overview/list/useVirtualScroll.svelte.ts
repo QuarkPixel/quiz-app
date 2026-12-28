@@ -493,7 +493,10 @@ export class VirtualScroll {
 
   private clampScroll(top: number): number {
     if (!this.listEl) return 0;
-    const max = Math.max(0, this.listEl.scrollHeight - this.listEl.clientHeight);
+    const max = Math.max(
+      0,
+      this.listEl.scrollHeight - this.listEl.clientHeight,
+    );
     return Math.max(0, Math.min(top, max));
   }
 
@@ -587,7 +590,10 @@ export class VirtualScroll {
     };
 
     const el = this.listEl;
-    el.addEventListener("wheel", onUserInterrupt, { once: true, passive: true });
+    el.addEventListener("wheel", onUserInterrupt, {
+      once: true,
+      passive: true,
+    });
     el.addEventListener("pointerdown", onUserInterrupt, {
       once: true,
       passive: true,

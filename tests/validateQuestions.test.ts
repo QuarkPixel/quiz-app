@@ -156,7 +156,9 @@ describe("validateQuizQuestions type 校验", () => {
   });
 
   it("type 不是字符串", () => {
-    const r = validateQuizQuestions([{ id: "x", type: 1, question: "q", answer: 0 }]);
+    const r = validateQuizQuestions([
+      { id: "x", type: 1, question: "q", answer: 0 },
+    ]);
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.errors.some((e) => e.includes("type 不合法"))).toBe(true);
@@ -537,7 +539,9 @@ describe("parseBankFile 统一题库格式", () => {
 describe("parseBankFileJson 智能解包", () => {
   const sampleJson = JSON.stringify({
     mode: "quiz",
-    questions: [{ id: "j1", type: "judgment", question: "1+1=2", answer: true }],
+    questions: [
+      { id: "j1", type: "judgment", question: "1+1=2", answer: true },
+    ],
   });
 
   it("解包 Markdown ```json 代码块", () => {
@@ -676,4 +680,3 @@ describe("formatProgressFile 与 tryParseProgressFileJson", () => {
     ).toEqual({ ok: false, errors: ["state 不能为空。"] });
   });
 });
-

@@ -18,16 +18,16 @@
  */
 
 import {
-    getLearningColorPaletteHex,
-    type LearningColorScheme,
+  getLearningColorPaletteHex,
+  type LearningColorScheme,
 } from "@/features/quiz/learningProgress";
 
 /** 色带取几级：够 slice 每次随机挑出不一样的颜色就行。 */
 const PALETTE_SIZE = 16;
 
 const palettes: Record<LearningColorScheme, string[]> = {
-    light: getLearningColorPaletteHex(PALETTE_SIZE, "light"),
-    dark: getLearningColorPaletteHex(PALETTE_SIZE, "dark"),
+  light: getLearningColorPaletteHex(PALETTE_SIZE, "light"),
+  dark: getLearningColorPaletteHex(PALETTE_SIZE, "dark"),
 };
 
 /**
@@ -37,25 +37,25 @@ const palettes: Record<LearningColorScheme, string[]> = {
  * 但**不能**因此变成静态 import（那就白拆了）。
  */
 interface IdenticonEngine {
-    Avatar: typeof import("@dicebear/core").Avatar;
-    style: InstanceType<typeof import("@dicebear/core").Style>;
+  Avatar: typeof import("@dicebear/core").Avatar;
+  style: InstanceType<typeof import("@dicebear/core").Style>;
 }
 
 let engine: IdenticonEngine | null = null;
 let loading: Promise<void> | null = null;
 
 export interface IdenticonOptions {
-    /** 决定画出哪一张；同一个 seed 结果稳定。 */
-    seed: string;
-    /** 边长（px）：直接写进 svg 的 width/height。 */
-    size: number;
-    /** 跟随系统深浅色：两套端点色不同，色带也不一样。 */
-    scheme: LearningColorScheme;
+  /** 决定画出哪一张；同一个 seed 结果稳定。 */
+  seed: string;
+  /** 边长（px）：直接写进 svg 的 width/height。 */
+  size: number;
+  /** 跟随系统深浅色：两套端点色不同，色带也不一样。 */
+  scheme: LearningColorScheme;
 }
 
 /** 引擎就绪了没有（组件靠它决定画图还是先占位）。 */
 export function identiconReady(): boolean {
-    return engine !== null;
+  return engine !== null;
 }
 
 /**
@@ -64,23 +64,23 @@ export function identiconReady(): boolean {
  * 调用方在想画头像之前调一次就够——最自然的时机就是「云同步这一块露出来了」。
  */
 export function preloadIdenticon(): Promise<void> {
-    loading ??= (async () => {
-        try {
-            const [core, slice] = await Promise.all([
-                import("@dicebear/core"),
-                import("@dicebear/styles/slice.json"),
-            ]);
-            engine = {
-                Avatar: core.Avatar,
-                style: new core.Style(slice.default),
-            };
-        } catch (error) {
-            // 失败时清掉缓存的 Promise，允许后续打开面板时重试
-            loading = null;
-            throw error;
-        }
-    })();
-    return loading;
+  loading ??= (async () => {
+    try {
+      const [core, slice] = await Promise.all([
+        import("@dicebear/core"),
+        import("@dicebear/styles/slice.json"),
+      ]);
+      engine = {
+        Avatar: core.Avatar,
+        style: new core.Style(slice.default),
+      };
+    } catch (error) {
+      // 失败时清掉缓存的 Promise，允许后续打开面板时重试
+      loading = null;
+      throw error;
+    }
+  })();
+  return loading;
 }
 
 /**
@@ -90,20 +90,20 @@ export function preloadIdenticon(): Promise<void> {
  * `$derived`）没法等 Promise；要等的部分由 `preloadIdenticon()` 负责。
  */
 export function renderIdenticon({
+  seed,
+  size,
+  scheme,
+}: IdenticonOptions): string | null {
+  if (engine === null) return null;
+
+  return new engine.Avatar(engine.style, {
     seed,
     size,
-    scheme,
-}: IdenticonOptions): string | null {
-    if (engine === null) return null;
-
-    return new engine.Avatar(engine.style, {
-        seed,
-        size,
-        // 一页上会并排好几张（列表里每行一张），id 必须各论各的：
-        // 默认的 defs id 只跟"第几个变体"有关，不随机就会串味。
-        idRandomization: true,
-        // 底色透明，让面板自己的背景透出来
-        backgroundColor: ["00000000"],
-        bodyColor: palettes[scheme],
-    }).toString();
+    // 一页上会并排好几张（列表里每行一张），id 必须各论各的：
+    // 默认的 defs id 只跟"第几个变体"有关，不随机就会串味。
+    idRandomization: true,
+    // 底色透明，让面板自己的背景透出来
+    backgroundColor: ["00000000"],
+    bodyColor: palettes[scheme],
+  }).toString();
 }

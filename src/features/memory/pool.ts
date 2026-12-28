@@ -81,11 +81,7 @@ function orderLearningIds(
   requeued.sort((a, b) => b.seq - a.seq);
   seenFallback.reverse();
 
-  return [
-    ...requeued.map((item) => item.id),
-    ...seenFallback,
-    ...unseen,
-  ];
+  return [...requeued.map((item) => item.id), ...seenFallback, ...unseen];
 }
 
 export function buildMemoryPoolSnapshot(
@@ -176,11 +172,8 @@ export function buildMemoryPoolSnapshot(
   if (currentId !== null) exclude.add(currentId);
 
   const touchedSet = new Set(review.touched);
-  const orderedIds = orderLearningIds(
-    run.queue,
-    exclude,
-    requeueOrder,
-    (id) => touchedSet.has(id),
+  const orderedIds = orderLearningIds(run.queue, exclude, requeueOrder, (id) =>
+    touchedSet.has(id),
   );
 
   const learning: MemoryPoolEntry[] = [];

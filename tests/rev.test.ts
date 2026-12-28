@@ -43,7 +43,10 @@ function makeSession(ids: string[], now = BASE_TIME): MemorySession {
   );
 }
 
-function answerKind(session: MemorySession, kind: "know" | "fuzzy" | "forget"): void {
+function answerKind(
+  session: MemorySession,
+  kind: "know" | "fuzzy" | "forget",
+): void {
   session.selectedAnswers = [MEMORY_ANSWER_CODE[kind]];
   session.submit();
   flushSync();
@@ -130,7 +133,10 @@ describe("修订戳：写入时盖章（唯一收口）", () => {
     answerKind(session, "know");
     const second = session.progress.a.rev ?? 0;
     expect(first).toBeGreaterThan(0);
-    expect(second, "同一次答题会话里的两次改动不能撞成同一个戳").toBeGreaterThan(first);
+    expect(
+      second,
+      "同一次答题会话里的两次改动不能撞成同一个戳",
+    ).toBeGreaterThan(first);
   });
 
   it("不同卡各自有戳，互不影响", () => {

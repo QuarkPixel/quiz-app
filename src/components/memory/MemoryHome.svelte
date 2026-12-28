@@ -1,260 +1,260 @@
 <script lang="ts">
-    import { useMemorySession } from "@/features/memory/context";
-    import type { MemoryRoundProgress } from "@/features/memory/sessionQueries";
-    import { Button } from "$lib/components/ui/button";
-    import { cn } from "$lib/utils";
-    import SegmentedProgressBar from "../shared/SegmentedProgressBar.svelte";
-    import IconSchool from "@tabler/icons-svelte/icons/school";
-    import IconRepeat from "@tabler/icons-svelte/icons/repeat";
-    import IconCircleDashedCheck from "@tabler/icons-svelte/icons/circle-dashed-check";
-    import IconCircleDashedX from "@tabler/icons-svelte/icons/circle-dashed-x";
-    import IconCards from "@tabler/icons-svelte/icons/cards";
-    import IconRosetteDiscountCheck from "@tabler/icons-svelte/icons/rosette-discount-check";
-    import MemoryOverviewCards from "@/components/overview/MemoryOverviewCards.svelte";
-    import OverviewRail from "@/components/overview/OverviewRail.svelte";
-    import IconConfetti from "@tabler/icons-svelte/icons/confetti";
-    import IconBounceRightFilled from "@tabler/icons-svelte/icons/bounce-right-filled";
+  import { useMemorySession } from "@/features/memory/context";
+  import type { MemoryRoundProgress } from "@/features/memory/sessionQueries";
+  import { Button } from "$lib/components/ui/button";
+  import { cn } from "$lib/utils";
+  import SegmentedProgressBar from "../shared/SegmentedProgressBar.svelte";
+  import IconSchool from "@tabler/icons-svelte/icons/school";
+  import IconRepeat from "@tabler/icons-svelte/icons/repeat";
+  import IconCircleDashedCheck from "@tabler/icons-svelte/icons/circle-dashed-check";
+  import IconCircleDashedX from "@tabler/icons-svelte/icons/circle-dashed-x";
+  import IconCards from "@tabler/icons-svelte/icons/cards";
+  import IconRosetteDiscountCheck from "@tabler/icons-svelte/icons/rosette-discount-check";
+  import MemoryOverviewCards from "@/components/overview/MemoryOverviewCards.svelte";
+  import OverviewRail from "@/components/overview/OverviewRail.svelte";
+  import IconConfetti from "@tabler/icons-svelte/icons/confetti";
+  import IconBounceRightFilled from "@tabler/icons-svelte/icons/bounce-right-filled";
 
-    /**
-     * 记忆模式首页。只用现有 Button / Card 组件，不写自定义样式。
-     *
-     * 两个入口各有三种状态（共 6 种），靠「今天有没有用过 + 库里还剩多少」区分：
-     *
-     *   学习：待学习 / 今天已学完 / 本来就没有要学的内容
-     *   复习：待复习 / 今日已复习完 / 本来就没有在复习的卡片
-     */
-    interface Props {
-        /** 题库标题（侧边栏里的名字），首页顶部大字展示 */
-        name: string;
-        /** 点热力图格子：打开总览并跳到对应卡片（没有列表可跳时不传） */
-        onJump?: (id: string) => void;
+  /**
+   * 记忆模式首页。只用现有 Button / Card 组件，不写自定义样式。
+   *
+   * 两个入口各有三种状态（共 6 种），靠「今天有没有用过 + 库里还剩多少」区分：
+   *
+   *   学习：待学习 / 今天已学完 / 本来就没有要学的内容
+   *   复习：待复习 / 今日已复习完 / 本来就没有在复习的卡片
+   */
+  interface Props {
+    /** 题库标题（侧边栏里的名字），首页顶部大字展示 */
+    name: string;
+    /** 点热力图格子：打开总览并跳到对应卡片（没有列表可跳时不传） */
+    onJump?: (id: string) => void;
+  }
+
+  let { name, onJump }: Props = $props();
+
+  const session = useMemorySession();
+
+  const hasAnythingToReview = $derived(session.reviewingCount > 0);
+  // 学到一半但一道都没掌握的卡也算「有得学」：这一轮还留着，点进去接着继续
+  const hasAnythingToLearn = $derived(session.learnableCount > 0);
+
+  /**
+   * 学习入口的四种状态：
+   *   due   —— 今天还没学过一轮，还有得学 → 加重色按钮（黑底）
+   *   extra —— 今天已经学过一轮，但还有得学 → 普通按钮（白底），**仍可点**，点了就是加学
+   *   done  —— 今天学过一轮、而且没有更多新卡了 → 灰掉
+   *   empty —— 本来就没有要学的新卡 → 灰掉
+   */
+  const learnState = $derived(
+    hasAnythingToLearn
+      ? session.learnedToday
+        ? "extra"
+        : "due"
+      : session.learnedToday
+        ? "done"
+        : "empty",
+  );
+
+  /** 只有「还有得学」的两态可点：学过一轮之后按钮降色但不失效 */
+  const learnClickable = $derived(
+    learnState === "due" || learnState === "extra",
+  );
+
+  /** 复习入口的三种状态：到期的 + 答错后还没补完连对的都算「今天要复习」 */
+  const reviewState = $derived(
+    session.reviewableCount > 0
+      ? "due"
+      : hasAnythingToReview
+        ? "done"
+        : "empty",
+  );
+
+  interface EntryCard {
+    icon: typeof IconSchool;
+    title: string;
+    hint: string;
+    watermark: typeof IconSchool;
+  }
+
+  const learnCard = $derived.by<EntryCard>(() => {
+    if (learnState === "due") {
+      // 上一轮学到一半 → 说清楚是接着继续，别让人以为要从头再来
+      const resuming = session.hasOngoingRound && session.roundGoal > 0;
+      return {
+        icon: IconSchool,
+        title: "学习新的题目",
+        hint: resuming
+          ? `接着上一轮 · 已掌握 ${session.roundCompletedCount} / ${session.targetPerRound}`
+          : `还有 ${session.learnableCount} 道 · 每轮 ${session.nextBatchSize} 道`,
+        watermark: IconCircleDashedCheck,
+      };
     }
-
-    let { name, onJump }: Props = $props();
-
-    const session = useMemorySession();
-
-    const hasAnythingToReview = $derived(session.reviewingCount > 0);
-    // 学到一半但一道都没掌握的卡也算「有得学」：这一轮还留着，点进去接着继续
-    const hasAnythingToLearn = $derived(session.learnableCount > 0);
-
-    /**
-     * 学习入口的四种状态：
-     *   due   —— 今天还没学过一轮，还有得学 → 加重色按钮（黑底）
-     *   extra —— 今天已经学过一轮，但还有得学 → 普通按钮（白底），**仍可点**，点了就是加学
-     *   done  —— 今天学过一轮、而且没有更多新卡了 → 灰掉
-     *   empty —— 本来就没有要学的新卡 → 灰掉
-     */
-    const learnState = $derived(
-        hasAnythingToLearn
-            ? session.learnedToday
-                ? "extra"
-                : "due"
-            : session.learnedToday
-              ? "done"
-              : "empty",
-    );
-
-    /** 只有「还有得学」的两态可点：学过一轮之后按钮降色但不失效 */
-    const learnClickable = $derived(
-        learnState === "due" || learnState === "extra",
-    );
-
-    /** 复习入口的三种状态：到期的 + 答错后还没补完连对的都算「今天要复习」 */
-    const reviewState = $derived(
-        session.reviewableCount > 0
-            ? "due"
-            : hasAnythingToReview
-              ? "done"
-              : "empty",
-    );
-
-    interface EntryCard {
-        icon: typeof IconSchool;
-        title: string;
-        hint: string;
-        watermark: typeof IconSchool;
+    if (learnState === "extra") {
+      return {
+        icon: IconSchool,
+        title: "再学一轮",
+        hint: `今日目标已完成 · 还有 ${session.learnableCount} 道`,
+        watermark: IconBounceRightFilled,
+      };
     }
-
-    const learnCard = $derived.by<EntryCard>(() => {
-        if (learnState === "due") {
-            // 上一轮学到一半 → 说清楚是接着继续，别让人以为要从头再来
-            const resuming = session.hasOngoingRound && session.roundGoal > 0;
-            return {
-                icon: IconSchool,
-                title: "学习新的题目",
-                hint: resuming
-                    ? `接着上一轮 · 已掌握 ${session.roundCompletedCount} / ${session.targetPerRound}`
-                    : `还有 ${session.learnableCount} 道 · 每轮 ${session.nextBatchSize} 道`,
-                watermark: IconCircleDashedCheck,
-            };
-        }
-        if (learnState === "extra") {
-            return {
-                icon: IconSchool,
-                title: "再学一轮",
-                hint: `今日目标已完成 · 还有 ${session.learnableCount} 道`,
-                watermark: IconBounceRightFilled,
-            };
-        }
-        if (learnState === "done") {
-            return {
-                icon: IconCircleDashedCheck,
-                title: "今日学习已完成",
-                hint: "今日目标已学完",
-                watermark: IconConfetti,
-            };
-        }
-        return {
-            icon: IconRosetteDiscountCheck,
-            title: "学习已完成",
-            hint: "没有需要学习的卡片",
-            watermark: IconRosetteDiscountCheck,
-        };
-    });
-
-    const reviewCard = $derived.by<EntryCard>(() => {
-        if (reviewState === "due") {
-            return {
-                icon: IconRepeat,
-                title: "复习",
-                hint: `今日还有 ${session.reviewableCount} 道待复习`,
-                watermark: IconRepeat,
-            };
-        }
-        if (reviewState === "done") {
-            return {
-                icon: IconCircleDashedCheck,
-                title: "今日复习已完成",
-                hint: "所有卡片都已复习",
-                watermark: IconConfetti,
-            };
-        }
-        return {
-            icon: IconCircleDashedX,
-            title: "无需复习",
-            hint: "今天没有需要复习的卡片",
-            watermark: IconCards,
-        };
-    });
-
-    const COMPLETE_PROGRESS: MemoryRoundProgress = {
-        done: 1,
-        seen: 0,
-        total: 1,
-        segments: [],
+    if (learnState === "done") {
+      return {
+        icon: IconCircleDashedCheck,
+        title: "今日学习已完成",
+        hint: "今日目标已学完",
+        watermark: IconConfetti,
+      };
+    }
+    return {
+      icon: IconRosetteDiscountCheck,
+      title: "学习已完成",
+      hint: "没有需要学习的卡片",
+      watermark: IconRosetteDiscountCheck,
     };
-    const EMPTY_PROGRESS: MemoryRoundProgress = {
-        done: 0,
-        seen: 0,
-        total: 0,
-        segments: [],
+  });
+
+  const reviewCard = $derived.by<EntryCard>(() => {
+    if (reviewState === "due") {
+      return {
+        icon: IconRepeat,
+        title: "复习",
+        hint: `今日还有 ${session.reviewableCount} 道待复习`,
+        watermark: IconRepeat,
+      };
+    }
+    if (reviewState === "done") {
+      return {
+        icon: IconCircleDashedCheck,
+        title: "今日复习已完成",
+        hint: "所有卡片都已复习",
+        watermark: IconConfetti,
+      };
+    }
+    return {
+      icon: IconCircleDashedX,
+      title: "无需复习",
+      hint: "今天没有需要复习的卡片",
+      watermark: IconCards,
     };
+  });
 
-    const learnProgress = $derived<MemoryRoundProgress>(
-        session.bankLearningProgress,
-    );
+  const COMPLETE_PROGRESS: MemoryRoundProgress = {
+    done: 1,
+    seen: 0,
+    total: 1,
+    segments: [],
+  };
+  const EMPTY_PROGRESS: MemoryRoundProgress = {
+    done: 0,
+    seen: 0,
+    total: 0,
+    segments: [],
+  };
 
-    const reviewProgress = $derived.by<MemoryRoundProgress>(() => {
-        if (reviewState === "done") return COMPLETE_PROGRESS;
-        if (reviewState === "empty") return EMPTY_PROGRESS;
-        return session.reviewRoundProgress;
-    });
-    const learnVariant = $derived<"default" | "outline">(
-        learnState === "due" ? "default" : "outline",
-    );
-    const reviewVariant = $derived<"default" | "outline">(
-        reviewState === "due" ? "default" : "outline",
-    );
+  const learnProgress = $derived<MemoryRoundProgress>(
+    session.bankLearningProgress,
+  );
+
+  const reviewProgress = $derived.by<MemoryRoundProgress>(() => {
+    if (reviewState === "done") return COMPLETE_PROGRESS;
+    if (reviewState === "empty") return EMPTY_PROGRESS;
+    return session.reviewRoundProgress;
+  });
+  const learnVariant = $derived<"default" | "outline">(
+    learnState === "due" ? "default" : "outline",
+  );
+  const reviewVariant = $derived<"default" | "outline">(
+    reviewState === "due" ? "default" : "outline",
+  );
 </script>
 
 {#snippet cardProgressBar(progress: MemoryRoundProgress, inverted: boolean)}
-    <!--
+  <!--
         紧贴按钮最底部一整条（5px 高，由按钮自身的 overflow-hidden + rounded-lg 裁切底部圆角）；
         空进度（done === 0 && seen === 0）时不渲染整条。
         `default` 按钮底色与页面明暗相反（浅色模式下黑底、深色模式下白底），
         加 `surface-inverted` 让进度条轨道与色带按按钮自身底色的明暗取色。
     -->
-    <SegmentedProgressBar
-        {progress}
-        class={cn(
-            "bg-foreground/15 pointer-events-none absolute inset-x-0 bottom-0 z-(--z-local) h-1.25 backdrop-blur",
-            inverted && "surface-inverted",
-        )}
-    />
+  <SegmentedProgressBar
+    {progress}
+    class={cn(
+      "pointer-events-none absolute inset-x-0 bottom-0 z-(--z-local) h-1.25 bg-foreground/15 backdrop-blur",
+      inverted && "surface-inverted",
+    )}
+  />
 {/snippet}
 
 {#snippet entryButton(
-    card: EntryCard,
-    variant: "default" | "outline",
-    disabled: boolean,
-    progress: MemoryRoundProgress,
-    onclick: () => void,
+  card: EntryCard,
+  variant: "default" | "outline",
+  disabled: boolean,
+  progress: MemoryRoundProgress,
+  onclick: () => void,
 )}
-    <!--
+  <!--
         颜色全部来自主题变量：今天还没学 / 有待复习 → 加重色（default）；
         其余状态统一保留 outline 实体背景，不可点击时仅禁用交互而不退回透明 ghost。
         加重色（default）按钮用独立内描边层叠在进度条之上（避免被 z-(--z-local) 进度条或 Button 自带的 outline-none 吞掉）。
     -->
-    <Button
-        {variant}
-        {disabled}
-        {onclick}
-        class={[
-            "relative isolate h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80",
-            variant === "outline" && "hover:bg-secondary dark:hover:bg-secondary",
-        ]}
-    >
-        <card.watermark class="absolute -bottom-3 right-0 size-25 opacity-20" />
-        <card.icon stroke={1.5} class="size-8 shrink-0" />
-        <span class="flex min-w-0 flex-col items-start">
-            <span class="text-sm font-semibold">{card.title}</span>
-            <span class="text-xs opacity-60">{card.hint}</span>
-        </span>
-        {@render cardProgressBar(progress, variant === "default")}
-        {#if variant === "default"}
-            <!-- Button 自带 1px border，padding-box 裁切圆角为 radius-lg - 1px，需与之一致才不漏绿边 -->
-            <span
-                aria-hidden="true"
-                class="inset-ring-primary/20 pointer-events-none absolute inset-0 z-(--z-local) rounded-[calc(var(--radius-lg)-1px)] inset-ring"
-            ></span>
-        {/if}
-    </Button>
+  <Button
+    {variant}
+    {disabled}
+    {onclick}
+    class={[
+      "relative isolate h-auto w-full justify-start gap-3 overflow-hidden px-4 pt-3 pb-3.5 text-left disabled:opacity-80",
+      variant === "outline" && "hover:bg-secondary dark:hover:bg-secondary",
+    ]}
+  >
+    <card.watermark class="absolute right-0 -bottom-3 size-25 opacity-20" />
+    <card.icon stroke={1.5} class="size-8 shrink-0" />
+    <span class="flex min-w-0 flex-col items-start">
+      <span class="text-sm font-semibold">{card.title}</span>
+      <span class="text-xs opacity-60">{card.hint}</span>
+    </span>
+    {@render cardProgressBar(progress, variant === "default")}
+    {#if variant === "default"}
+      <!-- Button 自带 1px border，padding-box 裁切圆角为 radius-lg - 1px，需与之一致才不漏绿边 -->
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 z-(--z-local) rounded-[calc(var(--radius-lg)-1px)] inset-ring inset-ring-primary/20"
+      ></span>
+    {/if}
+  </Button>
 {/snippet}
 
 <div class="flex w-full flex-col gap-5">
-    <!-- 题库标题：首页上方正好空着，用大字展示 -->
-    <h1
-        class="text-foreground truncate text-3xl font-semibold tracking-tight"
-        title={name}
-    >
-        {name}
-    </h1>
+  <!-- 题库标题：首页上方正好空着，用大字展示 -->
+  <h1
+    class="truncate text-3xl font-semibold tracking-tight text-foreground"
+    title={name}
+  >
+    {name}
+  </h1>
 
-    <!-- 两个入口 -->
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {@render entryButton(
-            learnCard,
-            learnVariant,
-            !learnClickable,
-            learnProgress,
-            () => session.startLearning(),
-        )}
-        {@render entryButton(
-            reviewCard,
-            reviewVariant,
-            reviewState !== "due",
-            reviewProgress,
-            () => session.startReview(),
-        )}
-    </div>
+  <!-- 两个入口 -->
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    {@render entryButton(
+      learnCard,
+      learnVariant,
+      !learnClickable,
+      learnProgress,
+      () => session.startLearning(),
+    )}
+    {@render entryButton(
+      reviewCard,
+      reviewVariant,
+      reviewState !== "due",
+      reviewProgress,
+      () => session.startReview(),
+    )}
+  </div>
 
-    <!-- 与总览**同一排卡片**（`MemoryOverviewCards`，连热力图一起）：宽度不够时
+  <!-- 与总览**同一排卡片**（`MemoryOverviewCards`，连热力图一起）：宽度不够时
          横向滚动（渐变遮罩来自 rail），够宽时靠 `justify-between` 铺开。
          首页的热力图点了会打开总览并跳到那张卡（`onJump` 由 `MemoryView` 注入）；
          首页本身没有列表，跳转发生在总览里。
          `bleed` 让渐变区借用页面留白，同时首末卡片与上方按钮严丝合缝对齐。 -->
-    <OverviewRail label="统计卡片" bleed>
-        <MemoryOverviewCards {onJump} />
-    </OverviewRail>
+  <OverviewRail label="统计卡片" bleed>
+    <MemoryOverviewCards {onJump} />
+  </OverviewRail>
 </div>

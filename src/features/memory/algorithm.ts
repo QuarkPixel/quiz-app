@@ -255,7 +255,10 @@ export function scheduleReviewOffsets(
       continue;
     }
 
-    const initialOffset = Math.min(win.maxDay, Math.max(win.minDay, origOffset));
+    const initialOffset = Math.min(
+      win.maxDay,
+      Math.max(win.minDay, origOffset),
+    );
     const entry: ScheduleCardEntry = {
       id,
       origOffset,
@@ -438,7 +441,6 @@ export function effectiveLastReview(
   }
   return studyDay(fallbackNow);
 }
-
 
 // ── 日期工具（全部以「本地日」为单位，避免时区/夏令时把差一天算错） ──────────────
 
@@ -733,10 +735,7 @@ export function previewReviewIntervals(
       resetReview(progress, now, 1, retention),
       today,
     ),
-    fuzzy: formatPreviewInterval(
-      fuzzyReview(progress, now, retention),
-      today,
-    ),
+    fuzzy: formatPreviewInterval(fuzzyReview(progress, now, retention), today),
     know: formatPreviewInterval(
       advanceReview(progress, graduateDays, now, retention),
       today,

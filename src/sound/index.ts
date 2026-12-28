@@ -18,10 +18,7 @@
  */
 
 export { appSound } from "./app";
-export {
-  playHeatmapHover,
-  playHeatmapJump,
-} from "./heatmap";
+export { playHeatmapHover, playHeatmapJump } from "./heatmap";
 export { attachOverlaySound } from "./overlay.svelte";
 export {
   playSettingChoice,
@@ -29,11 +26,7 @@ export {
   playSettingStep,
   playSettingToggle,
 } from "./settings";
-export {
-  SOUND_CUES,
-  SOUND_PACK,
-  type AppSoundEvent,
-} from "./cues";
+export { SOUND_CUES, SOUND_PACK, type AppSoundEvent } from "./cues";
 export type {
   SoundGestureTarget,
   SoundPlayOptions,

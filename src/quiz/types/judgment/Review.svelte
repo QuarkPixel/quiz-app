@@ -1,12 +1,12 @@
 <script lang="ts">
-    import type { QuestionReviewProps } from "../types";
+  import type { QuestionReviewProps } from "../types";
 
-    let { question }: QuestionReviewProps = $props();
+  let { question }: QuestionReviewProps = $props();
 </script>
 
 <div class="flex items-center gap-1.5">
-    <span class="text-muted-foreground text-xs">答案</span>
-    <span class="text-success text-sm font-semibold">
-        {(question.answer as boolean) ? "正确" : "错误"}
-    </span>
+  <span class="text-xs text-muted-foreground">答案</span>
+  <span class="text-sm font-semibold text-success">
+    {(question.answer as boolean) ? "正确" : "错误"}
+  </span>
 </div>

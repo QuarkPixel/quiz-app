@@ -28,11 +28,7 @@ import type {
 import { nextRev } from "@/lib/rev";
 import { buildRuntimeState } from "@/store";
 import { dayAnchor, dayKeyOf } from "./day";
-import {
-  diffDays,
-  effectiveLastReview,
-  effectiveStability,
-} from "./algorithm";
+import { diffDays, effectiveLastReview, effectiveStability } from "./algorithm";
 import { fsrsRetrievability } from "./fsrs";
 import { memoryRoundRemaining } from "./round";
 import { appendUniqueIds, reconcileMemoryRound } from "./roundActions";
@@ -72,7 +68,8 @@ export function memorySectionOf(
 ): MemoryStoredState {
   return {
     progress: patch.progress ?? current?.progress ?? {},
-    settings: patch.settings ?? current?.settings ?? createDefaultMemorySettings(),
+    settings:
+      patch.settings ?? current?.settings ?? createDefaultMemorySettings(),
     sessions: "sessions" in patch ? patch.sessions : savedSessions,
     learnedDay: "learnedDay" in patch ? patch.learnedDay : current?.learnedDay,
   };
@@ -212,7 +209,15 @@ export function buildLearningSessionOf(params: {
   const day = sameRound && previous ? previous.day : dayKeyOf(now);
   const rev = nextRev(previous?.rev ?? 0);
 
-  return createLearningSession({ id, day, round, queue, currentId, answered, rev });
+  return createLearningSession({
+    id,
+    day,
+    round,
+    queue,
+    currentId,
+    answered,
+    rev,
+  });
 }
 
 /**
@@ -453,11 +458,7 @@ export function planReviewSessionFromDisk(params: {
     failed: sameDay ? stored.failed : [],
     streaks: sameDay ? stored.streaks : {},
     ...(sameDay && stored.penalties ? { penalties: stored.penalties } : {}),
-    rev: sameDay
-      ? stored.rev
-      : bumpRevOnNewDay
-        ? nextRev(stored?.rev ?? 0)
-        : 0,
+    rev: sameDay ? stored.rev : bumpRevOnNewDay ? nextRev(stored?.rev ?? 0) : 0,
   });
 
   return { todayIds: [...todayIds], sameDay, session };

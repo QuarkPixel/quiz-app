@@ -65,7 +65,11 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
       continue;
     }
     const record = snapshot?.banks;
-    if (record === null || typeof record !== "object" || Array.isArray(record)) {
+    if (
+      record === null ||
+      typeof record !== "object" ||
+      Array.isArray(record)
+    ) {
       unreadableShards.push(file.name);
       continue;
     }
@@ -123,7 +127,14 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
     shardBanks.set(index, bankIds);
   }
 
-  return { general, generalHash, files: [...files], banks, shardBanks, unreadableShards };
+  return {
+    general,
+    generalHash,
+    files: [...files],
+    banks,
+    shardBanks,
+    unreadableShards,
+  };
 }
 
 function parseGeneral(json: string | null): GeneralSnapshot | null {

@@ -39,7 +39,12 @@ describe("canSubmitCurrentAnswer", () => {
   it("允许空作答直接提交看答案（任意非 null 题目 → true）", () => {
     const j = makeQuestion("j", "judgment", true);
     const s = makeQuestion("s", "single", [0], [{ text: "A" }, { text: "B" }]);
-    const m = makeQuestion("m", "multiple", [0, 1], [{ text: "A" }, { text: "B" }]);
+    const m = makeQuestion(
+      "m",
+      "multiple",
+      [0, 1],
+      [{ text: "A" }, { text: "B" }],
+    );
     const b = makeQuestion("b", "blank", ["alpha", "beta"]);
     for (const q of [j, s, m, b]) {
       expect(canSubmitCurrentAnswer(q, [], [])).toBe(true);
@@ -89,11 +94,12 @@ describe("evaluateAnswer / judgment", () => {
 });
 
 describe("evaluateAnswer / single", () => {
-  const q = makeQuestion("s", "single", [1], [
-    { text: "A" },
-    { text: "B" },
-    { text: "C" },
-  ]);
+  const q = makeQuestion(
+    "s",
+    "single",
+    [1],
+    [{ text: "A" }, { text: "B" }, { text: "C" }],
+  );
 
   it("唯一正确索引匹配 → true", () => {
     expect(evaluateAnswer(q, [1], [])).toBe(true);
@@ -110,12 +116,12 @@ describe("evaluateAnswer / single", () => {
 });
 
 describe("evaluateAnswer / multiple", () => {
-  const q = makeQuestion("m", "multiple", [0, 2], [
-    { text: "A" },
-    { text: "B" },
-    { text: "C" },
-    { text: "D" },
-  ]);
+  const q = makeQuestion(
+    "m",
+    "multiple",
+    [0, 2],
+    [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }],
+  );
 
   it("全部正确且只选这些 → true（顺序无关）", () => {
     expect(evaluateAnswer(q, [0, 2], [])).toBe(true);
@@ -170,9 +176,19 @@ describe("evaluateAnswer / blank", () => {
   });
 
   it("Unicode 文本与转义元字符答案判分准确", () => {
-    const q1 = makeQuestion("b-u", "blank", ["café", "π", "おはよう", "한국어", "𠀀"]);
-    expect(evaluateAnswer(q1, [], ["CAFÉ", "Π", "おはよう", "한국어", "𠀀"])).toBe(true);
-    expect(evaluateAnswer(q1, [], ["caf", "π", "おはよう", "한국어", "𠀀"])).toBe(false);
+    const q1 = makeQuestion("b-u", "blank", [
+      "café",
+      "π",
+      "おはよう",
+      "한국어",
+      "𠀀",
+    ]);
+    expect(
+      evaluateAnswer(q1, [], ["CAFÉ", "Π", "おはよう", "한국어", "𠀀"]),
+    ).toBe(true);
+    expect(
+      evaluateAnswer(q1, [], ["caf", "π", "おはよう", "한국어", "𠀀"]),
+    ).toBe(false);
 
     const q2 = makeQuestion("b-esc", "blank", "Newton = F \\= ma");
     expect(evaluateAnswer(q2, [], ["F = ma"])).toBe(true);

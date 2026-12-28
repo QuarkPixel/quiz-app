@@ -19,13 +19,20 @@ describe("multipleType.validate", () => {
   const ctx = "第 1 题（id=m1）";
 
   it("合法 multiple（长度 2）通过", () => {
-    const item = { options: [{ text: "a" }, { text: "b" }, { text: "c" }], answer: [0, 2] };
-    expect(multipleType.validate(item as Record<string, unknown>, ctx)).toEqual([]);
+    const item = {
+      options: [{ text: "a" }, { text: "b" }, { text: "c" }],
+      answer: [0, 2],
+    };
+    expect(multipleType.validate(item as Record<string, unknown>, ctx)).toEqual(
+      [],
+    );
   });
 
   it("answer 长度 = 1 也合法（区别于 single）", () => {
     const item = { options: [{ text: "a" }, { text: "b" }], answer: [0] };
-    expect(multipleType.validate(item as Record<string, unknown>, ctx)).toEqual([]);
+    expect(multipleType.validate(item as Record<string, unknown>, ctx)).toEqual(
+      [],
+    );
   });
 
   it("answer 长度 = 3 合法", () => {
@@ -33,7 +40,9 @@ describe("multipleType.validate", () => {
       options: [{ text: "a" }, { text: "b" }, { text: "c" }, { text: "d" }],
       answer: [0, 1, 2],
     };
-    expect(multipleType.validate(item as Record<string, unknown>, ctx)).toEqual([]);
+    expect(multipleType.validate(item as Record<string, unknown>, ctx)).toEqual(
+      [],
+    );
   });
 
   it("answer 长度 != 1 不会报「单选题」相关错误", () => {
@@ -43,7 +52,10 @@ describe("multipleType.validate", () => {
   });
 
   it("options 缺失报错", () => {
-    const errs = multipleType.validate({ answer: [0] } as Record<string, unknown>, ctx);
+    const errs = multipleType.validate(
+      { answer: [0] } as Record<string, unknown>,
+      ctx,
+    );
     expect(errs).toContain(`${ctx}：选择题 options 必须是非空数组。`);
   });
 
@@ -156,10 +168,14 @@ describe("multipleType.formatCopyText", () => {
 
   it("答对时正确答案按当前选项字母顺序拼接", () => {
     expect(
-      multipleType.formatCopyText(q, {
-        ...baseContext,
-        selectedAnswers: [2, 0],
-      }, QuestionCopyPattern.QuestionWithAnswer),
+      multipleType.formatCopyText(
+        q,
+        {
+          ...baseContext,
+          selectedAnswers: [2, 0],
+        },
+        QuestionCopyPattern.QuestionWithAnswer,
+      ),
     ).toBe(
       [
         "多选题：",
@@ -176,10 +192,14 @@ describe("multipleType.formatCopyText", () => {
 
   it("答错时我的答案也按当前选项字母顺序拼接", () => {
     expect(
-      multipleType.formatCopyText(q, {
-        ...baseContext,
-        selectedAnswers: [3, 2],
-      }, QuestionCopyPattern.QuestionWithMyAnswerAndAnswer),
+      multipleType.formatCopyText(
+        q,
+        {
+          ...baseContext,
+          selectedAnswers: [3, 2],
+        },
+        QuestionCopyPattern.QuestionWithMyAnswerAndAnswer,
+      ),
     ).toBe(
       [
         "多选题：",

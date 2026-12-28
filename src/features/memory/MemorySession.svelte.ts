@@ -521,7 +521,9 @@ export class MemorySession extends ProgressSessionBase {
       playStartSound: false,
       settleAnswered: false,
     });
-    return Boolean(stored?.answered && stored.currentId === cardIdOf(this.flow));
+    return Boolean(
+      stored?.answered && stored.currentId === cardIdOf(this.flow),
+    );
   }
 
   /**
@@ -765,9 +767,7 @@ export class MemorySession extends ProgressSessionBase {
   // ── 记忆模式自己的进度与设置 ────────────────────────────────────────
 
   /** 每道题的复习阶梯（来自 `appState.memory`） */
-  progress = $derived<MemoryProgressMap>(
-    this.appState.memory?.progress ?? {},
-  );
+  progress = $derived<MemoryProgressMap>(this.appState.memory?.progress ?? {});
 
   /**
    * 当前会话的统一排班投影（响应式缓存）：
@@ -1008,7 +1008,10 @@ export class MemorySession extends ProgressSessionBase {
       localStorage.setItem(key, JSON.stringify(normalized));
       notifyStorageWrite(key);
     } catch (error) {
-      console.warn("Failed to persist normalized memory question types:", error);
+      console.warn(
+        "Failed to persist normalized memory question types:",
+        error,
+      );
     }
   }
 
@@ -1030,7 +1033,8 @@ export class MemorySession extends ProgressSessionBase {
     const resumable =
       stored !== undefined &&
       this.round !== null &&
-      stored.round.cardIds.join("\u0000") === this.round.cardIds.join("\u0000") &&
+      stored.round.cardIds.join("\u0000") ===
+        this.round.cardIds.join("\u0000") &&
       this.hasOngoingRound;
 
     if (!resumable) {
@@ -1059,7 +1063,9 @@ export class MemorySession extends ProgressSessionBase {
 
     // 池子 = 轮里还没学完的卡（顺序与 `cardIds` 一致）。
     // 复习轮借 `activePool` 当到期队列，所以**每次进学习都要重建一次**。
-    this.syncPoolToRound(resumable ? this.pendingLearningSettleId(stored) : null);
+    this.syncPoolToRound(
+      resumable ? this.pendingLearningSettleId(stored) : null,
+    );
     if (this.appState.activePool.length === 0) {
       this.deps.toast("没有新的题目了", "去「复习」里继续吧。");
       this.round = null;
@@ -1171,9 +1177,7 @@ export class MemorySession extends ProgressSessionBase {
   togglePool(): void {
     this.appState.ui.showPool = !this.appState.ui.showPool;
     this.save();
-    appSound.play(
-      this.appState.ui.showPool ? "pool-expand" : "pool-collapse",
-    );
+    appSound.play(this.appState.ui.showPool ? "pool-expand" : "pool-collapse");
   }
 
   /** 回到首页。 */
@@ -1664,7 +1668,9 @@ export class MemorySession extends ProgressSessionBase {
    *
    * 两种都不能报成功，否则用户会看到绿色的「本轮学习完成 · 已掌握 2 / 5 题」。
    */
-  private finishLearningRound(exhausted: false | "bank" | "pool" = false): void {
+  private finishLearningRound(
+    exhausted: false | "bank" | "pool" = false,
+  ): void {
     // 先把这一轮的两个数读出来，再把它丢掉（丢掉之后就只剩设置里的默认值了）
     const mastered = this.roundMastered;
     const target = this.targetPerRound;
@@ -1834,11 +1840,7 @@ export class MemorySession extends ProgressSessionBase {
     activeWork.setBusy(this.bankId, false);
     if (learned > 0) {
       void syncEngine.flush();
-      this.deps.toast(
-        "本轮复习完成",
-        `共复习 ${learned} 道卡片。`,
-        "success",
-      );
+      this.deps.toast("本轮复习完成", `共复习 ${learned} 道卡片。`, "success");
       appSound.play("round-complete");
     } else {
       this.deps.toast("今天没有需要复习的题目");
@@ -2154,9 +2156,7 @@ export class MemorySession extends ProgressSessionBase {
     this.savedSessions = next.review ? next : undefined;
   }
 
-  private loadState(
-    stored: ReturnType<typeof loadStoredState>,
-  ): RuntimeState {
+  private loadState(stored: ReturnType<typeof loadStoredState>): RuntimeState {
     return loadMemoryState({
       stored,
       questions: this.questions,

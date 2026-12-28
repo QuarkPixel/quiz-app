@@ -39,9 +39,7 @@ export type HeatmapPaint = { className: string } | { color: string };
  * 现在「要不要半透明」由 `tone` 说清楚，组件只负责把两种墨翻成 CSS 变量，
  * 点和对勾的写法就完全一样了（见 `HeatmapCard` 的 `markInk`）。
  */
-export type HeatmapInk =
-    | { tone: "cutout" }
-    | { tone: "accent"; color: string };
+export type HeatmapInk = { tone: "cutout" } | { tone: "accent"; color: string };
 
 /**
  * 格子上那一个标记。**形状**（`kind`）与**墨色**（`ink`）是两个独立的轴：
@@ -55,13 +53,12 @@ export type HeatmapInk =
  * 但新加一种形状或一种墨色都不必动另一个轴。
  */
 export type HeatmapMark =
-    | { kind: "dot"; ink: HeatmapInk }
-    | { kind: "check"; ink: HeatmapInk };
+  { kind: "dot"; ink: HeatmapInk } | { kind: "check"; ink: HeatmapInk };
 
 interface HeatmapCellBase {
-    id: string;
-    /** 状态描述（**不要**自己带 id 前缀，tooltip 里由组件统一拼成「id · 状态」） */
-    status: string;
+  id: string;
+  /** 状态描述（**不要**自己带 id 前缀，tooltip 里由组件统一拼成「id · 状态」） */
+  status: string;
 }
 
 /**
@@ -92,10 +89,10 @@ interface HeatmapCellBase {
  * localStorage、进度备份一个字都没变。
  */
 export type HeatmapCell = HeatmapCellBase & {
-    /** 底色。不给 = 中性灰 */
-    paint?: HeatmapPaint;
-    /** 标记。不给 = 只有底色 */
-    mark?: HeatmapMark;
+  /** 底色。不给 = 中性灰 */
+  paint?: HeatmapPaint;
+  /** 标记。不给 = 只有底色 */
+  mark?: HeatmapMark;
 };
 
 /** 「挖」那种墨：点与对勾共用的同一个（颜色与透明度在 `HeatmapCard` 里定义） */
@@ -108,12 +105,12 @@ export const CUTOUT_INK: HeatmapInk = { tone: "cutout" };
  * 想换颜色 / 换透明度只改 `HeatmapCard` 里的 `CUTOUT` 一处（点和勾一起变）。
  */
 export const ACTIONABLE_DOT: HeatmapMark = {
-    kind: "dot",
-    ink: CUTOUT_INK,
+  kind: "dot",
+  ink: CUTOUT_INK,
 };
 
 /** 已掌握的那个对勾（目前只有记忆模式用；刷题模式不画标记） */
 export const MASTERED_CHECK: HeatmapMark = {
-    kind: "check",
-    ink: CUTOUT_INK,
+  kind: "check",
+  ink: CUTOUT_INK,
 };

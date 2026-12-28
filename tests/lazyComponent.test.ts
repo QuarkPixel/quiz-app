@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Component } from "svelte";
 import { LazyComponent } from "@/lib/lazyComponent.svelte";
 
-const FakeComponent = (() => null) as unknown as Component<Record<string, never>>;
+const FakeComponent = (() => null) as unknown as Component<
+  Record<string, never>
+>;
 
 describe("LazyComponent 状态机", () => {
   beforeEach(() => {
@@ -15,12 +17,16 @@ describe("LazyComponent 状态机", () => {
   });
 
   it("慢网超过 slowDelayMs 才暴露 isSlowLoading，完成后归零并缓存组件", async () => {
-    let resolveLoad!: (mod: { default: Component<Record<string, never>> }) => void;
+    let resolveLoad!: (mod: {
+      default: Component<Record<string, never>>;
+    }) => void;
     const loader = new LazyComponent<Record<string, never>>(
       () =>
-        new Promise<{ default: Component<Record<string, never>> }>((resolve) => {
-          resolveLoad = resolve;
-        }),
+        new Promise<{ default: Component<Record<string, never>> }>(
+          (resolve) => {
+            resolveLoad = resolve;
+          },
+        ),
       { slowDelayMs: 180 },
     );
 

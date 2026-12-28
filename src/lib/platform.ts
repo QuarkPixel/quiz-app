@@ -17,8 +17,6 @@ export function formatModCombo(...keys: string[]): string {
 
 /** 把 `APP_SHORTCUTS` 里的 `kbd`（如 `"O"`、`"⇧I"`）格式化为当前平台的组合键文本。 */
 export function formatAppShortcut(kbd: string): string {
-  const keys = kbd
-    .split("")
-    .map((key) => (key === "⇧" ? shiftKeyLabel : key));
+  const keys = kbd.split("").map((key) => (key === "⇧" ? shiftKeyLabel : key));
   return formatModCombo(...keys);
 }

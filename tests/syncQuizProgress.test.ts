@@ -12,7 +12,14 @@
  * ——这段就是让那条路真的被走到。
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "vitest";
 
 import { SyncHarness } from "./helpers/syncSupport";
 
@@ -68,8 +75,13 @@ function seedQuizBank(hash: string, name: string): void {
 }
 
 function patchState(hash: string, patch: Record<string, unknown>): void {
-  const raw = JSON.parse(localStorage.getItem(`quiz_app_state_${hash}`) ?? "{}");
-  localStorage.setItem(`quiz_app_state_${hash}`, JSON.stringify({ ...raw, ...patch }));
+  const raw = JSON.parse(
+    localStorage.getItem(`quiz_app_state_${hash}`) ?? "{}",
+  );
+  localStorage.setItem(
+    `quiz_app_state_${hash}`,
+    JSON.stringify({ ...raw, ...patch }),
+  );
   h.tick();
 }
 
@@ -122,7 +134,8 @@ describe("刷题模式的进度同步：单边直接覆盖，双边改动报冲�
     h.engine("A");
     expect(localState(HASH_A).masteredIds).toEqual(["q2"]);
 
-    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
+    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]
+      ?.state as {
       masteredIds: string[];
     };
     expect(cloud.masteredIds).toEqual(["q2"]);
@@ -147,7 +160,8 @@ describe("刷题模式的进度同步：单边直接覆盖，双边改动报冲�
     await h.on("A", (engine) => engine.resolveConflict(HASH_A, "keepLocal"));
     h.engine("A");
     expect(localState(HASH_A).currentRound).toBe(12);
-    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
+    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]
+      ?.state as {
       currentRound: number;
     };
     expect(cloud.currentRound).toBe(12);
@@ -171,7 +185,8 @@ describe("刷题模式的进度同步：单边直接覆盖，双边改动报冲�
     h.engine("B");
     expect(localState(HASH_A).masteredMistakes).toEqual({ q1: 2 });
 
-    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
+    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]
+      ?.state as {
       masteredMistakes: Record<string, number>;
     };
     expect(cloud.masteredMistakes).toEqual({ q1: 2 });
@@ -205,7 +220,8 @@ describe("刷题模式的进度同步：单边直接覆盖，双边改动报冲�
  * 所以最终决定必须让位给**事实**——"本地这份到底有没有云端没有的东西"。
  */
 describe("mtime 猜错方向时也不能丢本地改动", () => {
-  const mtimeKey = (hash: string) => `quiz_app_sync_mtime:quiz_app_state_${hash}`;
+  const mtimeKey = (hash: string) =>
+    `quiz_app_sync_mtime:quiz_app_state_${hash}`;
 
   test("时钟回拨（mtime 比基准线还早）→ 刚答的那题不能被云端盖掉", async () => {
     const gistId = await twoDevices();
@@ -228,7 +244,8 @@ describe("mtime 猜错方向时也不能丢本地改动", () => {
     ).toBe(9);
 
     // 而且应当**补传上去**（否则下一轮还会被盖）
-    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
+    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]
+      ?.state as {
       currentRound: number;
     };
     expect(cloud.currentRound, "本地那份没被补传上去").toBe(9);
@@ -265,6 +282,8 @@ describe("mtime 猜错方向时也不能丢本地改动", () => {
     h.engine("B");
     await h.on("B", (engine) => engine.sync());
     h.engine("B");
-    expect(localState(HASH_A).currentRound, "普通 pull 被这道闸挡掉了").toBe(21);
+    expect(localState(HASH_A).currentRound, "普通 pull 被这道闸挡掉了").toBe(
+      21,
+    );
   });
 });

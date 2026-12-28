@@ -18,10 +18,7 @@ import {
   inflateRaw,
   toBase64url,
 } from "@/lib/compression";
-import {
-  SYNC_PAYLOAD_VERSION,
-  type SyncFilePayload,
-} from "./types";
+import { SYNC_PAYLOAD_VERSION, type SyncFilePayload } from "./types";
 
 // ── 公开 API ────────────────────────────────────────────────────────────────
 

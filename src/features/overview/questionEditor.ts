@@ -25,12 +25,10 @@ export interface QuestionDraft {
 }
 
 export type DraftBuildResult =
-  | { ok: true; question: Question }
-  | { ok: false; error: string };
+  { ok: true; question: Question } | { ok: false; error: string };
 
 export type QuestionListMutationResult<Q extends Question = Question> =
-  | { ok: true; questions: Q[] }
-  | { ok: false; error: string };
+  { ok: true; questions: Q[] } | { ok: false; error: string };
 
 /**
  * 为新题目生成不与现有题目冲突的编号。
@@ -129,8 +127,7 @@ export function createDraftFromQuestion(question: Question): QuestionDraft {
     options,
     choiceAnswer: choiceAnswer.length > 0 ? choiceAnswer : [0],
     blankAnswers: blankAnswers.length > 0 ? blankAnswers : [""],
-    memoryAnswer:
-      question.type === "memory" ? String(question.answer) : "",
+    memoryAnswer: question.type === "memory" ? String(question.answer) : "",
   };
 }
 

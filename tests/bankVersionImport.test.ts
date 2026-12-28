@@ -168,7 +168,12 @@ describe("pruneRemovedQuestionIdsFromState", () => {
           learning: {
             id: "r1",
             day: 20260101,
-            round: { goal: 2, cardIds: ["q1", "q2"], masteredIds: ["q1"], answers: 1 },
+            round: {
+              goal: 2,
+              cardIds: ["q1", "q2"],
+              masteredIds: ["q1"],
+              answers: 1,
+            },
             queue: ["q2"],
             currentId: "q2",
             answered: false,
@@ -178,7 +183,10 @@ describe("pruneRemovedQuestionIdsFromState", () => {
       },
     });
 
-    const pruned = pruneRemovedQuestionIdsFromState(state, new Set(["q1", "q3"]));
+    const pruned = pruneRemovedQuestionIdsFromState(
+      state,
+      new Set(["q1", "q3"]),
+    );
     expect(pruned.masteredIds).toEqual(["q1"]);
     expect(pruned.masteredMistakes).toEqual({ q1: true });
     expect(pruned.activePool.map((i) => i.id)).toEqual(["q3"]);
@@ -252,7 +260,9 @@ describe("buildBankEditClipboardText & applyBankVersionImport", () => {
   });
 
   it("复制文本不含 state，附带 Prompt 时包含字段与 id 保留说明", async () => {
-    const questions = [makeMemoryQuestion("m1", { question: "Q1", answer: "A1" })];
+    const questions = [
+      makeMemoryQuestion("m1", { question: "Q1", answer: "A1" }),
+    ];
     const withPrompt = await buildBankEditClipboardText({
       mode: "memory",
       title: "测试记忆库",
@@ -294,8 +304,20 @@ describe("buildBankEditClipboardText & applyBankVersionImport", () => {
         masteredIds: ["m1", "m2"],
         memory: {
           progress: {
-            m1: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 0 },
-            m2: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 0 },
+            m1: {
+              state: "mastered",
+              level: 0,
+              streak: 0,
+              nextDue: 0,
+              lapses: 0,
+            },
+            m2: {
+              state: "mastered",
+              level: 0,
+              streak: 0,
+              nextDue: 0,
+              lapses: 0,
+            },
           },
           settings: {
             graduateReviews: 4,
@@ -367,8 +389,20 @@ describe("buildBankEditClipboardText & applyBankVersionImport", () => {
         masteredIds: ["m1", "m2"],
         memory: {
           progress: {
-            m1: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 0 },
-            m2: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 0 },
+            m1: {
+              state: "mastered",
+              level: 0,
+              streak: 0,
+              nextDue: 0,
+              lapses: 0,
+            },
+            m2: {
+              state: "mastered",
+              level: 0,
+              streak: 0,
+              nextDue: 0,
+              lapses: 0,
+            },
           },
           settings: {
             graduateReviews: 4,
@@ -441,9 +475,9 @@ describe("BankVersionImportDialog 组件交互", () => {
     };
 
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
-    const confirmBtn = [...dialog.querySelectorAll<HTMLButtonElement>("button")].find(
-      (b) => b.textContent?.includes("确认导入"),
-    )!;
+    const confirmBtn = [
+      ...dialog.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((b) => b.textContent?.includes("确认导入"))!;
     expect(confirmBtn.disabled).toBe(true);
 
     const textarea = dialog.querySelector<HTMLTextAreaElement>(
@@ -461,7 +495,9 @@ describe("BankVersionImportDialog 组件交互", () => {
 
     expect(dialog.textContent).toContain("对应进度将直接丢弃");
     expect(
-      dialog.querySelector('[data-testid="bank-version-similarity"]')?.textContent?.trim(),
+      dialog
+        .querySelector('[data-testid="bank-version-similarity"]')
+        ?.textContent?.trim(),
     ).toBe("33%");
     expect(confirmBtn.disabled).toBe(false);
 

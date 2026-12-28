@@ -237,7 +237,10 @@ export function createSoundService(
       if (phase === "disposed") return;
       const prefs: SoundPreferences = {
         soundEnabled: next.soundEnabled === true,
-        soundVolume: sanitizeSoundVolume(next.soundVolume, SOUND_VOLUME_DEFAULT),
+        soundVolume: sanitizeSoundVolume(
+          next.soundVolume,
+          SOUND_VOLUME_DEFAULT,
+        ),
       };
       if (player !== null) syncPlayer(player, prefs);
     },

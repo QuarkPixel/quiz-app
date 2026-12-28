@@ -36,7 +36,9 @@ export const SYNCED_BANK_FIELDS = [
 if (import.meta.env.DEV) {
   for (const path of SYNCED_BANK_FIELDS) {
     const segments = path.split(".");
-    const ok = segments.length === 1 || (segments.length === 2 && segments[0] === "memory");
+    const ok =
+      segments.length === 1 ||
+      (segments.length === 2 && segments[0] === "memory");
     if (!ok) {
       throw new Error(
         `SYNCED_BANK_FIELDS 里的路径只能有一层（\`x\` 或 \`memory.x\`），收到：${path}`,
@@ -111,7 +113,8 @@ type Json = Record<string, unknown>;
  */
 export function stripDeviceLocal(state: unknown): Json | undefined {
   if (state === undefined) return undefined;
-  if (state === null || typeof state !== "object" || Array.isArray(state)) return undefined;
+  if (state === null || typeof state !== "object" || Array.isArray(state))
+    return undefined;
   const all = state as Json;
   // **白名单，不是黑名单**：只放行登记过的字段。
   //
@@ -147,7 +150,11 @@ export function attachDeviceLocal(
   syncable: unknown,
   existingLocal: unknown,
 ): Json | undefined {
-  if (syncable === null || typeof syncable !== "object" || Array.isArray(syncable)) {
+  if (
+    syncable === null ||
+    typeof syncable !== "object" ||
+    Array.isArray(syncable)
+  ) {
     return undefined;
   }
   const local = asRecord(existingLocal);
@@ -229,13 +236,15 @@ const CARD_FIELDS_SEPARATE = ["lapses"] as const;
 
 type UncoveredCard = Exclude<
   keyof MemoryProgress,
-  (typeof CARD_FIELDS_FROM_WINNER)[number] | (typeof CARD_FIELDS_SEPARATE)[number]
+  | (typeof CARD_FIELDS_FROM_WINNER)[number]
+  | (typeof CARD_FIELDS_SEPARATE)[number]
 >;
 type UncoveredTopLevel = Exclude<keyof StoredState, CoveredTopLevel>;
 type UncoveredMemory = Exclude<keyof MemoryStoredState, CoveredMemory>;
 type UncoveredGeneral = Exclude<
   keyof GeneralSnapshot,
-  (typeof SYNCED_GENERAL_FIELDS)[number] | (typeof DEVICE_LOCAL_GENERAL_FIELDS)[number]
+  | (typeof SYNCED_GENERAL_FIELDS)[number]
+  | (typeof DEVICE_LOCAL_GENERAL_FIELDS)[number]
 >;
 
 /** 有漏登记的字段时，下面每个常量的类型都会变成 `never`，赋值 `true` 立刻编译不过。 */

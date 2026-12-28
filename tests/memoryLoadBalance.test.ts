@@ -10,13 +10,20 @@ import {
   studyDay,
 } from "@/features/memory/algorithm";
 import { applyMemoryAnswerTransition } from "@/features/memory/answer";
-import { IDLE_FLOW, startReview as beginReviewRun } from "@/features/memory/flow";
+import {
+  IDLE_FLOW,
+  startReview as beginReviewRun,
+} from "@/features/memory/flow";
 import { normalizeMemoryProgress } from "@/features/memory/normalize";
 import {
   createReviewSession,
   normalizeReviewSession,
 } from "@/features/memory/session";
-import { reviewForecastOf, dueCountOf, reviewQueueTodayOf } from "@/features/memory/sessionQueries";
+import {
+  reviewForecastOf,
+  dueCountOf,
+  reviewQueueTodayOf,
+} from "@/features/memory/sessionQueries";
 import { dayKeyOf } from "@/features/memory/day";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 import type { MemoryProgress, RuntimeState } from "@/types";
@@ -109,12 +116,14 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
       lastReview: TODAY,
       ...extra,
     });
-    const questions = ["I-1-1", "I-1-2", "I-1-4", "I-1-5", "I-2-2"].map((id) => ({
-      id,
-      type: "memory" as const,
-      question: id,
-      answer: id,
-    }));
+    const questions = ["I-1-1", "I-1-2", "I-1-4", "I-1-5", "I-2-2"].map(
+      (id) => ({
+        id,
+        type: "memory" as const,
+        question: id,
+        answer: id,
+      }),
+    );
     const progress: Record<string, MemoryProgress> = {
       "I-1-1": makeFirst(),
       "I-1-2": makeFirst(),
@@ -134,7 +143,11 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
       },
       7,
     );
-    expect([day0Forecast[1].count, day0Forecast[2].count, day0Forecast[3].count]).toEqual([2, 2, 1]);
+    expect([
+      day0Forecast[1].count,
+      day0Forecast[2].count,
+      day0Forecast[3].count,
+    ]).toEqual([2, 2, 1]);
 
     // 往前加一天到明天（12 月 23 日早上 6 点）
     const tomorrow = day1 + 6 * 3600_000;
@@ -147,9 +160,16 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
       savedSessions: undefined,
     };
     expect(dueCountOf(inputTomorrow)).toBe(2);
-    expect(reviewQueueTodayOf(inputTomorrow).map((q) => q.id)).toEqual(["I-1-4", "I-1-5"]);
+    expect(reviewQueueTodayOf(inputTomorrow).map((q) => q.id)).toEqual([
+      "I-1-4",
+      "I-1-5",
+    ]);
     const day1Forecast = reviewForecastOf(inputTomorrow, 7);
-    expect([day1Forecast[0].count, day1Forecast[1].count, day1Forecast[2].count]).toEqual([2, 2, 1]);
+    expect([
+      day1Forecast[0].count,
+      day1Forecast[1].count,
+      day1Forecast[2].count,
+    ]).toEqual([2, 2, 1]);
 
     // 复习完今天的两题（I-1-4、I-1-5 被推进到 +4 天后），今天的槽位必须被冻结住，
     // 不能把明天/后天的卡提前拉回今天导致 2/2/1 变成 4/1/0
@@ -227,7 +247,9 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
 
     // 推进到第 3 天（假设第 2 天这 2 张复习完了，剩最后 1 张）：最后 1 张仍为 offset=0（今天复习）
     const day2DueIds = new Set(reviewQueueTodayOf(day2Input).map((q) => q.id));
-    const afterDay2Progress: Record<string, MemoryProgress> = { ...afterDoneProgress };
+    const afterDay2Progress: Record<string, MemoryProgress> = {
+      ...afterDoneProgress,
+    };
     for (const id of day2DueIds) {
       afterDay2Progress[id] = {
         ...afterDay2Progress[id],
@@ -240,12 +262,16 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
     const day3 = addDays(TODAY, 3);
     const day3Morning = day3 + 6 * 3600_000;
     const day3Offsets = scheduleReviewOffsets(afterDay2Progress, day3Morning);
-    const remainingId = ["I-1-1", "I-1-2", "I-2-2"].find((id) => !day2DueIds.has(id))!;
+    const remainingId = ["I-1-1", "I-1-2", "I-2-2"].find(
+      (id) => !day2DueIds.has(id),
+    )!;
     expect(day3Offsets.get(remainingId)).toBe(0);
 
     // 若第 3 天也没复习，推进到第 4 天才真正超出窗口成为逾期
     const day4Morning = addDays(TODAY, 4) + 6 * 3600_000;
-    expect(scheduleReviewOffsets(afterDay2Progress, day4Morning).get(remainingId)).toBeLessThan(0);
+    expect(
+      scheduleReviewOffsets(afterDay2Progress, day4Morning).get(remainingId),
+    ).toBeLessThan(0);
   });
 
   it("常规复习卡（level >= 2）按自身间隔平滑，临近到期不弹回尖峰，实际逐日分摊", () => {
@@ -265,7 +291,11 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
     }
 
     // 第 0 天（origOffset=4）：分散到第 3/4/5 天
-    const countByAbsDay = (now: number, p: Record<string, MemoryProgress>, occupied = 0) => {
+    const countByAbsDay = (
+      now: number,
+      p: Record<string, MemoryProgress>,
+      occupied = 0,
+    ) => {
       const today = studyDay(now);
       const map = new Map<number, number>();
       for (const off of scheduleReviewOffsets(p, now, occupied).values()) {
@@ -324,12 +354,14 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
       lastReview: TODAY,
       ...extra,
     });
-    const baseQuestions = ["I-1-1", "I-1-2", "I-1-4", "I-1-5", "I-2-2"].map((id) => ({
-      id,
-      type: "memory" as const,
-      question: id,
-      answer: id,
-    }));
+    const baseQuestions = ["I-1-1", "I-1-2", "I-1-4", "I-1-5", "I-2-2"].map(
+      (id) => ({
+        id,
+        type: "memory" as const,
+        question: id,
+        answer: id,
+      }),
+    );
     const progress: Record<string, MemoryProgress> = {
       "I-1-1": makeFirst(),
       "I-1-2": makeFirst(),
@@ -371,14 +403,27 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
       },
     };
     // 今日队列只应包含未复习的 I-1-5 + 待重练的 I-1-4，绝不能把 I-1-1 拽回今天
-    expect(reviewQueueTodayOf(retryInput).map((q) => q.id)).toEqual(["I-1-5", "I-1-4"]);
+    expect(reviewQueueTodayOf(retryInput).map((q) => q.id)).toEqual([
+      "I-1-5",
+      "I-1-4",
+    ]);
     expect(dueCountOf(retryInput)).toBe(1);
 
     // 场景 B：今日 2 张都完成，且都因降级/高留存落到明天（+1 天）
     const bothToTomorrow: Record<string, MemoryProgress> = {
       ...progress,
-      "I-1-4": { ...progress["I-1-4"], lapses: 1, nextDue: addDays(day1, 1), lastReview: day1 },
-      "I-1-5": { ...progress["I-1-5"], lapses: 1, nextDue: addDays(day1, 1), lastReview: day1 },
+      "I-1-4": {
+        ...progress["I-1-4"],
+        lapses: 1,
+        nextDue: addDays(day1, 1),
+        lastReview: day1,
+      },
+      "I-1-5": {
+        ...progress["I-1-5"],
+        lapses: 1,
+        nextDue: addDays(day1, 1),
+        lastReview: day1,
+      },
     };
     delete bothToTomorrow["I-1-4"].fuzzy;
     delete bothToTomorrow["I-1-5"].fuzzy;
@@ -510,7 +555,11 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
     }
     // 原本第 4 天 10 题，平滑后分散到 [3, 5] 天
     expect(dayCounts.get(4) ?? 0).toBeLessThan(10);
-    expect((dayCounts.get(3) ?? 0) + (dayCounts.get(4) ?? 0) + (dayCounts.get(5) ?? 0)).toBe(10);
+    expect(
+      (dayCounts.get(3) ?? 0) +
+        (dayCounts.get(4) ?? 0) +
+        (dayCounts.get(5) ?? 0),
+    ).toBe(10);
   });
 
   it("reviewForecastOf 使用全局排班结果而非原始堆积值", () => {
@@ -611,7 +660,11 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
     expect(graduated.fuzzy).toBe(true);
     expect(diffDays(TODAY, graduated.nextDue)).toBe(1);
 
-    const advanced = advanceReview(graduated, 116, addDays(TODAY, 1) + 6 * 3600_000);
+    const advanced = advanceReview(
+      graduated,
+      116,
+      addDays(TODAY, 1) + 6 * 3600_000,
+    );
     expect(advanced.fuzzy).toBeUndefined();
   });
 
@@ -641,7 +694,9 @@ describe("记忆模式：全局确定性负载均衡与首轮优先级", () => {
       rev: 2,
     });
 
-    const restored = normalizeReviewSession(JSON.parse(JSON.stringify(session)));
+    const restored = normalizeReviewSession(
+      JSON.parse(JSON.stringify(session)),
+    );
     expect(restored?.penalties?.q1).toEqual({ kind: "fuzzy", base: baseCard });
 
     const restoredFlow = beginReviewRun(["q1"], {

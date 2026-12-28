@@ -22,7 +22,15 @@ async function seedApp(
   },
 ): Promise<void> {
   await page.addInitScript(
-    ({ banks, activeBank, syncConfig, GENERAL_KEY, QUESTIONS_PREFIX, STATE_PREFIX, SYNC_CONFIG_KEY }) => {
+    ({
+      banks,
+      activeBank,
+      syncConfig,
+      GENERAL_KEY,
+      QUESTIONS_PREFIX,
+      STATE_PREFIX,
+      SYNC_CONFIG_KEY,
+    }) => {
       if (sessionStorage.getItem("__e2e_seeded__")) return;
       sessionStorage.setItem("__e2e_seeded__", "1");
       localStorage.clear();
@@ -151,7 +159,9 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
 
     // 必须留在判分页（不被 updateBank 重置为空表单），且「下一题」按钮可见
     await expect(page.getByRole("button", { name: /下一题/ })).toBeVisible();
-    await expect(page.locator("input.blank-input").first()).toHaveValue("F = ma");
+    await expect(page.locator("input.blank-input").first()).toHaveValue(
+      "F = ma",
+    );
 
     // 校验盘上题库已转义写入 `F \= ma`
     const savedQuestions = await page.evaluate(
@@ -172,10 +182,30 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
           name: "计基概念",
           mode: "memory",
           questions: [
-            { id: "m1", type: "memory", question: "什么是缓存局部性？", answer: "时间局部性与空间局部性" },
-            { id: "m2", type: "memory", question: "什么是虚拟内存？", answer: "按需分页的地址抽象" },
-            { id: "m3", type: "memory", question: "什么是流水线冒险？", answer: "结构、数据与控制冒险" },
-            { id: "m4", type: "memory", question: "什么是中断？", answer: "外部异步事件触发的上下文切换" },
+            {
+              id: "m1",
+              type: "memory",
+              question: "什么是缓存局部性？",
+              answer: "时间局部性与空间局部性",
+            },
+            {
+              id: "m2",
+              type: "memory",
+              question: "什么是虚拟内存？",
+              answer: "按需分页的地址抽象",
+            },
+            {
+              id: "m3",
+              type: "memory",
+              question: "什么是流水线冒险？",
+              answer: "结构、数据与控制冒险",
+            },
+            {
+              id: "m4",
+              type: "memory",
+              question: "什么是中断？",
+              answer: "外部异步事件触发的上下文切换",
+            },
           ],
           state: {
             masteredIds: [],
@@ -196,7 +226,15 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
             ui: { progressFocused: false, showPool: false },
             memory: {
               progress: {
-                m1: { state: "learning", level: 0, streak: 0, nextDue: 0, lapses: 0, fuzzy: true, rev: 1 },
+                m1: {
+                  state: "learning",
+                  level: 0,
+                  streak: 0,
+                  nextDue: 0,
+                  lapses: 0,
+                  fuzzy: true,
+                  rev: 1,
+                },
               },
               settings: {
                 graduateReviews: 4,
@@ -208,7 +246,12 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
                 learning: {
                   id: "old-round",
                   day: 20261224,
-                  round: { goal: 1, cardIds: ["m1"], masteredIds: [], answers: 1 },
+                  round: {
+                    goal: 1,
+                    cardIds: ["m1"],
+                    masteredIds: [],
+                    answers: 1,
+                  },
                   queue: ["m1"],
                   currentId: "m1",
                   answered: false,
@@ -259,7 +302,12 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
               id: "s1",
               type: "single",
               question: "1 + 1 等于几？",
-              options: [{ text: "1" }, { text: "2" }, { text: "3" }, { text: "4" }],
+              options: [
+                { text: "1" },
+                { text: "2" },
+                { text: "3" },
+                { text: "4" },
+              ],
               answer: [1],
             },
           ],
@@ -296,20 +344,26 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
           id: "swapbank0000000a",
           name: "题库 Alpha",
           mode: "memory",
-          questions: [{ id: "a1", type: "memory", question: "Alpha Q1", answer: "A1" }],
+          questions: [
+            { id: "a1", type: "memory", question: "Alpha Q1", answer: "A1" },
+          ],
         },
         {
           id: "swapbank0000000b",
           name: "题库 Beta",
           mode: "memory",
-          questions: [{ id: "b1", type: "memory", question: "Beta Q1", answer: "B1" }],
+          questions: [
+            { id: "b1", type: "memory", question: "Beta Q1", answer: "B1" },
+          ],
         },
       ],
       activeBank: "swapbank0000000a",
     });
 
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "题库 Alpha" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "题库 Alpha" }),
+    ).toBeVisible();
 
     const btnA = page.getByRole("button", { name: /题库 Alpha/ }).first();
     const btnB = page.getByRole("button", { name: /题库 Beta/ }).first();
@@ -323,7 +377,9 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
 
     // 切完瞬间检查离场层：所有带 data-swap-leaving 的节点必须是 position: absolute
     const leavingCheck = await page.evaluate(() => {
-      const leaving = Array.from(document.querySelectorAll<HTMLElement>("[data-swap-leaving]"));
+      const leaving = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-swap-leaving]"),
+      );
       return leaving.map((el) => ({
         position: el.style.position,
         pointerEvents: el.style.pointerEvents,
@@ -336,7 +392,9 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
 
     // 过渡结束后只剩唯一主屏，且显示题库 Beta
     await page.waitForTimeout(350);
-    await expect(page.getByRole("heading", { name: "题库 Beta" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "题库 Beta" }),
+    ).toBeVisible();
     const remainingLeaving = await page.locator("[data-swap-leaving]").count();
     expect(remainingLeaving).toBe(0);
   });
@@ -497,7 +555,11 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
         return;
       }
 
-      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: "[]",
+      });
     });
 
     const tab1 = await context.newPage();
@@ -507,7 +569,9 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
           id: "syncbank00000001",
           name: "同步测试库",
           mode: "memory",
-          questions: [{ id: "q1", type: "memory", question: "Q1", answer: "A1" }],
+          questions: [
+            { id: "q1", type: "memory", question: "Q1", answer: "A1" },
+          ],
         },
       ],
       syncConfig: {
@@ -519,12 +583,16 @@ test.describe("核心真浏览器 E2E 冒烟", () => {
       },
     });
     await tab1.goto("/");
-    await expect(tab1.getByRole("heading", { name: "同步测试库" })).toBeVisible();
+    await expect(
+      tab1.getByRole("heading", { name: "同步测试库" }),
+    ).toBeVisible();
 
     // 打开 Tab 2（共享同一个 localStorage，初始 gistId 均为空）
     const tab2 = await context.newPage();
     await tab2.goto("/");
-    await expect(tab2.getByRole("heading", { name: "同步测试库" })).toBeVisible();
+    await expect(
+      tab2.getByRole("heading", { name: "同步测试库" }),
+    ).toBeVisible();
 
     // Tab 1 按 ⌘Y 触发首次同步，创建 Gist 并写回 localStorage
     await tab1.keyboard.press("ControlOrMeta+y");

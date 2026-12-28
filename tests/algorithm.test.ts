@@ -8,11 +8,7 @@ import {
   getRequiredStreak,
 } from "@/algorithm";
 import { computeLearningSegments } from "@/features/quiz/learningProgress";
-import {
-  debug,
-  installDebugConsoleCommands,
-  setDebug,
-} from "@/lib/debug";
+import { debug, installDebugConsoleCommands, setDebug } from "@/lib/debug";
 import {
   createActivePoolItem,
   createDefaultSettings,
@@ -176,7 +172,10 @@ describe("fillActivePool", () => {
     const state = makeState({
       pendingIds: ["a", "b", "c", "d"],
       activePool: [],
-      settings: makeSettings({ activePoolSize: 2, selectionMode: "sequential" }),
+      settings: makeSettings({
+        activePoolSize: 2,
+        selectionMode: "sequential",
+      }),
     });
 
     const result = fillActivePool(state);
@@ -188,7 +187,10 @@ describe("fillActivePool", () => {
     const state = makeState({
       pendingIds: ["b", "c", "d"],
       activePool: [poolItem("a")],
-      settings: makeSettings({ activePoolSize: 3, selectionMode: "sequential" }),
+      settings: makeSettings({
+        activePoolSize: 3,
+        selectionMode: "sequential",
+      }),
     });
 
     const result = fillActivePool(state);
@@ -213,7 +215,10 @@ describe("fillActivePool", () => {
     const state = makeState({
       pendingIds: ["a"],
       activePool: [],
-      settings: makeSettings({ activePoolSize: 5, selectionMode: "sequential" }),
+      settings: makeSettings({
+        activePoolSize: 5,
+        selectionMode: "sequential",
+      }),
     });
 
     const result = fillActivePool(state);
@@ -225,7 +230,10 @@ describe("fillActivePool", () => {
     const state = makeState({
       pendingIds: ["b", "c"],
       activePool: [poolItem("a"), poolItem("b")],
-      settings: makeSettings({ activePoolSize: 2, selectionMode: "sequential" }),
+      settings: makeSettings({
+        activePoolSize: 2,
+        selectionMode: "sequential",
+      }),
     });
     const result = fillActivePool(state);
     expect(result.activePool.map((i) => i.id)).toEqual(["a", "b"]);
@@ -237,7 +245,10 @@ describe("fillActivePool", () => {
       pendingIds: ["a"],
       activePool: [],
       currentRound: 42,
-      settings: makeSettings({ activePoolSize: 5, selectionMode: "sequential" }),
+      settings: makeSettings({
+        activePoolSize: 5,
+        selectionMode: "sequential",
+      }),
     });
     const result = fillActivePool(state);
     expect(result.activePool[0]).toMatchObject({
@@ -567,10 +578,7 @@ describe("applyAnswer", () => {
 
   it("答对达到 streak：题进 mastered，pool 立即补一个 pending", () => {
     const state = makeState({
-      activePool: [
-        poolItem("a", { consecutiveCorrect: 2 }),
-        poolItem("b"),
-      ],
+      activePool: [poolItem("a", { consecutiveCorrect: 2 }), poolItem("b")],
       pendingIds: ["c"],
       settings: makeSettings({
         activePoolSize: 2,

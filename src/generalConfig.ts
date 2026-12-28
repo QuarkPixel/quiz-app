@@ -20,7 +20,10 @@ import {
   STORAGE_KEY_GENERAL,
 } from "./config";
 import { isRecord } from "./lib/utils";
-import { createDefaultBankSettings, sanitizeBankSettings } from "./bankSettings";
+import {
+  createDefaultBankSettings,
+  sanitizeBankSettings,
+} from "./bankSettings";
 import {
   createDefaultGlobalSettings,
   sanitizeGlobalSettings,
@@ -43,8 +46,6 @@ export function createDefaultGeneralConfig(): GeneralConfig {
     globalSettings: createDefaultGlobalSettings(),
   };
 }
-
-
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);

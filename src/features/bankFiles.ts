@@ -152,8 +152,7 @@ export function promptOf(
 }
 
 export type BankExportResult =
-  | { ok: true; warning?: string }
-  | { ok: false; message: BankFileMessage };
+  { ok: true; warning?: string } | { ok: false; message: BankFileMessage };
 
 function success(fileName: string): BankImportOutcome {
   return { kind: "success", fileName };
@@ -175,8 +174,7 @@ function mapImportResult(
   switch (result.kind) {
     case "ok": {
       const importedName =
-        source.listBanks().find((b) => b.id === result.id)?.name ??
-        fileName;
+        source.listBanks().find((b) => b.id === result.id)?.name ?? fileName;
       return result.stateError === undefined
         ? success(importedName)
         : failure({
@@ -542,9 +540,7 @@ export class BankImportSession {
     readText_?: () => Promise<string>,
   ): Promise<BankImportSession> {
     const session = new BankImportSession(source, 1);
-    session.phase = openImport([
-      await importBankClipboard(source, readText_),
-    ]);
+    session.phase = openImport([await importBankClipboard(source, readText_)]);
     return session;
   }
 

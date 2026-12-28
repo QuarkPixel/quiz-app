@@ -138,11 +138,7 @@ export abstract class ProgressSessionBase {
   // ── 全局设置开关 ────────────────────────────────────────────────────
 
   toggleSound(): void {
-    toggleSoundPreference(
-      this.globalSettingsRef,
-      this.deps.toast,
-      appSound,
-    );
+    toggleSoundPreference(this.globalSettingsRef, this.deps.toast, appSound);
   }
 
   setSoundEnabled(next: boolean): void {

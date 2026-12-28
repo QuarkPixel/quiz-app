@@ -69,7 +69,16 @@ const FULL_STATE = {
     rev: 5,
   },
   memory: {
-    progress: { q1: { state: "reviewing", level: 2, streak: 0, nextDue: 123, lapses: 0, rev: 9 } },
+    progress: {
+      q1: {
+        state: "reviewing",
+        level: 2,
+        streak: 0,
+        nextDue: 123,
+        lapses: 0,
+        rev: 9,
+      },
+    },
     settings: { graduateLevel: 7, roundTarget: 5, lockRoundTarget: false },
     learnedDay: 20250101,
     sessions: {
@@ -100,7 +109,9 @@ const FULL_STATE = {
 
 describe("剥掉设备本地字段", () => {
   it("设备本地字段一个都不剩，同步字段一个都不少", () => {
-    const stripped = stripDeviceLocal(FULL_STATE as unknown as Record<string, unknown>)!;
+    const stripped = stripDeviceLocal(
+      FULL_STATE as unknown as Record<string, unknown>,
+    )!;
     for (const field of DEVICE_LOCAL_BANK_FIELDS) {
       expect(field in stripped, `${field} 不该被同步出去`).toBe(false);
     }
@@ -117,15 +128,21 @@ describe("剥掉设备本地字段", () => {
   });
 
   it("修订戳要跟着卡片一起同步（丢了就没法判断谁更晚）", () => {
-    const stripped = stripDeviceLocal(FULL_STATE as unknown as Record<string, unknown>)!;
-    const progress = (stripped.memory as Record<string, Record<string, { rev?: number }>>).progress;
+    const stripped = stripDeviceLocal(
+      FULL_STATE as unknown as Record<string, unknown>,
+    )!;
+    const progress = (
+      stripped.memory as Record<string, Record<string, { rev?: number }>>
+    ).progress;
     expect(progress.q1?.rev).toBe(9);
   });
 });
 
 describe("写回本地时贴回本机的设备本地字段", () => {
   it("拉取 / 合并的结果里没有 UI 状态与会话池子 → 必须保留本机那份", () => {
-    const syncable = stripDeviceLocal(FULL_STATE as unknown as Record<string, unknown>);
+    const syncable = stripDeviceLocal(
+      FULL_STATE as unknown as Record<string, unknown>,
+    );
     const merged = attachDeviceLocal(syncable, FULL_STATE)!;
     // 本机的这些字段原样还在（否则一次同步就把用户的界面状态清空了）
     expect(merged.ui).toEqual(FULL_STATE.ui);
@@ -139,7 +156,18 @@ describe("写回本地时贴回本机的设备本地字段", () => {
     const remoteSyncable = {
       currentRound: 99,
       masteredIds: ["q9"],
-      memory: { progress: { q9: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 0, rev: 5 } } },
+      memory: {
+        progress: {
+          q9: {
+            state: "mastered",
+            level: 0,
+            streak: 0,
+            nextDue: 0,
+            lapses: 0,
+            rev: 5,
+          },
+        },
+      },
     };
     const merged = attachDeviceLocal(remoteSyncable, FULL_STATE)!;
     expect(merged.currentRound).toBe(99);

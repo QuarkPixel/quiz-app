@@ -103,9 +103,9 @@ describe("computeBlankDiff —— 特殊格式答案支持", () => {
     expect(hw).not.toBeNull();
     expect(visibleUserText(hw!)).toBe("do homewrok");
     // 不应强行把可选的 one's 标成 missing
-    expect(hw!.some((s) => s.type === "missing" && s.text.includes("one"))).toBe(
-      false,
-    );
+    expect(
+      hw!.some((s) => s.type === "missing" && s.text.includes("one")),
+    ).toBe(false);
 
     expect(computeBlankDiff("ask not to d", "ask sb (not) to do sth")).toEqual<
       BlankDiffSegment[]
@@ -124,9 +124,9 @@ describe("computeBlankDiff —— 特殊格式答案支持", () => {
       { type: "equal", text: "a" },
     ]);
 
-    expect(computeBlankDiff("make headwa", "make progress = make headway")).toEqual<
-      BlankDiffSegment[]
-    >([
+    expect(
+      computeBlankDiff("make headwa", "make progress = make headway"),
+    ).toEqual<BlankDiffSegment[]>([
       { type: "equal", text: "make headwa" },
       { type: "missing", text: "y" },
     ]);
@@ -225,10 +225,7 @@ describe("computeBlankDiff —— 保留用户原始输入样貌", () => {
 
   it("缺失内容跨词时用自然分隔展示，不把单词粘在一起", () => {
     expect(
-      computeBlankDiff(
-        "answer of the question",
-        "the answer to the question",
-      ),
+      computeBlankDiff("answer of the question", "the answer to the question"),
     ).toEqual<BlankDiffSegment[]>([
       { type: "missing", text: "the" },
       { type: "equal", text: " answer " },
@@ -249,11 +246,15 @@ describe("computeBlankDiff —— 保留用户原始输入样貌", () => {
   });
 
   it("含非 BMP 代理对（CJK 扩展 B 𠀀）时按完整码点切片，不切半个代理对", () => {
-    expect(computeBlankDiff("测𠀀试文", "测𠀀试文本")).toEqual<BlankDiffSegment[]>([
+    expect(computeBlankDiff("测𠀀试文", "测𠀀试文本")).toEqual<
+      BlankDiffSegment[]
+    >([
       { type: "equal", text: "测𠀀试文" },
       { type: "missing", text: "本" },
     ]);
-    expect(computeBlankDiff("测试文本", "测𠀀试文本")).toEqual<BlankDiffSegment[]>([
+    expect(computeBlankDiff("测试文本", "测𠀀试文本")).toEqual<
+      BlankDiffSegment[]
+    >([
       { type: "equal", text: "测" },
       { type: "missing", text: "𠀀" },
       { type: "equal", text: "试文本" },
@@ -261,9 +262,11 @@ describe("computeBlankDiff —— 保留用户原始输入样貌", () => {
   });
 
   it("含 NFD 组合音标簇（cafe\\u0301）时保持完整簇不断裂", () => {
-    expect(computeBlankDiff("cafe\u0301s", "café")).toEqual<BlankDiffSegment[]>([
-      { type: "equal", text: "cafe\u0301" },
-      { type: "extra", text: "s" },
-    ]);
+    expect(computeBlankDiff("cafe\u0301s", "café")).toEqual<BlankDiffSegment[]>(
+      [
+        { type: "equal", text: "cafe\u0301" },
+        { type: "extra", text: "s" },
+      ],
+    );
   });
 });

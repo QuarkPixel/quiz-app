@@ -79,7 +79,9 @@ const INITIAL_DIFFICULTY_EASY = fsrsInitialDifficulty(4);
 
 /** 学习阶段累计答错 `lapses` 次后进入复习时的初始难度（温和上调，不锁死）。 */
 export function fsrsInitialDifficultyWithLapses(lapses: number): number {
-  const safeLapses = Number.isFinite(lapses) ? Math.max(0, Math.floor(lapses)) : 0;
+  const safeLapses = Number.isFinite(lapses)
+    ? Math.max(0, Math.floor(lapses))
+    : 0;
   const base = fsrsInitialDifficulty(3);
   return roundFsrsNumber(
     clamp(base + safeLapses * 0.4, FSRS_MIN_DIFFICULTY, FSRS_MAX_DIFFICULTY),

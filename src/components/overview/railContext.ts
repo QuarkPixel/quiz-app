@@ -11,9 +11,9 @@ const RAIL_KEY = Symbol("overview-rail");
  * （组件单测、或者以后把热力图放到别处）返回 `null`，调用方按「不虚拟化」处理。
  */
 export function provideOverviewRail(rail: RailScroll): void {
-    setContext(RAIL_KEY, rail);
+  setContext(RAIL_KEY, rail);
 }
 
 export function useOverviewRail(): RailScroll | null {
-    return getContext<RailScroll | null>(RAIL_KEY) ?? null;
+  return getContext<RailScroll | null>(RAIL_KEY) ?? null;
 }

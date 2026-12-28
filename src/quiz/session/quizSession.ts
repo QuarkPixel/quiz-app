@@ -17,8 +17,6 @@
 import { isRecord } from "@/lib/utils";
 import type { QuizSessionState } from "@/types";
 
-
-
 function toNonNegativeInt(value: unknown, fallback = 0): number {
   const numberValue = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(numberValue)) return fallback;
@@ -28,9 +26,7 @@ function toNonNegativeInt(value: unknown, fallback = 0): number {
 /** 整数数组（作答下标 / 选项顺序）；非法项按 0 处理，超长截断。 */
 function intArray(value: unknown, max: number): number[] {
   if (!Array.isArray(value)) return [];
-  return value
-    .slice(0, max)
-    .map((item) => toNonNegativeInt(item, 0));
+  return value.slice(0, max).map((item) => toNonNegativeInt(item, 0));
 }
 
 /** 字符串数组（填空作答）；非字符串项丢掉。 */
@@ -82,7 +78,8 @@ export function normalizeQuizSession(
   validIds?: ReadonlySet<string>,
 ): QuizSessionState | undefined {
   if (!isRecord(raw)) return undefined;
-  const currentId = typeof raw.currentId === "string" ? raw.currentId.trim() : "";
+  const currentId =
+    typeof raw.currentId === "string" ? raw.currentId.trim() : "";
   if (currentId.length === 0) return undefined;
   if (validIds !== undefined && !validIds.has(currentId)) return undefined;
 

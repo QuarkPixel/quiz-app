@@ -78,7 +78,9 @@ describe("TokenDraft 编辑态验证与竞态保护", () => {
 
     // 验证中改字：退回 editing，随后返回的过期 settleTest / failTest 被整份丢弃
     const editedMidFlight = editText("tok-2");
-    expect(settleTest(editedMidFlight, [makeGist("g1")], "")).toBe(editedMidFlight);
+    expect(settleTest(editedMidFlight, [makeGist("g1")], "")).toBe(
+      editedMidFlight,
+    );
     expect(failTest(editedMidFlight, "401")).toBe(editedMidFlight);
 
     // 失败后可重试
@@ -93,16 +95,28 @@ describe("TokenDraft 编辑态验证与竞态保护", () => {
     const gSaved = makeGist("g-saved", false);
 
     // 1. 优先选已保存 gistId
-    const v1 = settleTest(beginTest(editText("t")), [gOther, gSync, gSaved], "g-saved");
+    const v1 = settleTest(
+      beginTest(editText("t")),
+      [gOther, gSync, gSaved],
+      "g-saved",
+    );
     expect(v1.kind === "verified" && v1.pickedId).toBe("g-saved");
 
     // 2. 重验时保留用户之前在列表里选中的项（含显式选择 NEW_GIST）
     const picked = pickGist(v1, "g-other");
-    const v2 = settleTest(beginTest(picked), [gOther, gSync, gSaved], "g-saved");
+    const v2 = settleTest(
+      beginTest(picked),
+      [gOther, gSync, gSaved],
+      "g-saved",
+    );
     expect(v2.kind === "verified" && v2.pickedId).toBe("g-other");
 
     const pickedNew = pickGist(v1, NEW_GIST);
-    const v2New = settleTest(beginTest(pickedNew), [gOther, gSync, gSaved], "g-saved");
+    const v2New = settleTest(
+      beginTest(pickedNew),
+      [gOther, gSync, gSaved],
+      "g-saved",
+    );
     expect(v2New.kind === "verified" && v2New.pickedId).toBe(NEW_GIST);
 
     // 3. 无已保存匹配时，选像本应用同步片段的那条
@@ -124,11 +138,19 @@ describe("TokenDraft 编辑态验证与竞态保护", () => {
       "g1",
     );
     const droppedOther = dropGist(verified, "g2");
-    expect(droppedOther.kind === "verified" && droppedOther.pickedId).toBe("g1");
-    expect(droppedOther.kind === "verified" && droppedOther.gists.map((g) => g.id)).toEqual(["g1"]);
+    expect(droppedOther.kind === "verified" && droppedOther.pickedId).toBe(
+      "g1",
+    );
+    expect(
+      droppedOther.kind === "verified" && droppedOther.gists.map((g) => g.id),
+    ).toEqual(["g1"]);
 
     const droppedCurrent = dropGist(droppedOther, "g1");
-    expect(droppedCurrent.kind === "verified" && droppedCurrent.pickedId).toBe(NEW_GIST);
-    expect(droppedCurrent.kind === "verified" && droppedCurrent.gists).toEqual([]);
+    expect(droppedCurrent.kind === "verified" && droppedCurrent.pickedId).toBe(
+      NEW_GIST,
+    );
+    expect(droppedCurrent.kind === "verified" && droppedCurrent.gists).toEqual(
+      [],
+    );
   });
 });

@@ -37,7 +37,12 @@ function makeBank(): QuizBank {
     mode: "quiz",
     questions: [
       q("judgment_1", "judgment", true),
-      q("single_1", "single", [0], [{ text: "A" }, { text: "B" }, { text: "C" }]),
+      q(
+        "single_1",
+        "single",
+        [0],
+        [{ text: "A" }, { text: "B" }, { text: "C" }],
+      ),
       q("blank_1", "blank", "hello"),
     ],
   };
@@ -205,7 +210,12 @@ describe("刷题模式：会话失效时正常出题", () => {
   });
 
   it("空题库：不留下指向不存在的会话", () => {
-    const bank: QuizBank = { id: HASH, name: "empty", mode: "quiz", questions: [] };
+    const bank: QuizBank = {
+      id: HASH,
+      name: "empty",
+      mode: "quiz",
+      questions: [],
+    };
     const session = new QuizSession(bank, makeDeps());
     session.initialize();
     expect(session.currentQuestion).toBeNull();

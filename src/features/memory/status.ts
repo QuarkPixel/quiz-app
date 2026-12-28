@@ -19,10 +19,7 @@ import type {
 import { memoryRoundRemaining } from "./round";
 
 export type MemoryLearningStatus =
-  | "unlearned"
-  | "learning"
-  | "reviewing"
-  | "mastered";
+  "unlearned" | "learning" | "reviewing" | "mastered";
 
 /** 当前学习轮中尚未学会的卡片 id 集合（无进行中的学习轮时为空集）。 */
 export function activeRoundLearningIdsOf(

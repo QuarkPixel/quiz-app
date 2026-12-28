@@ -34,12 +34,19 @@ import {
 import { devDayOffset, devNow } from "@/features/memory/devClock";
 import { loadStoredState, saveState } from "@/store";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
-import { createLearningSession, createReviewSession } from "@/features/memory/session";
+import {
+  createLearningSession,
+  createReviewSession,
+} from "@/features/memory/session";
 import { showCard, startReview, type MemoryFlow } from "@/features/memory/flow";
 import type { MemoryRoundState } from "@/types";
-import { FIXED_NOW, makeMemoryQuestion, makeStoredState } from "./helpers/fixtures";
+import {
+  FIXED_NOW,
+  makeMemoryQuestion,
+  makeStoredState,
+} from "./helpers/fixtures";
 
-const identityShuffle = <T,>(items: T[]): T[] => [...items];
+const identityShuffle = <T>(items: T[]): T[] => [...items];
 
 describe("memorySectionOf / withProgress / withSyncedMasteredIds", () => {
   it("memorySectionOf：未传入的字段原样保留，显式传 undefined 则清除", () => {
@@ -118,7 +125,13 @@ describe("memorySectionOf / withProgress / withSyncedMasteredIds", () => {
         masteredIds: [],
         memory: {
           progress: {
-            q1: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 0 },
+            q1: {
+              state: "mastered",
+              level: 0,
+              streak: 0,
+              nextDue: 0,
+              lapses: 0,
+            },
             q2: createReviewProgress(FIXED_NOW),
           },
           settings: createDefaultMemorySettings(),
@@ -130,7 +143,11 @@ describe("memorySectionOf / withProgress / withSyncedMasteredIds", () => {
     expect(runtime.masteredIds).toEqual(["q1"]);
 
     // 非记忆模式原样返回
-    const noMemory = withSyncedMasteredIds({ ...runtime, memory: undefined, masteredIds: ["x"] });
+    const noMemory = withSyncedMasteredIds({
+      ...runtime,
+      memory: undefined,
+      masteredIds: ["x"],
+    });
     expect(noMemory.masteredIds).toEqual(["x"]);
   });
 });
@@ -188,7 +205,12 @@ describe("buildLearningSessionOf / buildReviewSessionOf / buildSessions", () => 
     const previous = createLearningSession({
       id: "sess-1",
       day: dayKeyOf(FIXED_NOW),
-      round: { goal: 3, cardIds: ["q1", "q2", "q3"], masteredIds: [], answers: 0 },
+      round: {
+        goal: 3,
+        cardIds: ["q1", "q2", "q3"],
+        masteredIds: [],
+        answers: 0,
+      },
       queue: ["q1", "q2"],
       currentId: "q2",
       answered: false,
@@ -239,7 +261,12 @@ describe("buildLearningSessionOf / buildReviewSessionOf / buildSessions", () => 
     const idleFlow: MemoryFlow = { run: { kind: "idle" }, card: null };
 
     expect(
-      buildReviewSessionOf({ run: "idle", flow: idleFlow, previous: prev, now: FIXED_NOW }),
+      buildReviewSessionOf({
+        run: "idle",
+        flow: idleFlow,
+        previous: prev,
+        now: FIXED_NOW,
+      }),
     ).toBe(prev);
     expect(buildSessions(undefined, undefined)).toBeUndefined();
     expect(buildSessions(undefined, prev)).toEqual({ review: prev });

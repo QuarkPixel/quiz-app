@@ -54,7 +54,7 @@ export const OVERVIEW_RAIL_TOP_PADDING = 12;
  * 刚好上滑并吸顶到视口顶边，同时 rail 完整缩小渐隐。
  */
 export const OVERVIEW_RAIL_COLLAPSE_DISTANCE =
-    OVERVIEW_RAIL_HEIGHT + OVERVIEW_RAIL_TOP_PADDING;
+  OVERVIEW_RAIL_HEIGHT + OVERVIEW_RAIL_TOP_PADDING;
 
 /**
  * 格子正中那个「点」的图标盒子边长（像素）。
@@ -78,7 +78,8 @@ export const OVERVIEW_CELL_CHECK_SIZE = 6;
 export const OVERVIEW_HEATMAP_BUFFER_COLUMNS = 3;
 
 /** 热力图每列的高度：`rows` 个格子（每个都是 stride 见方）。 */
-export const OVERVIEW_HEATMAP_HEIGHT = OVERVIEW_CELL_ROWS * OVERVIEW_CELL_STRIDE;
+export const OVERVIEW_HEATMAP_HEIGHT =
+  OVERVIEW_CELL_ROWS * OVERVIEW_CELL_STRIDE;
 
 /** 从热力图等入口跳转到总览卡片后，高亮光环保持的时长（毫秒）。 */
 export const OVERVIEW_CARD_HIGHLIGHT_MS = 1800;

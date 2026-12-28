@@ -2,8 +2,7 @@ import type { BankMode, BankQuestion } from "@/types";
 
 /** 某种模式下 questions 字段的校验结果。 */
 export type BankQuestionsValidation<Q> =
-  | { ok: true; questions: Q[] }
-  | { ok: false; errors: string[] };
+  { ok: true; questions: Q[] } | { ok: false; errors: string[] };
 
 /**
  * 一种题库模式的能力声明。

@@ -72,9 +72,9 @@ async function mountView(): Promise<{
 }
 
 function buttonWithText(text: string): HTMLButtonElement {
-  const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (candidate) => candidate.textContent?.includes(text),
-  );
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>("button"),
+  ].find((candidate) => candidate.textContent?.includes(text));
   if (!button) throw new Error(`找不到按钮：${text}`);
   return button;
 }
@@ -114,10 +114,7 @@ function seedDue(hash: string, count: number): void {
     ...emptyState(),
     memory: {
       progress: Object.fromEntries(
-        IDS.slice(0, count).map((id) => [
-          id,
-          createReviewProgress(BASE_TIME),
-        ]),
+        IDS.slice(0, count).map((id) => [id, createReviewProgress(BASE_TIME)]),
       ),
       settings: createDefaultMemorySettings(),
     },
@@ -227,7 +224,9 @@ describe("记忆模式：复习轮的进度条（跨会话）", () => {
     buttonWithText("忘记").click();
     flushSync();
     expect(bar()).toEqual({ done: "0", total: "2" });
-    expect(document.querySelectorAll(".learning-segment").length).toBeGreaterThan(0);
+    expect(
+      document.querySelectorAll(".learning-segment").length,
+    ).toBeGreaterThan(0);
 
     view.destroy();
   });

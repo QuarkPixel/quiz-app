@@ -33,7 +33,9 @@ export type RichBlockNode =
 
 const md = createCjkMarked({ breaks: true });
 
-function mapInlineTokens(tokens: readonly Token[] | undefined): RichInlineNode[] {
+function mapInlineTokens(
+  tokens: readonly Token[] | undefined,
+): RichInlineNode[] {
   if (!tokens || tokens.length === 0) return [];
   const nodes: RichInlineNode[] = [];
 
@@ -188,7 +190,9 @@ export function parseRichInline(text: string): RichInlineNode[] {
   const result: RichInlineNode[] = [];
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].length > 0) {
-      result.push(...mapInlineTokens(md.Lexer.lexInline(lines[i], md.defaults)));
+      result.push(
+        ...mapInlineTokens(md.Lexer.lexInline(lines[i], md.defaults)),
+      );
     }
     if (i < lines.length - 1) {
       result.push({ kind: "br" });

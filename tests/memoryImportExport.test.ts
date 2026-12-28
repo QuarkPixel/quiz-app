@@ -8,11 +8,7 @@ import {
   createLearningProgress,
   createReviewProgress,
 } from "@/features/memory/algorithm";
-import type {
-  MemoryQuestion,
-  MemoryStoredState,
-  StoredState,
-} from "@/types";
+import type { MemoryQuestion, MemoryStoredState, StoredState } from "@/types";
 
 const HASH = "mem0abcdef123456";
 const BASE_TIME = new Date(2025, 2, 10, 8, 0, 0).getTime();
@@ -52,9 +48,9 @@ function baseState(memory?: MemoryStoredState): StoredState {
  */
 async function encodePayload(payload: unknown[]): Promise<string> {
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
-  const stream = new Blob([bytes]).stream().pipeThrough(
-    new CompressionStream("deflate-raw"),
-  );
+  const stream = new Blob([bytes])
+    .stream()
+    .pipeThrough(new CompressionStream("deflate-raw"));
   const buffer = new Uint8Array(await new Response(stream).arrayBuffer());
   let binary = "";
   for (const byte of buffer) binary += String.fromCharCode(byte);
@@ -91,11 +87,18 @@ describe("记忆模式进度：导入导出往返", () => {
     const memory: MemoryStoredState = {
       progress: {
         m1: { ...createReviewProgress(BASE_TIME), level: 3, lapses: 2 },
-        m2: { ...createReviewProgress(BASE_TIME), nextDue: addDays(BASE_TIME, 63) },
+        m2: {
+          ...createReviewProgress(BASE_TIME),
+          nextDue: addDays(BASE_TIME, 63),
+        },
         m3: createLearningProgress(2),
         m4: { state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 5 },
       },
-      settings: { ...createDefaultMemorySettings(), graduateReviews: 5, targetRetention: 0.85 },
+      settings: {
+        ...createDefaultMemorySettings(),
+        graduateReviews: 5,
+        targetRetention: 0.85,
+      },
     };
 
     const encoded = await exportProgress(baseState(memory), HASH, QUESTIONS);
@@ -202,7 +205,11 @@ describe("记忆模式进度：导入导出往返", () => {
       QUESTIONS,
     );
 
-    const restored = await importProgress(encoded, "otherhash0000000", QUESTIONS);
+    const restored = await importProgress(
+      encoded,
+      "otherhash0000000",
+      QUESTIONS,
+    );
     expect(restored.memory?.progress.m1?.streak).toBe(1);
     await expect(
       importProgress(encoded, HASH, QUESTIONS.slice(0, 2)),
@@ -302,7 +309,10 @@ describe("记忆模式进度：大进度也不会卡住", () => {
       question: `q${i}`,
       answer: `a${i}`,
     }));
-    const progress: Record<string, ReturnType<typeof createReviewProgress>> = {};
+    const progress: Record<
+      string,
+      ReturnType<typeof createReviewProgress>
+    > = {};
     for (let i = 0; i < 2000; i++) {
       progress[`m${i}`] = {
         ...createReviewProgress(BASE_TIME),
@@ -313,7 +323,11 @@ describe("记忆模式进度：大进度也不会卡住", () => {
 
     // 超时保护：读写顺序写错时（先 await write 再读）Web Streams 会永久挂住
     const encoded = await Promise.race([
-      exportProgress(baseState({ progress, settings: createDefaultMemorySettings() }), HASH, bigQuestions),
+      exportProgress(
+        baseState({ progress, settings: createDefaultMemorySettings() }),
+        HASH,
+        bigQuestions,
+      ),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error("导出超时（疑似流背压死锁）")), 4000),
       ),
@@ -388,11 +402,7 @@ describe("严格解码校验（防畸形或重复索引静默覆盖）", () => {
       [25, 3, 2, 0, 1],
       [0, 0],
       "",
-      [
-        [[0, 0, 0, 1, 0, 0, 3.2, 5.0, BASE_TIME]],
-        [6, 10, 0, 0.9],
-        [],
-      ],
+      [[[0, 0, 0, 1, 0, 0, 3.2, 5.0, BASE_TIME]], [6, 10, 0, 0.9], []],
     ]);
     await expect(importProgress(token, HASH, QUESTIONS)).rejects.toThrow(
       /长度与状态不匹配/,

@@ -46,7 +46,9 @@ function isSafeHttpUrl(href: string): boolean {
   }
 }
 
-function mapInlineTokens(tokens: readonly Token[] | undefined): DocInlineNode[] {
+function mapInlineTokens(
+  tokens: readonly Token[] | undefined,
+): DocInlineNode[] {
   if (!tokens || tokens.length === 0) return [];
   const nodes: DocInlineNode[] = [];
 

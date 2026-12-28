@@ -148,9 +148,10 @@ describe("Mod 快捷键派发", () => {
   it("Cmd+D → toggleReview", () => {
     const session = makeSessionStub();
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ metaKey: true, key: SHORTCUTS.toggleReview }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ metaKey: true, key: SHORTCUTS.toggleReview }));
     expect(ui.toggleReview).toHaveBeenCalledOnce();
   });
 
@@ -206,9 +207,10 @@ describe("Mod 快捷键派发", () => {
   it("Cmd+I → toggleSettings", () => {
     const session = makeSessionStub();
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ metaKey: true, key: SHORTCUTS.toggleSettings }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ metaKey: true, key: SHORTCUTS.toggleSettings }));
     expect(ui.toggleSettings).toHaveBeenCalledOnce();
   });
 
@@ -295,9 +297,10 @@ describe("Mod 快捷键派发", () => {
   it("Cmd+Shift+P → 不触发（要求纯 Cmd+key 组合）", () => {
     const session = makeSessionStub();
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ metaKey: true, shiftKey: true, key: SHORTCUTS.togglePool }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ metaKey: true, shiftKey: true, key: SHORTCUTS.togglePool }));
     expect(session.togglePool).not.toHaveBeenCalled();
   });
 
@@ -323,12 +326,22 @@ describe("Mod 快捷键派发", () => {
     const session = makeSessionStub(false, { questionType: "single" });
     const handler = createAppKeyboardHandler(session, makeUiStub());
 
-    const devtools = mkEvent({ key: "a", code: "KeyA", metaKey: true, altKey: true });
+    const devtools = mkEvent({
+      key: "a",
+      code: "KeyA",
+      metaKey: true,
+      altKey: true,
+    });
     handler(devtools);
     expect(devtools.preventDefault).not.toHaveBeenCalled();
     expect(session.selectedAnswers).toEqual([]);
 
-    const ctrlShift = mkEvent({ key: "a", code: "KeyA", ctrlKey: true, shiftKey: true });
+    const ctrlShift = mkEvent({
+      key: "a",
+      code: "KeyA",
+      ctrlKey: true,
+      shiftKey: true,
+    });
     handler(ctrlShift);
     expect(ctrlShift.preventDefault).not.toHaveBeenCalled();
     expect(session.selectedAnswers).toEqual([]);
@@ -343,9 +356,7 @@ describe("Space / Enter 全局快捷键", () => {
   it("Space (showResult=false) → submit", () => {
     const session = makeSessionStub(false);
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Space", key: " " }),
-    );
+    createAppKeyboardHandler(session, ui)(mkEvent({ code: "Space", key: " " }));
     expect(session.submit).toHaveBeenCalledOnce();
     expect(session.selectNext).not.toHaveBeenCalled();
   });
@@ -353,9 +364,7 @@ describe("Space / Enter 全局快捷键", () => {
   it("Space (showResult=true) → advanceQuestionFlow", () => {
     const session = makeSessionStub(true);
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Space", key: " " }),
-    );
+    createAppKeyboardHandler(session, ui)(mkEvent({ code: "Space", key: " " }));
     expect(session.advanceQuestionFlow).toHaveBeenCalledOnce();
     expect(session.submit).not.toHaveBeenCalled();
   });
@@ -363,9 +372,10 @@ describe("Space / Enter 全局快捷键", () => {
   it("Enter (showResult=false) → submit", () => {
     const session = makeSessionStub(false);
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Enter", key: "Enter" }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Enter", key: "Enter" }));
     expect(session.submit).toHaveBeenCalledOnce();
   });
 
@@ -408,9 +418,7 @@ describe("Space / Enter 全局快捷键", () => {
   it("其他键 → 不触发", () => {
     const session = makeSessionStub();
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "KeyZ", key: "z" }),
-    );
+    createAppKeyboardHandler(session, ui)(mkEvent({ code: "KeyZ", key: "z" }));
     expect(session.submit).not.toHaveBeenCalled();
     expect(session.advanceQuestionFlow).not.toHaveBeenCalled();
   });
@@ -418,9 +426,7 @@ describe("Space / Enter 全局快捷键", () => {
   it("填空题未聚焦输入框时按 Space → submit", () => {
     const session = makeSessionStub(false, { questionType: "blank" });
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Space", key: " " }),
-    );
+    createAppKeyboardHandler(session, ui)(mkEvent({ code: "Space", key: " " }));
     expect(session.submit).toHaveBeenCalledOnce();
     expect(session.advanceQuestionFlow).not.toHaveBeenCalled();
   });
@@ -428,9 +434,10 @@ describe("Space / Enter 全局快捷键", () => {
   it("填空题上的 Enter → submit", () => {
     const session = makeSessionStub(false, { questionType: "blank" });
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Enter", key: "Enter" }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Enter", key: "Enter" }));
     expect(session.submit).toHaveBeenCalledOnce();
   });
 });
@@ -451,9 +458,10 @@ describe("Dialog 内 Enter 行为", () => {
 
     const session = makeSessionStub();
     const ui = makeUiStub();
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Enter", key: "Enter", target: input }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Enter", key: "Enter", target: input }));
     expect(blurSpy).toHaveBeenCalled();
     expect(session.submit).not.toHaveBeenCalled();
     document.body.removeChild(dialog);
@@ -503,7 +511,10 @@ describe("题型级字母快捷键", () => {
     const session = makeSessionStub(false, { questionType: "single" });
     const ui = makeUiStub();
 
-    createAppKeyboardHandler(session, ui)(mkEvent({ code: "Digit2", key: "2" }));
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Digit2", key: "2" }));
 
     expect(session.selectedAnswers).toEqual([1]);
     expect(session.submit).toHaveBeenCalledOnce();
@@ -516,7 +527,10 @@ describe("题型级字母快捷键", () => {
     });
     const ui = makeUiStub();
 
-    createAppKeyboardHandler(session, ui)(mkEvent({ code: "Digit2", key: "2" }));
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Digit2", key: "2" }));
 
     expect(session.selectedAnswers).toEqual([0, 1]);
     expect(session.submit).not.toHaveBeenCalled();
@@ -549,9 +563,10 @@ describe("题型级字母快捷键", () => {
     const ui = makeUiStub();
     const input = document.createElement("input");
 
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "KeyA", key: "a", target: input }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "KeyA", key: "a", target: input }));
 
     expect(session.selectedAnswers).toEqual([]);
     expect(session.submit).not.toHaveBeenCalled();
@@ -566,9 +581,10 @@ describe("题型级字母快捷键", () => {
     const input = document.createElement("input");
     input.classList.add("blank-input");
 
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Enter", key: "Enter", target: input }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Enter", key: "Enter", target: input }));
 
     expect(session.submit).toHaveBeenCalledOnce();
     expect(session.selectNext).not.toHaveBeenCalled();
@@ -582,9 +598,10 @@ describe("题型级字母快捷键", () => {
     const input = document.createElement("input");
     input.classList.add("blank-input");
 
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Space", key: " ", target: input }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Space", key: " ", target: input }));
 
     expect(session.submit).not.toHaveBeenCalled();
     expect(session.selectNext).not.toHaveBeenCalled();
@@ -631,15 +648,17 @@ describe("模式能力分发", () => {
     session.exitSession = exitSession;
     session.isSessionActive = true;
 
-    createAppKeyboardHandler(session, makeUiStub())(
-      mkEvent({ key: "Escape", code: "Escape" }),
-    );
+    createAppKeyboardHandler(
+      session,
+      makeUiStub(),
+    )(mkEvent({ key: "Escape", code: "Escape" }));
     expect(session.exitSession).toHaveBeenCalledOnce();
 
     session.isSessionActive = false;
-    createAppKeyboardHandler(session, makeUiStub())(
-      mkEvent({ key: "Escape", code: "Escape" }),
-    );
+    createAppKeyboardHandler(
+      session,
+      makeUiStub(),
+    )(mkEvent({ key: "Escape", code: "Escape" }));
     expect(session.exitSession).toHaveBeenCalledOnce();
   });
 

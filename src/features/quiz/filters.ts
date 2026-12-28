@@ -13,7 +13,9 @@ export function getTypeName(type: QuestionType): string {
   return QUESTION_TYPES_LOGIC[type].name;
 }
 
-export function getAvailableQuestionTypes(questions: Question[]): QuestionType[] {
+export function getAvailableQuestionTypes(
+  questions: Question[],
+): QuestionType[] {
   const typeSet = new Set(questions.map((question) => question.type));
 
   return QUESTION_TYPE_ORDER.filter((type) => typeSet.has(type));

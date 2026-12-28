@@ -174,10 +174,7 @@ export function buildSyncPlan(params: {
     actions.push(
       actionOf({
         bankId,
-        name:
-          localBank?.snapshot.name ??
-          remoteBank?.name ??
-          "未命名题库",
+        name: localBank?.snapshot.name ?? remoteBank?.name ?? "未命名题库",
         local: localBank,
         remote: remoteBank,
         row: meta.rows[bankRowKey(bankId)],
@@ -271,9 +268,11 @@ export function forcePullPlan(
   const remoteGeneral = remote.general ?? local.general;
   // `activeBank` 是设备本地字段：本地正在看的题库若在云端仍存在就保留它，否则退回云端值
   const activeBank =
-    local.general.activeBank !== null && remote.banks.has(local.general.activeBank)
+    local.general.activeBank !== null &&
+    remote.banks.has(local.general.activeBank)
       ? local.general.activeBank
-      : remoteGeneral.activeBank !== null && remote.banks.has(remoteGeneral.activeBank)
+      : remoteGeneral.activeBank !== null &&
+          remote.banks.has(remoteGeneral.activeBank)
         ? remoteGeneral.activeBank
         : null;
   const plan = emptyPlan({ ...remoteGeneral, activeBank });
@@ -365,7 +364,10 @@ function emptyRemoteFiles(
   const files: string[] = [...junk];
   for (const [index, banks] of shardBanks) {
     if (banks.length === 0) continue;
-    if (conflictedShards.has(index) || banks.some((bankId) => conflicted.has(bankId))) {
+    if (
+      conflictedShards.has(index) ||
+      banks.some((bankId) => conflicted.has(bankId))
+    ) {
       continue;
     }
     if (aliveShards.has(index) || banks.some((bankId) => alive.has(bankId))) {
@@ -411,12 +413,20 @@ function resolveConflictAction(
         : { ...base, kind: "download", reason: "用户选择保留云端" };
     case "local-deleted":
       return resolution === "keepLocal"
-        ? { ...base, kind: "remove-remote", reason: "用户选择保留本地（删除云端）" }
+        ? {
+            ...base,
+            kind: "remove-remote",
+            reason: "用户选择保留本地（删除云端）",
+          }
         : { ...base, kind: "download", reason: "用户选择保留云端" };
     case "remote-deleted":
       return resolution === "keepLocal"
         ? { ...base, kind: "upload", reason: "用户选择保留本地" }
-        : { ...base, kind: "remove-local", reason: "用户选择保留云端（删除本地）" };
+        : {
+            ...base,
+            kind: "remove-local",
+            reason: "用户选择保留云端（删除本地）",
+          };
   }
 }
 

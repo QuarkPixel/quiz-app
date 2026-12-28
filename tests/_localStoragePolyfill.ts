@@ -33,7 +33,10 @@ class InMemoryStorage implements Storage {
 }
 
 export function installLocalStoragePolyfill(): void {
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const descriptor = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "localStorage",
+  );
   if (descriptor && !descriptor.configurable && "value" in descriptor) return;
 
   const instance = new InMemoryStorage();

@@ -105,6 +105,8 @@ export async function sha1Hex(text: string): Promise<string> {
   return sha1HexFallback(text);
 }
 
-export async function hashQuestionsJson(canonicalJson: string): Promise<string> {
+export async function hashQuestionsJson(
+  canonicalJson: string,
+): Promise<string> {
   return (await sha1Hex(canonicalJson)).slice(0, 16);
 }

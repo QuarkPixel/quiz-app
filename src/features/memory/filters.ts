@@ -10,10 +10,7 @@
 import type { MemoryProgress } from "@/types";
 import { effectiveStability } from "./algorithm";
 import type { MemorySchedule } from "./schedule";
-import {
-  memoryLearningStatusOf,
-  type MemoryLearningStatus,
-} from "./status";
+import { memoryLearningStatusOf, type MemoryLearningStatus } from "./status";
 
 export type { MemoryLearningStatus };
 
@@ -96,10 +93,7 @@ const MASTERY_STAGE_RANK: Record<MemoryLearningStatus, number> = {
   mastered: 3,
 };
 
-function compareMastery(
-  a: SortableMemoryRow,
-  b: SortableMemoryRow,
-): number {
+function compareMastery(a: SortableMemoryRow, b: SortableMemoryRow): number {
   const statusA = learningStatusOf(a.item, a.inActiveRound);
   const statusB = learningStatusOf(b.item, b.inActiveRound);
   const stageA = MASTERY_STAGE_RANK[statusA];

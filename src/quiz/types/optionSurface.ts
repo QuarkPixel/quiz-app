@@ -9,36 +9,32 @@ import type { QuestionInputProps } from "./types";
  * 只有一份真源。
  */
 export type OptionVisualState =
-    | "idle"
-    | "selected"
-    | "preview"
-    | "correct"
-    | "wrong";
+  "idle" | "selected" | "preview" | "correct" | "wrong";
 
 export function resolveOptionVisualState(params: {
-    showResult: boolean;
-    isSelected: boolean;
-    isCorrectOption: boolean;
-    readonlyDisplayMode: NonNullable<QuestionInputProps["readonlyDisplayMode"]>;
+  showResult: boolean;
+  isSelected: boolean;
+  isCorrectOption: boolean;
+  readonlyDisplayMode: NonNullable<QuestionInputProps["readonlyDisplayMode"]>;
 }): OptionVisualState {
-    if (!params.showResult) {
-        return params.isSelected ? "selected" : "idle";
-    }
-    if (params.isCorrectOption) {
-        return params.readonlyDisplayMode === "preview" ? "preview" : "correct";
-    }
-    if (params.isSelected) {
-        return "wrong";
-    }
-    return "idle";
+  if (!params.showResult) {
+    return params.isSelected ? "selected" : "idle";
+  }
+  if (params.isCorrectOption) {
+    return params.readonlyDisplayMode === "preview" ? "preview" : "correct";
+  }
+  if (params.isSelected) {
+    return "wrong";
+  }
+  return "idle";
 }
 
 const OPTION_STATE_SURFACE: Record<OptionVisualState, string> = {
-    idle: "",
-    selected: "border-foreground bg-muted/70",
-    preview: "border-warning bg-warning/10",
-    correct: "border-success bg-success/10",
-    wrong: "border-destructive bg-destructive/10",
+  idle: "",
+  selected: "border-foreground bg-muted/70",
+  preview: "border-warning bg-warning/10",
+  correct: "border-success bg-success/10",
+  wrong: "border-destructive bg-destructive/10",
 };
 
 /**
@@ -48,12 +44,12 @@ const OPTION_STATE_SURFACE: Record<OptionVisualState, string> = {
  * 让背景光效自然透出。
  */
 export function optionSurfaceClass(
-    state: OptionVisualState,
-    extra?: string,
+  state: OptionVisualState,
+  extra?: string,
 ): string {
-    return cn(
-        "surface-translucent border-border bg-background/60 hover:bg-muted/65 flex gap-3 rounded-lg border px-4 py-3.5 text-left text-base transition-colors disabled:cursor-default",
-        OPTION_STATE_SURFACE[state],
-        extra,
-    );
+  return cn(
+    "surface-translucent border-border bg-background/60 hover:bg-muted/65 flex gap-3 rounded-lg border px-4 py-3.5 text-left text-base transition-colors disabled:cursor-default",
+    OPTION_STATE_SURFACE[state],
+    extra,
+  );
 }

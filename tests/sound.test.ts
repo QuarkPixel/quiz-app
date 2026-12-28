@@ -120,11 +120,13 @@ afterEach(async () => {
   delete (document as { visibilityState?: string }).visibilityState;
 });
 
-function setup(options: {
-  enabled?: boolean;
-  volume?: number;
-  returnNull?: boolean;
-} = {}) {
+function setup(
+  options: {
+    enabled?: boolean;
+    volume?: number;
+    returnNull?: boolean;
+  } = {},
+) {
   const fake = createFakePlayer({ returnNull: options.returnNull });
   const prefs: SoundPreferences = {
     soundEnabled: options.enabled ?? true,
@@ -152,7 +154,10 @@ describe("语义事件 → cue", () => {
   it("每个 cue 都能被 minimal 包渲染出来（不是只存在于 catalog）", () => {
     for (const cue of Object.values(SOUND_CUES)) {
       const recipe = createRecipe(SOUND_PACK, cue);
-      expect(recipe.duration, `${cue} 在 ${SOUND_PACK} 包里没有声音`).toBeGreaterThan(0);
+      expect(
+        recipe.duration,
+        `${cue} 在 ${SOUND_PACK} 包里没有声音`,
+      ).toBeGreaterThan(0);
       expect(recipe.notes.length).toBeGreaterThan(0);
     }
   });
@@ -174,9 +179,7 @@ describe("语义事件 → cue", () => {
   it("答题选项与筛选共用同一对「选中 / 取消」音", () => {
     // 「一项被选上 / 被取消」在全应用只该有一种听感：控件换了，声音不换。
     expect(SOUND_CUES["option-select"]).toBe(SOUND_CUES["setting-choice"]);
-    expect(SOUND_CUES["option-deselect"]).toBe(
-      SOUND_CUES["setting-deselect"],
-    );
+    expect(SOUND_CUES["option-deselect"]).toBe(SOUND_CUES["setting-deselect"]);
   });
 });
 

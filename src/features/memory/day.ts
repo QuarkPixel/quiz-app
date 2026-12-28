@@ -54,9 +54,7 @@ export function dayKeyOf(timestamp: number): DayKey {
     date.setDate(date.getDate() - 1);
   }
   return (
-    date.getFullYear() * 10000 +
-    (date.getMonth() + 1) * 100 +
-    date.getDate()
+    date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate()
   );
 }
 

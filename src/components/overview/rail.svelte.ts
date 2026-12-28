@@ -20,79 +20,79 @@ const GESTURE_GAP_MS = 300;
  * 也很突兀。现在只剩「原生横向滚动」+「鼠标滚轮」两条路，`railMath.ts` 随之删除。
  */
 export class RailScroll extends ScrollEdges {
-    constructor() {
-        super("x");
-    }
+  constructor() {
+    super("x");
+  }
 
+  /**
+   * 鼠标滚轮 → 横向滚动。
+   *
+   * **只拦鼠标滚轮**，触控板 / 触屏一律放行给浏览器：
+   *
+   *   - `deltaX ≠ 0` 直接 return。这是「抽搐」的根因——触控板斜着滑时
+   *     `deltaX` 与 `deltaY` 同时非零，浏览器按 `deltaX` 原生滚一次、我们又按
+   *     `deltaY` 滚一次，两个量互相拉扯，画面就抖起来了。只要事件里带了横向
+   *     分量，就交给原生（原生本来就按 `deltaX` 滚，很跟手）。
+   *   - 纵向滑动是否要映射，看 `shouldScrollRail`：**同一次手势里**出现过斜滑
+   *     就认定是触控板，这次手势剩下的纵向滑动不翻这一排（用户要的「屏蔽上下
+   *     滑动翻滚」）；否则一律当鼠标滚轮，滚一格翻一格。
+   *
+   * 「认定」只活在一次手势里（两次事件间隔超过 `GESTURE_GAP_MS` 就重来）——
+   * 触控板和鼠标经常来回换，认死一个设备名会让换回来的那个直接失效。
+   *
+   * 为什么不按 `deltaY` 的「整数 / 小数」去分辨设备：鼠标滚轮在 macOS 上给
+   * 4.000000、触控板给 1.2000000476837158，看着能分——但**平滑滚动鼠标**给的
+   * 也是小数，按那条规则会被当成触控板，滚轮直接失效（踩过一次）。
+   *
+   * 已经顶到头时也不拦，免得把事件吃掉却什么也没发生。
+   */
+  wheel = (node: HTMLElement) => {
     /**
-     * 鼠标滚轮 → 横向滚动。
-     *
-     * **只拦鼠标滚轮**，触控板 / 触屏一律放行给浏览器：
-     *
-     *   - `deltaX ≠ 0` 直接 return。这是「抽搐」的根因——触控板斜着滑时
-     *     `deltaX` 与 `deltaY` 同时非零，浏览器按 `deltaX` 原生滚一次、我们又按
-     *     `deltaY` 滚一次，两个量互相拉扯，画面就抖起来了。只要事件里带了横向
-     *     分量，就交给原生（原生本来就按 `deltaX` 滚，很跟手）。
-     *   - 纵向滑动是否要映射，看 `shouldScrollRail`：**同一次手势里**出现过斜滑
-     *     就认定是触控板，这次手势剩下的纵向滑动不翻这一排（用户要的「屏蔽上下
-     *     滑动翻滚」）；否则一律当鼠标滚轮，滚一格翻一格。
-     *
-     * 「认定」只活在一次手势里（两次事件间隔超过 `GESTURE_GAP_MS` 就重来）——
-     * 触控板和鼠标经常来回换，认死一个设备名会让换回来的那个直接失效。
-     *
-     * 为什么不按 `deltaY` 的「整数 / 小数」去分辨设备：鼠标滚轮在 macOS 上给
-     * 4.000000、触控板给 1.2000000476837158，看着能分——但**平滑滚动鼠标**给的
-     * 也是小数，按那条规则会被当成触控板，滚轮直接失效（踩过一次）。
-     *
-     * 已经顶到头时也不拦，免得把事件吃掉却什么也没发生。
+     * 这次手势里见过斜滑没有。`deltaX` 与 `deltaY` 同时非零只可能是触控板 /
+     * 触屏的两指手势——鼠标的横向滚轮（拨轮）只给 `deltaX`，`deltaY` 是 0，
+     * 不会误判。
      */
-    wheel = (node: HTMLElement) => {
-        /**
-         * 这次手势里见过斜滑没有。`deltaX` 与 `deltaY` 同时非零只可能是触控板 /
-         * 触屏的两指手势——鼠标的横向滚轮（拨轮）只给 `deltaX`，`deltaY` 是 0，
-         * 不会误判。
-         */
-        let sawDiagonal = false;
-        let lastWheelAt = Number.NEGATIVE_INFINITY;
+    let sawDiagonal = false;
+    let lastWheelAt = Number.NEGATIVE_INFINITY;
 
-        const onWheel = (event: WheelEvent) => {
-            const now = performance.now();
-            // 手停过一阵 = 新的一次手势，把上一次的认定清掉
-            if (now - lastWheelAt > GESTURE_GAP_MS) sawDiagonal = false;
-            lastWheelAt = now;
+    const onWheel = (event: WheelEvent) => {
+      const now = performance.now();
+      // 手停过一阵 = 新的一次手势，把上一次的认定清掉
+      if (now - lastWheelAt > GESTURE_GAP_MS) sawDiagonal = false;
+      lastWheelAt = now;
 
-            if (event.deltaX !== 0 && event.deltaY !== 0) sawDiagonal = true;
-            if (!shouldScrollRail(event, sawDiagonal)) return;
-            if (this.max <= 0) return;
+      if (event.deltaX !== 0 && event.deltaY !== 0) sawDiagonal = true;
+      if (!shouldScrollRail(event, sawDiagonal)) return;
+      if (this.max <= 0) return;
 
-            const delta = event.deltaY;
+      const delta = event.deltaY;
 
-            const atStart = node.scrollLeft <= 0 && delta < 0;
-            const atEnd = node.scrollLeft >= this.max - 1 && delta > 0;
-            if (atStart || atEnd) return;
+      const atStart = node.scrollLeft <= 0 && delta < 0;
+      const atEnd = node.scrollLeft >= this.max - 1 && delta > 0;
+      if (atStart || atEnd) return;
 
-            // deltaMode 1 = 按行，2 = 按页
-            const scale =
-                event.deltaMode === 1
-                    ? 16
-                    : event.deltaMode === 2
-                      ? node.clientWidth
-                      : 1;
+      // deltaMode 1 = 按行，2 = 按页
+      const scale =
+        event.deltaMode === 1
+          ? 16
+          : event.deltaMode === 2
+            ? node.clientWidth
+            : 1;
 
-            event.preventDefault();
-            node.scrollLeft = Math.min(
-                this.max,
-                Math.max(0, node.scrollLeft + delta * scale),
-            );
-        };
-
-        node.addEventListener("wheel", onWheel, { passive: false });
-        return {
-            destroy() {
-                node.removeEventListener("wheel", onWheel);
-            },
-        };
+      event.preventDefault();
+      node.scrollLeft = Math.min(
+        this.max,
+        Math.max(0, node.scrollLeft + delta * scale),
+      );
     };
+
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return {
+      destroy() {
+        node.removeEventListener("wheel", onWheel);
+      },
+    };
+  };
 }
 
 /**
@@ -107,11 +107,11 @@ export class RailScroll extends ScrollEdges {
  * 剩下的（纯纵向、且这次手势没出现过斜滑）当鼠标滚轮处理。
  */
 export function shouldScrollRail(
-    event: WheelEvent,
-    sawDiagonal: boolean,
+  event: WheelEvent,
+  sawDiagonal: boolean,
 ): boolean {
-    if (event.ctrlKey) return false;
-    if (event.deltaX !== 0) return false;
-    if (sawDiagonal) return false;
-    return event.deltaY !== 0;
+  if (event.ctrlKey) return false;
+  if (event.deltaX !== 0) return false;
+  if (sawDiagonal) return false;
+  return event.deltaY !== 0;
 }

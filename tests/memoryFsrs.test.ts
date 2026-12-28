@@ -43,10 +43,16 @@ describe("FSRS-5 初始难度与遗忘惩罚", () => {
     expect(fsrsInitialDifficultyWithLapses(0)).toBe(base);
     expect(fsrsInitialDifficultyWithLapses(-5)).toBe(base);
     expect(fsrsInitialDifficultyWithLapses(Number.NaN)).toBe(base);
-    expect(fsrsInitialDifficultyWithLapses(Number.POSITIVE_INFINITY)).toBe(base);
+    expect(fsrsInitialDifficultyWithLapses(Number.POSITIVE_INFINITY)).toBe(
+      base,
+    );
 
-    expect(fsrsInitialDifficultyWithLapses(2)).toBe(roundFsrsNumber(base + 0.8));
-    expect(fsrsInitialDifficultyWithLapses(2.9)).toBe(roundFsrsNumber(base + 0.8));
+    expect(fsrsInitialDifficultyWithLapses(2)).toBe(
+      roundFsrsNumber(base + 0.8),
+    );
+    expect(fsrsInitialDifficultyWithLapses(2.9)).toBe(
+      roundFsrsNumber(base + 0.8),
+    );
     expect(fsrsInitialDifficultyWithLapses(100)).toBe(FSRS_MAX_DIFFICULTY);
   });
 });
@@ -61,7 +67,9 @@ describe("FSRS-5 幂律遗忘曲线与间隔反解", () => {
       6,
     );
     // 随时间单调递减
-    expect(fsrsRetrievability(5, 10)).toBeGreaterThan(fsrsRetrievability(20, 10));
+    expect(fsrsRetrievability(5, 10)).toBeGreaterThan(
+      fsrsRetrievability(20, 10),
+    );
   });
 
   it("fsrsIntervalDays：90% 留存率时约等于 round(S)，并受留存率边界与 maxIntervalDays 约束", () => {

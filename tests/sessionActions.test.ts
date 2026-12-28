@@ -17,10 +17,16 @@ import {
   showCard,
   startLearning,
 } from "@/features/memory/flow";
-import { createMemoryRound, memoryRoundRemaining } from "@/features/memory/round";
+import {
+  createMemoryRound,
+  memoryRoundRemaining,
+} from "@/features/memory/round";
 import { createDefaultBankSettings } from "@/bankSettings";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
-import { describeFilter, createReviewFilterState } from "@/features/quiz/reviewFilters";
+import {
+  describeFilter,
+  createReviewFilterState,
+} from "@/features/quiz/reviewFilters";
 import { parseRichInline, parseRichBlocks } from "@/lib/richText";
 import type { MemoryQuestion, Question, RuntimeState } from "@/types";
 
@@ -79,13 +85,19 @@ describe("quizMastery & quizSessionRestore", () => {
       },
     });
 
-    const mastered = applyMasterQuestions(initial, questions, ["q1", "q1", "missing"]);
+    const mastered = applyMasterQuestions(initial, questions, [
+      "q1",
+      "q1",
+      "missing",
+    ]);
     expect(mastered.newlyMastered).toEqual(["q1"]);
     expect(mastered.state.masteredIds).toEqual(["q1"]);
     expect(mastered.state.masteredMistakes["q1"]).toBe(true);
     expect(mastered.newlyPooled.map((q) => q.id)).toEqual(["q3"]);
 
-    const unmastered = applyUnmasterQuestions(mastered.state, questions, ["q1"]);
+    const unmastered = applyUnmasterQuestions(mastered.state, questions, [
+      "q1",
+    ]);
     expect(unmastered.changed).toBe(true);
     expect(unmastered.state.masteredIds).toEqual([]);
     expect("q1" in unmastered.state.masteredMistakes).toBe(false);
@@ -137,8 +149,18 @@ describe("quizMastery & quizSessionRestore", () => {
 
 describe("reconcileMemoryBankUpdate", () => {
   it("在 idle 态原地更新题库时同步剪枝 savedSessions 与 round 中已删除的卡片 ID", () => {
-    const q1: MemoryQuestion = { id: "m1", type: "memory", question: "卡1", answer: "答1" };
-    const q2: MemoryQuestion = { id: "m2", type: "memory", question: "卡2", answer: "答2" };
+    const q1: MemoryQuestion = {
+      id: "m1",
+      type: "memory",
+      question: "卡1",
+      answer: "答1",
+    };
+    const q2: MemoryQuestion = {
+      id: "m2",
+      type: "memory",
+      question: "卡2",
+      answer: "答2",
+    };
     const round = createMemoryRound(["m1", "m2"], 2);
     if (!round) throw new Error("expected round");
     const state = makeRuntimeState({
@@ -174,9 +196,24 @@ describe("reconcileMemoryBankUpdate", () => {
   });
 
   it("题库覆盖新增卡片后，原先被压成 0/1 的学习轮自动对齐到 roundTarget 并补卡进队列", () => {
-    const q1: MemoryQuestion = { id: "I-2-6", type: "memory", question: "卡1", answer: "答1" };
-    const q2: MemoryQuestion = { id: "I-2-8", type: "memory", question: "卡2", answer: "答2" };
-    const q3: MemoryQuestion = { id: "I-2-9", type: "memory", question: "卡3", answer: "答3" };
+    const q1: MemoryQuestion = {
+      id: "I-2-6",
+      type: "memory",
+      question: "卡1",
+      answer: "答1",
+    };
+    const q2: MemoryQuestion = {
+      id: "I-2-8",
+      type: "memory",
+      question: "卡2",
+      answer: "答2",
+    };
+    const q3: MemoryQuestion = {
+      id: "I-2-9",
+      type: "memory",
+      question: "卡3",
+      answer: "答3",
+    };
     const round = {
       goal: 1,
       cardIds: ["I-2-6"],
@@ -190,7 +227,14 @@ describe("reconcileMemoryBankUpdate", () => {
       },
       memory: {
         progress: {
-          "I-2-6": { state: "learning", level: 0, streak: 0, nextDue: 0, lapses: 0, fuzzy: true },
+          "I-2-6": {
+            state: "learning",
+            level: 0,
+            streak: 0,
+            nextDue: 0,
+            lapses: 0,
+            fuzzy: true,
+          },
         },
         settings: { ...createDefaultMemorySettings(), roundTarget: 3 },
         sessions: {
@@ -216,13 +260,27 @@ describe("reconcileMemoryBankUpdate", () => {
 
     expect(result.round?.goal).toBe(3);
     expect(result.round?.cardIds).toEqual(["I-2-6", "I-2-8", "I-2-9"]);
-    expect(result.savedSessions?.learning?.queue).toEqual(["I-2-6", "I-2-8", "I-2-9"]);
+    expect(result.savedSessions?.learning?.queue).toEqual([
+      "I-2-6",
+      "I-2-8",
+      "I-2-9",
+    ]);
     expect(result.savedSessions?.learning?.currentId).toBe("I-2-6");
   });
 
   it("学习态删卡时同步剪枝 flow.run.queue 并补入新卡，与 round 剩余卡片保持一致", () => {
-    const q1: MemoryQuestion = { id: "m1", type: "memory", question: "卡1", answer: "答1" };
-    const q3: MemoryQuestion = { id: "m3", type: "memory", question: "卡3", answer: "答3" };
+    const q1: MemoryQuestion = {
+      id: "m1",
+      type: "memory",
+      question: "卡1",
+      answer: "答1",
+    };
+    const q3: MemoryQuestion = {
+      id: "m3",
+      type: "memory",
+      question: "卡3",
+      answer: "答3",
+    };
     const round = createMemoryRound(["m1", "m2"], 2);
     if (!round) throw new Error("expected round");
     const state = makeRuntimeState({
@@ -264,9 +322,24 @@ describe("reconcileMemoryBankUpdate", () => {
   });
 
   it("applyMemoryUnmasterQuestions 在学习态保留仍在轮内的 learning 卡并把重学的本轮已掌握卡补回队列", () => {
-    const q1: MemoryQuestion = { id: "m1", type: "memory", question: "卡1", answer: "答1" };
-    const q2: MemoryQuestion = { id: "m2", type: "memory", question: "卡2", answer: "答2" };
-    const q3: MemoryQuestion = { id: "m3", type: "memory", question: "卡3", answer: "答3" };
+    const q1: MemoryQuestion = {
+      id: "m1",
+      type: "memory",
+      question: "卡1",
+      answer: "答1",
+    };
+    const q2: MemoryQuestion = {
+      id: "m2",
+      type: "memory",
+      question: "卡2",
+      answer: "答2",
+    };
+    const q3: MemoryQuestion = {
+      id: "m3",
+      type: "memory",
+      question: "卡3",
+      answer: "答3",
+    };
     const questionsById = new Map([
       [q1.id, q1],
       [q2.id, q2],

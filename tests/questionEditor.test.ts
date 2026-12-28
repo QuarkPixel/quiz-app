@@ -22,9 +22,9 @@ import type { MemoryQuestion, Question, StoredState } from "@/types";
 
 describe("questionEditor pure helpers", () => {
   it("generates collision-free next IDs preserving existing prefix", () => {
-    expect(
-      generateNextQuestionId([{ id: "q1" }, { id: "q4" }], "quiz"),
-    ).toBe("q5");
+    expect(generateNextQuestionId([{ id: "q1" }, { id: "q4" }], "quiz")).toBe(
+      "q5",
+    );
     expect(
       generateNextQuestionId([{ id: "m2" }, { id: "m10" }], "memory"),
     ).toBe("m11");
@@ -216,7 +216,10 @@ describe("migrateQuestionIdInState & saveOverviewQuestion", () => {
 
     expect(migrated).not.toBe(base);
     expect(migrated.masteredIds).toEqual(["q1-renamed", "q2"]);
-    expect(migrated.masteredMistakes).toEqual({ "q1-renamed": true, q2: false });
+    expect(migrated.masteredMistakes).toEqual({
+      "q1-renamed": true,
+      q2: false,
+    });
     expect(migrated.activePool[0].id).toBe("q1-renamed");
     expect(migrated.activePool[0].consecutiveCorrect).toBe(2);
     expect(migrated.activePool[1].id).toBe("q3");
@@ -472,8 +475,12 @@ describe("blankLogic validation and evaluation regressions", () => {
       answer: "北京",
     };
     expect(blankLogic.evaluateAnswer(singleBlank, [], ["北京", ""])).toBe(true);
-    expect(blankLogic.evaluateAnswer(singleBlank, [], ["北京", "   "])).toBe(true);
-    expect(blankLogic.evaluateAnswer(singleBlank, [], ["", "北京"])).toBe(false);
+    expect(blankLogic.evaluateAnswer(singleBlank, [], ["北京", "   "])).toBe(
+      true,
+    );
+    expect(blankLogic.evaluateAnswer(singleBlank, [], ["", "北京"])).toBe(
+      false,
+    );
 
     const multiBlank: Question = {
       id: "b2",
@@ -481,7 +488,9 @@ describe("blankLogic validation and evaluation regressions", () => {
       question: "___和___",
       answer: ["甲", "乙"],
     };
-    expect(blankLogic.evaluateAnswer(multiBlank, [], ["甲", "乙", ""])).toBe(true);
+    expect(blankLogic.evaluateAnswer(multiBlank, [], ["甲", "乙", ""])).toBe(
+      true,
+    );
     expect(blankLogic.evaluateAnswer(multiBlank, [], ["甲", ""])).toBe(false);
 
     const emptyAnswer: Question = {

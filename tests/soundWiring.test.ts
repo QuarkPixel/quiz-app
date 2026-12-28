@@ -297,16 +297,18 @@ describe("懒加载门面：首次开启音效试听", () => {
 
     vi.doMock("@/sound/service", () => ({
       createSoundService: vi.fn(() => ({
-        attachUnlockGesture: vi.fn((target?: { addEventListener: Function }) => {
-          const onGesture = () => {
-            gestureTriggered = true;
-          };
-          target?.addEventListener("pointerdown", onGesture, {
-            capture: true,
-            passive: true,
-          });
-          return () => {};
-        }),
+        attachUnlockGesture: vi.fn(
+          (target?: { addEventListener: Function }) => {
+            const onGesture = () => {
+              gestureTriggered = true;
+            };
+            target?.addEventListener("pointerdown", onGesture, {
+              capture: true,
+              passive: true,
+            });
+            return () => {};
+          },
+        ),
         play: vi.fn((event: string, options?: unknown) => {
           if (!gestureTriggered) return false;
           played.push({ event, options });
@@ -317,9 +319,8 @@ describe("懒加载门面：首次开启音效试听", () => {
       })),
     }));
 
-    const { appSound: freshAppSound, preloadSound } = await import(
-      "@/sound/app"
-    );
+    const { appSound: freshAppSound, preloadSound } =
+      await import("@/sound/app");
 
     freshAppSound.applyPreferences({ soundEnabled: true, soundVolume: 0.7 });
     // 同步返回 false，但已立即启动加载并登记最新待播 cue
@@ -344,9 +345,8 @@ describe("懒加载门面：首次开启音效试听", () => {
       })),
     }));
 
-    const { appSound: freshAppSound, preloadSound } = await import(
-      "@/sound/app"
-    );
+    const { appSound: freshAppSound, preloadSound } =
+      await import("@/sound/app");
 
     freshAppSound.applyPreferences({ soundEnabled: true, soundVolume: 0.7 });
     freshAppSound.play("sound-enabled");
@@ -370,13 +370,15 @@ describe("懒加载门面：首次开启音效试听", () => {
       })),
     }));
 
-    const { appSound: freshAppSound, preloadSound } = await import(
-      "@/sound/app"
-    );
+    const { appSound: freshAppSound, preloadSound } =
+      await import("@/sound/app");
 
     freshAppSound.applyPreferences({ soundEnabled: true, soundVolume: 0.7 });
     freshAppSound.play("sound-enabled");
-    freshAppSound.play("volume-changed", { cooldownMs: 45, retrigger: "restart" });
+    freshAppSound.play("volume-changed", {
+      cooldownMs: 45,
+      retrigger: "restart",
+    });
 
     await preloadSound();
     expect(enginePlay).toHaveBeenCalledTimes(1);

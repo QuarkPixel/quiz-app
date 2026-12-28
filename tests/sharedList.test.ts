@@ -88,7 +88,9 @@ describe("筛选栏外壳", () => {
     expect(panel.classList.contains("expanded")).toBe(false);
 
     // 模拟真实鼠标按下 + 抬起（含长按后 detail=0 的情况）：首次按下选中后松开不应误取消选中
-    button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    button.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
     button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
     flushSync();
 
@@ -101,8 +103,12 @@ describe("筛选栏外壳", () => {
     );
 
     // 互斥切换：点「管理」保持外框展开，内容切换为管理面板
-    manageButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
-    manageButton.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    manageButton.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    manageButton.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, detail: 1 }),
+    );
     flushSync();
     expect(button.dataset.state).toBe("inactive");
     expect(manageButton.dataset.state).toBe("active");
@@ -111,8 +117,12 @@ describe("筛选栏外壳", () => {
     expect(host.querySelector('[data-testid="actions"]')).not.toBeNull();
 
     // 再次点击当前已激活的「管理」（pointerdown + click）→ 取消选中，外框收起
-    manageButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
-    manageButton.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    manageButton.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, button: 0 }),
+    );
+    manageButton.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, detail: 1 }),
+    );
     flushSync();
     expect(manageButton.dataset.state).toBe("inactive");
     expect(panel.classList.contains("expanded")).toBe(false);
@@ -123,9 +133,7 @@ describe("筛选栏外壳", () => {
     const onChange = vi.fn();
     const host = render({ kind: "filter", groups: makeGroups(onChange) });
 
-    host
-      .querySelector<HTMLElement>('button[aria-label="筛选"]')!
-      .click();
+    host.querySelector<HTMLElement>('button[aria-label="筛选"]')!.click();
     flushSync();
     host.querySelector<HTMLElement>('button[aria-label="已掌握"]')!.click();
     flushSync();

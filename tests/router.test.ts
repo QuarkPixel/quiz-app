@@ -129,10 +129,16 @@ function createEnv(pathname = "/", search = "", hash = ""): FakeEnv {
     },
     location: url,
     window: {
-      addEventListener: (type: string, cb: EventListenerOrEventListenerObject) => {
+      addEventListener: (
+        type: string,
+        cb: EventListenerOrEventListenerObject,
+      ) => {
         if (type === "popstate") listeners.add(cb as () => void);
       },
-      removeEventListener: (type: string, cb: EventListenerOrEventListenerObject) => {
+      removeEventListener: (
+        type: string,
+        cb: EventListenerOrEventListenerObject,
+      ) => {
         if (type === "popstate") listeners.delete(cb as () => void);
       },
     },

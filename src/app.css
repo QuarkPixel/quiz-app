@@ -14,15 +14,15 @@
  * `inherits: false` 保证多个嵌套或并列的 `<ScrollFade>` 实例互不干扰。
  */
 @property --scroll-fade-start {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 @property --scroll-fade-end {
-    syntax: "<length>";
-    inherits: false;
-    initial-value: 0px;
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 /*
@@ -31,15 +31,15 @@
  * 单套 DOM 即可完成绿 / 黄 / 红实时切换，无需多套叠加。
  */
 @property --flash-glow-base {
-    syntax: "<color>";
-    inherits: true;
-    initial-value: transparent;
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
 }
 
 @property --flash-glow-mid {
-    syntax: "<color>";
-    inherits: true;
-    initial-value: transparent;
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
 }
 
 /*
@@ -47,52 +47,52 @@
  * 注册为 `<number>` 后，悬停 / 聚焦 / 菜单展开时遮罩可平滑过渡，不与操作按钮抢位。
  */
 @property --sidebar-mask-alpha {
-    syntax: "<number>";
-    inherits: false;
-    initial-value: 1;
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
 }
 
 /* ── 主题变量（浅色默认 / 深色覆写） ───────────────────────────────── */
 
 :root {
-    color-scheme: light;
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0 0 0 / 4%);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: #e03f4f;
-    --destructive-foreground: oklch(0.985 0 0);
-    --success: #81912f;
-    --success-foreground: oklch(0.985 0 0);
-    --warning: #e59f41;
-    --warning-foreground: oklch(1 0 0);
-    --learning-color-low: var(--success);
-    --learning-color-high: var(--warning);
-    --border: oklch(0 0 0 / 7.8%);
-    --input: oklch(0 0 0 / 7.8%);
-    --ring: oklch(0.708 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-desktop: oklch(0 0 0 / 1.5%);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0 0 0 / 3%);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0 0 0 / 7.8%);
-    --sidebar-ring: oklch(0.708 0 0);
+  color-scheme: light;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0 0 0 / 4%);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: #e03f4f;
+  --destructive-foreground: oklch(0.985 0 0);
+  --success: #81912f;
+  --success-foreground: oklch(0.985 0 0);
+  --warning: #e59f41;
+  --warning-foreground: oklch(1 0 0);
+  --learning-color-low: var(--success);
+  --learning-color-high: var(--warning);
+  --border: oklch(0 0 0 / 7.8%);
+  --input: oklch(0 0 0 / 7.8%);
+  --ring: oklch(0.708 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-desktop: oklch(0 0 0 / 1.5%);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0 0 0 / 3%);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0 0 0 / 7.8%);
+  --sidebar-ring: oklch(0.708 0 0);
 
-    /*
+  /*
      * 浮层层级阶梯。**所有浮层只能引用这里的变量**（Tailwind 写法
      * `z-(--z-dialog)`），不要再各写各的 `z-[..]`。
      *
@@ -102,75 +102,83 @@
      *
      * 数值与 `@/config/layout` 的 `Z_LAYER` 一一对应。
      */
-    --z-flash: 0; /* 答题反馈的背景氛围光晕：垫在题目内容之下 */
-    --z-local: 10; /* 组件隔离上下文内的局部层叠（进度条 / 内描边 / 吸顶标题） */
-    --z-content-chrome: 20; /* 视图内固定在底部的工具栏与渐变遮罩 */
-    --z-dialog: 60; /* shadcn Dialog（设置 / 总览） */
-    --z-drawer: 70; /* 说明抽屉 / 移动端侧边栏抽屉：盖住 Dialog，低于 Toast */
-    --z-tooltip: 80; /* Tooltip、悬浮说明与挂在 body 的下拉/右键菜单（须高于移动端抽屉） */
-    /*
+  --z-flash: 0; /* 答题反馈的背景氛围光晕：垫在题目内容之下 */
+  --z-local: 10; /* 组件隔离上下文内的局部层叠（进度条 / 内描边 / 吸顶标题） */
+  --z-content-chrome: 20; /* 视图内固定在底部的工具栏与渐变遮罩 */
+  --z-dialog: 60; /* shadcn Dialog（设置 / 总览） */
+  --z-drawer: 70; /* 说明抽屉 / 移动端侧边栏抽屉：盖住 Dialog，低于 Toast */
+  --z-tooltip: 80; /* Tooltip、悬浮说明与挂在 body 的下拉/右键菜单（须高于移动端抽屉） */
+  /*
      * 提示**必须**比 Tooltip 高一档：提示落在 header 下沿，正好是同步指示点
      * tooltip 展开的那片区域，两者会重叠。以前同为 80，谁在上只看 DOM 顺序
      * ——tooltip 是 bits-ui 的 portal，挂在 `<AlertToast>` 之后，于是 tooltip
      * 反过来盖住了提示。
      */
-    --z-toast: 85;
-    --z-blocker: 90; /* 侧边栏拖拽 / 导入时的全屏遮罩 */
+  --z-toast: 85;
+  --z-blocker: 90; /* 侧边栏拖拽 / 导入时的全屏遮罩 */
 
-    --app-font: "QuizSans", "Noto Sans SC", var(--font-sans);
-    --app-display-font: "Syne", var(--font-sans);
+  --app-font: "QuizSans", "Noto Sans SC", var(--font-sans);
+  --app-display-font: "Syne", var(--font-sans);
 
-    /* 总览卡片不透明表面色（视觉等同 bg-foreground/3 叠在容器底色上，供卡片底色与文字描边共用） */
-    --overview-card-surface: color-mix(in oklab, var(--foreground) 3%, var(--background));
+  /* 总览卡片不透明表面色（视觉等同 bg-foreground/3 叠在容器底色上，供卡片底色与文字描边共用） */
+  --overview-card-surface: color-mix(
+    in oklab,
+    var(--foreground) 3%,
+    var(--background)
+  );
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not(.light) {
-        color-scheme: dark;
-        --background: oklch(0.145 0 0);
-        --foreground: oklch(0.985 0 0);
-        --card: oklch(0.205 0 0);
-        --card-foreground: oklch(0.985 0 0);
-        --popover: oklch(0.205 0 0);
-        --popover-foreground: oklch(0.985 0 0);
-        --primary: oklch(0.922 0 0);
-        --primary-foreground: oklch(0.205 0 0);
-        --secondary: oklch(0.269 0 0);
-        --secondary-foreground: oklch(0.985 0 0);
-        --muted: oklch(1 0 0 / 11.5%);
-        --muted-foreground: oklch(0.708 0 0);
-        --accent: oklch(0.269 0 0);
-        --accent-foreground: oklch(0.985 0 0);
-        --destructive: #e03f4f;
-        --destructive-foreground: oklch(0.985 0 0);
-        --success: #9bab3d;
-        --success-foreground: oklch(0.145 0 0);
-        --warning: #f8c463;
-        --warning-foreground: oklch(0.145 0 0);
-        --border: oklch(1 0 0 / 10%);
-        --input: oklch(1 0 0 / 15%);
-        --ring: oklch(0.556 0 0);
-        --sidebar: oklch(0.205 0 0);
-        --sidebar-desktop: oklch(1 0 0 / 14.5%);
-        --sidebar-foreground: oklch(0.985 0 0);
-        --sidebar-primary: oklch(0.922 0 0);
-        --sidebar-primary-foreground: oklch(0.205 0 0);
-        --sidebar-accent: oklch(1 0 0 / 26.9%);
-        --sidebar-accent-foreground: oklch(0.985 0 0);
-        --sidebar-border: oklch(1 0 0 / 10%);
-        --sidebar-ring: oklch(0.439 0 0);
-    }
+  :root:not(.light) {
+    color-scheme: dark;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(1 0 0 / 11.5%);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: #e03f4f;
+    --destructive-foreground: oklch(0.985 0 0);
+    --success: #9bab3d;
+    --success-foreground: oklch(0.145 0 0);
+    --warning: #f8c463;
+    --warning-foreground: oklch(0.145 0 0);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-desktop: oklch(1 0 0 / 14.5%);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.922 0 0);
+    --sidebar-primary-foreground: oklch(0.205 0 0);
+    --sidebar-accent: oklch(1 0 0 / 26.9%);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.439 0 0);
+  }
 }
 
 /* ── 上下文变量覆写 ──────────────────────────────────────────────────── */
 
 /* 弹窗内的总览卡片基底是 --popover，重算为不透明混色 */
 [data-slot="dialog-content"] {
-    --overview-card-surface: color-mix(in oklab, var(--foreground) 3%, var(--popover));
+  --overview-card-surface: color-mix(
+    in oklab,
+    var(--foreground) 3%,
+    var(--popover)
+  );
 }
 
 :root[data-font="serif"] {
-    --app-font: "QuizSerif", "Noto Serif SC", var(--font-serif);
+  --app-font: "QuizSerif", "Noto Serif SC", var(--font-serif);
 }
 
 /*
@@ -181,44 +189,44 @@
  * 在声明所在节点即求值，不会随子节点覆写 `--success/--warning` 自动重算。
  */
 .surface-inverted {
-    color-scheme: dark;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --success: #9bab3d;
-    --success-foreground: oklch(0.145 0 0);
-    --warning: #f8c463;
-    --warning-foreground: oklch(0.145 0 0);
-    --destructive: #e03f4f;
-    --destructive-foreground: oklch(0.985 0 0);
-    --learning-color-low: var(--success);
-    --learning-color-high: var(--warning);
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --success: #9bab3d;
+  --success-foreground: oklch(0.145 0 0);
+  --warning: #f8c463;
+  --warning-foreground: oklch(0.145 0 0);
+  --destructive: #e03f4f;
+  --destructive-foreground: oklch(0.985 0 0);
+  --learning-color-low: var(--success);
+  --learning-color-high: var(--warning);
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not(.light) .surface-inverted {
-        color-scheme: light;
-        --background: oklch(1 0 0);
-        --foreground: oklch(0.145 0 0);
-        --success: #81912f;
-        --success-foreground: oklch(0.985 0 0);
-        --warning: #e59f41;
-        --warning-foreground: oklch(1 0 0);
-        --destructive: #e03f4f;
-        --destructive-foreground: oklch(0.985 0 0);
-    }
+  :root:not(.light) .surface-inverted {
+    color-scheme: light;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --success: #81912f;
+    --success-foreground: oklch(0.985 0 0);
+    --warning: #e59f41;
+    --warning-foreground: oklch(1 0 0);
+    --destructive: #e03f4f;
+    --destructive-foreground: oklch(0.985 0 0);
+  }
 }
 
 /* ── 字体与表面材质工具类 ────────────────────────────────────────────── */
 
 /* 装饰宽体统一工具类（仅声明字体，字距由各消费点按需用 tracking-* 控制，支持 *:font-display-accent 变体） */
 @utility font-display-accent {
-    font-family: var(--app-display-font);
+  font-family: var(--app-display-font);
 }
 
 /* 纹理/水印表面上的文字底色描边：描边画在填充下方（stroke fill），以表面底色挡住背景点阵与水印 */
 @utility text-surface-halo {
-    -webkit-text-stroke: 5px var(--surface-bg, var(--background));
-    paint-order: stroke fill;
+  -webkit-text-stroke: 5px var(--surface-bg, var(--background));
+  paint-order: stroke fill;
 }
 
 /*
@@ -229,69 +237,69 @@
  * 注：仅负责滤镜材质，与 `.surface-inverted`（配色极性）正交。
  */
 .surface-translucent {
-    -webkit-backdrop-filter: saturate(180%);
-    backdrop-filter: saturate(180%);
+  -webkit-backdrop-filter: saturate(180%);
+  backdrop-filter: saturate(180%);
 }
 
 @theme inline {
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --color-card: var(--card);
-    --color-card-foreground: var(--card-foreground);
-    --color-popover: var(--popover);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-primary: var(--primary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-secondary: var(--secondary);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-accent: var(--accent);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-destructive: var(--destructive);
-    --color-destructive-foreground: var(--destructive-foreground);
-    --color-warning: var(--warning);
-    --color-warning-foreground: var(--warning-foreground);
-    --color-success: var(--success);
-    --color-success-foreground: var(--success-foreground);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
-    --color-sidebar: var(--sidebar);
-    --color-sidebar-desktop: var(--sidebar-desktop);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-ring: var(--sidebar-ring);
-    --radius-sm: calc(var(--radius) - 4px);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) + 4px);
-    --font-sans: sans-serif;
-    --font-serif: serif;
-    /* ── 统一缓动模板（与 `@/config/motion` 的 JS 缓动一一对应） ────────── */
-    /* 布局 / 容器 / 空间位移接力（先快后慢，进出同曲线不急刹） */
-    --ease-emphasized: cubic-bezier(0.42, 0, 0, 1);
-    /* 常规进场 / 展开 / 换屏（↔ EASE_OUT / cubicOut） */
-    --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
-    /* 退场 / 延迟淡出（↔ EASE_IN / cubicIn） */
-    --ease-in: cubic-bezier(0.55, 0.055, 0.675, 0.19);
-    /* 弹性强调 / 正反馈庆祝（带轻微过冲，↔ EASE_SPRING / backOut） */
-    --ease-spring: cubic-bezier(0.32, 1.3, 0.41, 1);
-    /*
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-desktop: var(--sidebar-desktop);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: sans-serif;
+  --font-serif: serif;
+  /* ── 统一缓动模板（与 `@/config/motion` 的 JS 缓动一一对应） ────────── */
+  /* 布局 / 容器 / 空间位移接力（先快后慢，进出同曲线不急刹） */
+  --ease-emphasized: cubic-bezier(0.42, 0, 0, 1);
+  /* 常规进场 / 展开 / 换屏（↔ EASE_OUT / cubicOut） */
+  --ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+  /* 退场 / 延迟淡出（↔ EASE_IN / cubicIn） */
+  --ease-in: cubic-bezier(0.55, 0.055, 0.675, 0.19);
+  /* 弹性强调 / 正反馈庆祝（带轻微过冲，↔ EASE_SPRING / backOut） */
+  --ease-spring: cubic-bezier(0.32, 1.3, 0.41, 1);
+  /*
      * 呼吸灯：云同步指示点跑同步时用（`animate-breathe`）。幅度只比 Tailwind
      * 自带的 `animate-pulse`（只淡到 50%、2s）强一点点——**不要放大缩放幅度**：
      * 那颗点只有 6px，`scale` 一大就变成「指示灯变大了」，不是在呼吸。
      * 无限循环动画需要首尾速度均为 0，故保留对称 `ease-in-out`。
      */
-    --animate-breathe: breathe 1.4s ease-in-out infinite;
-    /* 手动点完那一下的反馈（`animate-wink` / `animate-wink-ring`，时长与 AppShell 的 CLICK_FLASH_MS 对齐） */
-    --animate-wink: wink 700ms var(--ease-out) forwards;
-    --animate-wink-ring: wink-ring 650ms var(--ease-out) forwards;
-    /*
+  --animate-breathe: breathe 1.4s ease-in-out infinite;
+  /* 手动点完那一下的反馈（`animate-wink` / `animate-wink-ring`，时长与 AppShell 的 CLICK_FLASH_MS 对齐） */
+  --animate-wink: wink 700ms var(--ease-out) forwards;
+  --animate-wink-ring: wink-ring 650ms var(--ease-out) forwards;
+  /*
      * 热力图格子的 hover「弹一下」（`animate-heat-pop`）。
      *
      * 跑这一条的**只有一块高亮元素**，不是每个格子：格子自己不带 transition，
@@ -299,20 +307,20 @@
      * 时长 / 曲线对齐改造前的 `transition-transform group-hover:scale-125`，
      * 观感不变，样式计算的对象从 300 个降到 1 个。
      */
-    --animate-heat-pop: heat-pop 150ms var(--ease-emphasized) forwards;
+  --animate-heat-pop: heat-pop 150ms var(--ease-emphasized) forwards;
 }
 
 /* 呼吸灯：明暗 + 轻轻缩放，像在吸气呼气 */
 @keyframes breathe {
-    0%,
-    100% {
-        opacity: 1;
-        transform: scale(1);
-    }
-    50% {
-        opacity: 0.3;
-        transform: scale(1.15);
-    }
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(1.15);
+  }
 }
 
 /*
@@ -328,212 +336,212 @@
  * `forwards` 把末帧（常态色 + 常态光晕 + scale 1）定住。
  */
 @keyframes wink {
-    /*
+  /*
      * 首末帧**不写 `filter`**：写 `brightness(1)` 会被 cssnano 压成
      * `brightness()`（空参数，非法 → 整条声明被丢掉，动画就不亮了）。
      * 两端省掉它，滤镜自然插值回「无」，元素自己的 `brightness-100` 兜底。
      */
-    0% {
-        transform: scale(1);
-    }
-    24% {
-        transform: scale(1.6);
-        box-shadow:
-            0 0 8px var(--tone-color),
-            0 0 18px color-mix(in oklch, var(--tone-color) 75%, transparent);
-        filter: brightness(1.25) saturate(1.25);
-    }
-    55% {
-        transform: scale(0.9);
-    }
-    78% {
-        transform: scale(1.12);
-    }
-    100% {
-        transform: scale(1);
-    }
+  0% {
+    transform: scale(1);
+  }
+  24% {
+    transform: scale(1.6);
+    box-shadow:
+      0 0 8px var(--tone-color),
+      0 0 18px color-mix(in oklch, var(--tone-color) 75%, transparent);
+    filter: brightness(1.25) saturate(1.25);
+  }
+  55% {
+    transform: scale(0.9);
+  }
+  78% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 /* 同步成功时的扩散波纹环：与圆点弹性跳动同步，向按钮边缘利落散开 */
 @keyframes wink-ring {
-    0% {
-        transform: scale(1);
-        opacity: 0.85;
-    }
-    100% {
-        transform: scale(4.5);
-        opacity: 0;
-    }
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(4.5);
+    opacity: 0;
+  }
 }
 
 /* 热力图格子被指到：从原尺寸弹到 1.25 倍，停在那儿（`forwards`）。
    高亮块每次换格子都会重新挂载，所以每进一格都会重放一次。 */
 @keyframes heat-pop {
-    from {
-        transform: scale(1);
-    }
-    to {
-        transform: scale(1.25);
-    }
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.25);
+  }
 }
 
 /* ── 总览的折叠面板（筛选栏展开 / 收起） ───────────────────────────── */
 .filter-collapsible {
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows 0.2s var(--ease-emphasized);
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.2s var(--ease-emphasized);
 }
 .filter-collapsible.expanded {
-    grid-template-rows: 1fr;
+  grid-template-rows: 1fr;
 }
 .filter-collapsible-inner {
-    overflow: hidden;
+  overflow: hidden;
 }
 
 /* ── 总览题目卡片的多选框滑入槽（仅占元数据行左侧，不挤动题干与答案） ── */
 .select-checkbox-slot {
-    display: grid;
-    grid-template-columns: 0fr;
-    margin-left: 0;
-    margin-right: 0;
-    opacity: 0;
-    scale: 0.75;
-    transition:
-        grid-template-columns 200ms var(--ease-emphasized),
-        margin-left 200ms var(--ease-emphasized),
-        margin-right 200ms var(--ease-emphasized),
-        opacity 180ms var(--ease-emphasized),
-        scale 200ms var(--ease-emphasized);
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-left: 0;
+  margin-right: 0;
+  opacity: 0;
+  scale: 0.75;
+  transition:
+    grid-template-columns 200ms var(--ease-emphasized),
+    margin-left 200ms var(--ease-emphasized),
+    margin-right 200ms var(--ease-emphasized),
+    opacity 180ms var(--ease-emphasized),
+    scale 200ms var(--ease-emphasized);
 }
 .select-checkbox-slot.open {
-    grid-template-columns: 1fr;
-    margin-left: -2px;
-    margin-right: 6px;
-    opacity: 1;
-    scale: 1;
+  grid-template-columns: 1fr;
+  margin-left: -2px;
+  margin-right: 6px;
+  opacity: 1;
+  scale: 1;
 }
 .select-checkbox-slot-inner {
-    overflow: hidden;
-    min-width: 0;
-    display: flex;
-    align-items: center;
+  overflow: hidden;
+  min-width: 0;
+  display: flex;
+  align-items: center;
 }
 .dotted-leader {
-    height: 4px;
-    align-self: center;
-    background-image: radial-gradient(
-        circle,
-        currentColor 1px,
-        transparent 1.4px
-    );
-    background-size: 6px 4px;
-    background-position: center;
-    background-repeat: repeat-x;
+  height: 4px;
+  align-self: center;
+  background-image: radial-gradient(
+    circle,
+    currentColor 1px,
+    transparent 1.4px
+  );
+  background-size: 6px 4px;
+  background-position: center;
+  background-repeat: repeat-x;
 }
 
 @layer base {
+  html,
+  body {
+    /* 锁定根容器高度。让 main 内部出现 overflow-y-auto 滚动条，
+           而不是任何外层（body / Sidebar Provider / Inset）被内容撑高触发整页滚动 */
+    height: 100svh;
+    overflow: hidden;
+    font-family: var(--app-font);
+  }
+  @supports (height: 100dvh) {
     html,
     body {
-        /* 锁定根容器高度。让 main 内部出现 overflow-y-auto 滚动条，
-           而不是任何外层（body / Sidebar Provider / Inset）被内容撑高触发整页滚动 */
-        height: 100svh;
-        overflow: hidden;
-        font-family: var(--app-font);
+      height: 100dvh;
     }
-    @supports (height: 100dvh) {
-        html,
-        body {
-            height: 100dvh;
-        }
-    }
-    body {
-        padding: env(safe-area-inset-top) env(safe-area-inset-right)
-            env(safe-area-inset-bottom) env(safe-area-inset-left);
-        background-color: var(--background);
-        color: var(--foreground);
-        font-family: var(--app-font);
-        text-autospace: normal;
-        text-spacing-trim: trim-start;
-        line-break: strict;
-        hanging-punctuation: allow-end;
-        font-synthesis-style: none;
-        -webkit-font-smoothing: antialiased;
-        -moz-osx-font-smoothing: grayscale;
-    }
-    #app {
-        height: 100%;
-        min-height: 0;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-    }
-    * {
-        border-color: var(--border);
-    }
-    button,
-    a[href],
-    summary,
-    [role="button"],
-    [role="checkbox"],
-    [role="menuitem"],
-    [role="menuitemcheckbox"],
-    [role="menuitemradio"],
-    [role="option"],
-    [role="radio"],
-    [role="switch"],
-    [role="tab"] {
-        touch-action: manipulation;
-    }
+  }
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--app-font);
+    text-autospace: normal;
+    text-spacing-trim: trim-start;
+    line-break: strict;
+    hanging-punctuation: allow-end;
+    font-synthesis-style: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  #app {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  * {
+    border-color: var(--border);
+  }
+  button,
+  a[href],
+  summary,
+  [role="button"],
+  [role="checkbox"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="radio"],
+  [role="switch"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
 }
 
 ::selection {
-    background-color: oklch(from var(--foreground) l c h / 24%);
+  background-color: oklch(from var(--foreground) l c h / 24%);
 }
 
 ::-moz-selection {
-    background-color: oklch(from var(--foreground) l c h / 24%);
+  background-color: oklch(from var(--foreground) l c h / 24%);
 }
 
 #app > [data-slot="sidebar-wrapper"] {
-    height: 100%;
-    min-height: 100%;
+  height: 100%;
+  min-height: 100%;
 }
 
 [data-sidebar="sidebar"][data-mobile="true"] {
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
-    padding-left: env(safe-area-inset-left);
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
 }
 
 ::-webkit-scrollbar {
-    width: 8px; /* 垂直滚动条宽度 */
-    height: 8px; /* 水平滚动条高度 */
+  width: 8px; /* 垂直滚动条宽度 */
+  height: 8px; /* 水平滚动条高度 */
 }
 
 /* 2. 滚动条轨道：保持透明以融入各类背景变量 */
 ::-webkit-scrollbar-track {
-    background: transparent;
+  background: transparent;
 }
 
 /* 3. 滚动条滑块：默认状态 */
 ::-webkit-scrollbar-thumb {
-    /* 使用前景色变量并赋予 20% 的透明度，实现原生 Safari 的半透效果 */
-    background-color: oklch(from var(--foreground) l c h / 20%);
+  /* 使用前景色变量并赋予 20% 的透明度，实现原生 Safari 的半透效果 */
+  background-color: oklch(from var(--foreground) l c h / 20%);
 
-    border-radius: var(--radius-xl); /* 复用你配置的圆角变量 */
-    border: 2px solid transparent; /* 配合 padding-box 产生内缩悬浮感 */
-    background-clip: padding-box;
+  border-radius: var(--radius-xl); /* 复用你配置的圆角变量 */
+  border: 2px solid transparent; /* 配合 padding-box 产生内缩悬浮感 */
+  background-clip: padding-box;
 }
 
 /* 4. 鼠标悬停在滑块上时：颜色加深 */
 ::-webkit-scrollbar-thumb:hover {
-    /* 提高透明度至 40% 或直接采用 muted-foreground */
-    background-color: oklch(from var(--foreground) l c h / 40%);
+  /* 提高透明度至 40% 或直接采用 muted-foreground */
+  background-color: oklch(from var(--foreground) l c h / 40%);
 }
 
 /* 5. 鼠标按下激活时：深度激活色 */
 ::-webkit-scrollbar-thumb:active {
-    background-color: oklch(from var(--foreground) l c h / 55%);
+  background-color: oklch(from var(--foreground) l c h / 55%);
 }
 
 /* ── 弹窗的开关动画（所有 Dialog 共用这一份） ─────────────────────────
@@ -550,118 +558,118 @@
  * 所以用例不会等）。
  */
 @keyframes dialog-pop-in {
-    from {
-        opacity: 0;
-        scale: 0.95;
-    }
-    to {
-        opacity: 1;
-        scale: 1;
-    }
+  from {
+    opacity: 0;
+    scale: 0.95;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
 }
 
 @keyframes dialog-pop-out {
-    from {
-        opacity: 1;
-        scale: 1;
-    }
-    to {
-        opacity: 0;
-        scale: 0.95;
-    }
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.95;
+  }
 }
 
 @keyframes overlay-fade-in {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes overlay-fade-out {
-    from {
-        opacity: 1;
-    }
-    to {
-        opacity: 0;
-    }
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 [data-slot="dialog-content"][data-state="open"] {
-    animation: dialog-pop-in 160ms var(--ease-emphasized) both;
+  animation: dialog-pop-in 160ms var(--ease-emphasized) both;
 }
 
 [data-slot="dialog-content"][data-state="closed"] {
-    animation: dialog-pop-out 120ms var(--ease-emphasized) both;
+  animation: dialog-pop-out 120ms var(--ease-emphasized) both;
 }
 
 @media (max-width: 639.98px) {
-    [data-slot="dialog-content"][data-mobile-fullscreen][data-state="open"] {
-        animation: overlay-fade-in 160ms var(--ease-emphasized) both;
-    }
+  [data-slot="dialog-content"][data-mobile-fullscreen][data-state="open"] {
+    animation: overlay-fade-in 160ms var(--ease-emphasized) both;
+  }
 
-    [data-slot="dialog-content"][data-mobile-fullscreen][data-state="closed"] {
-        animation: overlay-fade-out 120ms var(--ease-emphasized) both;
-    }
+  [data-slot="dialog-content"][data-mobile-fullscreen][data-state="closed"] {
+    animation: overlay-fade-out 120ms var(--ease-emphasized) both;
+  }
 }
 
 [data-slot="dialog-overlay"][data-state="open"] {
-    animation: overlay-fade-in 160ms var(--ease-emphasized) both;
+  animation: overlay-fade-in 160ms var(--ease-emphasized) both;
 }
 
 [data-slot="dialog-overlay"][data-state="closed"] {
-    animation: overlay-fade-out 120ms var(--ease-emphasized) both;
+  animation: overlay-fade-out 120ms var(--ease-emphasized) both;
 }
 
 /* ── tw-animate-css 浮层统一收口（对齐 --ease-emphasized 与时长阶梯） ── */
 :is(
-        [data-slot="dropdown-menu-content"],
-        [data-slot="dropdown-menu-sub-content"],
-        [data-slot="context-menu-content"],
-        [data-slot="tooltip-content"],
-        [data-slot="drawer-overlay"]
-    ) {
-    animation-timing-function: var(--ease-emphasized);
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="tooltip-content"],
+  [data-slot="drawer-overlay"]
+) {
+  animation-timing-function: var(--ease-emphasized);
 }
 
 :is(
-        [data-slot="dropdown-menu-content"],
-        [data-slot="dropdown-menu-sub-content"],
-        [data-slot="context-menu-content"],
-        [data-slot="tooltip-content"],
-        [data-slot="drawer-overlay"]
-    ):is([data-state="open"], [data-state="delayed-open"]) {
-    animation-duration: 150ms;
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="tooltip-content"],
+  [data-slot="drawer-overlay"]
+):is([data-state="open"], [data-state="delayed-open"]) {
+  animation-duration: 150ms;
 }
 
 :is(
-        [data-slot="dropdown-menu-content"],
-        [data-slot="dropdown-menu-sub-content"],
-        [data-slot="context-menu-content"],
-        [data-slot="tooltip-content"],
-        [data-slot="drawer-overlay"]
-    )[data-state="closed"] {
-    animation-duration: 120ms;
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="tooltip-content"],
+  [data-slot="drawer-overlay"]
+)[data-state="closed"] {
+  animation-duration: 120ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    [data-slot="dialog-content"][data-state],
-    [data-slot="dialog-overlay"][data-state],
-    [data-slot="dropdown-menu-content"][data-state],
-    [data-slot="dropdown-menu-sub-content"][data-state],
-    [data-slot="context-menu-content"][data-state],
-    [data-slot="tooltip-content"][data-state],
-    [data-slot="drawer-overlay"][data-state],
-    .animate-breathe,
-    .animate-wink,
-    .animate-wink-ring,
-    .animate-heat-pop {
-        animation-duration: 0ms;
-    }
-    .filter-collapsible,
-    .select-checkbox-slot {
-        transition-duration: 0ms;
-    }
+  [data-slot="dialog-content"][data-state],
+  [data-slot="dialog-overlay"][data-state],
+  [data-slot="dropdown-menu-content"][data-state],
+  [data-slot="dropdown-menu-sub-content"][data-state],
+  [data-slot="context-menu-content"][data-state],
+  [data-slot="tooltip-content"][data-state],
+  [data-slot="drawer-overlay"][data-state],
+  .animate-breathe,
+  .animate-wink,
+  .animate-wink-ring,
+  .animate-heat-pop {
+    animation-duration: 0ms;
+  }
+  .filter-collapsible,
+  .select-checkbox-slot {
+    transition-duration: 0ms;
+  }
 }

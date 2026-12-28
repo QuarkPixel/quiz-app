@@ -13,7 +13,11 @@
 import { describe, expect, test } from "vitest";
 
 import { settledThisRound } from "@/features/sync/localwrite";
-import { shardIndexOf, type BankAction, type SyncPlan } from "@/features/sync/types";
+import {
+  shardIndexOf,
+  type BankAction,
+  type SyncPlan,
+} from "@/features/sync/types";
 
 function plan(pushShards: number[]): SyncPlan {
   return {
@@ -58,10 +62,12 @@ describe("settledThisRound", () => {
     const pushShards = [shardIndexOf(other)].filter(
       (index) => index !== shardIndexOf(hash),
     );
-    expect(settledThisRound(plan(pushShards), action(hash, "upload"))).toBe(false);
-    expect(settledThisRound(plan(pushShards), action(hash, "remove-remote"))).toBe(
+    expect(settledThisRound(plan(pushShards), action(hash, "upload"))).toBe(
       false,
     );
+    expect(
+      settledThisRound(plan(pushShards), action(hash, "remove-remote")),
+    ).toBe(false);
   });
 
   test("拉取 / 跳过与分片冻结无关 → 总是可以写新基准", () => {
@@ -72,8 +78,8 @@ describe("settledThisRound", () => {
 
   test("冲突本身永远不算「这一轮结清了」", () => {
     const hash = "aaaabbbbccccdddd";
-    expect(settledThisRound(plan([shardIndexOf(hash)]), action(hash, "conflict"))).toBe(
-      false,
-    );
+    expect(
+      settledThisRound(plan([shardIndexOf(hash)]), action(hash, "conflict")),
+    ).toBe(false);
   });
 });

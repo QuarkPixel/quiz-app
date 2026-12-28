@@ -11,8 +11,6 @@ import { isRecord } from "@/lib/utils";
 import { STORAGE_KEY_SYNC_CONFIG } from "@/config";
 import { EMPTY_SYNC_CONFIG, type SyncConfig } from "./types";
 
-
-
 function toStringValue(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -31,10 +29,7 @@ export function sanitizeSyncConfig(value: unknown): SyncConfig {
   return {
     // 没写过这个字段时按「填过令牌就算开着」推断——这样从旧版本升上来
     // （当年没有开关）的人不会发现同步莫名其妙被关了
-    enabled:
-      typeof raw.enabled === "boolean"
-        ? raw.enabled
-        : token.length > 0,
+    enabled: typeof raw.enabled === "boolean" ? raw.enabled : token.length > 0,
     token,
     gistId: toStringValue(raw.gistId),
     gistUrl: toStringValue(raw.gistUrl),

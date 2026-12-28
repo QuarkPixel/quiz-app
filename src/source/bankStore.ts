@@ -82,10 +82,7 @@ export class BankStore implements QuizSource {
   private readonly unsubscribeStorage: () => void;
 
   /** 已解析的题目缓存，避免每次切换都重新 JSON.parse 大字符串 */
-  private questionsCache = new Map<
-    string,
-    Question[] | MemoryQuestion[]
-  >();
+  private questionsCache = new Map<string, Question[] | MemoryQuestion[]>();
   /** 按题库 ID 缓存 canonical questions 的内容哈希，避免导入匹配时重复序列化和 SHA-1 计算 */
   private contentHashCache = new Map<string, string>();
 
@@ -203,7 +200,9 @@ export class BankStore implements QuizSource {
     const id = this.allocateBankId();
 
     // 写入顺序：先写大 blob，再写索引；前者失败直接返回 quota，后者失败回滚 blob。
-    if (!tryQuotaStep(() => localStorage.setItem(questionsKey(id), canonical))) {
+    if (
+      !tryQuotaStep(() => localStorage.setItem(questionsKey(id), canonical))
+    ) {
       return { kind: "quota" };
     }
 
@@ -308,7 +307,9 @@ export class BankStore implements QuizSource {
     const canonical = JSON.stringify(questions);
     const id = this.allocateBankId();
 
-    if (!tryQuotaStep(() => localStorage.setItem(questionsKey(id), canonical))) {
+    if (
+      !tryQuotaStep(() => localStorage.setItem(questionsKey(id), canonical))
+    ) {
       return { kind: "quota" };
     }
 
@@ -344,10 +345,8 @@ export class BankStore implements QuizSource {
     }
 
     this.index = nextIndex;
-    this.questionsCache.set(
-      id,
-      [...questions] as Question[] | MemoryQuestion[],
-    );
+    this.questionsCache.set(id, [...questions] as
+      Question[] | MemoryQuestion[]);
     const sourceHash = this.contentHashCache.get(bankId);
     if (sourceHash !== undefined) {
       this.contentHashCache.set(id, sourceHash);
@@ -659,9 +658,7 @@ export class BankStore implements QuizSource {
   }
 
   /** 读取并缓存某个题库的题目数组。 */
-  private readQuestions(
-    bankId: string,
-  ): Question[] | MemoryQuestion[] | null {
+  private readQuestions(bankId: string): Question[] | MemoryQuestion[] | null {
     const cached = this.questionsCache.get(bankId);
     if (cached) return cached;
 

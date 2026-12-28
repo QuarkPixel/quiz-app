@@ -28,16 +28,10 @@ import {
   studyDay,
   type MemoryReviewIntervalPreviews,
 } from "./algorithm";
-import {
-  createMemorySchedule,
-  projectFutureReviewBuckets,
-} from "./schedule";
+import { createMemorySchedule, projectFutureReviewBuckets } from "./schedule";
 import { addDayKeys, dayAnchor, dayKeyOf } from "./day";
 import { memoryRoundDone, memoryRoundRemaining } from "./round";
-import {
-  activeRoundLearningIdsOf,
-  memoryLearningStatusOf,
-} from "./status";
+import { activeRoundLearningIdsOf, memoryLearningStatusOf } from "./status";
 import { queueOf, reviewOf, type MemoryFlow } from "./flow";
 import { createDefaultMemorySettings } from "./settings";
 import {
@@ -336,7 +330,9 @@ export function newCountOf(input: MemoryQueryInput): number {
   let count = 0;
   for (let i = 0; i < input.questions.length; i += 1) {
     const id = input.questions[i].id;
-    if (memoryLearningStatusOf(progress[id], activeIds.has(id)) === "unlearned") {
+    if (
+      memoryLearningStatusOf(progress[id], activeIds.has(id)) === "unlearned"
+    ) {
       count += 1;
     }
   }
@@ -355,7 +351,9 @@ export function learningCountOf(input: MemoryQueryInput): number {
   let count = 0;
   for (let i = 0; i < input.questions.length; i += 1) {
     const id = input.questions[i].id;
-    if (memoryLearningStatusOf(progress[id], activeIds.has(id)) === "learning") {
+    if (
+      memoryLearningStatusOf(progress[id], activeIds.has(id)) === "learning"
+    ) {
       count += 1;
     }
   }
@@ -433,7 +431,10 @@ export type MemoryRoundProgress = SegmentedProgress;
  *   - 学习流：`progress[id].state` 已离开 `learning`（判分时连对达标即转为复习中）；
  *   - 复习流：本轮连对已达本轮目标（默认 1，降级后为 N）。
  */
-export function settlesOnAdvanceOf(input: MemoryQueryInput, id: string): boolean {
+export function settlesOnAdvanceOf(
+  input: MemoryQueryInput,
+  id: string,
+): boolean {
   switch (input.flow.run.kind) {
     case "idle":
       return false;
@@ -476,7 +477,8 @@ function buildSegmentsFromLevels(
   const counts = new Array<number>(normalizedMax).fill(0);
   for (let i = 0; i < levels.length; i += 1) {
     const level = levels[i];
-    const clamped = level < 1 ? 1 : level > normalizedMax ? normalizedMax : level;
+    const clamped =
+      level < 1 ? 1 : level > normalizedMax ? normalizedMax : level;
     counts[clamped - 1] += 1;
   }
   const total = levels.length;
@@ -529,7 +531,9 @@ export function learningRoundProgressOf(
     seen,
     total,
     segments:
-      seen > 0 ? buildSegmentsFromLevels(seenLevels.slice(0, seen), maxLevel) : [],
+      seen > 0
+        ? buildSegmentsFromLevels(seenLevels.slice(0, seen), maxLevel)
+        : [],
   };
 }
 
@@ -605,8 +609,7 @@ export function reviewRoundProgressOf(
     done,
     seen,
     total,
-    segments:
-      seen > 0 ? buildSegmentsFromLevels(seenLevels, maxLevel) : [],
+    segments: seen > 0 ? buildSegmentsFromLevels(seenLevels, maxLevel) : [],
   };
 }
 
@@ -699,7 +702,8 @@ export function reviewIntervalPreviewOf(
 
   const wasFailed =
     card.kind === "answered"
-      ? (card.rewind.review?.wasFailed ?? input.flow.run.review.failed.includes(id))
+      ? (card.rewind.review?.wasFailed ??
+        input.flow.run.review.failed.includes(id))
       : input.flow.run.review.failed.includes(id);
 
   if (!wasFailed) {

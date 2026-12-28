@@ -8,9 +8,14 @@
 
 import { describe, expect, test } from "vitest";
 
-import { describeSyncResult, type SyncTransferSummary } from "@/features/sync/summary";
+import {
+  describeSyncResult,
+  type SyncTransferSummary,
+} from "@/features/sync/summary";
 
-function summary(patch: Partial<SyncTransferSummary> = {}): SyncTransferSummary {
+function summary(
+  patch: Partial<SyncTransferSummary> = {},
+): SyncTransferSummary {
   return {
     pushed: 0,
     pulled: 0,
@@ -52,20 +57,22 @@ describe("同步结果文案", () => {
 
   test("新题库算「新增」，不会在「上传 / 下载」里再数一遍", () => {
     // 本地导入 2 个新题库推上去：pushed = 2，但两个都是新增
-    expect(
-      describeSyncResult(summary({ pushed: 2, newOnCloud: 2 })),
-    ).toBe("新增 2");
+    expect(describeSyncResult(summary({ pushed: 2, newOnCloud: 2 }))).toBe(
+      "新增 2",
+    );
     // 云端新出现 1 个拉下来
-    expect(
-      describeSyncResult(summary({ pulled: 1, newLocally: 1 })),
-    ).toBe("新增 1");
+    expect(describeSyncResult(summary({ pulled: 1, newLocally: 1 }))).toBe(
+      "新增 1",
+    );
     // 已有题库改了内容才是「上传 / 下载」
     expect(describeSyncResult(summary({ pushed: 1, pulled: 1 }))).toBe(
       "上传 1 · 下载 1",
     );
     // 混在一起：1 个新增 + 1 个改内容
     expect(
-      describeSyncResult(summary({ pushed: 2, newOnCloud: 1, pulled: 1, newLocally: 1 })),
+      describeSyncResult(
+        summary({ pushed: 2, newOnCloud: 1, pulled: 1, newLocally: 1 }),
+      ),
     ).toBe("新增 2 · 上传 1");
   });
 

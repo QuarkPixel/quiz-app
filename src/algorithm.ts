@@ -143,7 +143,9 @@ function takePendingIdsForPool(
  */
 export function getStats(questions: Question[], state: RuntimeState): Stats {
   const isAll = state.filterType === "all";
-  const filtered = isAll ? questions : filterQuestions(questions, state.filterType);
+  const filtered = isAll
+    ? questions
+    : filterQuestions(questions, state.filterType);
   const questionIds = new Set<string>();
   for (let i = 0; i < questions.length; i += 1) {
     questionIds.add(questions[i].id);

@@ -13,9 +13,7 @@ import {
 } from "@/features/memory/filters";
 import type { MemoryProgress } from "@/types";
 
-function filter(
-  learning: MemoryLearningStatus[] = [],
-): MemoryFilterState {
+function filter(learning: MemoryLearningStatus[] = []): MemoryFilterState {
   return { learning: new Set(learning) };
 }
 
@@ -113,7 +111,13 @@ describe("记忆模式：总览排序", () => {
     { question: { id: "m10" }, item: undefined },
     {
       question: { id: "m2" },
-      item: { state: "reviewing", level: 2, streak: 0, nextDue: 3000, lapses: 0 },
+      item: {
+        state: "reviewing",
+        level: 2,
+        streak: 0,
+        nextDue: 3000,
+        lapses: 0,
+      },
     },
     {
       question: { id: "m1" },
@@ -121,7 +125,13 @@ describe("记忆模式：总览排序", () => {
     },
     {
       question: { id: "m4" },
-      item: { state: "reviewing", level: 1, streak: 0, nextDue: 1000, lapses: 0 },
+      item: {
+        state: "reviewing",
+        level: 1,
+        streak: 0,
+        nextDue: 1000,
+        lapses: 0,
+      },
     },
     {
       question: { id: "m3" },
@@ -147,9 +157,10 @@ describe("记忆模式：总览排序", () => {
     );
     expect(asc).toEqual(["m4", "m2", "m1", "m3", "m10"]);
 
-    const desc = sortMemoryRows(rows, { key: "nextDue", direction: "desc" }).map(
-      (r) => r.question.id,
-    );
+    const desc = sortMemoryRows(rows, {
+      key: "nextDue",
+      direction: "desc",
+    }).map((r) => r.question.id);
     expect(desc).toEqual(["m2", "m4", "m1", "m3", "m10"]);
   });
 
@@ -159,9 +170,10 @@ describe("记忆模式：总览排序", () => {
     );
     expect(asc).toEqual(["m10", "m1", "m4", "m2", "m3"]);
 
-    const desc = sortMemoryRows(rows, { key: "mastery", direction: "desc" }).map(
-      (r) => r.question.id,
-    );
+    const desc = sortMemoryRows(rows, {
+      key: "mastery",
+      direction: "desc",
+    }).map((r) => r.question.id);
     expect(desc).toEqual(["m3", "m2", "m4", "m1", "m10"]);
   });
 

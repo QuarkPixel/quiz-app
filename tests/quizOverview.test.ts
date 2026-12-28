@@ -43,8 +43,17 @@ async function mountQuizOverview() {
     makeStoredState({
       masteredIds: ["q1"],
       activePool: [
-        { ...createActivePoolItem("q2"), hasBeenShown: true, hasEverMistaken: true, consecutiveCorrect: 0 },
-        { ...createActivePoolItem("q3"), hasBeenShown: true, consecutiveCorrect: 1 },
+        {
+          ...createActivePoolItem("q2"),
+          hasBeenShown: true,
+          hasEverMistaken: true,
+          consecutiveCorrect: 0,
+        },
+        {
+          ...createActivePoolItem("q3"),
+          hasBeenShown: true,
+          consecutiveCorrect: 1,
+        },
       ],
     }),
   );
@@ -123,7 +132,9 @@ describe("QuizOverview 组件交互", () => {
     expect(resultCountText()).toContain("4 道");
 
     // 展开筛选面板
-    dialog().querySelector<HTMLButtonElement>('button[aria-label="筛选"]')!.click();
+    dialog()
+      .querySelector<HTMLButtonElement>('button[aria-label="筛选"]')!
+      .click();
     flushSync();
 
     // 筛选「已掌握」→ 只有 q1
@@ -138,14 +149,16 @@ describe("QuizOverview 组件交互", () => {
     expect(resultCountText()).toContain("2 道");
 
     // 打开管理面板并点「全选」后启用「另存为新题库」按钮
-    dialog().querySelector<HTMLButtonElement>('button[aria-label="管理题目"]')!.click();
+    dialog()
+      .querySelector<HTMLButtonElement>('button[aria-label="管理题目"]')!
+      .click();
     flushSync();
     toggleButton("全选").click();
     flushSync();
 
-    const exportBtn = [...dialog().querySelectorAll<HTMLButtonElement>("button")].find((b) =>
-      b.textContent?.includes("另存为新题库"),
-    );
+    const exportBtn = [
+      ...dialog().querySelectorAll<HTMLButtonElement>("button"),
+    ].find((b) => b.textContent?.includes("另存为新题库"));
     expect(exportBtn).toBeDefined();
     expect(exportBtn!.disabled).toBe(false);
     exportBtn!.click();
@@ -153,7 +166,9 @@ describe("QuizOverview 组件交互", () => {
       expect(mounted!.source.listBanks()).toHaveLength(2);
     });
 
-    const exported = mounted.source.listBanks().find((b) => b.id !== mounted!.bank.id)!;
+    const exported = mounted.source
+      .listBanks()
+      .find((b) => b.id !== mounted!.bank.id)!;
     expect(exported.count).toBe(2);
     const stored = JSON.parse(
       localStorage.getItem(STORAGE_PREFIX_QUESTIONS + exported.id) ?? "[]",
@@ -163,21 +178,33 @@ describe("QuizOverview 组件交互", () => {
 
   it("搜索筛选生效且同步持久化到 uiStateStore", async () => {
     mounted = await mountQuizOverview();
-    const input = dialog().querySelector<HTMLInputElement>('input[type="search"], input[placeholder*="搜索"]')!;
+    const input = dialog().querySelector<HTMLInputElement>(
+      'input[type="search"], input[placeholder*="搜索"]',
+    )!;
     input.value = "编译原理";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
 
     expect(resultCountText()).toContain("1 道");
-    expect(uiStateStore.getBankState(mounted.bank.id).overviewSearch).toBe("编译原理");
+    expect(uiStateStore.getBankState(mounted.bank.id).overviewSearch).toBe(
+      "编译原理",
+    );
   });
 
   it("向下滚动越过看板高度时隐藏顶部看板并吸顶工具栏，支持原地展开/收起看板且滚回顶部自动还原", async () => {
     mounted = await mountQuizOverview();
-    const viewport = dialog().querySelector<HTMLElement>(".overview-scroll-viewport")!;
-    const railSticky = dialog().querySelector<HTMLElement>('[data-slot="overview-rail-sticky"]')!;
-    const toolbarSticky = dialog().querySelector<HTMLElement>('[data-slot="overview-toolbar-sticky"]')!;
-    const topFeather = dialog().querySelector<HTMLElement>('[data-slot="overview-toolbar-top-feather"]')!;
+    const viewport = dialog().querySelector<HTMLElement>(
+      ".overview-scroll-viewport",
+    )!;
+    const railSticky = dialog().querySelector<HTMLElement>(
+      '[data-slot="overview-rail-sticky"]',
+    )!;
+    const toolbarSticky = dialog().querySelector<HTMLElement>(
+      '[data-slot="overview-toolbar-sticky"]',
+    )!;
+    const topFeather = dialog().querySelector<HTMLElement>(
+      '[data-slot="overview-toolbar-top-feather"]',
+    )!;
 
     expect(viewport).not.toBeNull();
     expect(railSticky.dataset.collapsed).toBe("false");
@@ -185,8 +212,14 @@ describe("QuizOverview 组件交互", () => {
     expect(toolbarSticky.dataset.stuck).toBe("false");
     expect(topFeather.dataset.active).toBe("false");
 
-    Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 600 });
-    Object.defineProperty(viewport, "scrollHeight", { configurable: true, value: 1600 });
+    Object.defineProperty(viewport, "clientHeight", {
+      configurable: true,
+      value: 600,
+    });
+    Object.defineProperty(viewport, "scrollHeight", {
+      configurable: true,
+      value: 1600,
+    });
 
     // 轻微滚动使看板显示不完整时，顶部柔边羽化立即切为激活态（布尔开关 + CSS 过渡）
     viewport.scrollTop = 4;
@@ -204,7 +237,9 @@ describe("QuizOverview 组件交互", () => {
     expect(toolbarSticky.dataset.stuck).toBe("true");
 
     // 列表滚动至中间时，点击「展开统计看板」在当前位置原地显示看板，不改变 scrollTop
-    const toggleBtn = dialog().querySelector<HTMLButtonElement>('button[aria-label="展开统计看板"]')!;
+    const toggleBtn = dialog().querySelector<HTMLButtonElement>(
+      'button[aria-label="展开统计看板"]',
+    )!;
     expect(toggleBtn).not.toBeNull();
     toggleBtn.click();
     flushSync();
@@ -213,10 +248,14 @@ describe("QuizOverview 组件交互", () => {
     expect(railSticky.dataset.pinned).toBe("true");
     expect(railSticky.dataset.collapsed).toBe("false");
     expect(railSticky.getAttribute("aria-hidden")).toBeNull();
-    expect(toolbarSticky.style.top).toBe(`${OVERVIEW_RAIL_COLLAPSE_DISTANCE}px`);
+    expect(toolbarSticky.style.top).toBe(
+      `${OVERVIEW_RAIL_COLLAPSE_DISTANCE}px`,
+    );
 
     // 再次点击收起看板
-    dialog().querySelector<HTMLButtonElement>('button[aria-label="收起统计看板"]')!.click();
+    dialog()
+      .querySelector<HTMLButtonElement>('button[aria-label="收起统计看板"]')!
+      .click();
     flushSync();
 
     expect(railSticky.dataset.pinned).toBe("false");
@@ -224,7 +263,9 @@ describe("QuizOverview 组件交互", () => {
     expect(toolbarSticky.style.top).toBe("0px");
 
     // 展开状态下滚回最顶部，自动解除手动钉住
-    dialog().querySelector<HTMLButtonElement>('button[aria-label="展开统计看板"]')!.click();
+    dialog()
+      .querySelector<HTMLButtonElement>('button[aria-label="展开统计看板"]')!
+      .click();
     flushSync();
     expect(railSticky.dataset.pinned).toBe("true");
 
@@ -240,7 +281,9 @@ describe("QuizOverview 组件交互", () => {
 
   it("管理模式下搜索收窄自动裁掉隐藏的已勾选题，清空搜索后不再复活", async () => {
     mounted = await mountQuizOverview();
-    dialog().querySelector<HTMLButtonElement>('button[aria-label="管理题目"]')!.click();
+    dialog()
+      .querySelector<HTMLButtonElement>('button[aria-label="管理题目"]')!
+      .click();
     flushSync();
 
     toggleButton("全选").click();
@@ -264,38 +307,58 @@ describe("QuizOverview 组件交互", () => {
 
   it("管理模式下单行删除与编辑改号同步清理/迁移勾选态", async () => {
     mounted = await mountQuizOverview();
-    dialog().querySelector<HTMLButtonElement>('button[aria-label="管理题目"]')!.click();
+    dialog()
+      .querySelector<HTMLButtonElement>('button[aria-label="管理题目"]')!
+      .click();
     flushSync();
 
     // 勾选 q1 后单行删除 q1
-    const q1Row = dialog().querySelector<HTMLElement>('[data-review-question-id="q1"]')!;
-    q1Row.querySelector<HTMLButtonElement>('button[aria-label="选择题目 q1"]')!.click();
+    const q1Row = dialog().querySelector<HTMLElement>(
+      '[data-review-question-id="q1"]',
+    )!;
+    q1Row
+      .querySelector<HTMLButtonElement>('button[aria-label="选择题目 q1"]')!
+      .click();
     flushSync();
     expect(dialog().textContent).toContain("已选 1 / 4 道");
 
-    q1Row.querySelector<HTMLButtonElement>('button[aria-label="删除题目"]')!.click();
+    q1Row
+      .querySelector<HTMLButtonElement>('button[aria-label="删除题目"]')!
+      .click();
     flushSync();
-    q1Row.querySelector<HTMLButtonElement>('button[aria-label="再次点击确认删除题目"]')!.click();
+    q1Row
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="再次点击确认删除题目"]',
+      )!
+      .click();
     flushSync();
     expect(dialog().textContent).not.toContain("已选 1 /");
 
     // 勾选 q2 并编辑将编号从 q2 改为 q99，勾选态应迁移至 q99 且不残留旧编号 q2
-    const q2Row = dialog().querySelector<HTMLElement>('[data-review-question-id="q2"]')!;
-    q2Row.querySelector<HTMLButtonElement>('button[aria-label="选择题目 q2"]')!.click();
+    const q2Row = dialog().querySelector<HTMLElement>(
+      '[data-review-question-id="q2"]',
+    )!;
+    q2Row
+      .querySelector<HTMLButtonElement>('button[aria-label="选择题目 q2"]')!
+      .click();
     flushSync();
     expect(dialog().textContent).toContain("已选 1 / 3 道");
 
-    q2Row.querySelector<HTMLButtonElement>('button[aria-label="编辑题目"]')!.click();
+    q2Row
+      .querySelector<HTMLButtonElement>('button[aria-label="编辑题目"]')!
+      .click();
     flushSync();
 
-    const idInput = document.querySelector<HTMLInputElement>('input[placeholder="例如 q1"]')!;
+    const idInput = document.querySelector<HTMLInputElement>(
+      'input[placeholder="例如 q1"]',
+    )!;
     idInput.value = "q99";
     idInput.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
 
-    const saveBtn = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-      (b) => b.textContent?.trim() === "保存修改",
-    )!;
+    const saveBtn = [
+      ...document.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((b) => b.textContent?.trim() === "保存修改")!;
     saveBtn.click();
     flushSync();
 

@@ -193,11 +193,7 @@ async function loadTailwindPlugins(): Promise<Plugin[]> {
 }
 
 export default defineConfig(async () => ({
-  plugins: [
-    ...(await loadTailwindPlugins()),
-    svelte(),
-    injectWebAppAssets(),
-  ],
+  plugins: [...(await loadTailwindPlugins()), svelte(), injectWebAppAssets()],
   resolve: {
     alias: {
       "@": resolve(__dirname, "src"),

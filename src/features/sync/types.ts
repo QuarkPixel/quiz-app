@@ -56,7 +56,9 @@ export function shardIndexFromFileName(name: string): number | null {
   const match = /^banks-(\d+)\.json$/.exec(name);
   if (!match) return null;
   const index = Number(match[1]);
-  return Number.isInteger(index) && index >= 0 && index < SHARD_COUNT ? index : null;
+  return Number.isInteger(index) && index >= 0 && index < SHARD_COUNT
+    ? index
+    : null;
 }
 
 /**
@@ -565,18 +567,12 @@ export type BankAction =
  * 但两件都只由 `kind` 决定（见 `decision.ts` 的表）。
  */
 export function actionUploads(action: BankAction): boolean {
-  return (
-    action.kind === "upload" ||
-    action.kind === "remove-remote"
-  );
+  return action.kind === "upload" || action.kind === "remove-remote";
 }
 
 /** 这一轮会不会写本机的题库存储（进度 / 题目）。 */
 export function actionWritesLocal(action: BankAction): boolean {
-  return (
-    action.kind === "download" ||
-    action.kind === "remove-local"
-  );
+  return action.kind === "download" || action.kind === "remove-local";
 }
 
 /** 云端某个分片文件里装了哪些题库（回收空文件时要重算）。 */

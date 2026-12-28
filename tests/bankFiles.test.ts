@@ -67,22 +67,23 @@ function createSource(
     }),
     findBanksByContentHash: vi.fn(async () => options.matches ?? []),
     duplicateBank: vi.fn(
-      async () => options.duplicateResult ?? ({ kind: "ok", id: "cloned" } as const),
+      async () =>
+        options.duplicateResult ?? ({ kind: "ok", id: "cloned" } as const),
     ),
     duplicateBankWithState: vi.fn(
-      async () => options.duplicateResult ?? ({ kind: "ok", id: "cloned" } as const),
+      async () =>
+        options.duplicateResult ?? ({ kind: "ok", id: "cloned" } as const),
     ),
-    applyStateToBank: vi.fn(async () => options.applyResult ?? ({ ok: true } as const)),
+    applyStateToBank: vi.fn(
+      async () => options.applyResult ?? ({ ok: true } as const),
+    ),
     exportBank: vi.fn(async () => null),
   };
 }
 
 describe("bank file import session", () => {
   it("summarizes multiple imports and lists each ordinary failure", async () => {
-    const source = createSource([
-      { kind: "ok", id: "ok" },
-      { kind: "quota" },
-    ]);
+    const source = createSource([{ kind: "ok", id: "ok" }, { kind: "quota" }]);
 
     const session = await BankImportSession.create(source, [
       jsonFile("ok.json"),
@@ -363,12 +364,7 @@ describe("computeBankProgressPercent", () => {
   });
 
   it("quiz mode includes activePool items weighted by remaining streak level", () => {
-    const questions = [
-      { id: "q1" },
-      { id: "q2" },
-      { id: "q3" },
-      { id: "q4" },
-    ];
+    const questions = [{ id: "q1" }, { id: "q2" }, { id: "q3" }, { id: "q4" }];
     const state = emptyStoredState();
     state.settings.correctStreakToMaster = 3;
     state.settings.correctStreakAfterMistake = 4;
@@ -379,8 +375,20 @@ describe("computeBankProgressPercent", () => {
     // q4: untouched -> 0
     // total = (1 + 0.75 + 0.25 + 0) / 4 = 0.5 -> 50%
     state.activePool = [
-      { id: "q2", consecutiveCorrect: 2, hasEverMistaken: false, hasBeenShown: true, lastSelectedRound: 0 },
-      { id: "q3", consecutiveCorrect: 0, hasEverMistaken: false, hasBeenShown: true, lastSelectedRound: 0 },
+      {
+        id: "q2",
+        consecutiveCorrect: 2,
+        hasEverMistaken: false,
+        hasBeenShown: true,
+        lastSelectedRound: 0,
+      },
+      {
+        id: "q3",
+        consecutiveCorrect: 0,
+        hasEverMistaken: false,
+        hasBeenShown: true,
+        lastSelectedRound: 0,
+      },
     ];
 
     expect(computeBankProgressPercent("quiz", questions, state)).toBe(50);
@@ -392,12 +400,7 @@ describe("computeBankProgressPercent", () => {
       memSettings.graduateReviews,
       memSettings.targetRetention,
     );
-    const questions = [
-      { id: "m1" },
-      { id: "m2" },
-      { id: "m3" },
-      { id: "m4" },
-    ];
+    const questions = [{ id: "m1" }, { id: "m2" }, { id: "m3" }, { id: "m4" }];
     const state = emptyStoredState();
     state.memory = {
       settings: memSettings,

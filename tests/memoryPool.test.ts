@@ -2,9 +2,17 @@
 import { describe, expect, it } from "vitest";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import { buildMemoryPoolSnapshot } from "@/features/memory/pool";
-import { createDefaultSettings, createDefaultUiPreferences, saveState } from "@/store";
+import {
+  createDefaultSettings,
+  createDefaultUiPreferences,
+  saveState,
+} from "@/store";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
-import { addDays, createReviewProgress, studyDay } from "@/features/memory/algorithm";
+import {
+  addDays,
+  createReviewProgress,
+  studyDay,
+} from "@/features/memory/algorithm";
 import { FIXED_NOW } from "./helpers/fixtures";
 import type { MemoryBank } from "@/source/types";
 import type { MemoryQuestion, StoredState } from "@/types";
@@ -35,7 +43,8 @@ function makeSession(
     now?: number;
   } = {},
 ): MemorySession {
-  const bankId = options.bankId ?? `mem-pool-${Math.random().toString(36).slice(2, 8)}`;
+  const bankId =
+    options.bankId ?? `mem-pool-${Math.random().toString(36).slice(2, 8)}`;
   const bank = makeMemoryBank(ids, bankId);
   if (options.state) {
     saveState(bankId, {
@@ -157,7 +166,13 @@ describe("记忆模式活动池纯投影与排序", () => {
       progress: {
         q1: { state: "learning", level: 0, streak: 1, nextDue: 0, lapses: 0 },
         q2: { state: "learning", level: 0, streak: 0, nextDue: 0, lapses: 1 },
-        q4: { state: "reviewing", level: 1, streak: 0, nextDue: FIXED_NOW, lapses: 0 },
+        q4: {
+          state: "reviewing",
+          level: 1,
+          streak: 0,
+          nextDue: FIXED_NOW,
+          lapses: 0,
+        },
       },
       questionsById,
       streakToLearn: 3,

@@ -79,7 +79,10 @@ describe("生成查询参数", () => {
       formatRouteSearch({ bank: HASH_A, mode: "learn" }, "?utm=test"),
     ).toBe(`?utm=test&bank=${HASH_A}&mode=learn`);
     expect(
-      formatRouteSearch({ bank: HASH_A, mode: "home" }, `?utm=test&bank=${HASH_B}&mode=review`),
+      formatRouteSearch(
+        { bank: HASH_A, mode: "home" },
+        `?utm=test&bank=${HASH_B}&mode=review`,
+      ),
     ).toBe(`?utm=test&bank=${HASH_A}`);
     expect(
       formatRouteSearch(HOME_ROUTE, `?utm=test&bank=${HASH_A}&mode=learn`),
@@ -227,7 +230,10 @@ describe("比较路由", () => {
       sameRoute({ bank: HASH_A, mode: "home" }, { bank: HASH_A, mode: "home" }),
     ).toBe(true);
     expect(
-      sameRoute({ bank: HASH_A, mode: "home" }, { bank: HASH_A, mode: "learn" }),
+      sameRoute(
+        { bank: HASH_A, mode: "home" },
+        { bank: HASH_A, mode: "learn" },
+      ),
     ).toBe(false);
     expect(sameRoute(HOME_ROUTE, { bank: HASH_A, mode: "home" })).toBe(false);
   });

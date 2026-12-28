@@ -22,8 +22,7 @@ export async function copyProgressToClipboard(
 }
 
 export type ReadClipboardResult =
-  | { ok: true; text: string }
-  | { ok: false; error: string };
+  { ok: true; text: string } | { ok: false; error: string };
 
 export async function readProgressFromClipboard(): Promise<ReadClipboardResult> {
   let text: string;
@@ -41,8 +40,7 @@ export async function readProgressFromClipboard(): Promise<ReadClipboardResult> 
 }
 
 export type ParseResult =
-  | { ok: true; state: StoredState }
-  | { ok: false; error: string };
+  { ok: true; state: StoredState } | { ok: false; error: string };
 
 export async function parseImportedProgress(
   text: string,

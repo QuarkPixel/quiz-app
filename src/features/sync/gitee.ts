@@ -81,10 +81,15 @@ export interface GistSummary {
 export function describeHttpError(status: number, body: string): string {
   let message = "";
   try {
-    const parsed = JSON.parse(body) as { message?: unknown; messages?: unknown };
+    const parsed = JSON.parse(body) as {
+      message?: unknown;
+      messages?: unknown;
+    };
     if (typeof parsed.message === "string") message = parsed.message;
     else if (Array.isArray(parsed.messages)) {
-      message = parsed.messages.filter((m) => typeof m === "string").join(" · ");
+      message = parsed.messages
+        .filter((m) => typeof m === "string")
+        .join(" · ");
     }
   } catch {
     message = body.trim().slice(0, 200);
@@ -206,10 +211,16 @@ export class GiteeClient {
 
     const files = new Map<string, string>();
     if (record.files !== null && typeof record.files === "object") {
-      for (const [name, raw] of Object.entries(record.files as Record<string, unknown>)) {
+      for (const [name, raw] of Object.entries(
+        record.files as Record<string, unknown>,
+      )) {
         const file = raw as GiteeFile;
         // 实测：files[名] 是个对象，内容在 .content
-        if (file !== null && typeof file === "object" && typeof file.content === "string") {
+        if (
+          file !== null &&
+          typeof file === "object" &&
+          typeof file.content === "string"
+        ) {
           files.set(name, file.content);
         } else if (typeof raw === "string") {
           files.set(name, raw);
@@ -220,7 +231,8 @@ export class GiteeClient {
     return {
       id: record.id,
       htmlUrl: typeof record.html_url === "string" ? record.html_url : "",
-      description: typeof record.description === "string" ? record.description : "",
+      description:
+        typeof record.description === "string" ? record.description : "",
       updatedAt: parseTimestamp(record.updated_at),
       files,
     };
@@ -236,7 +248,9 @@ export class GiteeClient {
    * 对一个同步用途来说够了，真需要再翻页。
    */
   async listGists(): Promise<GistSummary[]> {
-    const response = await this.request("/gists?per_page=100&page=1", { method: "GET" });
+    const response = await this.request("/gists?per_page=100&page=1", {
+      method: "GET",
+    });
     if (!response.ok) throw await this.readError(response);
 
     const body = await response.json();
@@ -262,7 +276,8 @@ export class GiteeClient {
       result.push({
         id: record.id,
         htmlUrl: typeof record.html_url === "string" ? record.html_url : "",
-        description: typeof record.description === "string" ? record.description : "",
+        description:
+          typeof record.description === "string" ? record.description : "",
         fileNames,
         updatedAt: parseTimestamp(record.updated_at),
       });
@@ -297,9 +312,12 @@ export class GiteeClient {
   async getGist(): Promise<GiteeGist | null> {
     if (!this.gistId) throw new GiteeError("尚未选定目标仓库", 0);
 
-    const response = await this.request(`/gists/${encodeURIComponent(this.gistId)}`, {
-      method: "GET",
-    });
+    const response = await this.request(
+      `/gists/${encodeURIComponent(this.gistId)}`,
+      {
+        method: "GET",
+      },
+    );
     if (response.status === 404) return null;
     if (!response.ok) throw await this.readError(response);
 
@@ -316,17 +334,20 @@ export class GiteeClient {
   async patchFiles(files: Record<string, string | null>): Promise<GiteeGist> {
     if (!this.gistId) throw new GiteeError("尚未选定目标仓库", 0);
 
-    const response = await this.request(`/gists/${encodeURIComponent(this.gistId)}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        files: Object.fromEntries(
-          Object.entries(files).map(([name, content]) => [
-            name,
-            content === null ? null : { content },
-          ]),
-        ),
-      }),
-    });
+    const response = await this.request(
+      `/gists/${encodeURIComponent(this.gistId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          files: Object.fromEntries(
+            Object.entries(files).map(([name, content]) => [
+              name,
+              content === null ? null : { content },
+            ]),
+          ),
+        }),
+      },
+    );
     if (!response.ok) throw await this.readError(response);
 
     const gist = this.parseGist(await response.json());
@@ -351,7 +372,9 @@ export class GiteeClient {
    */
   async deleteFiles(names: readonly string[]): Promise<void> {
     if (names.length === 0) return;
-    await this.patchFiles(Object.fromEntries(names.map((name) => [name, null])));
+    await this.patchFiles(
+      Object.fromEntries(names.map((name) => [name, null])),
+    );
   }
 
   /**
@@ -361,9 +384,12 @@ export class GiteeClient {
    */
   async deleteGist(): Promise<void> {
     if (!this.gistId) throw new GiteeError("尚未选定目标仓库", 0);
-    const response = await this.request(`/gists/${encodeURIComponent(this.gistId)}`, {
-      method: "DELETE",
-    });
+    const response = await this.request(
+      `/gists/${encodeURIComponent(this.gistId)}`,
+      {
+        method: "DELETE",
+      },
+    );
     if (!response.ok) throw await this.readError(response);
   }
 
@@ -384,12 +410,20 @@ export class GiteeClient {
     try {
       if (!this.gistId) {
         // 还没建过：用一次列接口验证令牌（per_page=1 只取一条，不动数据）
-        const response = await this.request("/gists?per_page=1", { method: "GET" });
+        const response = await this.request("/gists?per_page=1", {
+          method: "GET",
+        });
         if (!response.ok) throw await this.readError(response);
         return { ok: true, fileCount: 0 };
       }
       const gist = await this.getGist();
-      if (!gist) return { ok: false, fileCount: 0, error: "目标仓库不存在", missingTarget: true };
+      if (!gist)
+        return {
+          ok: false,
+          fileCount: 0,
+          error: "目标仓库不存在",
+          missingTarget: true,
+        };
       return { ok: true, fileCount: gist.files.size, gist };
     } catch (error) {
       return {

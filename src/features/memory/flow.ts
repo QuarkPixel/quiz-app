@@ -268,7 +268,10 @@ export function reAnswer(
 // ── 转移：队列 ────────────────────────────────────────────────────────────
 
 /** 整条队列换掉（开轮时按池子重建）。 */
-export function replaceQueue(flow: MemoryFlow, ids: readonly string[]): MemoryFlow {
+export function replaceQueue(
+  flow: MemoryFlow,
+  ids: readonly string[],
+): MemoryFlow {
   if (flow.run.kind === "idle") return flow;
   return { run: { ...flow.run, queue: [...ids] }, card: flow.card };
 }
@@ -287,7 +290,10 @@ export function rotateQueue(flow: MemoryFlow): MemoryFlow {
  *
  * 优先级：硬上限 `poolSize - 1`（保证至少有 1 题可出）> 体验下限 3 > 比例值 30%。
  */
-export function learningCooldown(poolSize: number, roundTarget: number): number {
+export function learningCooldown(
+  poolSize: number,
+  roundTarget: number,
+): number {
   if (poolSize <= 1) return 0;
   const proportional = Math.max(3, Math.floor(roundTarget * 0.3));
   return Math.min(poolSize - 1, proportional);
@@ -315,9 +321,7 @@ export function pickNextLearningQueue(
     const roundsSinceSelected = n - 1 - i;
     if (roundsSinceSelected < cooldown) continue;
     const t =
-      span > 0
-        ? Math.min(1, (roundsSinceSelected - cooldown + 1) / span)
-        : 1;
+      span > 0 ? Math.min(1, (roundsSinceSelected - cooldown + 1) / span) : 1;
     weights.push({
       id: queue[i],
       roundsSinceSelected,
@@ -333,7 +337,10 @@ export function pickNextLearningQueue(
 /** 出队（队首）。 */
 export function dropQueueHead(flow: MemoryFlow): MemoryFlow {
   if (flow.run.kind === "idle") return flow;
-  return { run: { ...flow.run, queue: flow.run.queue.slice(1) }, card: flow.card };
+  return {
+    run: { ...flow.run, queue: flow.run.queue.slice(1) },
+    card: flow.card,
+  };
 }
 
 /** 从队列里剔掉某张卡（在总览里被标熟 / 已不在池子里）。 */
@@ -361,7 +368,10 @@ export function appendQueue(
   ids: readonly string[],
 ): MemoryFlow {
   if (flow.run.kind === "idle" || ids.length === 0) return flow;
-  return { run: { ...flow.run, queue: [...flow.run.queue, ...ids] }, card: flow.card };
+  return {
+    run: { ...flow.run, queue: [...flow.run.queue, ...ids] },
+    card: flow.card,
+  };
 }
 
 // ── 转移：复习记账 ────────────────────────────────────────────────────────

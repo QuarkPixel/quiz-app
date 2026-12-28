@@ -2,16 +2,9 @@
  * 共享领域数据工厂：统一造题、造题库、造持久化状态与模拟配额错误。
  */
 
-import {
-  createDefaultSettings,
-  createDefaultUiPreferences,
-} from "@/store";
+import { createDefaultSettings, createDefaultUiPreferences } from "@/store";
 import type { MemoryBank, QuizBank } from "@/source/types";
-import type {
-  MemoryQuestion,
-  Question,
-  StoredState,
-} from "@/types";
+import type { MemoryQuestion, Question, StoredState } from "@/types";
 
 /** 确定性基准时间：2025-01-01 10:30:00（本地时间，安全避开凌晨 5 点换日线）。 */
 export const FIXED_NOW = new Date(2025, 0, 1, 10, 30, 0).getTime();

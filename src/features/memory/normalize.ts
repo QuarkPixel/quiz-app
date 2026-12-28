@@ -20,13 +20,7 @@ import {
   FSRS_MIN_DIFFICULTY,
   roundFsrsNumber,
 } from "./fsrs";
-import {
-  createReviewSession,
-  normalizeSessions,
-  uniqueIds,
-} from "./session";
-
-
+import { createReviewSession, normalizeSessions, uniqueIds } from "./session";
 
 function toInt(value: unknown, fallback: number, min: number): number {
   const numberValue = typeof value === "number" ? value : Number(value);
@@ -45,9 +39,7 @@ const MAX_STABILITY = 100000;
 export const MAX_DUE_TIMESTAMP = 8.64e15;
 
 /** 净化一条记忆进度；非法返回 null。 */
-export function normalizeMemoryProgress(
-  value: unknown,
-): MemoryProgress | null {
+export function normalizeMemoryProgress(value: unknown): MemoryProgress | null {
   if (!isRecord(value)) return null;
 
   const state =
@@ -82,7 +74,9 @@ export function normalizeMemoryProgress(
   // FSRS 扩展字段：老数据没有时保持省略（读取时按 level / lapses 无损推导），
   // 有值时做边界收敛并保留两位小数，确保同步哈希收敛。
   const rawStability =
-    typeof value.stability === "number" ? value.stability : Number(value.stability);
+    typeof value.stability === "number"
+      ? value.stability
+      : Number(value.stability);
   const stability =
     value.stability !== undefined &&
     value.stability !== null &&
@@ -163,9 +157,7 @@ function migrateLegacyReviewSession(
     normalizeDayKey(legacyReview?.day) ?? normalizeDayKey(legacyRetry?.day);
   if (day === undefined) return undefined;
 
-  const reviewedIds = uniqueIds(
-    legacyReview ? legacyReview.reviewedIds : [],
-  );
+  const reviewedIds = uniqueIds(legacyReview ? legacyReview.reviewedIds : []);
   const targets = isRecord(legacyRetry?.targets)
     ? Object.fromEntries(
         Object.entries(legacyRetry.targets)
@@ -215,6 +207,8 @@ export function normalizeMemoryState(
     progress: normalizeMemoryProgressMap(raw.progress),
     settings: sanitizeMemorySettings(raw.settings),
     ...(sessions === undefined ? {} : { sessions }),
-    ...(clampedLearnedDay === undefined ? {} : { learnedDay: clampedLearnedDay }),
+    ...(clampedLearnedDay === undefined
+      ? {}
+      : { learnedDay: clampedLearnedDay }),
   };
 }

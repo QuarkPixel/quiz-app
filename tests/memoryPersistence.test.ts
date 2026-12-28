@@ -1,12 +1,5 @@
 // @vitest-environment node
-import {
-  describe,
-  it,
-  expect,
-  beforeEach,
-  afterEach,
-  vi,
-} from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushSync } from "svelte";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import {
@@ -180,9 +173,9 @@ describe("记忆模式：持久化", () => {
       expect(resumed.roundMastered).toBe(0);
       return;
     }
-    expect(
-      resumed.appState.activePool.map((i) => i.id).sort(),
-    ).toEqual([...poolBefore].sort());
+    expect(resumed.appState.activePool.map((i) => i.id).sort()).toEqual(
+      [...poolBefore].sort(),
+    );
   });
 
   it("学到一半但一道都没掌握就退出：下次接着这一轮继续，不重挑题", () => {
@@ -794,9 +787,7 @@ describe("记忆模式：总览里「标熟」", () => {
     session.masterQuestion("a");
 
     expect(session.pendingRetryCount).toBe(0);
-    expect(
-      loadStoredState(hash).memory?.sessions?.review?.targets,
-    ).toEqual({});
+    expect(loadStoredState(hash).memory?.sessions?.review?.targets).toEqual({});
   });
 
   it("首页暂停（idle）时通过标熟凑满学习轮：静默收尾，记 learnedDay 并清掉 learning 会话", () => {
@@ -875,8 +866,18 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: dueYesterday, rev: 1 },
-            b: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: dueYesterday, rev: 1 },
+            a: {
+              ...createReviewProgress(BASE_TIME),
+              level: 2,
+              nextDue: dueYesterday,
+              rev: 1,
+            },
+            b: {
+              ...createReviewProgress(BASE_TIME),
+              level: 2,
+              nextDue: dueYesterday,
+              rev: 1,
+            },
           },
           settings: createDefaultMemorySettings(),
           sessions: {
@@ -904,8 +905,16 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), nextDue: dueTomorrow, rev: 2 },
-            b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+            a: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueTomorrow,
+              rev: 2,
+            },
+            b: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueYesterday,
+              rev: 1,
+            },
           },
           settings: createDefaultMemorySettings(),
           sessions: {
@@ -941,7 +950,11 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+            a: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueYesterday,
+              rev: 1,
+            },
           },
           settings: createDefaultMemorySettings(),
           sessions: {
@@ -971,7 +984,11 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), nextDue: dueTomorrow, rev: 2 },
+            a: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueTomorrow,
+              rev: 2,
+            },
           },
           settings: createDefaultMemorySettings(),
           sessions: {
@@ -1010,8 +1027,16 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), nextDue: dueTomorrow, rev: 2 },
-            b: { ...createReviewProgress(BASE_TIME), nextDue: dueTomorrow, rev: 2 },
+            a: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueTomorrow,
+              rev: 2,
+            },
+            b: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueTomorrow,
+              rev: 2,
+            },
           },
           settings: createDefaultMemorySettings(),
           learnedDay: today,
@@ -1084,7 +1109,9 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     });
 
     expect(setItemSpy).not.toHaveBeenCalled();
-    expect(loadStoredState(hash).memory?.sessions?.learning?.rev).toBe(revBefore);
+    expect(loadStoredState(hash).memory?.sessions?.learning?.rev).toBe(
+      revBefore,
+    );
     setItemSpy.mockRestore();
   });
 
@@ -1094,9 +1121,18 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
       ...emptyState(),
       memory: {
         progress: {
-          r1: { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) },
-          r2: { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) },
-          a: { ...createReviewProgress(BASE_TIME), nextDue: addDays(studyDay(BASE_TIME), 2) },
+          r1: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: studyDay(BASE_TIME),
+          },
+          r2: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: studyDay(BASE_TIME),
+          },
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: addDays(studyDay(BASE_TIME), 2),
+          },
         },
         settings: { ...createDefaultMemorySettings(), roundTarget: 2 },
         sessions: {
@@ -1134,11 +1170,16 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
 
   it("parseImportedProgress 拒绝跨模式的进度备份（防止刷题/记忆互导静默清空或污染存档）", async () => {
     const { exportProgress } = await import("@/features/importExport");
-    const { parseImportedProgress } = await import("@/features/quiz/progressActions");
+    const { parseImportedProgress } =
+      await import("@/features/quiz/progressActions");
     const questions = [
       { id: "q1", type: "memory" as const, question: "问 1", answer: "答 1" },
     ];
-    const quizBackup = await exportProgress(emptyState(), "hash_quiz", questions);
+    const quizBackup = await exportProgress(
+      emptyState(),
+      "hash_quiz",
+      questions,
+    );
     const memoryBackup = await exportProgress(
       {
         ...emptyState(),
@@ -1177,8 +1218,16 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
-          b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: dueYesterday,
+            rev: 1,
+          },
+          b: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: dueYesterday,
+            rev: 1,
+          },
         },
         settings: createDefaultMemorySettings(),
       },
@@ -1195,8 +1244,16 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 2 },
-            b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 2 },
+            a: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueYesterday,
+              rev: 2,
+            },
+            b: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueYesterday,
+              rev: 2,
+            },
           },
           settings: createDefaultMemorySettings(),
           sessions: {
@@ -1252,9 +1309,9 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     // 在学习态下将已掌握的 firstId 重学：必须重新进入本轮队列
     session.unmasterQuestion(firstId);
     expect(session.round?.masteredIds).toEqual([]);
-    expect(
-      loadStoredState(hash).memory?.sessions?.learning?.queue,
-    ).toContain(firstId);
+    expect(loadStoredState(hash).memory?.sessions?.learning?.queue).toContain(
+      firstId,
+    );
 
     // 继续答完当前卡（secondId），队列不能提前结束，必须接着出 firstId
     answer(session, true);
@@ -1265,7 +1322,8 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
   it("复习态唯一到期卡被删除或重学导致 0 道已复习时收尾：不播完成音、不庆祝 0 道卡片", () => {
     const hash = "memory_review_finish_zero_toast";
     const dueYesterday = addDays(studyDay(BASE_TIME), -1);
-    const toasts: { title: string; description?: string; variant?: string }[] = [];
+    const toasts: { title: string; description?: string; variant?: string }[] =
+      [];
     const playSpy = vi.spyOn(appSound, "play").mockImplementation(() => false);
 
     try {
@@ -1274,7 +1332,11 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+            a: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueYesterday,
+              rev: 1,
+            },
           },
           settings: createDefaultMemorySettings(),
         },
@@ -1290,7 +1352,13 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
 
       session.unmasterQuestion("a");
       expect(session.run).toBe("idle");
-      expect(toasts).toEqual([{ title: "今天没有需要复习的题目", description: undefined, variant: undefined }]);
+      expect(toasts).toEqual([
+        {
+          title: "今天没有需要复习的题目",
+          description: undefined,
+          variant: undefined,
+        },
+      ]);
       expect(playSpy).not.toHaveBeenCalledWith("round-complete");
 
       // 场景 2：唯一到期卡在题库编辑中被删除
@@ -1299,7 +1367,11 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 2 },
+            a: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueYesterday,
+              rev: 2,
+            },
           },
           settings: createDefaultMemorySettings(),
         },
@@ -1315,7 +1387,13 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
 
       session2.updateBank(makeBank(["b"], hash));
       expect(session2.run).toBe("idle");
-      expect(toasts).toEqual([{ title: "今天没有需要复习的题目", description: undefined, variant: undefined }]);
+      expect(toasts).toEqual([
+        {
+          title: "今天没有需要复习的题目",
+          description: undefined,
+          variant: undefined,
+        },
+      ]);
       expect(playSpy).not.toHaveBeenCalledWith("round-complete");
     } finally {
       playSpy.mockRestore();
@@ -1415,7 +1493,9 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     expect(loadStoredState(learnHash).memory?.learnedDay).toBe(
       dayKeyOf(BASE_TIME),
     );
-    expect(loadStoredState(learnHash).memory?.sessions?.learning).toBeUndefined();
+    expect(
+      loadStoredState(learnHash).memory?.sessions?.learning,
+    ).toBeUndefined();
 
     // 2) 复习态：盘上写入最后一张卡已答对停在答案页
     const reviewHash = "memory_reload_settle_review_persists";
@@ -1424,7 +1504,11 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: dueYesterday,
+            rev: 1,
+          },
         },
         settings: createDefaultMemorySettings(),
       },
@@ -1438,7 +1522,11 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
         ...emptyState(),
         memory: {
           progress: {
-            a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+            a: {
+              ...createReviewProgress(BASE_TIME),
+              nextDue: dueYesterday,
+              rev: 1,
+            },
           },
           settings: createDefaultMemorySettings(),
           sessions: {
@@ -1462,9 +1550,9 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     reviewSession.reloadFromStorage();
     expect(reviewSession.run).toBe("idle");
     expect(reviewSession.reviewDoneCount).toBe(1);
-    expect(loadStoredState(reviewHash).memory?.sessions?.review?.doneIds).toEqual(
-      ["a"],
-    );
+    expect(
+      loadStoredState(reviewHash).memory?.sessions?.review?.doneIds,
+    ).toEqual(["a"]);
   });
 
   it("复习态中在总览重学今日已过关的卡片：实时 reviewed / touched 同步清理，落盘后不再复活", () => {
@@ -1474,8 +1562,16 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
-          b: { ...createReviewProgress(BASE_TIME), nextDue: dueYesterday, rev: 1 },
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: dueYesterday,
+            rev: 1,
+          },
+          b: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: dueYesterday,
+            rev: 1,
+          },
         },
         settings: createDefaultMemorySettings(),
       },

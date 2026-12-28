@@ -274,7 +274,9 @@ describe("前缀吞噬回溯（外层与括号内斜杠）", () => {
   it("其他常见前缀包含对：in/into、on/onto、up/upon、a/an、be/become", () => {
     expect(matchAnswer("turn in/into sth.", "turn into")).toBe(true);
     expect(matchAnswer("turn in/into sth.", "turn in")).toBe(true);
-    expect(matchAnswer("jump on/onto the stage", "jump onto the stage")).toBe(true);
+    expect(matchAnswer("jump on/onto the stage", "jump onto the stage")).toBe(
+      true,
+    );
     expect(matchAnswer("depend up/upon sth.", "depend upon")).toBe(true);
     expect(matchAnswer("a/an hour", "an hour")).toBe(true);
     expect(matchAnswer("a/an hour", "a hour")).toBe(true);
@@ -333,7 +335,9 @@ describe("占位短语 to do 与语法边界", () => {
 
 describe("expandAnswerCandidates", () => {
   it("纯文本原样返回", () => {
-    expect(expandAnswerCandidates("Make progress!")).toEqual(["Make progress!"]);
+    expect(expandAnswerCandidates("Make progress!")).toEqual([
+      "Make progress!",
+    ]);
   });
 
   it("展开的每个候选都严格满足 matchAnswer 为 true", () => {
@@ -357,8 +361,7 @@ describe("expandAnswerCandidates", () => {
   });
 
   it("大量可选节点时受上限保护，不会组合爆炸", () => {
-    const huge =
-      "(a) (b) (c) (d) (e) (f) (g) (h) (i) (j) core";
+    const huge = "(a) (b) (c) (d) (e) (f) (g) (h) (i) (j) core";
     const cands = expandAnswerCandidates(huge, 32);
     expect(cands.length).toBeLessThanOrEqual(32);
     expect(cands).toContain("core");

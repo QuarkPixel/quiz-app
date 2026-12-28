@@ -11,7 +11,15 @@
  * `h.on(x, fn)` 用它自己的引擎跑一次并保存。
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
 
 import { shardFileName, shardIndexOf } from "@/features/sync/types";
 import { decodePayload, encodePayload } from "@/features/sync/payload";
@@ -41,14 +49,21 @@ function study(
   hash: string,
   patch: { currentRound?: number; progress?: Record<string, unknown> },
 ): void {
-  const raw = JSON.parse(localStorage.getItem(`quiz_app_state_${hash}`) ?? "{}");
+  const raw = JSON.parse(
+    localStorage.getItem(`quiz_app_state_${hash}`) ?? "{}",
+  );
   const memory = raw.memory ?? { progress: {}, settings: {} };
   localStorage.setItem(
     `quiz_app_state_${hash}`,
     JSON.stringify({
       ...raw,
-      ...(patch.currentRound === undefined ? {} : { currentRound: patch.currentRound }),
-      memory: { ...memory, ...(patch.progress === undefined ? {} : { progress: patch.progress }) },
+      ...(patch.currentRound === undefined
+        ? {}
+        : { currentRound: patch.currentRound }),
+      memory: {
+        ...memory,
+        ...(patch.progress === undefined ? {} : { progress: patch.progress }),
+      },
     }),
   );
   h.tick();
@@ -106,7 +121,9 @@ describe("双设备同步", () => {
     const bSecond = await h.on("B", (engine) => engine.sync());
 
     expect(bSecond.conflicts).toEqual([]);
-    expect(h.localQuestionText(HASH_B), "B 应该拿到题库二").toContain("second bank");
+    expect(h.localQuestionText(HASH_B), "B 应该拿到题库二").toContain(
+      "second bank",
+    );
     expect(h.localLibrary().map((x) => x.id)).toEqual(
       expect.arrayContaining([HASH_A, HASH_B]),
     );
@@ -156,7 +173,9 @@ describe("双设备同步", () => {
     expect(h.engine("B").status.conflicts[0].name).toBe("题库一");
     // 云端还是 A 那份，本地还是 B 那份
     expect(
-      JSON.stringify((await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.questions),
+      JSON.stringify(
+        (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.questions,
+      ),
     ).toContain("A 改过的题干");
     expect(h.engine("B").status.remoteBanks).toBe(1);
     expect(localStorage.getItem(`quiz_app_questions_${HASH_A}`)).toContain(
@@ -210,7 +229,9 @@ describe("双设备同步", () => {
       "B 改过的题干",
     );
     expect(
-      JSON.stringify((await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.questions),
+      JSON.stringify(
+        (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.questions,
+      ),
     ).toContain("A 改过的题干");
 
     // 用户选了「保留云端」之后，一切照常继续（包括把新题库拉下来）
@@ -223,7 +244,9 @@ describe("双设备同步", () => {
     expect(localStorage.getItem(`quiz_app_questions_${HASH_A}`)).not.toContain(
       "B 改过的题干",
     );
-    expect(h.localQuestionText(HASH_B), "裁决之后新题库就该拉下来").toContain("second");
+    expect(h.localQuestionText(HASH_B), "裁决之后新题库就该拉下来").toContain(
+      "second",
+    );
   });
 
   test("后台正好在同步时用户点了「保留本地」，这一下也不能白点", async () => {
@@ -259,7 +282,9 @@ describe("双设备同步", () => {
       "点了「保留本地」之后不该还剩着冲突（那说明这一下白点了）",
     ).toEqual([]);
     expect(
-      JSON.stringify((await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.questions),
+      JSON.stringify(
+        (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.questions,
+      ),
       "用户的选择不能因为「正好有同步在跑」而丢掉",
     ).toContain("B 改过的题干");
   });
@@ -288,7 +313,9 @@ describe("双设备同步", () => {
     expect(keepLocal.conflicts).toEqual([]);
     expect(keepLocal.pushed).toBe(1);
     expect(
-      JSON.stringify((await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.questions),
+      JSON.stringify(
+        (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.questions,
+      ),
     ).toContain("B 改过的题干");
 
     // A 再同步 → 拿到 B 那份
@@ -643,13 +670,31 @@ test("并发写同一个分片：赢家覆盖了输家，输家下次同步要�
   h.engine("A");
   study(HASH_A, {
     currentRound: 5,
-    progress: { q1: { state: "reviewing", level: 3, streak: 0, nextDue: 111, lapses: 0, rev: 5000 } },
+    progress: {
+      q1: {
+        state: "reviewing",
+        level: 3,
+        streak: 0,
+        nextDue: 111,
+        lapses: 0,
+        rev: 5000,
+      },
+    },
   });
   h.save("A");
   h.engine("B");
   study(HASH_A, {
     currentRound: 6,
-    progress: { q2: { state: "reviewing", level: 4, streak: 0, nextDue: 222, lapses: 0, rev: 6000 } },
+    progress: {
+      q2: {
+        state: "reviewing",
+        level: 4,
+        streak: 0,
+        nextDue: 222,
+        lapses: 0,
+        rev: 6000,
+      },
+    },
   });
   h.save("B");
 
@@ -659,14 +704,23 @@ test("并发写同一个分片：赢家覆盖了输家，输家下次同步要�
 
   // 模拟 B 的写入把它盖掉：B 读的是 v1，写出去的自然是 v1 + B。
   h.engine("B");
-  const bState = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
-  const bQuestions = JSON.parse(localStorage.getItem(`quiz_app_questions_${HASH_A}`) ?? "[]");
+  const bState = JSON.parse(
+    localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
+  );
+  const bQuestions = JSON.parse(
+    localStorage.getItem(`quiz_app_questions_${HASH_A}`) ?? "[]",
+  );
   h.fake.put(
     gistId,
     shardFileName(shardIndexOf(HASH_A)),
     await encodePayload({
       banks: {
-        [HASH_A]: { mode: "memory", name: "题库一", questions: bQuestions, state: bState },
+        [HASH_A]: {
+          mode: "memory",
+          name: "题库一",
+          questions: bQuestions,
+          state: bState,
+        },
       },
     }),
   );
@@ -678,22 +732,26 @@ test("并发写同一个分片：赢家覆盖了输家，输家下次同步要�
   expect(synced.pulled).toBe(1);
 
   h.engine("A");
-  const aState = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
+  const aState = JSON.parse(
+    localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
+  );
   expect(aState.memory?.progress?.q2).toBeDefined();
 
   // 同步前自动保留的备份完整保存了 A 同步前的 q1 进度，可一键恢复
-  const { getPreSyncBackupMeta, restorePreSyncBackup } = await import(
-    "@/features/sync/localBackup"
-  );
+  const { getPreSyncBackupMeta, restorePreSyncBackup } =
+    await import("@/features/sync/localBackup");
   expect(getPreSyncBackupMeta()?.bankCount).toBe(1);
   expect(restorePreSyncBackup()?.totalBanks).toBe(1);
-  const restored = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
+  const restored = JSON.parse(
+    localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
+  );
   expect(restored.memory?.progress?.q1).toBeDefined();
 });
 
 test("跨层集成：BankStore + storageBus + MemorySession + SyncEngine 联动拉取新题与进度不丢进度、不乒乓", async () => {
   const { BankStore } = await import("@/source/bankStore");
-  const { MemorySession } = await import("@/features/memory/MemorySession.svelte");
+  const { MemorySession } =
+    await import("@/features/memory/MemorySession.svelte");
   const { subscribeStoredStateWrite } = await import("@/store");
 
   h.freshDevice("A");
@@ -715,7 +773,10 @@ test("跨层集成：BankStore + storageBus + MemorySession + SyncEngine 联动�
   expect(initialBank?.mode).toBe("memory");
   if (!initialBank || initialBank.mode !== "memory") return;
 
-  const session = new MemorySession(initialBank, { toast: () => {}, flash: () => {} });
+  const session = new MemorySession(initialBank, {
+    toast: () => {},
+    flash: () => {},
+  });
   const offState = subscribeStoredStateWrite((bankId) => {
     if (bankId === HASH_A) session.reloadFromStorage();
   });

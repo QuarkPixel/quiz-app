@@ -67,9 +67,10 @@ export function evaluateChoiceAnswer(
 /**
  * 选择题（single / multiple）共享的答案文字摘要：按索引升序取 option.text，斜杠拼接。
  */
-export function formatChoiceAnswerText(
-  question: { options?: { text: string }[]; answer: unknown },
-): string {
+export function formatChoiceAnswerText(question: {
+  options?: { text: string }[];
+  answer: unknown;
+}): string {
   const indices = question.answer as number[];
   if (!question.options) return "";
   return indices

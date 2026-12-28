@@ -7,7 +7,15 @@
  * 都已经变成这里的用例。
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
 
 import { SyncEngine } from "@/features/sync/engine.svelte";
 import { activeWork } from "@/features/sync/activeWork.svelte";
@@ -286,14 +294,20 @@ describe("引擎（端到端，对着替身）", () => {
     // 模拟另一台设备把题库 A 删掉并推上去
     const shard = await h.cloudShard(gistId, HASH_A);
     const remaining = { banks: { [HASH_B]: shard?.banks[HASH_B] } };
-    h.fake.put(gistId, shardFileName(shardIndexOf(HASH_A)), await encodePayload(remaining));
+    h.fake.put(
+      gistId,
+      shardFileName(shardIndexOf(HASH_A)),
+      await encodePayload(remaining),
+    );
     const general = await h.cloudGeneral(gistId);
     h.fake.put(
       gistId,
       GIST_GENERAL_FILE,
       await encodePayload({
         ...general,
-        library: (general?.library ?? []).filter((entry) => entry.id !== HASH_A),
+        library: (general?.library ?? []).filter(
+          (entry) => entry.id !== HASH_A,
+        ),
       }),
     );
 
@@ -319,7 +333,9 @@ describe("引擎（端到端，对着替身）", () => {
     h.save("A");
 
     const shard = await h.cloudShard(gistId, HASH_A);
-    expect(shard?.banks[HASH_A]?.questions[0]).toMatchObject({ question: "第二版" });
+    expect(shard?.banks[HASH_A]?.questions[0]).toMatchObject({
+      question: "第二版",
+    });
   });
 
   test("「用云端覆盖本地」：本地被换回云端那份", async () => {
@@ -613,7 +629,9 @@ describe("引擎（端到端，对着替身）", () => {
 
     // 谁都没被覆盖：云端还是 A 改的那份题干，本地还是 B 改的那份
     const shard = await h.cloudShard(gistId, HASH_A);
-    expect(JSON.stringify(shard?.banks[HASH_A]?.questions)).toContain("A 改过的题干");
+    expect(JSON.stringify(shard?.banks[HASH_A]?.questions)).toContain(
+      "A 改过的题干",
+    );
     expect(localStorage.getItem(`quiz_app_questions_${HASH_A}`)).toContain(
       "B 改过的题干",
     );
@@ -917,9 +935,8 @@ describe("引擎（端到端，对着替身）", () => {
   });
 
   test("远程同步覆盖本地前自动留一份同步前备份，且纯上传不会冲掉这份备份", async () => {
-    const { getPreSyncBackupMeta, restorePreSyncBackup } = await import(
-      "@/features/sync/localBackup"
-    );
+    const { getPreSyncBackupMeta, restorePreSyncBackup } =
+      await import("@/features/sync/localBackup");
 
     h.freshDevice("A");
     const a = h.open("A");
@@ -983,20 +1000,20 @@ describe("引擎（端到端，对着替身）", () => {
     const originalFetch = globalThis.fetch;
     let injected = false;
     let sawNoStore = false;
-    vi.stubGlobal(
-      "fetch",
-      (async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (init?.cache === "no-store") sawNoStore = true;
-        const method = (init?.method ?? "GET").toUpperCase();
-        const res = await originalFetch(input, init);
-        // 模拟 4G 网络下 GET /gists/{id} 飞行期间用户答了新题（round 1 → round 2）
-        if (!injected && method === "GET") {
-          injected = true;
-          h.studyBank(HASH_A, 2);
-        }
-        return res;
-      }) as typeof globalThis.fetch,
-    );
+    vi.stubGlobal("fetch", (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      if (init?.cache === "no-store") sawNoStore = true;
+      const method = (init?.method ?? "GET").toUpperCase();
+      const res = await originalFetch(input, init);
+      // 模拟 4G 网络下 GET /gists/{id} 飞行期间用户答了新题（round 1 → round 2）
+      if (!injected && method === "GET") {
+        injected = true;
+        h.studyBank(HASH_A, 2);
+      }
+      return res;
+    }) as typeof globalThis.fetch);
 
     try {
       const r1 = await a.sync();
@@ -1039,18 +1056,18 @@ describe("引擎（端到端，对着替身）", () => {
 
     const originalFetch = globalThis.fetch;
     let injectedDuringPatch = false;
-    vi.stubGlobal(
-      "fetch",
-      (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const method = (init?.method ?? "GET").toUpperCase();
-        // 模拟 PATCH 飞行期间用户又推进到 round 3
-        if (!injectedDuringPatch && method === "PATCH") {
-          injectedDuringPatch = true;
-          h.studyBank(HASH_A, 3);
-        }
-        return await originalFetch(input, init);
-      }) as typeof globalThis.fetch,
-    );
+    vi.stubGlobal("fetch", (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      // 模拟 PATCH 飞行期间用户又推进到 round 3
+      if (!injectedDuringPatch && method === "PATCH") {
+        injectedDuringPatch = true;
+        h.studyBank(HASH_A, 3);
+      }
+      return await originalFetch(input, init);
+    }) as typeof globalThis.fetch);
 
     try {
       const r1 = await a.sync();
@@ -1060,7 +1077,10 @@ describe("引擎（端到端，对着替身）", () => {
       // round 3 尚未上传：基准仍应记录已上传的 round 2，pendingChanges 保持为 true
       expect(a.pendingChanges).toBe(true);
       const rowAfterR1 = loadSyncMeta().rows[bankRowKey(HASH_A)];
-      expect((rowAfterR1?.snapshot as { state?: { currentRound?: number } })?.state?.currentRound).toBe(2);
+      expect(
+        (rowAfterR1?.snapshot as { state?: { currentRound?: number } })?.state
+          ?.currentRound,
+      ).toBe(2);
 
       // 下一轮同步：应判为 upload 上传 round 3，绝不误判为 download 弹窗
       const r2 = await a.sync();
@@ -1099,18 +1119,18 @@ describe("引擎（端到端，对着替身）", () => {
     h.use("A");
     const originalFetch = globalThis.fetch;
     let disabledDuringGet = false;
-    vi.stubGlobal(
-      "fetch",
-      (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const method = (init?.method ?? "GET").toUpperCase();
-        const res = await originalFetch(input, init);
-        if (!disabledDuringGet && method === "GET") {
-          disabledDuringGet = true;
-          h.store("A").update({ enabled: false });
-        }
-        return res;
-      }) as typeof globalThis.fetch,
-    );
+    vi.stubGlobal("fetch", (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      const res = await originalFetch(input, init);
+      if (!disabledDuringGet && method === "GET") {
+        disabledDuringGet = true;
+        h.store("A").update({ enabled: false });
+      }
+      return res;
+    }) as typeof globalThis.fetch);
 
     try {
       await a.sync();
@@ -1155,7 +1175,9 @@ describe("引擎（端到端，对着替身）", () => {
     const files = patchReqs[0].files as Record<string, unknown>;
     expect(files[GIST_GENERAL_FILE]).toBeTruthy();
     expect(files[shardFileName(shardIndexOf(HASH_A))]).toBeNull();
-    expect(h.fake.filesOf(gistId)[shardFileName(shardIndexOf(HASH_A))]).toBeUndefined();
+    expect(
+      h.fake.filesOf(gistId)[shardFileName(shardIndexOf(HASH_A))],
+    ).toBeUndefined();
   });
 
   test("跨标签页协调：收到 storage 事件后自动重读 gistId，不重复新建 Gist", async () => {
@@ -1200,9 +1222,13 @@ describe("引擎（端到端，对着替身）", () => {
       configurable: true,
     });
     try {
-      const beforePosts = h.fake.requests.filter((r) => r.startsWith("POST")).length;
+      const beforePosts = h.fake.requests.filter((r) =>
+        r.startsWith("POST"),
+      ).length;
       await a.sync();
-      const afterPosts = h.fake.requests.filter((r) => r.startsWith("POST")).length;
+      const afterPosts = h.fake.requests.filter((r) =>
+        r.startsWith("POST"),
+      ).length;
       expect(lockRequest).toHaveBeenCalledTimes(1);
       expect(afterPosts).toBe(beforePosts); // 绝不重复 POST /gists
       expect(h.store("A").value.gistId).toBe(gistId);
@@ -1307,10 +1333,14 @@ describe("引擎（端到端，对着替身）", () => {
       localStorage.removeItem(`quiz_app_state_${HASH_A}`);
       expect(a.pendingChanges).toBe(true);
 
-      const beforePatch = h.fake.requests.filter((r) => r.startsWith("PATCH")).length;
+      const beforePatch = h.fake.requests.filter((r) =>
+        r.startsWith("PATCH"),
+      ).length;
       await vi.advanceTimersByTimeAsync(21_000);
       await vi.waitFor(() => {
-        const afterPatch = h.fake.requests.filter((r) => r.startsWith("PATCH")).length;
+        const afterPatch = h.fake.requests.filter((r) =>
+          r.startsWith("PATCH"),
+        ).length;
         expect(afterPatch).toBeGreaterThan(beforePatch);
       });
     } finally {
@@ -1331,18 +1361,18 @@ describe("引擎（端到端，对着替身）", () => {
     const originalFetch = globalThis.fetch;
     let secondCall: Promise<unknown> | null = null;
     let injected = false;
-    vi.stubGlobal(
-      "fetch",
-      (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const method = (init?.method ?? "GET").toUpperCase();
-        if (!injected && method === "PATCH") {
-          injected = true;
-          h.studyBank(HASH_A, 3);
-          secondCall = a.sync();
-        }
-        return await originalFetch(input, init);
-      }) as typeof globalThis.fetch,
-    );
+    vi.stubGlobal("fetch", (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (!injected && method === "PATCH") {
+        injected = true;
+        h.studyBank(HASH_A, 3);
+        secondCall = a.sync();
+      }
+      return await originalFetch(input, init);
+    }) as typeof globalThis.fetch);
 
     try {
       await a.sync();

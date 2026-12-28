@@ -11,12 +11,10 @@ const ORDER = ["a", "b", "c", "d"];
 
 describe("sidebar selection", () => {
   it("plain click selects only the clicked item", () => {
-    const next = selectSidebarItem(
-      createEmptySidebarSelection(),
-      ORDER,
-      "b",
-      { shiftKey: false, metaKey: false },
-    );
+    const next = selectSidebarItem(createEmptySidebarSelection(), ORDER, "b", {
+      shiftKey: false,
+      metaKey: false,
+    });
 
     expect(next).toEqual({
       selectedIds: ["b"],
@@ -31,12 +29,10 @@ describe("sidebar selection", () => {
       "d",
       { shiftKey: false, metaKey: true },
     );
-    const toggledOff = selectSidebarItem(
-      selected,
-      ORDER,
-      "b",
-      { shiftKey: false, metaKey: true },
-    );
+    const toggledOff = selectSidebarItem(selected, ORDER, "b", {
+      shiftKey: false,
+      metaKey: true,
+    });
 
     expect(selected.selectedIds).toEqual(["b", "d"]);
     expect(toggledOff).toEqual({
@@ -80,12 +76,11 @@ describe("sidebar selection", () => {
       "d",
       { shiftKey: false, metaKey: false, ctrlKey: true },
     );
-    const toggledOff = selectSidebarItem(
-      selected,
-      ORDER,
-      "b",
-      { shiftKey: false, metaKey: false, ctrlKey: true },
-    );
+    const toggledOff = selectSidebarItem(selected, ORDER, "b", {
+      shiftKey: false,
+      metaKey: false,
+      ctrlKey: true,
+    });
 
     expect(selected.selectedIds).toEqual(["b", "d"]);
     expect(toggledOff).toEqual({

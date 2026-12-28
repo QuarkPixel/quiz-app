@@ -14,7 +14,10 @@ import { BANK_MODE_META } from "./bankModeMeta";
  * Prompt 文本仅在用户点击「复制 Prompt」时才用到，走动态 `import(?raw)` 懒加载，
  * 避免把长段 Markdown 模板塞进首屏主包。
  */
-const BANK_PROMPT_LOADERS: Record<BankMode, () => Promise<{ default: string }>> = {
+const BANK_PROMPT_LOADERS: Record<
+  BankMode,
+  () => Promise<{ default: string }>
+> = {
   quiz: () => import("/assets/prompts/quiz.md?raw"),
   memory: () => import("/assets/prompts/memory.md?raw"),
 };

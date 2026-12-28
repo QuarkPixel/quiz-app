@@ -16,9 +16,9 @@
 
 /** 引擎就绪后要给组件用的两样东西：组件本身 + `continuous` 插件。 */
 export interface NumberFlowEngine {
-    Component: (typeof import("@number-flow/svelte"))["default"];
-    /** 数字跨位滚动（十位进位时整串一起动）。 */
-    continuous: (typeof import("@number-flow/svelte"))["continuous"];
+  Component: (typeof import("@number-flow/svelte"))["default"];
+  /** 数字跨位滚动（十位进位时整串一起动）。 */
+  continuous: (typeof import("@number-flow/svelte"))["continuous"];
 }
 
 let loading: Promise<NumberFlowEngine> | null = null;
@@ -26,7 +26,7 @@ let loaded: NumberFlowEngine | null = null;
 
 /** 若引擎已完成加载则同步返回，避免新挂载的 `AnimatedNumber` 闪一帧兜底文本。 */
 export function getLoadedNumberFlow(): NumberFlowEngine | null {
-    return loaded;
+  return loaded;
 }
 
 /**
@@ -35,20 +35,20 @@ export function getLoadedNumberFlow(): NumberFlowEngine | null {
  * 返回值直接喂给 `{#await}`，所以调用方不需要自己存状态。
  */
 export function preloadNumberFlow(): Promise<NumberFlowEngine> {
-    loading ??= import("@number-flow/svelte")
-        .then((module) => {
-            loaded = {
-                Component: module.default,
-                continuous: module.continuous,
-            };
-            return loaded;
-        })
-        .catch((error) => {
-            // 失败时清掉缓存的 Promise，避免永久锁死在 rejected 状态
-            loading = null;
-            throw error;
-        });
-    return loading;
+  loading ??= import("@number-flow/svelte")
+    .then((module) => {
+      loaded = {
+        Component: module.default,
+        continuous: module.continuous,
+      };
+      return loaded;
+    })
+    .catch((error) => {
+      // 失败时清掉缓存的 Promise，避免永久锁死在 rejected 状态
+      loading = null;
+      throw error;
+    });
+  return loading;
 }
 
 /**
@@ -56,8 +56,8 @@ export function preloadNumberFlow(): Promise<NumberFlowEngine> {
  * 保证先看到的 `12.34%` 和后补上的 `12.34%` 是同一个字符串（不会先跳个 `0.12`）。
  */
 export function formatNumberFallback(
-    value: number,
-    format?: Intl.NumberFormatOptions,
+  value: number,
+  format?: Intl.NumberFormatOptions,
 ): string {
-    return new Intl.NumberFormat(undefined, format).format(value);
+  return new Intl.NumberFormat(undefined, format).format(value);
 }

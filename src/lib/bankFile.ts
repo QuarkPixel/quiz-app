@@ -36,8 +36,6 @@ export type ParseBankFileResult =
     }
   | { ok: false; errors: string[] };
 
-
-
 export type ParseProgressFileResult =
   | {
       ok: true;
@@ -48,8 +46,7 @@ export type ParseProgressFileResult =
   | { ok: false; errors: string[] };
 
 type ParseJsonResult =
-  | { ok: true; value: unknown }
-  | { ok: false; error: string };
+  { ok: true; value: unknown } | { ok: false; error: string };
 
 /**
  * 从文本中提取可能包含题库对象的 JSON 候选串（按优先级去重）：
@@ -140,9 +137,7 @@ export function parseBankFile(raw: unknown): ParseBankFileResult {
   if (Array.isArray(raw)) {
     return {
       ok: false,
-      errors: [
-        "题库必须是对象（{ questions: [...] }），不再支持裸数组。",
-      ],
+      errors: ["题库必须是对象（{ questions: [...] }），不再支持裸数组。"],
     };
   }
   if (!isRecord(raw)) {
@@ -220,7 +215,8 @@ export function formatProgressFile(options: {
   return JSON.stringify(payload, null, 2);
 }
 
-type ReadModeResult = { ok: true; mode: BankMode } | { ok: false; error: string };
+type ReadModeResult =
+  { ok: true; mode: BankMode } | { ok: false; error: string };
 
 function readMode(value: unknown): ReadModeResult {
   if (value === undefined) return { ok: true, mode: "quiz" };
@@ -232,8 +228,7 @@ function readMode(value: unknown): ReadModeResult {
 }
 
 type ReadStateResult =
-  | { ok: true; state: string | undefined }
-  | { ok: false; error: string };
+  { ok: true; state: string | undefined } | { ok: false; error: string };
 
 function readState(value: unknown): ReadStateResult {
   if (value === undefined) return { ok: true, state: undefined };
@@ -242,15 +237,15 @@ function readState(value: unknown): ReadStateResult {
 }
 
 type ReadTitleResult =
-  | { ok: true; title: string | undefined }
-  | { ok: false; error: string };
+  { ok: true; title: string | undefined } | { ok: false; error: string };
 
 /**
  * 读取可选的题库标题。缺失 / null 视为没有；空串按没有处理，
  * 这样导入端可以回退到文件名 / 剪贴板名。
  */
 function readTitle(value: unknown): ReadTitleResult {
-  if (value === undefined || value === null) return { ok: true, title: undefined };
+  if (value === undefined || value === null)
+    return { ok: true, title: undefined };
   if (typeof value !== "string") {
     return { ok: false, error: "title 必须是字符串。" };
   }

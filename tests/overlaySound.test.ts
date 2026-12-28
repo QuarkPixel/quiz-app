@@ -16,78 +16,80 @@ import { appSound } from "@/sound";
  */
 
 type Harness = {
-    setOpen: (value: boolean) => void;
+  setOpen: (value: boolean) => void;
 };
 
 let mounted: ReturnType<typeof mount> | null = null;
 
 afterEach(() => {
-    if (mounted) void unmount(mounted);
-    mounted = null;
-    document.body.innerHTML = "";
-    vi.restoreAllMocks();
+  if (mounted) void unmount(mounted);
+  mounted = null;
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
 });
 
-function render(props: {
+function render(
+  props: {
     open?: boolean;
     skipOpen?: () => boolean;
     skipClose?: () => boolean;
-} = {}): Harness {
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    mounted = mount(OverlaySoundHarness, { target: host, props });
-    flushSync();
-    return mounted as unknown as Harness;
+  } = {},
+): Harness {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  mounted = mount(OverlaySoundHarness, { target: host, props });
+  flushSync();
+  return mounted as unknown as Harness;
 }
 
 function spyPlay(): ReturnType<typeof vi.spyOn> {
-    return vi.spyOn(appSound, "play").mockReturnValue(false);
+  return vi.spyOn(appSound, "play").mockReturnValue(false);
 }
 
 describe("浮层开合音", () => {
-    it("打开响 dialog-open，关闭响 dialog-close", () => {
-        const play = spyPlay();
-        const harness = render();
+  it("打开响 dialog-open，关闭响 dialog-close", () => {
+    const play = spyPlay();
+    const harness = render();
 
-        harness.setOpen(true);
-        flushSync();
-        expect(play).toHaveBeenLastCalledWith("dialog-open");
+    harness.setOpen(true);
+    flushSync();
+    expect(play).toHaveBeenLastCalledWith("dialog-open");
 
-        harness.setOpen(false);
-        flushSync();
-        expect(play).toHaveBeenLastCalledWith("dialog-close");
-    });
+    harness.setOpen(false);
+    flushSync();
+    expect(play).toHaveBeenLastCalledWith("dialog-close");
+  });
 
-    it("skipOpen：这一次打开已经有别的动作音，不再叠 dialog-open", () => {
-        const play = spyPlay();
-        let skip = true;
-        const harness = render({ skipOpen: () => skip });
+  it("skipOpen：这一次打开已经有别的动作音，不再叠 dialog-open", () => {
+    const play = spyPlay();
+    let skip = true;
+    const harness = render({ skipOpen: () => skip });
 
-        harness.setOpen(true);
-        flushSync();
-        expect(play).not.toHaveBeenCalledWith("dialog-open");
+    harness.setOpen(true);
+    flushSync();
+    expect(play).not.toHaveBeenCalledWith("dialog-open");
 
-        // 之后的正常打开照常响：skipOpen 只压这一次
-        harness.setOpen(false);
-        flushSync();
-        skip = false;
-        harness.setOpen(true);
-        flushSync();
-        expect(play).toHaveBeenLastCalledWith("dialog-open");
-    });
+    // 之后的正常打开照常响：skipOpen 只压这一次
+    harness.setOpen(false);
+    flushSync();
+    skip = false;
+    harness.setOpen(true);
+    flushSync();
+    expect(play).toHaveBeenLastCalledWith("dialog-open");
+  });
 
-    it("skipClose：关闭紧跟着结果音时，不再叠 dialog-close", () => {
-        const play = spyPlay();
-        let skip = false;
-        const harness = render({ skipClose: () => skip });
+  it("skipClose：关闭紧跟着结果音时，不再叠 dialog-close", () => {
+    const play = spyPlay();
+    let skip = false;
+    const harness = render({ skipClose: () => skip });
 
-        harness.setOpen(true);
-        flushSync();
-        play.mockClear();
+    harness.setOpen(true);
+    flushSync();
+    play.mockClear();
 
-        skip = true;
-        harness.setOpen(false);
-        flushSync();
-        expect(play).not.toHaveBeenCalledWith("dialog-close");
-    });
+    skip = true;
+    harness.setOpen(false);
+    flushSync();
+    expect(play).not.toHaveBeenCalledWith("dialog-close");
+  });
 });

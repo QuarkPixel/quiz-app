@@ -24,8 +24,6 @@ export const MEMORY_SETTINGS_BOUNDS = {
   roundTarget: MEMORY_ROUND_TARGET_BOUNDS,
 } as const;
 
-
-
 function toBoundedRetention(value: unknown, fallback: number): number {
   const numberValue = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(numberValue)) return fallback;

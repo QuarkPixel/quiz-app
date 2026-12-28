@@ -97,7 +97,10 @@ import {
 
 const TODAY = studyDay(NOW);
 const MEMORY_GRADUATE_REVIEWS = 4;
-const MEMORY_GRADUATE_DAYS = graduateDaysForSettings(MEMORY_GRADUATE_REVIEWS, 0.9);
+const MEMORY_GRADUATE_DAYS = graduateDaysForSettings(
+  MEMORY_GRADUATE_REVIEWS,
+  0.9,
+);
 
 const MEMORY_PROGRESS: MemoryProgressMap = {
   "m-learning": {
@@ -250,9 +253,7 @@ describe("刷题模式：热力图格子", () => {
   it("「还需几次答对」仍然按连对目标算，答错过的会说明原因", () => {
     const cells = byId(quizHeatmapCells(quizSession()));
     expect(cells.get("learning")!.status).toBe("还需 2 次答对");
-    expect(cells.get("learning-mistake")!.status).toBe(
-      "还需 3 次答对",
-    );
+    expect(cells.get("learning-mistake")!.status).toBe("还需 3 次答对");
   });
 });
 
@@ -347,9 +348,7 @@ describe("刷题模式正确率（computeQuizAccuracy）", () => {
 
   it("同时计入已掌握与活动池中至少提交过一次答案的题目", () => {
     const session = quizSession();
-    expect(
-      computeQuizAccuracy(session.questions, session.appState),
-    ).toEqual({
+    expect(computeQuizAccuracy(session.questions, session.appState)).toEqual({
       attempted: 4,
       correct: 2,
       mistaken: 2,

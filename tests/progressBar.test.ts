@@ -33,7 +33,10 @@ function mountWith(props: Record<string, unknown> = {}) {
   });
   return { host, instance } as {
     host: HTMLElement;
-    instance: { setMastered: (n: number) => void; setTotal: (n: number) => void };
+    instance: {
+      setMastered: (n: number) => void;
+      setTotal: (n: number) => void;
+    };
   };
 }
 

@@ -17,120 +17,123 @@ import { appSound } from "@/sound";
 let destroy: (() => void) | null = null;
 
 function mountPanel(): void {
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    const app = mount(GlobalSettings, {
-        target: host,
-        props: { open: true },
-    });
-    flushSync();
-    destroy = () => {
-        void unmount(app);
-        host.remove();
-    };
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const app = mount(GlobalSettings, {
+    target: host,
+    props: { open: true },
+  });
+  flushSync();
+  destroy = () => {
+    void unmount(app);
+    host.remove();
+  };
 }
 
 function soundSwitch(): HTMLElement {
-    const el = document.querySelector<HTMLElement>("#global-sound-enabled");
-    if (!el) throw new Error("找不到音效开关");
-    return el;
+  const el = document.querySelector<HTMLElement>("#global-sound-enabled");
+  if (!el) throw new Error("找不到音效开关");
+  return el;
 }
 
 beforeEach(() => {
-    localStorage.clear();
-    globalSettingsStore.reload();
+  localStorage.clear();
+  globalSettingsStore.reload();
 });
 
 afterEach(() => {
-    vi.restoreAllMocks();
-    destroy?.();
-    destroy = null;
-    document.body.innerHTML = "";
-    document.body.removeAttribute("style");
-    localStorage.clear();
-    globalSettingsStore.reload();
+  vi.restoreAllMocks();
+  destroy?.();
+  destroy = null;
+  document.body.innerHTML = "";
+  document.body.removeAttribute("style");
+  localStorage.clear();
+  globalSettingsStore.reload();
 });
 
 describe("音效与音量子项", () => {
-    it("音效关着不渲染音量行；打开后才出现，且标签更小更淡", () => {
-        const play = vi.spyOn(appSound, "play").mockReturnValue(false);
-        mountPanel();
+  it("音效关着不渲染音量行；打开后才出现，且标签更小更淡", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    mountPanel();
 
-        expect(
-            document.querySelector("#global-sound-volume"),
-            "音效关着时不该有音量子项",
-        ).toBeNull();
+    expect(
+      document.querySelector("#global-sound-volume"),
+      "音效关着时不该有音量子项",
+    ).toBeNull();
 
-        soundSwitch().click();
-        flushSync();
+    soundSwitch().click();
+    flushSync();
 
-        expect(play).toHaveBeenCalledWith("sound-enabled");
-        const label = document.querySelector<HTMLElement>(
-            'label[for="global-sound-volume"]',
-        );
-        expect(label, "打开音效后音量子项要出现").not.toBeNull();
-        expect(label!.className).toContain("text-xs");
-        expect(label!.className).toContain("text-muted-foreground");
-        expect(label!.closest(".mb-1\\.5"), "子项下方要留出额外间距").not.toBeNull();
-        expect(document.querySelector("#global-sound-volume")).not.toBeNull();
+    expect(play).toHaveBeenCalledWith("sound-enabled");
+    const label = document.querySelector<HTMLElement>(
+      'label[for="global-sound-volume"]',
+    );
+    expect(label, "打开音效后音量子项要出现").not.toBeNull();
+    expect(label!.className).toContain("text-xs");
+    expect(label!.className).toContain("text-muted-foreground");
+    expect(
+      label!.closest(".mb-1\\.5"),
+      "子项下方要留出额外间距",
+    ).not.toBeNull();
+    expect(document.querySelector("#global-sound-volume")).not.toBeNull();
+  });
+
+  it("音量滑杆按一档就落盘并立刻试听（不用等松手）", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    mountPanel();
+    soundSwitch().click();
+    flushSync();
+    play.mockClear();
+
+    const before = globalSettingsStore.value.soundVolume;
+    const thumb = document.querySelector<HTMLElement>("#global-sound-volume");
+    if (!thumb) throw new Error("音量滑杆没渲染出来");
+
+    thumb.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+    );
+    flushSync();
+
+    expect(globalSettingsStore.value.soundVolume).toBeGreaterThan(before);
+    expect(play).toHaveBeenCalledWith("volume-changed", {
+      cooldownMs: 45,
+      retrigger: "restart",
     });
+  });
 
-    it("音量滑杆按一档就落盘并立刻试听（不用等松手）", () => {
-        const play = vi.spyOn(appSound, "play").mockReturnValue(false);
-        mountPanel();
-        soundSwitch().click();
-        flushSync();
-        play.mockClear();
+  it("字体切换：默认非衬线，切到衬线时落盘并响选择音效，重复点已选项不取消", () => {
+    const play = vi.spyOn(appSound, "play").mockReturnValue(false);
+    mountPanel();
+    play.mockClear();
 
-        const before = globalSettingsStore.value.soundVolume;
-        const thumb = document.querySelector<HTMLElement>(
-            "#global-sound-volume",
-        );
-        if (!thumb) throw new Error("音量滑杆没渲染出来");
+    const sansBtn = document.querySelector<HTMLButtonElement>(
+      '#global-font-family [data-value="sans"]',
+    );
+    const serifBtn = document.querySelector<HTMLButtonElement>(
+      '#global-font-family [data-value="serif"]',
+    );
+    if (!sansBtn || !serifBtn) throw new Error("找不到字体切换按钮");
 
-        thumb.dispatchEvent(
-            new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
-        );
-        flushSync();
+    expect(sansBtn.getAttribute("data-state")).toBe("on");
+    expect(serifBtn.getAttribute("data-state")).toBe("off");
 
-        expect(globalSettingsStore.value.soundVolume).toBeGreaterThan(before);
-        expect(play).toHaveBeenCalledWith("volume-changed", {
-            cooldownMs: 45,
-            retrigger: "restart",
-        });
-    });
+    // 重复点击已选项：不取消选择，也不发声
+    sansBtn.click();
+    flushSync();
+    expect(globalSettingsStore.value.fontFamily).toBe("sans");
+    expect(sansBtn.getAttribute("data-state")).toBe("on");
+    expect(play).not.toHaveBeenCalled();
 
-    it("字体切换：默认非衬线，切到衬线时落盘并响选择音效，重复点已选项不取消", () => {
-        const play = vi.spyOn(appSound, "play").mockReturnValue(false);
-        mountPanel();
-        play.mockClear();
-
-        const sansBtn = document.querySelector<HTMLButtonElement>(
-            '#global-font-family [data-value="sans"]',
-        );
-        const serifBtn = document.querySelector<HTMLButtonElement>(
-            '#global-font-family [data-value="serif"]',
-        );
-        if (!sansBtn || !serifBtn) throw new Error("找不到字体切换按钮");
-
-        expect(sansBtn.getAttribute("data-state")).toBe("on");
-        expect(serifBtn.getAttribute("data-state")).toBe("off");
-
-        // 重复点击已选项：不取消选择，也不发声
-        sansBtn.click();
-        flushSync();
-        expect(globalSettingsStore.value.fontFamily).toBe("sans");
-        expect(sansBtn.getAttribute("data-state")).toBe("on");
-        expect(play).not.toHaveBeenCalled();
-
-        // 切到衬线体（即使 html 上残留历史内联 --app-font，也应清掉并立刻生效）
-        document.documentElement.style.setProperty("--app-font", "stale");
-        serifBtn.click();
-        flushSync();
-        expect(globalSettingsStore.value.fontFamily).toBe("serif");
-        expect(serifBtn.getAttribute("data-state")).toBe("on");
-        expect(document.documentElement.dataset.font).toBe("serif");
-        expect(document.documentElement.style.getPropertyValue("--app-font")).toBe("");
-        expect(play).toHaveBeenLastCalledWith("setting-choice");
-    });
+    // 切到衬线体（即使 html 上残留历史内联 --app-font，也应清掉并立刻生效）
+    document.documentElement.style.setProperty("--app-font", "stale");
+    serifBtn.click();
+    flushSync();
+    expect(globalSettingsStore.value.fontFamily).toBe("serif");
+    expect(serifBtn.getAttribute("data-state")).toBe("on");
+    expect(document.documentElement.dataset.font).toBe("serif");
+    expect(document.documentElement.style.getPropertyValue("--app-font")).toBe(
+      "",
+    );
+    expect(play).toHaveBeenLastCalledWith("setting-choice");
+  });
 });

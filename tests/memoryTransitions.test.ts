@@ -1,11 +1,5 @@
 // @vitest-environment node
-import {
-  describe,
-  it,
-  expect,
-  beforeEach,
-  afterEach,
-} from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { flushSync } from "svelte";
 
 import {
@@ -27,7 +21,10 @@ import {
   stateOf,
   studyDay,
 } from "@/features/memory/algorithm";
-import { createDefaultMemorySettings, sanitizeMemorySettings } from "@/features/memory/settings";
+import {
+  createDefaultMemorySettings,
+  sanitizeMemorySettings,
+} from "@/features/memory/settings";
 import { normalizeMemoryProgress } from "@/features/memory/normalize";
 
 import { saveState } from "@/store";
@@ -55,9 +52,7 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
     expect(plan.intervals[0]).toBe(1);
     expect(plan.intervals[1]).toBeGreaterThanOrEqual(3);
     expect(plan.intervals[1]).toBeLessThanOrEqual(5);
-    expect(plan.totalDays).toBe(
-      plan.intervals.reduce((a, b) => a + b, 0),
-    );
+    expect(plan.totalDays).toBe(plan.intervals.reduce((a, b) => a + b, 0));
     // 更高留存率间隔更密、总天数更短；更低留存率间隔更疏、总天数更长
     const strict = previewMemoryPlan(4, 0.95);
     const relaxed = previewMemoryPlan(4, 0.85);
@@ -147,7 +142,9 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
     const expectedY = dueDate.getUTCFullYear();
     const expectedM = dueDate.getUTCMonth();
     const expectedD = dueDate.getUTCDate();
-    for (const offsetMinutes of [-600, -480, -300, 0, 330, 480, 540, 660, 720, 780, 825]) {
+    for (const offsetMinutes of [
+      -600, -480, -300, 0, 330, 480, 540, 660, 720, 780, 825,
+    ]) {
       const shifted = new Date(progress.nextDue + offsetMinutes * 60_000);
       expect(shifted.getUTCFullYear()).toBe(expectedY);
       expect(shifted.getUTCMonth()).toBe(expectedM);
@@ -163,7 +160,12 @@ describe("记忆模式：FSRS 间隔曲线与老数据迁移", () => {
     };
     expect(isDue(legacyCard, BASE_TIME)).toBe(false);
     expect(isDue(legacyCard, legacyDue + 6 * 3600_000)).toBe(true);
-    const advanced = advanceReview(legacyCard, 90, legacyDue + 6 * 3600_000, 0.9);
+    const advanced = advanceReview(
+      legacyCard,
+      90,
+      legacyDue + 6 * 3600_000,
+      0.9,
+    );
     expect(new Date(advanced.nextDue).getUTCHours()).toBe(10);
     expect(new Date(advanced.lastReview!).getUTCHours()).toBe(10);
   });
@@ -242,7 +244,11 @@ describe("记忆模式：状态流转", () => {
   });
 
   it("答错归零：留在复习中，level 回到 1", () => {
-    let progress = advanceReview(createReviewProgress(BASE_TIME), 90, BASE_TIME);
+    let progress = advanceReview(
+      createReviewProgress(BASE_TIME),
+      90,
+      BASE_TIME,
+    );
     const failed = resetReview(progress, BASE_TIME);
     expect(failed.state).toBe("reviewing");
     expect(failed.level).toBe(1);
@@ -301,7 +307,14 @@ describe("记忆模式：已掌握卡的不变量", () => {
         nextDue: 123,
         lapses: 4,
       }),
-    ).toEqual({ state: "mastered", level: 0, streak: 0, nextDue: 0, lapses: 4, rev: 0 });
+    ).toEqual({
+      state: "mastered",
+      level: 0,
+      streak: 0,
+      nextDue: 0,
+      lapses: 4,
+      rev: 0,
+    });
   });
 
   it("离谱的 nextDue（超出 Date 上界）会被净化掉，避免「NaN 天后复习」", () => {
@@ -328,11 +341,21 @@ describe("记忆模式：净化", () => {
     };
     // 净化会补上 rev：老数据没有戳 → 0，而且之后必须原样带回来（同步要用）
     expect(normalizeMemoryProgress(raw)).toEqual({ ...raw, rev: 0 });
-    expect(normalizeMemoryProgress({ ...raw, rev: 12345 })).toEqual({ ...raw, rev: 12345 });
+    expect(normalizeMemoryProgress({ ...raw, rev: 12345 })).toEqual({
+      ...raw,
+      rev: 12345,
+    });
     expect(normalizeMemoryProgress(null)).toBeNull();
     expect(
       normalizeMemoryProgress({ state: "learning", streak: 2, nextDue: 999 }),
-    ).toEqual({ state: "learning", level: 0, streak: 2, nextDue: 0, lapses: 0, rev: 0 });
+    ).toEqual({
+      state: "learning",
+      level: 0,
+      streak: 2,
+      nextDue: 0,
+      lapses: 0,
+      rev: 0,
+    });
   });
 
   it("设置净化把越界值钳到边界，并无损迁移旧版 graduateLevel", () => {

@@ -42,8 +42,8 @@ function dialog(): HTMLElement {
 }
 
 function buttonByText(text: string): HTMLButtonElement {
-  const btn = [...dialog().querySelectorAll<HTMLButtonElement>("button")].find((b) =>
-    b.textContent?.includes(text),
+  const btn = [...dialog().querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => b.textContent?.includes(text),
   );
   if (!btn) throw new Error(`找不到按钮：${text}`);
   return btn;
@@ -77,8 +77,12 @@ describe("QuestionEditorDialog 组件交互", () => {
     expect(dialog().textContent).toMatch(/题干|不能为空|请输入/);
 
     // 填写题干与答案后提交
-    const stem = dialog().querySelector<HTMLTextAreaElement>("#question-editor-stem")!;
-    const ans = dialog().querySelector<HTMLTextAreaElement>("#question-editor-memory-answer")!;
+    const stem = dialog().querySelector<HTMLTextAreaElement>(
+      "#question-editor-stem",
+    )!;
+    const ans = dialog().querySelector<HTMLTextAreaElement>(
+      "#question-editor-memory-answer",
+    )!;
     stem.value = "新记忆题干";
     stem.dispatchEvent(new Event("input", { bubbles: true }));
     ans.value = "新记忆答案";
@@ -89,7 +93,10 @@ describe("QuestionEditorDialog 组件交互", () => {
     flushSync();
 
     expect(onSave).toHaveBeenCalledTimes(1);
-    const [originalId, saved] = onSave.mock.calls[0] as unknown as [string | null, Question];
+    const [originalId, saved] = onSave.mock.calls[0] as unknown as [
+      string | null,
+      Question,
+    ];
     expect(originalId).toBeNull();
     expect(saved).toMatchObject({
       type: "memory",
@@ -100,7 +107,10 @@ describe("QuestionEditorDialog 组件交互", () => {
   });
 
   it("编辑模式：onSave 返回错误时保留弹窗并展示错误；删除需两步确认且受 canDelete 限制", () => {
-    const q = makeMemoryQuestion("m1", { question: "旧题干", answer: "旧答案" });
+    const q = makeMemoryQuestion("m1", {
+      question: "旧题干",
+      answer: "旧答案",
+    });
     const onSave = vi.fn(() => "存储空间不足");
     const onDelete = vi.fn(() => null);
     const onOpenChange = vi.fn();
@@ -115,12 +125,17 @@ describe("QuestionEditorDialog 组件交互", () => {
       onOpenChange,
     });
 
-    const stem = dialog().querySelector<HTMLTextAreaElement>("#question-editor-stem")!;
+    const stem = dialog().querySelector<HTMLTextAreaElement>(
+      "#question-editor-stem",
+    )!;
     expect(stem.value).toBe("旧题干");
 
     buttonByText("保存修改").click();
     flushSync();
-    expect(onSave).toHaveBeenCalledWith("m1", expect.objectContaining({ id: "m1" }));
+    expect(onSave).toHaveBeenCalledWith(
+      "m1",
+      expect.objectContaining({ id: "m1" }),
+    );
     expect(dialog().textContent).toContain("存储空间不足");
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
 

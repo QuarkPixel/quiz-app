@@ -70,7 +70,8 @@ export function resetMemoryLearningCards(
     }
     progress[id] = item;
   }
-  if (!changed) return base.memory ?? memorySectionOf(base.memory, {}, savedSessions);
+  if (!changed)
+    return base.memory ?? memorySectionOf(base.memory, {}, savedSessions);
   return memorySectionOf(base.memory, { progress }, savedSessions);
 }
 
@@ -132,16 +133,12 @@ export interface MemoryMasterQuestionsResult {
 export function applyMemoryMasterQuestions(
   input: MemoryMasterQuestionsInput,
 ): MemoryMasterQuestionsResult {
-  const {
-    appState,
-    questionsById,
-    run,
-    currentQuestionId,
-    ids,
-  } = input;
+  const { appState, questionsById, run, currentQuestionId, ids } = input;
   const progressMap = appState.memory?.progress ?? {};
   const validIds = [...new Set(ids)].filter((id) => questionsById.has(id));
-  const targets = validIds.filter((id) => progressMap[id]?.state !== "mastered");
+  const targets = validIds.filter(
+    (id) => progressMap[id]?.state !== "mastered",
+  );
   if (targets.length === 0) {
     return {
       appState,
@@ -311,7 +308,11 @@ export function applyMemoryUnmasterQuestions(
   const nextState = withSyncedMasteredIds({
     ...appState,
     activePool: appState.activePool.filter((item) => !targetSet.has(item.id)),
-    memory: memorySectionOf(appState.memory, { progress: nextProgress }, savedSessions),
+    memory: memorySectionOf(
+      appState.memory,
+      { progress: nextProgress },
+      savedSessions,
+    ),
   });
 
   return {

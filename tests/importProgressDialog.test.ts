@@ -47,9 +47,9 @@ function dialogs(): HTMLElement[] {
 
 /** 按可见文字找弹窗里的按钮 */
 function buttonByText(text: string): HTMLButtonElement {
-  const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (candidate) => candidate.textContent?.trim() === text,
-  );
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>("button"),
+  ].find((candidate) => candidate.textContent?.trim() === text);
   if (!button) throw new Error(`找不到按钮：${text}`);
   return button;
 }

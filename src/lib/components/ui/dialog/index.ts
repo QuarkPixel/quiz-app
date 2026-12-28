@@ -8,21 +8,21 @@ import Content from "./dialog-content.svelte";
 import Description from "./dialog-description.svelte";
 
 export {
-	Root,
-	Title,
-	Portal,
-	Footer,
-	Header,
-	Overlay,
-	Content,
-	Description,
-	//
-	Root as Dialog,
-	Title as DialogTitle,
-	Portal as DialogPortal,
-	Footer as DialogFooter,
-	Header as DialogHeader,
-	Overlay as DialogOverlay,
-	Content as DialogContent,
-	Description as DialogDescription,
+  Root,
+  Title,
+  Portal,
+  Footer,
+  Header,
+  Overlay,
+  Content,
+  Description,
+  //
+  Root as Dialog,
+  Title as DialogTitle,
+  Portal as DialogPortal,
+  Footer as DialogFooter,
+  Header as DialogHeader,
+  Overlay as DialogOverlay,
+  Content as DialogContent,
+  Description as DialogDescription,
 };

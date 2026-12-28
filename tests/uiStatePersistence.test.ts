@@ -107,10 +107,16 @@ function createEnv(search = "") {
     },
     location: url,
     window: {
-      addEventListener: (type: string, cb: EventListenerOrEventListenerObject) => {
+      addEventListener: (
+        type: string,
+        cb: EventListenerOrEventListenerObject,
+      ) => {
         if (type === "popstate") listeners.add(cb as () => void);
       },
-      removeEventListener: (type: string, cb: EventListenerOrEventListenerObject) => {
+      removeEventListener: (
+        type: string,
+        cb: EventListenerOrEventListenerObject,
+      ) => {
         if (type === "popstate") listeners.delete(cb as () => void);
       },
     },
@@ -165,10 +171,9 @@ describe("uiStateStore", () => {
     expect(bankA.modal).toBe("overview");
     expect(bankA.overviewSearch).toBe("算法");
     expect(bankA.overviewFilterOpen).toBe(true);
-    expect([...deserializeMemoryFilter(bankA.memoryOverviewFilter).learning]).toEqual([
-      "learning",
-      "reviewing",
-    ]);
+    expect([
+      ...deserializeMemoryFilter(bankA.memoryOverviewFilter).learning,
+    ]).toEqual(["learning", "reviewing"]);
     expect(bankA.memoryOverviewSort).toEqual({
       key: "nextDue",
       direction: "desc",
@@ -215,7 +220,10 @@ describe("uiStateStore", () => {
   });
 
   it("删除题库时清理对应 UI 状态", () => {
-    uiStateStore.updateBankState(HASH_A, { routeMode: "learn", modal: "overview" });
+    uiStateStore.updateBankState(HASH_A, {
+      routeMode: "learn",
+      modal: "overview",
+    });
     uiStateStore.updateBankState(HASH_B, { routeMode: "review" });
 
     uiStateStore.removeBankState(HASH_A);

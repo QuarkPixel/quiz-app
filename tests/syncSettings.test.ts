@@ -46,8 +46,7 @@ function button(label: string): HTMLButtonElement | undefined {
 /** 按 `aria-label` / `title` 找按钮（铅笔、垃圾桶这类图标按钮）。 */
 function byLabel(label: string): HTMLButtonElement | undefined {
   return [...target.querySelectorAll<HTMLButtonElement>("button")].find(
-    (el) =>
-      el.getAttribute("aria-label") === label || el.title === label,
+    (el) => el.getAttribute("aria-label") === label || el.title === label,
   );
 }
 
@@ -58,7 +57,9 @@ function optionRows(): HTMLElement[] {
 
 /** 当前选中的那行（语义属性 `data-selected="true"`）。 */
 function selectedRow(): HTMLElement | undefined {
-  return optionRows().find((row) => row.getAttribute("data-selected") === "true");
+  return optionRows().find(
+    (row) => row.getAttribute("data-selected") === "true",
+  );
 }
 
 /** 等代码片段列表拉出来。 */
@@ -163,7 +164,10 @@ describe("云同步设置面板", () => {
     render();
     expect(text()).toContain("第一次同步时新建");
 
-    syncConfigStore.update({ gistId: "g1234567890", gistUrl: "https://gitee.com/me/codes/g1234567890" });
+    syncConfigStore.update({
+      gistId: "g1234567890",
+      gistUrl: "https://gitee.com/me/codes/g1234567890",
+    });
     flushSync();
 
     expect(text()).toContain("g1234567890");
@@ -195,12 +199,17 @@ describe("云同步设置面板", () => {
       // 本地有一份题库，第一次同步会「新建一条」
       localStorage.setItem(
         "quiz_app_general",
-        JSON.stringify({ activeBank: null, defaultSettings: {}, library: [], globalSettings: {} }),
+        JSON.stringify({
+          activeBank: null,
+          defaultSettings: {},
+          library: [],
+          globalSettings: {},
+        }),
       );
       h.seedBank("aaaabbbbccccdddd", "题库一", "first");
 
       render();
-        expect(text()).toContain("第一次同步时新建");
+      expect(text()).toContain("第一次同步时新建");
 
       await syncEngine.sync();
       flushSync();
@@ -478,10 +487,7 @@ describe("云同步设置面板", () => {
     expect(secondRemoteBtn).toBeTruthy();
     secondRemoteBtn!.click();
     await vi.waitFor(() => {
-      expect(resolveSpy).toHaveBeenCalledWith(
-        "bank000000000001",
-        "keepRemote",
-      );
+      expect(resolveSpy).toHaveBeenCalledWith("bank000000000001", "keepRemote");
     });
 
     // 底部批量按钮
@@ -651,10 +657,7 @@ describe("云同步设置面板", () => {
     expect(button("用云端覆盖本地")).toBeDefined();
     // 展开后多了「自动同步」那个 switch，而且提示挂在它的 label 上
     expect(target.querySelectorAll('button[role="switch"]').length).toBe(2);
-    expect(
-      byLabel("关于自动同步"),
-      "不再单独放一个问号按钮",
-    ).toBeUndefined();
+    expect(byLabel("关于自动同步"), "不再单独放一个问号按钮").toBeUndefined();
   });
 
   test("展示页那个小按钮：成功亮 2 秒绿勾再自己恢复，失败变红并弹提示", async () => {
@@ -798,7 +801,9 @@ describe("云同步设置面板", () => {
       expect(syncConfigStore.value.token).toBe("tok");
       // 保存后退出编辑态（回到常规态那行打码令牌）
       expect(
-        target.querySelector('input[aria-label="已保存的 Gitee 令牌（已打码）"]'),
+        target.querySelector(
+          'input[aria-label="已保存的 Gitee 令牌（已打码）"]',
+        ),
       ).not.toBeNull();
     } finally {
       await h.stop();
@@ -820,7 +825,10 @@ describe("云同步设置面板", () => {
     input!.value = "tok";
     input!.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
-    expect(button("保存"), "只填令牌、没测通时仍然不该有保存按钮").toBeUndefined();
+    expect(
+      button("保存"),
+      "只填令牌、没测通时仍然不该有保存按钮",
+    ).toBeUndefined();
   });
 
   // ── 「不点保存就不生效」──────────────────────────────────────────────────
@@ -947,9 +955,7 @@ describe("云同步设置面板", () => {
       expect(testStateOf(), "只验令牌，应该通过").toBe("ok");
       expect(syncEngine.targetMissing, "草稿自检不该抹掉「已删除」").toBe(true);
 
-      const row = optionRows().find(
-        (r) => r.dataset.value === alive,
-      );
+      const row = optionRows().find((r) => r.dataset.value === alive);
       expect(row, "列表里应该有那条还活着的片段").toBeDefined();
       row!.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
       flushSync();
@@ -1012,10 +1018,9 @@ describe("云同步设置面板", () => {
     byLabel("云同步说明")!.click();
     await vi.waitFor(
       () => {
-        expect(
-          document.body.textContent,
-          "点开之后说明抽屉要出来",
-        ).toContain("功能简介");
+        expect(document.body.textContent, "点开之后说明抽屉要出来").toContain(
+          "功能简介",
+        );
       },
       // 模块已在文件顶部静态预热；8s 是给满载并发留的余量，不是等下载。
       { timeout: 8000 },
@@ -1064,7 +1069,9 @@ describe("云同步设置面板", () => {
       expect(syncConfigStore.value.gistId).toBe("");
       // 关掉之后整个云同步区块收起来
       expect(
-        target.querySelector('input[aria-label="已保存的 Gitee 令牌（已打码）"]'),
+        target.querySelector(
+          'input[aria-label="已保存的 Gitee 令牌（已打码）"]',
+        ),
       ).toBeNull();
     } finally {
       await h.stop();
@@ -1227,7 +1234,12 @@ describe("云同步设置面板", () => {
       }
 
       // 响应迟到返回失败，不该触发 toast 或抛错
-      resolveProbe({ ok: false, message: "迟到的失败", fileCount: 0, bankCount: 0 });
+      resolveProbe({
+        ok: false,
+        message: "迟到的失败",
+        fileCount: 0,
+        bankCount: 0,
+      });
       await Promise.resolve();
       await Promise.resolve();
       expect(toastStore.current).toBeNull();

@@ -59,7 +59,9 @@ export function applyMasterQuestions(
 
   for (const id of newlyMastered) {
     masteredMistakes[id] =
-      activeById.get(id)?.hasEverMistaken ?? state.masteredMistakes[id] ?? false;
+      activeById.get(id)?.hasEverMistaken ??
+      state.masteredMistakes[id] ??
+      false;
   }
 
   const nextState = fillActivePool({

@@ -42,9 +42,9 @@ const COMBO: KeyboardEventInit = { key: "I", metaKey: true, shiftKey: true };
 
 describe("全局设置快捷键：键位识别", () => {
   it("⌘⇧I / Ctrl+Shift+I 命中（大小写都认）", () => {
-    expect(
-      isGlobalSettingsShortcut(keydownOn(document.body, COMBO)),
-    ).toBe(true);
+    expect(isGlobalSettingsShortcut(keydownOn(document.body, COMBO))).toBe(
+      true,
+    );
     expect(
       isGlobalSettingsShortcut(
         keydownOn(document.body, { ...COMBO, key: "i" }),

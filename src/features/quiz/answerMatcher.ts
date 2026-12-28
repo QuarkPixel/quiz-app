@@ -300,7 +300,10 @@ function parseAnswer(raw: string): AnswerPattern {
       if (cluster.half === "(") {
         const group = parseGroup();
         if (group.branches.length > 0) tokens.push(group);
-      } else if (cluster.half === "/" || (insideGroup && cluster.half === ")")) {
+      } else if (
+        cluster.half === "/" ||
+        (insideGroup && cluster.half === ")")
+      ) {
         break;
       } else if (isLiteralChar(cluster.norm)) {
         tokens.push(parseWord(insideGroup));

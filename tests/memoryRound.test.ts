@@ -113,10 +113,7 @@ describe("记忆模式：学习轮模型", () => {
       "b",
     );
     // a 在别处被标熟了（不再是「能学」的卡），c 还能学
-    const pruned = pruneMemoryRound(
-      round,
-      (id) => id !== "a" && id !== "b",
-    )!;
+    const pruned = pruneMemoryRound(round, (id) => id !== "a" && id !== "b")!;
     // b 已掌握 → 留着（否则本轮进度凭空变少、永远学不完）；a 被剔掉
     expect(pruned.cardIds).toEqual(["b", "c"]);
     expect(pruned.masteredIds).toEqual(["b"]);
@@ -184,9 +181,7 @@ describe("记忆模式：这一轮动过没有", () => {
   });
 
   it("补卡 / 剪枝都不会把答数弄丢", () => {
-    const round = markMemoryRoundAnswered(
-      createMemoryRound(["a", "b"], 2)!,
-    );
+    const round = markMemoryRoundAnswered(createMemoryRound(["a", "b"], 2)!);
     expect(addMemoryRoundCards(round, ["c"]).answers).toBe(1);
     expect(pruneMemoryRound(round, () => true)?.answers).toBe(1);
     expect(migrateLegacyMemoryRound({ activePoolIds: ["a"] })?.answers).toBe(0);
@@ -246,9 +241,28 @@ describe("记忆模式：学习轮与 roundTarget / 题库动态对齐（reconci
       round: stuckRound,
       questions: qs(["I-2-5", "I-2-6", "I-2-7", "I-2-8", "I-2-9"]),
       progress: {
-        "I-2-5": { state: "reviewing", level: 2, streak: 0, nextDue: 1, lapses: 0 },
-        "I-2-6": { state: "learning", level: 0, streak: 0, nextDue: 0, lapses: 0, fuzzy: true },
-        "I-2-7": { state: "reviewing", level: 1, streak: 0, nextDue: 1, lapses: 0 },
+        "I-2-5": {
+          state: "reviewing",
+          level: 2,
+          streak: 0,
+          nextDue: 1,
+          lapses: 0,
+        },
+        "I-2-6": {
+          state: "learning",
+          level: 0,
+          streak: 0,
+          nextDue: 0,
+          lapses: 0,
+          fuzzy: true,
+        },
+        "I-2-7": {
+          state: "reviewing",
+          level: 1,
+          streak: 0,
+          nextDue: 1,
+          lapses: 0,
+        },
       },
       roundTarget: 3,
       lockRoundPool: false,

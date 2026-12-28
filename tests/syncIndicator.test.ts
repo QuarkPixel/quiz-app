@@ -74,14 +74,14 @@ function render(): void {
 
 /** `src/app.css` 原文。 */
 function cssOfApp(): string {
-    return readFileSync(resolve("src/app.css"), "utf8");
+  return readFileSync(resolve("src/app.css"), "utf8");
 }
 
 /** `@keyframes wink` 的正文（手动点击那一下的「亮 + 跳」）。 */
 function winkKeyframes(): string {
-    const match = cssOfApp().match(/@keyframes wink\s*\{([\s\S]*?)\n\}/);
-    expect(match, "找不到 @keyframes wink").not.toBeNull();
-    return match![1];
+  const match = cssOfApp().match(/@keyframes wink\s*\{([\s\S]*?)\n\}/);
+  expect(match, "找不到 @keyframes wink").not.toBeNull();
+  return match![1];
 }
 
 /**
@@ -406,7 +406,12 @@ describe("头部的云同步指示点", () => {
 
       // B：拉下来
       h.freshDevice("B");
-      syncConfigStore.update({ enabled: true, token: "tok", gistId, autoSync: false });
+      syncConfigStore.update({
+        enabled: true,
+        token: "tok",
+        gistId,
+        autoSync: false,
+      });
       await syncEngine.sync();
       h.save("B");
 
@@ -651,7 +656,10 @@ describe("头部的云同步指示点", () => {
     );
     expect(scales.length, "关键帧里要显式写 scale").toBeGreaterThanOrEqual(3);
     expect(scales[0], "起始是常态大小").toBe(1);
-    expect(scales[scales.length - 1], "结束要回到常态大小，否则跳完停在大号上").toBe(1);
+    expect(
+      scales[scales.length - 1],
+      "结束要回到常态大小，否则跳完停在大号上",
+    ).toBe(1);
     expect(Math.max(...scales), "中间得真的放大").toBeGreaterThan(1);
 
     // 「亮」这件事也不能丢：靠 `filter: brightness()` 提亮。
@@ -659,15 +667,17 @@ describe("头部的云同步指示点", () => {
     // 并整条丢掉，动画于是完全不亮（踩过）。基线交给元素自己的 `brightness-100`。
     // 只数**声明**（`filter: brightness(N)`），不数注释里提到的写法
     const brightnesses = [
-        ...body.matchAll(/filter:\s*brightness\(([\d.]+)\)/g),
+      ...body.matchAll(/filter:\s*brightness\(([\d.]+)\)/g),
     ].map((m) => Number(m[1]));
-    expect(brightnesses.length, "只在中间那一帧写 filter: brightness()").toBe(1);
+    expect(brightnesses.length, "只在中间那一帧写 filter: brightness()").toBe(
+      1,
+    );
     expect(brightnesses[0], "中间得真的提亮").toBeGreaterThan(1);
 
     // 底色只有一份：不再为「更亮的同色」维护第二个变量
     expect(body).not.toContain("tone-flash-color");
     expect(cssOfApp(), "tone-flash 相关变量该清干净了").not.toContain(
-        "tone-flash",
+      "tone-flash",
     );
   });
 
@@ -676,13 +686,13 @@ describe("头部的云同步指示点", () => {
     // `brightness()`（空参数）——整条声明非法、被浏览器丢掉，动画于是完全不亮，
     // 而源码看着一切正常、只有构建产物才看得出来。所以这里直接读 `src/app.css`
     // 的**声明**（注释里提到这个写法没关系），钉住「不许有 brightness(1)」。
-    const declarations = [...winkKeyframes().matchAll(/filter:\s*([^;]+);/g)].map(
-        (m) => m[1].trim(),
-    );
+    const declarations = [
+      ...winkKeyframes().matchAll(/filter:\s*([^;]+);/g),
+    ].map((m) => m[1].trim());
     expect(declarations).not.toContain("brightness(1)");
     expect(
-        declarations.some((value) => /brightness\(\d*\.?\d+\)/.test(value)),
-        "总得有一帧在提亮",
+      declarations.some((value) => /brightness\(\d*\.?\d+\)/.test(value)),
+      "总得有一帧在提亮",
     ).toBe(true);
   });
 
@@ -797,9 +807,10 @@ describe("头部的云同步指示点", () => {
 
       expect(syncEngine.status.phase).toBe("error");
       expect(toneColorVar()).toBe("--destructive");
-      expect(dot()?.getAttribute("data-motion"), "失败也是「点过了」的回执").toBe(
-        "winking",
-      );
+      expect(
+        dot()?.getAttribute("data-motion"),
+        "失败也是「点过了」的回执",
+      ).toBe("winking");
       expect(
         indicator()?.querySelector('[data-slot="sync-wink-ring"]'),
         "失败不挂成功的扩散波纹环",
@@ -837,9 +848,10 @@ describe("头部的云同步指示点", () => {
 
       expect(syncEngine.status.phase).toBe("error");
       expect(toneColorVar(), "结果是红就停在红").toBe("--destructive");
-      expect(dot()?.getAttribute("data-motion"), "失败也是「点过了」的回执").toBe(
-        "winking",
-      );
+      expect(
+        dot()?.getAttribute("data-motion"),
+        "失败也是「点过了」的回执",
+      ).toBe("winking");
     } finally {
       await h.stop();
     }

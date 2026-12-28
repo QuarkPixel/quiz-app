@@ -61,7 +61,10 @@ function deepEqual(a: unknown, b: unknown): boolean {
 
   for (let i = 0; i < keysA.length; i += 1) {
     const key = keysA[i];
-    if (!Object.prototype.hasOwnProperty.call(recB, key) || recB[key] === undefined) {
+    if (
+      !Object.prototype.hasOwnProperty.call(recB, key) ||
+      recB[key] === undefined
+    ) {
       return false;
     }
     if (!deepEqual(recA[key], recB[key])) return false;

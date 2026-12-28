@@ -15,7 +15,9 @@ import { modKeyLabel } from "@/lib/platform";
 
 const mounted: Array<() => void> = [];
 
-function render(props: Partial<ComponentProps<typeof ToolbarIconButtonHarness>> = {}) {
+function render(
+  props: Partial<ComponentProps<typeof ToolbarIconButtonHarness>> = {},
+) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const app = mount(ToolbarIconButtonHarness, {

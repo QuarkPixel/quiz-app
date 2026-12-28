@@ -46,14 +46,12 @@ function makeBank(questions?: Question[]): QuizBank {
     id: HASH,
     name: "test bank",
     mode: "quiz",
-    questions:
-      questions ??
-      [
-        q("judgment_1", "judgment", true),
-        q("judgment_2", "judgment", false),
-        q("single_1", "single", [0], [{ text: "A" }, { text: "B" }]),
-        q("blank_1", "blank", "hello"),
-      ],
+    questions: questions ?? [
+      q("judgment_1", "judgment", true),
+      q("judgment_2", "judgment", false),
+      q("single_1", "single", [0], [{ text: "A" }, { text: "B" }]),
+      q("blank_1", "blank", "hello"),
+    ],
   };
 }
 
@@ -140,7 +138,10 @@ describe("QuizSession 构造", () => {
 // ---------------------------------------------------------------------------
 
 describe("submit", () => {
-  function bootstrap(answer: Question["answer"], type: QuestionType = "judgment") {
+  function bootstrap(
+    answer: Question["answer"],
+    type: QuestionType = "judgment",
+  ) {
     const { deps, flash, toast } = makeDeps();
     const questions = [q("only_q", type, answer)];
     const session = new QuizSession(makeBank(questions), deps);
@@ -148,7 +149,7 @@ describe("submit", () => {
     return { session, flash, toast };
   }
 
-  it("答对：showResult/isCorrect=true, flash(\"correct\")", () => {
+  it('答对：showResult/isCorrect=true, flash("correct")', () => {
     const { session, flash } = bootstrap(true);
     // judgment 题：button 0 = "正确"，button 1 = "错误"
     // answer=true → 正确按钮 (selectedAnswers=[0])
@@ -159,7 +160,7 @@ describe("submit", () => {
     expect(flash).toHaveBeenCalledWith("correct");
   });
 
-  it("答错：isCorrect=false, flash(\"wrong\"), hasEverMistaken 被打上", () => {
+  it('答错：isCorrect=false, flash("wrong"), hasEverMistaken 被打上', () => {
     const { session, flash } = bootstrap(true);
     session.selectedAnswers = [1]; // 选 "错误"
     session.submit();
@@ -180,10 +181,7 @@ describe("submit", () => {
 
   it("autoNextOnCorrect=true 且答对 → 自动 selectNext", () => {
     const { deps } = makeDeps();
-    const questions = [
-      q("a", "judgment", true),
-      q("b", "judgment", true),
-    ];
+    const questions = [q("a", "judgment", true), q("b", "judgment", true)];
     const session = new QuizSession(makeBank(questions), deps);
     session.appState.settings.autoNextOnCorrect = true;
     session.initialize();
@@ -210,14 +208,18 @@ describe("treatLastAnswerAsCorrect", () => {
     session.submit();
 
     expect(session.isCorrect).toBe(false);
-    const itemAfterWrong = session.appState.activePool.find((i) => i.id === "only_q");
+    const itemAfterWrong = session.appState.activePool.find(
+      (i) => i.id === "only_q",
+    );
     expect(itemAfterWrong?.hasEverMistaken).toBe(true);
 
     // 当作正确
     session.treatLastAnswerAsCorrect();
     expect(session.isCorrect).toBe(true);
     // rewind 后再走一次 correct=true，hasEverMistaken 不应该被这次 typo 打上
-    const itemAfterRewind = session.appState.activePool.find((i) => i.id === "only_q");
+    const itemAfterRewind = session.appState.activePool.find(
+      (i) => i.id === "only_q",
+    );
     expect(itemAfterRewind?.hasEverMistaken).toBe(false);
     expect(itemAfterRewind?.consecutiveCorrect).toBe(1);
     expect(flash).toHaveBeenLastCalledWith("correct");
@@ -370,9 +372,7 @@ describe("setFilter", () => {
     session.appState = {
       ...session.appState,
       filterType: "all",
-      activePool: [
-        { ...createActivePoolItem("single_1"), hasBeenShown: true },
-      ],
+      activePool: [{ ...createActivePoolItem("single_1"), hasBeenShown: true }],
       pendingIds: [],
     };
 
@@ -389,9 +389,7 @@ describe("setFilter", () => {
     session.appState = {
       ...session.appState,
       filterType: "all",
-      activePool: [
-        { ...createActivePoolItem("single_1"), hasBeenShown: true },
-      ],
+      activePool: [{ ...createActivePoolItem("single_1"), hasBeenShown: true }],
       pendingIds: [],
     };
 
@@ -632,7 +630,9 @@ describe("复制当前题目", () => {
     );
 
     expect(result).toBe("copied");
-    expect(writeTextMock).toHaveBeenCalledWith("判断题：\nq-only_q\n\n答案：正确");
+    expect(writeTextMock).toHaveBeenCalledWith(
+      "判断题：\nq-only_q\n\n答案：正确",
+    );
   });
 
   it("copyCurrentQuestion 快捷键触发时用 toast 反馈", async () => {
@@ -690,7 +690,9 @@ describe("复制当前题目", () => {
     const result = await session.copyQuestion(session.questions[0]);
 
     expect(result).toBe("copied");
-    expect(writeTextMock).toHaveBeenCalledWith("判断题：\nq-only_q\n\n答案：正确");
+    expect(writeTextMock).toHaveBeenCalledWith(
+      "判断题：\nq-only_q\n\n答案：正确",
+    );
   });
 });
 
@@ -864,10 +866,7 @@ describe("derived 字段", () => {
 
 describe("填空答错后需重写（retryBlankOnWrong）", () => {
   const blankBank = () =>
-    makeBank([
-      q("word_1", "blank", "apple"),
-      q("word_2", "blank", "banana"),
-    ]);
+    makeBank([q("word_1", "blank", "apple"), q("word_2", "blank", "banana")]);
 
   it("答错后点击继续清空作答进入重填，再答错仍循环，答对后才可下一题且不重复计入算法", () => {
     const { deps, flash } = makeDeps();
@@ -1220,12 +1219,12 @@ describe("updateBank 与 judged / queued 状态收敛", () => {
   it("updateBank 在 judged 屏上选项数量变化（4 → 3）时重置为新题干并重建合法 shuffledOptions", () => {
     const { deps } = makeDeps();
     const initialQuestions = [
-      q("single_1", "single", [0], [
-        { text: "A" },
-        { text: "B" },
-        { text: "C" },
-        { text: "D" },
-      ]),
+      q(
+        "single_1",
+        "single",
+        [0],
+        [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }],
+      ),
       q("judgment_1", "judgment", true),
     ];
     const session = new QuizSession(makeBank(initialQuestions), deps);
@@ -1240,11 +1239,12 @@ describe("updateBank 与 judged / queued 状态收敛", () => {
 
     // 4 个选项缩成 3 个选项
     const updatedQuestions = [
-      q("single_1", "single", [0], [
-        { text: "A'" },
-        { text: "B'" },
-        { text: "C'" },
-      ]),
+      q(
+        "single_1",
+        "single",
+        [0],
+        [{ text: "A'" }, { text: "B'" }, { text: "C'" }],
+      ),
       q("judgment_1", "judgment", true),
     ];
     session.updateBank(makeBank(updatedQuestions));

@@ -165,7 +165,15 @@ describe("buildBlankSynonymUpdate", () => {
       answer: "hello",
     };
 
-    for (const garbage of ["===", "...", "()", "///", "---", "???", "＝／（）"]) {
+    for (const garbage of [
+      "===",
+      "...",
+      "()",
+      "///",
+      "---",
+      "???",
+      "＝／（）",
+    ]) {
       const res = buildBlankSynonymUpdate(q, [garbage]);
       expect(res.changed).toBe(false);
       expect(res.additions).toEqual([]);

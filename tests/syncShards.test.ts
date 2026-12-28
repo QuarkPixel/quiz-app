@@ -95,7 +95,9 @@ describe("分片收集", () => {
   });
 
   test("每个题库都落在 shardIndexOf(hash) 指的那一片里", () => {
-    const hashes = Array.from({ length: 30 }, (_, i) => `bank${i}`.padEnd(16, "a"));
+    const hashes = Array.from({ length: 30 }, (_, i) =>
+      `bank${i}`.padEnd(16, "a"),
+    );
     for (const [i, hash] of hashes.entries()) {
       seedBank(hash, `题库${i}`, 2);
     }
@@ -113,7 +115,9 @@ describe("分片收集", () => {
   });
 
   test("所有题库都被收进去了，一个不漏", () => {
-    const hashes = Array.from({ length: 30 }, (_, i) => `x${i}`.padEnd(16, "b"));
+    const hashes = Array.from({ length: 30 }, (_, i) =>
+      `x${i}`.padEnd(16, "b"),
+    );
     for (const [i, hash] of hashes.entries()) {
       seedBank(hash, `题库${i}`, 2);
     }
@@ -150,7 +154,9 @@ describe("分片收集", () => {
 
     // 先把所有 mtime 清成 0，再只动 progress 那个键
     const before = collectLocalFiles(mtimeOf);
-    const shard = before.find((f) => f.name === shardFileName(shardIndexOf(hash)));
+    const shard = before.find(
+      (f) => f.name === shardFileName(shardIndexOf(hash)),
+    );
     const general = before.find((f) => f.name === GIST_GENERAL_FILE);
     expect(shard?.localAt ?? 0).toBeGreaterThan(0);
     // _general.json 也被动过（seedBank 往 library 里加了条目），所以它也该有 mtime

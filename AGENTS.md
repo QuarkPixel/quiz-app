@@ -112,18 +112,18 @@ pnpm verify                    # check + test + build + test:e2e
 用户导入题库 → BankStore.importBank → parseBankFileJson 解析校验 → 分配随机 id → 写 localStorage → 订阅刷新
 ```
 
-| 路径 | 职责总览 |
-|---|---|
-| `src/types.ts` | 核心领域类型（`BankMode`、题型、设置、`StoredState`、`MemoryProgress`、`RuntimeState` 等） |
-| `src/config/` | 跨模块全局调参集中地，统一从 `config/index.ts` 导出 |
-| `src/store.ts` / `src/*Settings.ts` / `src/generalConfig.ts` | 按题库 `id` 的状态读写、配置净化、`stageOf` 与外部写入广播转发 |
-| `src/algorithm.ts` | 刷题模式核心算法（补池、加权随机选题、答对/答错转移） |
-| `src/source/` | 题库仓库 `BankStore`（`QuizSource` 唯一实现）与 `Bank` 判别联合 |
-| `src/lib/` | 通用基础设施（题库文件编解码、压缩、哈希、`rev`、`storageBus`、懒加载器、过渡动画、shadcn 原语） |
-| `src/quiz/` | 题库模式定义（`modes/`）、五种题型注册表（`types/`）与刷题会话状态机（`session/`） |
-| `src/features/` | 业务特性层：路由（`routing/`）、刷题（`quiz/`）、记忆（`memory/`）、总览（`overview/`）、云同步（`sync/`）、快捷键、导入导出与全局设置 |
-| `src/sound/` | 音效懒加载门面（`appSound`）、事件→cue 映射（`cues.ts`）与 uisfx 引擎（`service.ts`） |
-| `src/components/` | UI 装配层：`App.svelte`、`layout/`、`quiz/`、`memory/`、`overview/`、`settings/`、`shared/` |
+| 路径                                                         | 职责总览                                                                                                                               |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/types.ts`                                               | 核心领域类型（`BankMode`、题型、设置、`StoredState`、`MemoryProgress`、`RuntimeState` 等）                                             |
+| `src/config/`                                                | 跨模块全局调参集中地，统一从 `config/index.ts` 导出                                                                                    |
+| `src/store.ts` / `src/*Settings.ts` / `src/generalConfig.ts` | 按题库 `id` 的状态读写、配置净化、`stageOf` 与外部写入广播转发                                                                         |
+| `src/algorithm.ts`                                           | 刷题模式核心算法（补池、加权随机选题、答对/答错转移）                                                                                  |
+| `src/source/`                                                | 题库仓库 `BankStore`（`QuizSource` 唯一实现）与 `Bank` 判别联合                                                                        |
+| `src/lib/`                                                   | 通用基础设施（题库文件编解码、压缩、哈希、`rev`、`storageBus`、懒加载器、过渡动画、shadcn 原语）                                       |
+| `src/quiz/`                                                  | 题库模式定义（`modes/`）、五种题型注册表（`types/`）与刷题会话状态机（`session/`）                                                     |
+| `src/features/`                                              | 业务特性层：路由（`routing/`）、刷题（`quiz/`）、记忆（`memory/`）、总览（`overview/`）、云同步（`sync/`）、快捷键、导入导出与全局设置 |
+| `src/sound/`                                                 | 音效懒加载门面（`appSound`）、事件→cue 映射（`cues.ts`）与 uisfx 引擎（`service.ts`）                                                  |
+| `src/components/`                                            | UI 装配层：`App.svelte`、`layout/`、`quiz/`、`memory/`、`overview/`、`settings/`、`shared/`                                            |
 
 完整模块文件清单与数据流详见 [`docs/architecture.md`](./docs/architecture.md)。
 
@@ -133,15 +133,15 @@ pnpm verify                    # check + test + build + test:e2e
 
 修改特定子系统前，按需阅读对应文档：
 
-| 文档 | 内容范围 | 何时阅读 |
-|---|---|---|
-| [`docs/architecture.md`](./docs/architecture.md) | 完整模块文件索引、存储键布局、题库 JSON 与进度备份格式（v4–v10）、`resetRev`、路由与静态部署 | 查找具体文件位置、修改存储/导入导出/路由时 |
-| [`docs/modes.md`](./docs/modes.md) | 刷题模式（入池/加权选题/屏上会话）与记忆模式（卡片状态机、三档自评、降级矩阵、学习轮不变式、复习计数、调试时钟） | 修改刷题或记忆业务逻辑与状态机时 |
-| [`docs/memory-fsrs.md`](./docs/memory-fsrs.md) | 记忆模式 FSRS-5 调度算法的认知心理学依据、数学模型、参数取舍与老数据迁移 | 调整记忆调度公式、留存率或毕业阈值时 |
-| [`docs/sync.md`](./docs/sync.md) | 云同步核心不变量、三方合并模型、字段策略表、Gitee Gist 分片传输、打断控制、指示点/草稿态与调试取证 | 修改云同步逻辑、新增可同步字段或排查同步问题时 |
-| [`docs/design-system.md`](./docs/design-system.md) | 视觉语言（色彩/材质/排版/层级）、UI/UX 原则、动效曲线与时长阶梯、动效工程红线与 `uisfx` 音效设计规范及 cue 目录 | 设计或重构 UI、调整样式/动效/音效或审查视觉与交互合规性时 |
-| [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md) | 快捷键注册与分发、音效引擎实现（懒加载/音量/iOS 恢复）、共享 UI 壳（`ViewShell`/`FlashContainer`/`Overview`/`HeatmapCard`）与懒加载 chunk 清单 | 修改快捷键、音效底层实现、共享外壳机制或分析包体积时 |
-| [`docs/testing.md`](./docs/testing.md) | 测试套件分类索引、`vite.config.ts` / `tests/_setup.ts` 测试环境配置与 happy-dom / bits-ui 断言注意事项 | 新增或调试测试、排查测试环境差异时 |
+| 文档                                                           | 内容范围                                                                                                                                       | 何时阅读                                                  |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [`docs/architecture.md`](./docs/architecture.md)               | 完整模块文件索引、存储键布局、题库 JSON 与进度备份格式（v4–v10）、`resetRev`、路由与静态部署                                                   | 查找具体文件位置、修改存储/导入导出/路由时                |
+| [`docs/modes.md`](./docs/modes.md)                             | 刷题模式（入池/加权选题/屏上会话）与记忆模式（卡片状态机、三档自评、降级矩阵、学习轮不变式、复习计数、调试时钟）                               | 修改刷题或记忆业务逻辑与状态机时                          |
+| [`docs/memory-fsrs.md`](./docs/memory-fsrs.md)                 | 记忆模式 FSRS-5 调度算法的认知心理学依据、数学模型、参数取舍与老数据迁移                                                                       | 调整记忆调度公式、留存率或毕业阈值时                      |
+| [`docs/sync.md`](./docs/sync.md)                               | 云同步核心不变量、三方合并模型、字段策略表、Gitee Gist 分片传输、打断控制、指示点/草稿态与调试取证                                             | 修改云同步逻辑、新增可同步字段或排查同步问题时            |
+| [`docs/design-system.md`](./docs/design-system.md)             | 视觉语言（色彩/材质/排版/层级）、UI/UX 原则、动效曲线与时长阶梯、动效工程红线与 `uisfx` 音效设计规范及 cue 目录                                | 设计或重构 UI、调整样式/动效/音效或审查视觉与交互合规性时 |
+| [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md) | 快捷键注册与分发、音效引擎实现（懒加载/音量/iOS 恢复）、共享 UI 壳（`ViewShell`/`FlashContainer`/`Overview`/`HeatmapCard`）与懒加载 chunk 清单 | 修改快捷键、音效底层实现、共享外壳机制或分析包体积时      |
+| [`docs/testing.md`](./docs/testing.md)                         | 测试套件分类索引、`vite.config.ts` / `tests/_setup.ts` 测试环境配置与 happy-dom / bits-ui 断言注意事项                                         | 新增或调试测试、排查测试环境差异时                        |
 
 ---
 

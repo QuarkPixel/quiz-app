@@ -162,7 +162,9 @@ describe("ScrollFade", () => {
       vi
         .spyOn(Element.prototype, "scrollHeight", "get")
         .mockImplementation(() => scrollHeight),
-      vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300),
+      vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(300),
     ];
     try {
       const el = renderScrollFade({ axis: "y", fadeSize: 32 });

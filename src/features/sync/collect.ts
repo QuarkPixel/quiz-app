@@ -148,9 +148,7 @@ export function bankFullHash(snapshot: BankSnapshot): string {
 }
 
 /** 从 general 配置里取出题库名 / 模式，供分片文件冗余记录。 */
-function libraryIndex(
-  general: GeneralSnapshot,
-): Map<string, BankSummaryLike> {
+function libraryIndex(general: GeneralSnapshot): Map<string, BankSummaryLike> {
   const map = new Map<string, BankSummaryLike>();
   for (const item of general.library) {
     if (item === null || typeof item !== "object") continue;
@@ -269,9 +267,7 @@ export function collectLocalState(
 }
 
 /** 把一批题库装成一个分片文件的快照。 */
-export function buildShardSnapshot(
-  banks: Iterable<BankRecord>,
-): ShardSnapshot {
+export function buildShardSnapshot(banks: Iterable<BankRecord>): ShardSnapshot {
   const bucket: Record<string, BankSnapshot> = {};
   for (const bank of banks) bucket[bank.bankId] = bank.snapshot;
   return { banks: bucket };
@@ -294,10 +290,7 @@ export function filesOfState(state: CollectedState): LocalFile[] {
     },
   ];
 
-  const buckets: BankRecord[][] = Array.from(
-    { length: SHARD_COUNT },
-    () => [],
-  );
+  const buckets: BankRecord[][] = Array.from({ length: SHARD_COUNT }, () => []);
   const bucketMtime: number[] = Array.from({ length: SHARD_COUNT }, () => 0);
   for (const bank of state.banks.values()) {
     buckets[bank.shard].push(bank);

@@ -577,9 +577,9 @@ describe("importProgress 错误处理", () => {
     const invalidStreak = await encodePayload(
       compact({ activePool: [[2, "1", 0, 1, 1]] }),
     );
-    await expect(importProgress(invalidStreak, HASH, QUESTIONS)).rejects.toThrow(
-      /活动池连续答对次数格式错误/,
-    );
+    await expect(
+      importProgress(invalidStreak, HASH, QUESTIONS),
+    ).rejects.toThrow(/活动池连续答对次数格式错误/);
 
     const invalidRound = await encodePayload(
       compact({ activePool: [[2, 1, 0, -1, 1]] }),
@@ -621,16 +621,16 @@ describe("importProgress 错误处理", () => {
     const invalidPoolSize = await encodePayload(
       compact({ settings: [0, "10", 3, 4, "random"] }),
     );
-    await expect(importProgress(invalidPoolSize, HASH, QUESTIONS)).rejects.toThrow(
-      /活动池大小设置格式错误/,
-    );
+    await expect(
+      importProgress(invalidPoolSize, HASH, QUESTIONS),
+    ).rejects.toThrow(/活动池大小设置格式错误/);
 
     const invalidThreshold = await encodePayload(
       compact({ settings: [0, 10, "3", 4, "random"] }),
     );
-    await expect(importProgress(invalidThreshold, HASH, QUESTIONS)).rejects.toThrow(
-      /掌握次数设置格式错误/,
-    );
+    await expect(
+      importProgress(invalidThreshold, HASH, QUESTIONS),
+    ).rejects.toThrow(/掌握次数设置格式错误/);
   });
 
   it("ui 不是数组或长度 < 2 → UI 偏好格式错误", async () => {

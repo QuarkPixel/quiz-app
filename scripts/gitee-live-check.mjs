@@ -16,7 +16,10 @@ if (!token) {
   process.exit(1);
 }
 
-const H = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+const H = {
+  authorization: `Bearer ${token}`,
+  "content-type": "application/json",
+};
 const q = `access_token=${encodeURIComponent(token)}`;
 
 /**
@@ -25,14 +28,21 @@ const q = `access_token=${encodeURIComponent(token)}`;
  * @param {unknown} [body]
  */
 async function req(method, path, body) {
-  const res = await fetch(`${API}${path}${path.includes("?") ? "&" : "?"}${q}`, {
-    method,
-    headers: H,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const res = await fetch(
+    `${API}${path}${path.includes("?") ? "&" : "?"}${q}`,
+    {
+      method,
+      headers: H,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+  );
   const text = await res.text();
   let parsed;
-  try { parsed = JSON.parse(text); } catch { parsed = text; }
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = text;
+  }
   return { status: res.status, body: parsed };
 }
 
@@ -69,25 +79,48 @@ console.log("② 创建后读回:", JSON.stringify(filesOf(afterCreate.body)));
 const patched = await req("PATCH", `/gists/${id}`, {
   files: { "banks-0.json": { content: JSON.stringify({ v: 1, d: "B0-v2" }) } },
 });
-console.log("③ PATCH →", patched.status, "| 响应里的 files:", JSON.stringify(filesOf(patched.body)));
+console.log(
+  "③ PATCH →",
+  patched.status,
+  "| 响应里的 files:",
+  JSON.stringify(filesOf(patched.body)),
+);
 
 const afterPatch = await req("GET", `/gists/${id}`);
 const f3 = filesOf(afterPatch.body);
 console.log("   再读回:", JSON.stringify(f3));
-console.log("   banks-0 变成 v2:", f3["banks-0.json"] === JSON.stringify({ v: 1, d: "B0-v2" }));
-console.log("   banks-3 未被牵连:", f3["banks-3.json"] === JSON.stringify({ v: 1, d: "B3-v1" }));
+console.log(
+  "   banks-0 变成 v2:",
+  f3["banks-0.json"] === JSON.stringify({ v: 1, d: "B0-v2" }),
+);
+console.log(
+  "   banks-3 未被牵连:",
+  f3["banks-3.json"] === JSON.stringify({ v: 1, d: "B3-v1" }),
+);
 
 // ④ 新建文件（本地多了一个分片）
 const added = await req("PATCH", `/gists/${id}`, {
   files: { "banks-7.json": { content: JSON.stringify({ v: 1, d: "B7-new" }) } },
 });
 const afterAdd = filesOf((await req("GET", `/gists/${id}`)).body);
-console.log("④ 新增文件 →", added.status, "| 现在有:", Object.keys(afterAdd).join(", "));
+console.log(
+  "④ 新增文件 →",
+  added.status,
+  "| 现在有:",
+  Object.keys(afterAdd).join(", "),
+);
 
 // ⑤ 删除文件（files: {name: null}）
-const deleted = await req("PATCH", `/gists/${id}`, { files: { "banks-3.json": null } });
+const deleted = await req("PATCH", `/gists/${id}`, {
+  files: { "banks-3.json": null },
+});
 const afterDelete = filesOf((await req("GET", `/gists/${id}`)).body);
-console.log("⑤ 删除文件 →", deleted.status, "| 现在有:", Object.keys(afterDelete).join(", "));
+console.log(
+  "⑤ 删除文件 →",
+  deleted.status,
+  "| 现在有:",
+  Object.keys(afterDelete).join(", "),
+);
 console.log("   banks-3 真的没了:", !("banks-3.json" in afterDelete));
 
 // 清理

@@ -106,7 +106,9 @@ describe("引擎遇到 iOS 那种「钩子不生效」", () => {
     const engine = makeEngine();
     engine.init();
     try {
-      expect(engine.localChangeFallback, "钩子不生效就该退化成定时比对").toBe(true);
+      expect(engine.localChangeFallback, "钩子不生效就该退化成定时比对").toBe(
+        true,
+      );
       expect(engine.storageBlocked).toBe(false);
 
       // 先把状态摆成「上一次同步成功」（真实场景里同步完就是这样）
@@ -115,7 +117,9 @@ describe("引擎遇到 iOS 那种「钩子不生效」", () => {
       // 写点东西（走的是「不通知」的那条路）
       localStorage.setItem(
         "quiz_app_questions_aaaa",
-        JSON.stringify([{ id: "q1", type: "memory", question: "题", answer: "答" }]),
+        JSON.stringify([
+          { id: "q1", type: "memory", question: "题", answer: "答" },
+        ]),
       );
       expect(engine.pendingChanges, "钩子不通知，此刻还不知道脏了").toBe(false);
 

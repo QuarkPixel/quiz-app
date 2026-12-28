@@ -66,13 +66,20 @@ describe("richText limited Markdown parser", () => {
           [
             {
               kind: "paragraph",
-              children: [{ kind: "strong", children: [{ kind: "text", text: "第一项" }] }],
+              children: [
+                {
+                  kind: "strong",
+                  children: [{ kind: "text", text: "第一项" }],
+                },
+              ],
             },
           ],
           [
             {
               kind: "paragraph",
-              children: [{ kind: "del", children: [{ kind: "text", text: "删除项" }] }],
+              children: [
+                { kind: "del", children: [{ kind: "text", text: "删除项" }] },
+              ],
             },
           ],
         ],
@@ -95,7 +102,10 @@ describe("richText limited Markdown parser", () => {
             {
               kind: "paragraph",
               children: [
-                { kind: "strong", children: [{ kind: "text", text: "控制器" }] },
+                {
+                  kind: "strong",
+                  children: [{ kind: "text", text: "控制器" }],
+                },
                 { kind: "text", text: "：指挥中心" },
               ],
             },
@@ -108,7 +118,10 @@ describe("richText limited Markdown parser", () => {
                   {
                     kind: "paragraph",
                     children: [
-                      { kind: "strong", children: [{ kind: "text", text: "指令计数器" }] },
+                      {
+                        kind: "strong",
+                        children: [{ kind: "text", text: "指令计数器" }],
+                      },
                       { kind: "text", text: "：存放下一条指令地址" },
                     ],
                   },
@@ -117,7 +130,10 @@ describe("richText limited Markdown parser", () => {
                   {
                     kind: "paragraph",
                     children: [
-                      { kind: "strong", children: [{ kind: "text", text: "指令寄存器" }] },
+                      {
+                        kind: "strong",
+                        children: [{ kind: "text", text: "指令寄存器" }],
+                      },
                       { kind: "text", text: "：保存当前指令" },
                     ],
                   },
@@ -132,17 +148,30 @@ describe("richText limited Markdown parser", () => {
 
   it("fast-paths plain single-line text in parseRichBlocks while preserving block syntax", () => {
     expect(parseRichBlocks("纯文本 2026 年答案")).toEqual([
-      { kind: "paragraph", children: [{ kind: "text", text: "纯文本 2026 年答案" }] },
+      {
+        kind: "paragraph",
+        children: [{ kind: "text", text: "纯文本 2026 年答案" }],
+      },
     ]);
     expect(parseRichBlocks("纯文本尾随空格  ")).toEqual([
-      { kind: "paragraph", children: [{ kind: "text", text: "纯文本尾随空格" }] },
+      {
+        kind: "paragraph",
+        children: [{ kind: "text", text: "纯文本尾随空格" }],
+      },
     ]);
     expect(parseRichBlocks("1. 有序列表")).toEqual([
       {
         kind: "list",
         ordered: true,
         start: 1,
-        items: [[{ kind: "paragraph", children: [{ kind: "text", text: "有序列表" }] }]],
+        items: [
+          [
+            {
+              kind: "paragraph",
+              children: [{ kind: "text", text: "有序列表" }],
+            },
+          ],
+        ],
       },
     ]);
   });

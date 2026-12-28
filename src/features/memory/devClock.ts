@@ -10,12 +10,7 @@
  *   3. `MemorySettings.svelte` 里删掉「时间修改」那一段（含 devAddDay 的 import）
  */
 
-import {
-  MEMORY_DAY_START_HOUR,
-  addDayKeys,
-  dayAnchor,
-  dayKeyOf,
-} from "./day";
+import { MEMORY_DAY_START_HOUR, addDayKeys, dayAnchor, dayKeyOf } from "./day";
 
 const STORAGE_KEY = "quiz_app_debug_day_offset";
 

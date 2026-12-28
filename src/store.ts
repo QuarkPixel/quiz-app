@@ -29,9 +29,7 @@ import {
   memoryRoundRemaining,
   normalizeMemoryRound,
 } from "./features/memory/round";
-import {
-  normalizeMemoryState,
-} from "./features/memory/normalize";
+import { normalizeMemoryState } from "./features/memory/normalize";
 import { dayKeyOf } from "./features/memory/day";
 import {
   createLearningSession,
@@ -97,8 +95,6 @@ export function saveDefaultSettings(settings: BankSettings): void {
     console.warn("Failed to save default settings:", e);
   }
 }
-
-
 
 function normalizeMasteredMistakes(value: unknown): Record<string, boolean> {
   if (!isRecord(value)) return {};
@@ -218,9 +214,7 @@ export function isUntouchedStoredState(
 ): boolean {
   const hasActivePoolProgress = state.activePool.some(
     (item) =>
-      item.consecutiveCorrect > 0 ||
-      item.hasEverMistaken ||
-      item.hasBeenShown,
+      item.consecutiveCorrect > 0 || item.hasEverMistaken || item.hasBeenShown,
   );
   return (
     state.masteredIds.length === 0 &&
@@ -399,7 +393,10 @@ export function loadStoredState(
         masteredMistakes: normalizeMasteredMistakes(
           parsedState.masteredMistakes,
         ),
-        settings: sanitizeBankSettings(parsedState.settings, defaultState.settings),
+        settings: sanitizeBankSettings(
+          parsedState.settings,
+          defaultState.settings,
+        ),
         ui: {
           ...defaultState.ui,
           ...(isRecord(parsedState.ui) ? parsedState.ui : {}),
@@ -451,7 +448,10 @@ function persistedState(state: StoredState): StoredState {
  * 放在 `src/` 里紧邻 `persistedState` 维护，这样 `tsconfig.json`（仅检查 `src/**`）也能兜住。
  */
 type Covered<T> = [T] extends [never] ? true : never;
-type MissingFromPersist = Exclude<keyof StoredState, keyof ReturnType<typeof persistedState>>;
+type MissingFromPersist = Exclude<
+  keyof StoredState,
+  keyof ReturnType<typeof persistedState>
+>;
 export const STORED_STATE_COVERAGE: Covered<MissingFromPersist> = true;
 
 // ── 「盘上那份被外部改写了」的通知 ──────────────────────────────────────

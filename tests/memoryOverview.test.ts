@@ -16,11 +16,7 @@ import { STORAGE_PREFIX_QUESTIONS } from "@/config/storage";
 import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { appSound } from "@/sound";
 import type { MemoryBank } from "@/source/types";
-import type {
-  MemoryProgress,
-  MemoryProgressMap,
-  StoredState,
-} from "@/types";
+import type { MemoryProgress, MemoryProgressMap, StoredState } from "@/types";
 
 /**
  * 记忆模式总览（`MemoryOverview.svelte`）的组件测试。
@@ -190,7 +186,9 @@ function exportDisabled(): boolean {
 }
 
 function selectAllButton(): HTMLButtonElement {
-  const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>("button"),
+  ].find(
     (candidate) =>
       candidate.textContent?.trim() === "全选" ||
       candidate.textContent?.trim() === "取消全选",
@@ -202,7 +200,8 @@ function selectAllButton(): HTMLButtonElement {
 /** 「N 道」或「N 道 · 已选 M 道」里的总数部分 */
 function resultCountText(): string {
   const span = [...document.querySelectorAll<HTMLElement>("span")].find(
-    (candidate) => /^\d+ 道(\s*·\s*已选 \d+ 道)?$/.test(candidate.textContent?.trim() ?? ""),
+    (candidate) =>
+      /^\d+ 道(\s*·\s*已选 \d+ 道)?$/.test(candidate.textContent?.trim() ?? ""),
   );
   if (!span) throw new Error("找不到结果数");
   return span.textContent!.trim().match(/^\d+ 道/)![0];
@@ -262,7 +261,9 @@ function toggleButton(label: string): HTMLButtonElement {
 /** 弹窗右上角的关闭按钮（走的是 Dialog → onOpenChange 这条真实关闭路径） */
 function closeButton(): HTMLButtonElement {
   const button =
-    document.querySelector<HTMLButtonElement>('button[data-slot="dialog-close"]') ??
+    document.querySelector<HTMLButtonElement>(
+      'button[data-slot="dialog-close"]',
+    ) ??
     [...document.querySelectorAll<HTMLButtonElement>("button")].find(
       (candidate) => candidate.textContent?.trim() === "Close",
     );
@@ -277,9 +278,11 @@ function dialog(): HTMLElement | null {
 /** 卡片右侧那段状态文字——它本身就是「标熟」按钮（`data-slot` 由 ConfirmActionButton 打上） */
 function masteryButton(): HTMLButtonElement | null {
   return (
-    [...document.querySelectorAll<HTMLButtonElement>(
-      'button[data-slot="confirm-action-button"]',
-    )].find((candidate) =>
+    [
+      ...document.querySelectorAll<HTMLButtonElement>(
+        'button[data-slot="confirm-action-button"]',
+      ),
+    ].find((candidate) =>
       /未学习|学习中|复习|已掌握|标熟|逾期/.test(candidate.textContent ?? ""),
     ) ?? null
   );
@@ -452,9 +455,9 @@ describe("记忆模式：总览里点两下「标熟」", () => {
 
     // 第二下才真的标熟，并且立刻落盘
     expect(mounted.session.progress.m6?.state).toBe("mastered");
-    expect(
-      loadStoredState(mounted.bank.id).memory?.progress.m6?.state,
-    ).toBe("mastered");
+    expect(loadStoredState(mounted.bank.id).memory?.progress.m6?.state).toBe(
+      "mastered",
+    );
     // 这一行换回「已掌握」按钮，点两下可取消掌握并重新学习
     expect(rowText("m6")).toContain("已掌握");
     const unmasterBtn = mustMasteryButton();
@@ -483,7 +486,9 @@ describe("记忆模式：总览里点两下「标熟」", () => {
     confirming.click();
     flushSync();
     expect(mounted.session.progress.m1).toBeUndefined();
-    expect(loadStoredState(mounted.bank.id).memory?.progress.m1).toBeUndefined();
+    expect(
+      loadStoredState(mounted.bank.id).memory?.progress.m1,
+    ).toBeUndefined();
     expect(rowText("m1")).toContain("未学习");
   });
 });
@@ -547,15 +552,9 @@ describe("记忆总览：近 7 日预计待复习日历条", () => {
 
     // 2025-01-01 是周三：WED THU FRI SAT SUN MON TUE
     // m4 今天（WED）待复习，按「知道」顺延 4 天后在 SUN 再次出现；m5 明天（THU）待复习
-    expect(items.map((el) => el.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-      "WED 1",
-      "THU 1",
-      "FRI 0",
-      "SAT 0",
-      "SUN 1",
-      "MON 0",
-      "TUE 0",
-    ]);
+    expect(
+      items.map((el) => el.textContent?.replace(/\s+/g, " ").trim()),
+    ).toEqual(["WED 1", "THU 1", "FRI 0", "SAT 0", "SUN 1", "MON 0", "TUE 0"]);
   });
 });
 
@@ -582,7 +581,9 @@ describe("记忆总览：学习模式进行中的「学习中」筛选与状态"
     expect(mounted.session.newCount).toBe(3);
 
     // 顶部统计卡按四态分别展示「未学习 / 学习中 / 复习中 / 已掌握」
-    const statusCardTitle = [...document.querySelectorAll<HTMLElement>("span")].find(
+    const statusCardTitle = [
+      ...document.querySelectorAll<HTMLElement>("span"),
+    ].find(
       (el) => el.textContent?.trim() === "未学习 / 学习中 / 复习中 / 已掌握",
     );
     expect(statusCardTitle).toBeTruthy();
@@ -651,33 +652,47 @@ describe("记忆总览：管理模式多选同步", () => {
 
     // 勾选 m1 后单行删除
     const m1Row = rowEl("m1");
-    m1Row.querySelector<HTMLButtonElement>('button[aria-label="选择题目 m1"]')!.click();
+    m1Row
+      .querySelector<HTMLButtonElement>('button[aria-label="选择题目 m1"]')!
+      .click();
     flushSync();
     expect(selectionSummaryText()).toContain("已选 1 / 6 道");
 
-    m1Row.querySelector<HTMLButtonElement>('button[aria-label="删除卡片"]')!.click();
+    m1Row
+      .querySelector<HTMLButtonElement>('button[aria-label="删除卡片"]')!
+      .click();
     flushSync();
-    m1Row.querySelector<HTMLButtonElement>('button[aria-label="再次点击确认删除卡片"]')!.click();
+    m1Row
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="再次点击确认删除卡片"]',
+      )!
+      .click();
     flushSync();
     expect(selectionSummaryText()).not.toContain("已选 1 /");
 
     // 勾选 m2 并编辑改号为 m99，勾选态应迁移至 m99
     const m2Row = rowEl("m2");
-    m2Row.querySelector<HTMLButtonElement>('button[aria-label="选择题目 m2"]')!.click();
+    m2Row
+      .querySelector<HTMLButtonElement>('button[aria-label="选择题目 m2"]')!
+      .click();
     flushSync();
     expect(selectionSummaryText()).toContain("已选 1 / 5 道");
 
-    m2Row.querySelector<HTMLButtonElement>('button[aria-label="编辑卡片"]')!.click();
+    m2Row
+      .querySelector<HTMLButtonElement>('button[aria-label="编辑卡片"]')!
+      .click();
     flushSync();
 
-    const idInput = document.querySelector<HTMLInputElement>('input[placeholder="例如 q1"]')!;
+    const idInput = document.querySelector<HTMLInputElement>(
+      'input[placeholder="例如 q1"]',
+    )!;
     idInput.value = "m99";
     idInput.dispatchEvent(new Event("input", { bubbles: true }));
     flushSync();
 
-    const saveBtn = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-      (b) => b.textContent?.trim() === "保存修改",
-    )!;
+    const saveBtn = [
+      ...document.querySelectorAll<HTMLButtonElement>("button"),
+    ].find((b) => b.textContent?.trim() === "保存修改")!;
     saveBtn.click();
     flushSync();
 

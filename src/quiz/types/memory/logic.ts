@@ -1,9 +1,6 @@
 import type { Question } from "../../../types";
 import type { QuestionTypeLogic } from "../types";
-import {
-  QuestionCopyPattern,
-  type QuestionCopyContext,
-} from "../types";
+import { QuestionCopyPattern, type QuestionCopyContext } from "../types";
 
 /**
  * 记忆题型的纯逻辑。

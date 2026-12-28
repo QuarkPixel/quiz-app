@@ -22,8 +22,6 @@ export const BANK_SETTINGS_BOUNDS = {
   correctStreakAfterMistake: { min: 1, max: 20 },
 } as const;
 
-
-
 /** 代码内置的按库设置默认值。 */
 export function createDefaultBankSettings(): BankSettings {
   return {

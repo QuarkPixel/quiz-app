@@ -238,10 +238,9 @@ describe("底色与标记", () => {
     const [, , dot] = squares(view.grid);
     const icon = dot.querySelector("svg");
     expect(icon, "点用图标画，不是自己拼的 div").not.toBeNull();
-    expect(
-      icon?.getAttribute("style"),
-      "点与对勾取的是同一个变量",
-    ).toContain("color: var(--heat-cutout)");
+    expect(icon?.getAttribute("style"), "点与对勾取的是同一个变量").toContain(
+      "color: var(--heat-cutout)",
+    );
 
     const gridStyle = view.grid.getAttribute("style") ?? "";
     expect(
@@ -289,7 +288,9 @@ describe("底色与标记", () => {
       "格子用的是 `OVERVIEW_CELL_CHECK_SIZE`，不是另写一个数（调大小只改常量）",
     ).toBe(OVERVIEW_CELL_CHECK_SIZE);
     // 笔画要够粗，否则 6px 的盒子里那根线细得看不见
-    expect(Number(icon?.getAttribute("stroke-width"))).toBeGreaterThanOrEqual(3);
+    expect(Number(icon?.getAttribute("stroke-width"))).toBeGreaterThanOrEqual(
+      3,
+    );
   });
 
   it("网格上声明了一份中性灰，所有灰底共用", async () => {

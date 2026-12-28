@@ -135,7 +135,10 @@ export function rewindOf(flow: QuizFlow): RuntimeState | null {
 // ── 转移 ──────────────────────────────────────────────────────────────────
 
 /** 出下一题（保留待提示队列）。 */
-export function ask(question: Question, queued: readonly Question[] = []): QuizFlow {
+export function ask(
+  question: Question,
+  queued: readonly Question[] = [],
+): QuizFlow {
   return { kind: "asking", question, queued };
 }
 
@@ -197,7 +200,10 @@ export function markCorrect(flow: QuizFlow): QuizFlow {
 }
 
 /** 有新题入池：排进待提示队列（预告态接在队尾）。 */
-export function enqueue(flow: QuizFlow, questions: readonly Question[]): QuizFlow {
+export function enqueue(
+  flow: QuizFlow,
+  questions: readonly Question[],
+): QuizFlow {
   if (questions.length === 0) return flow;
   switch (flow.kind) {
     case "asking":

@@ -115,8 +115,10 @@ export function indicatorOf(facts: SyncFacts): SyncIndicator {
     return { kind: "conflict", conflicts: facts.conflicts };
   }
   if (facts.target === "missing") return { kind: "target-missing" };
-  if (facts.phase === "error") return { kind: "failed", message: facts.message };
-  if (facts.phase === "offline") return { kind: "offline", message: facts.message };
+  if (facts.phase === "error")
+    return { kind: "failed", message: facts.message };
+  if (facts.phase === "offline")
+    return { kind: "offline", message: facts.message };
   if (facts.storage === "blocked") return { kind: "blocked" };
   // 云端更新在等用户确认：还没落地，绝不能显示「已同步」
   if (facts.phase === "awaiting") return { kind: "awaiting" };

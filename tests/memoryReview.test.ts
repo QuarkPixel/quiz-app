@@ -1,11 +1,5 @@
 // @vitest-environment node
-import {
-  describe,
-  it,
-  expect,
-  beforeEach,
-  afterEach,
-} from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { flushSync } from "svelte";
 
 import {
@@ -41,7 +35,8 @@ afterEach(() => {
 });
 
 describe("记忆模式：复习流", () => {
-  it("答对一次即过：推进间隔", () => {    const hash = "memory_review_hash";
+  it("答对一次即过：推进间隔", () => {
+    const hash = "memory_review_hash";
     saveState(hash, {
       ...emptyState(),
       memory: {
@@ -182,7 +177,9 @@ describe("记忆模式：复习流", () => {
     }
     // 连对补完之后才真正算「过关」
     expect(session.reviewDoneCount).toBe(2);
-    expect(diffDays(studyDay(BASE_TIME), session.progress[failedId].nextDue)).toBe(2);
+    expect(
+      diffDays(studyDay(BASE_TIME), session.progress[failedId].nextDue),
+    ).toBe(2);
   });
 
   it("复习中途再答错：连对清零，重新需要连对 N 次", () => {
@@ -225,9 +222,21 @@ describe("记忆模式：复习流", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: addDays(BASE_TIME, -1) },
-          b: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: addDays(BASE_TIME, -9) },
-          c: { ...createReviewProgress(BASE_TIME), level: 2, nextDue: addDays(BASE_TIME, -4) },
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            level: 2,
+            nextDue: addDays(BASE_TIME, -1),
+          },
+          b: {
+            ...createReviewProgress(BASE_TIME),
+            level: 2,
+            nextDue: addDays(BASE_TIME, -9),
+          },
+          c: {
+            ...createReviewProgress(BASE_TIME),
+            level: 2,
+            nextDue: addDays(BASE_TIME, -4),
+          },
         },
         settings: createDefaultMemorySettings(),
       },
@@ -317,9 +326,7 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
     expect(resumed.progress.a.level).toBe(1);
     expect(diffDays(studyDay(BASE_TIME), resumed.progress.a.nextDue)).toBe(2);
     // 待办清空，明天不会再被拉回本轮
-    expect(
-      loadStoredState(hash).memory?.sessions?.review?.targets,
-    ).toEqual({});
+    expect(loadStoredState(hash).memory?.sessions?.review?.targets).toEqual({});
   });
 
   it("跨到下一个学习日后作废：卡片按「到期」处理，答对一次即过", () => {
@@ -329,9 +336,7 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
     const first = makeSession(["a"], { hash, now: dayAfterBase });
     first.startReview();
     answer(first, false);
-    expect(
-      loadStoredState(hash).memory?.sessions?.review?.targets.a,
-    ).toBe(3);
+    expect(loadStoredState(hash).memory?.sessions?.review?.targets.a).toBe(3);
     first.exitSession();
 
     // 第二天：卡片今天到期，昨天的「连对 3 次」要求已经作废
@@ -365,9 +370,7 @@ describe("记忆模式：答错后的「重新连对」跨会话", () => {
     answer(resumed, false);
     expect(resumed.reviewStreak).toBe(0);
     expect(resumed.requiredStreak).toBe(3);
-    expect(
-      loadStoredState(hash).memory?.sessions?.review?.targets.a,
-    ).toBe(3);
+    expect(loadStoredState(hash).memory?.sessions?.review?.targets.a).toBe(3);
   });
 });
 
@@ -447,7 +450,9 @@ describe("记忆模式：复习进度条的跨会话续做", () => {
 
     const stored = loadStoredState(hash);
     expect(stored.memory?.sessions?.review?.day).toBe(dayKeyOf(dayAfterBase));
-    expect(stored.memory?.sessions?.review?.doneIds).toEqual(session.reviewedIds);
+    expect(stored.memory?.sessions?.review?.doneIds).toEqual(
+      session.reviewedIds,
+    );
     expect(session.reviewTotal).toBe(3);
   });
 
@@ -490,7 +495,10 @@ describe("记忆模式：复习进度条的跨会话续做", () => {
     ).toHaveLength(1);
 
     // 第二天：昨天过的那道卡已经不在今天到期里，进度条是 0 / 2
-    const nextDay = makeSession(ids.slice(0, 3), { hash, now: twoDaysAfterBase });
+    const nextDay = makeSession(ids.slice(0, 3), {
+      hash,
+      now: twoDaysAfterBase,
+    });
     expect(nextDay.dueCount).toBe(2);
     nextDay.startReview();
     expect(nextDay.reviewDoneCount).toBe(0);
@@ -874,9 +882,7 @@ describe("记忆模式：模糊", () => {
     expect(session.progress.a.stability).toBe(afterFuzzyStability);
     expect(session.progress.a.nextDue).toBe(afterFuzzyDue);
     // 待办也清掉了
-    expect(
-      loadStoredState(hash).memory?.sessions?.review?.targets,
-    ).toEqual({});
+    expect(loadStoredState(hash).memory?.sessions?.review?.targets).toEqual({});
   });
 
   it("复习流：同轮内「模糊 → 忘记 → 忘记」只按最严重的一次忘记结算，不叠加 D/S/lapses", () => {
@@ -969,7 +975,10 @@ describe("记忆模式：模糊", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), nextDue: studyDay(BASE_TIME) },
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            nextDue: studyDay(BASE_TIME),
+          },
         },
         settings: createDefaultMemorySettings(),
       },
@@ -1100,7 +1109,11 @@ describe("记忆模式：复习流答案页双向改判", () => {
       ...emptyState(),
       memory: {
         progress: {
-          a: { ...createReviewProgress(BASE_TIME), level: 3, nextDue: studyDay(BASE_TIME) },
+          a: {
+            ...createReviewProgress(BASE_TIME),
+            level: 3,
+            nextDue: studyDay(BASE_TIME),
+          },
         },
         settings: createDefaultMemorySettings(),
       },

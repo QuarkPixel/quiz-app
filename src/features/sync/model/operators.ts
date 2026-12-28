@@ -28,7 +28,11 @@ export function num(value: unknown): number {
  *
  * 想彻底解决就得给设置也加修订戳，那是另一个改动。
  */
-export function pickScalar(base: unknown, local: unknown, remote: unknown): unknown {
+export function pickScalar(
+  base: unknown,
+  local: unknown,
+  remote: unknown,
+): unknown {
   const localChanged = !same(local, base);
   const remoteChanged = !same(remote, base);
   if (localChanged && !remoteChanged) return local;

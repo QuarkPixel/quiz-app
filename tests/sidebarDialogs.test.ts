@@ -18,8 +18,8 @@ function dialog(): HTMLElement {
 }
 
 function buttonByText(text: string): HTMLButtonElement {
-  const btn = [...dialog().querySelectorAll<HTMLButtonElement>("button")].find((b) =>
-    b.textContent?.includes(text),
+  const btn = [...dialog().querySelectorAll<HTMLButtonElement>("button")].find(
+    (b) => b.textContent?.includes(text),
   );
   if (!btn) throw new Error(`找不到按钮：${text}`);
   return btn;
@@ -56,7 +56,9 @@ describe("SidebarExportDialog 组件交互", () => {
       host.remove();
     };
 
-    const filenameInput = dialog().querySelector<HTMLInputElement>("input[type='text'], input:not([type])")!;
+    const filenameInput = dialog().querySelector<HTMLInputElement>(
+      "input[type='text'], input:not([type])",
+    )!;
     expect(filenameInput.value).toContain("操作系统");
     expect(dialog().textContent).toContain(".json");
 
@@ -163,20 +165,35 @@ describe("SidebarOverwriteDialog 组件交互", () => {
     expect(dialog().textContent).toContain("该题库尚无进度，直接写入导入进度");
 
     // 确认覆盖 b1
-    const confirmBtn = [...dialog().querySelectorAll<HTMLButtonElement>("button")].find(
-      (b) => b.textContent?.includes("覆盖") || b.textContent?.includes("导入") || b.textContent?.includes("确定"),
+    const confirmBtn = [
+      ...dialog().querySelectorAll<HTMLButtonElement>("button"),
+    ].find(
+      (b) =>
+        b.textContent?.includes("覆盖") ||
+        b.textContent?.includes("导入") ||
+        b.textContent?.includes("确定"),
     )!;
     confirmBtn.click();
     flushSync();
-    expect(onAnswer).toHaveBeenCalledWith({ kind: "overwrite", targetId: "b1" });
+    expect(onAnswer).toHaveBeenCalledWith({
+      kind: "overwrite",
+      targetId: "b1",
+    });
 
     // 切到「新建题库」
     onAnswer.mockClear();
-    const createRadio = dialog().querySelector<HTMLInputElement>("#import-target-create-new")!;
+    const createRadio = dialog().querySelector<HTMLInputElement>(
+      "#import-target-create-new",
+    )!;
     createRadio.click();
     flushSync();
-    const confirmNewBtn = [...dialog().querySelectorAll<HTMLButtonElement>("button")].find(
-      (b) => b.textContent?.includes("新建") || b.textContent?.includes("导入") || b.textContent?.includes("确定"),
+    const confirmNewBtn = [
+      ...dialog().querySelectorAll<HTMLButtonElement>("button"),
+    ].find(
+      (b) =>
+        b.textContent?.includes("新建") ||
+        b.textContent?.includes("导入") ||
+        b.textContent?.includes("确定"),
     )!;
     confirmNewBtn.click();
     flushSync();

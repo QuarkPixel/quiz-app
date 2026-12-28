@@ -6,7 +6,15 @@
  *   - 账本写入遇到配额满时明确进入 error 状态而非静默空转
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
 
 import { SyncHarness } from "./helpers/syncSupport";
 import { decodePayload } from "@/features/sync/payload";
@@ -42,7 +50,9 @@ describe("云端损坏停手与账本体积", () => {
     h.save("A");
 
     h.engine("A");
-    const raw = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
+    const raw = JSON.parse(
+      localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
+    );
     localStorage.setItem(
       `quiz_app_state_${HASH_A}`,
       JSON.stringify({ ...raw, currentRound: 7 }),
@@ -65,7 +75,9 @@ describe("云端损坏停手与账本体积", () => {
     expect(outcome.pulled).toBe(0);
     expect(outcome.pushed).toBe(0);
     expect(h.localQuestionText(HASH_A)).not.toBeNull();
-    const state = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
+    const state = JSON.parse(
+      localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
+    );
     expect(state.currentRound).toBe(7);
     expect(h.engine("A").status.phase).toBe("error");
 
@@ -75,7 +87,8 @@ describe("云端损坏停手与账本体积", () => {
     const healed = await h.on("A", (engine) => engine.sync());
     expect(healed.pushed).toBe(1);
     expect(h.engine("A").status.phase).not.toBe("error");
-    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]?.state as {
+    const cloud = (await h.cloudShard(gistId, HASH_A))?.banks[HASH_A]
+      ?.state as {
       currentRound: number;
     };
     expect(cloud.currentRound).toBe(7);
@@ -94,7 +107,9 @@ describe("云端损坏停手与账本体积", () => {
     expect(after.defaultSettings).toEqual(before.defaultSettings);
     expect(after.globalSettings).toEqual(before.globalSettings);
     expect(after.library).toEqual(before.library);
-    expect(h.cloudFiles(gistId)[GIST_GENERAL_FILE]).toBe("!!! not a payload !!!");
+    expect(h.cloudFiles(gistId)[GIST_GENERAL_FILE]).toBe(
+      "!!! not a payload !!!",
+    );
     expect(await decodePayload("garbage")).toBeNull();
   });
 
@@ -108,13 +123,18 @@ describe("云端损坏停手与账本体积", () => {
 
     h.freshDevice("A");
     h.seedBank(HASH_A, "题库一", "x");
-    localStorage.setItem(`quiz_app_questions_${HASH_A}`, JSON.stringify(bigQuestions));
+    localStorage.setItem(
+      `quiz_app_questions_${HASH_A}`,
+      JSON.stringify(bigQuestions),
+    );
     h.tick();
     h.setActive(HASH_A);
     h.open("A");
     await h.on("A", (engine) => engine.sync());
 
-    const questionsBytes = localStorage.getItem(`quiz_app_questions_${HASH_A}`)!.length;
+    const questionsBytes = localStorage.getItem(
+      `quiz_app_questions_${HASH_A}`,
+    )!.length;
     const metaBytes = localStorage.getItem("quiz_app_sync_meta")!.length;
     expect(metaBytes).toBeLessThan(questionsBytes / 4);
 
@@ -132,7 +152,9 @@ describe("云端损坏停手与账本体积", () => {
     h.save("B");
 
     const study = (progress: Record<string, unknown>) => {
-      const raw = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
+      const raw = JSON.parse(
+        localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
+      );
       localStorage.setItem(
         `quiz_app_state_${HASH_A}`,
         JSON.stringify({ ...raw, memory: { ...(raw.memory ?? {}), progress } }),
@@ -164,7 +186,9 @@ describe("云端损坏停手与账本体积", () => {
 
     await h.on("A", (engine) => engine.resolveConflict(HASH_A, "keepRemote"));
     h.engine("A");
-    const state = JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}");
+    const state = JSON.parse(
+      localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
+    );
     expect(state.memory.progress.q1.level).toBe(5);
     expect(state.memory.progress.q1.nextDue).toBe(222);
   });
@@ -183,7 +207,8 @@ describe("账本写失败（配额满）", () => {
     }) as typeof localStorage.setItem;
 
     try {
-      const { SyncHarness: FreshHarness } = await import("./helpers/syncSupport");
+      const { SyncHarness: FreshHarness } =
+        await import("./helpers/syncSupport");
       const h = new FreshHarness();
       await h.start();
       h.freshDevice("A");
@@ -216,7 +241,8 @@ describe("账本写失败（配额满）", () => {
     }) as typeof localStorage.setItem;
 
     try {
-      const { SyncHarness: FreshHarness } = await import("./helpers/syncSupport");
+      const { SyncHarness: FreshHarness } =
+        await import("./helpers/syncSupport");
       const h = new FreshHarness();
       await h.start();
 
@@ -233,7 +259,9 @@ describe("账本写失败（配额满）", () => {
       const b = h.open("B", { gistId });
       h.seedBank(HASH_A, "本地旧库", "q-local");
       const prevGeneral = localStorage.getItem("quiz_app_general");
-      const prevQuestionsA = localStorage.getItem(`quiz_app_questions_${HASH_A}`);
+      const prevQuestionsA = localStorage.getItem(
+        `quiz_app_questions_${HASH_A}`,
+      );
 
       failOnGeneralWrite = true;
       await b.pullRemote();
@@ -241,8 +269,12 @@ describe("账本写失败（配额满）", () => {
       expect(b.status.phase).toBe("error");
       // 回滚后：原有题库与 general 完好，半截下载的云端新库已被清除
       expect(localStorage.getItem("quiz_app_general")).toBe(prevGeneral);
-      expect(localStorage.getItem(`quiz_app_questions_${HASH_A}`)).toBe(prevQuestionsA);
-      expect(localStorage.getItem("quiz_app_questions_eeeeffff00001111")).toBeNull();
+      expect(localStorage.getItem(`quiz_app_questions_${HASH_A}`)).toBe(
+        prevQuestionsA,
+      );
+      expect(
+        localStorage.getItem("quiz_app_questions_eeeeffff00001111"),
+      ).toBeNull();
       await h.stop();
     } finally {
       localStorage.setItem = original as typeof localStorage.setItem;

@@ -70,8 +70,8 @@ describe("应用级快捷键（读注册表）", () => {
       const meta = APP_SHORTCUTS[id];
       expect(host.textContent, `缺少快捷键说明：${id}`).toContain(meta.label);
       const combo = formatAppShortcut(meta.kbd);
-      const kbds = [...host.querySelectorAll('[data-slot="kbd"]')].map(
-        (el) => el.textContent?.trim(),
+      const kbds = [...host.querySelectorAll('[data-slot="kbd"]')].map((el) =>
+        el.textContent?.trim(),
       );
       expect(kbds, `${id} 的组合键 ${combo} 没渲染在同一个 Kbd 中`).toContain(
         combo,

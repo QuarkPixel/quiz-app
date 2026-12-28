@@ -222,7 +222,10 @@ export function getLearningLevelColor(
  *   - level = maxLevel（还差全部连对次数）→ 0
  *   - level = 1（仅差最后 1 次连对）→ (maxLevel - 1) / maxLevel
  */
-export function getLearningLevelWeight(level: number, maxLevel: number): number {
+export function getLearningLevelWeight(
+  level: number,
+  maxLevel: number,
+): number {
   if (maxLevel <= 0) return 0;
   return Math.max(0, Math.min(1, (maxLevel - level) / maxLevel));
 }
@@ -238,10 +241,7 @@ export function computeSegmentedProgressRatio(
   if (total <= 0) return 0;
 
   const done = Math.min(Math.max(0, progress.done), total);
-  const seen = Math.min(
-    Math.max(0, progress.seen),
-    Math.max(0, total - done),
-  );
+  const seen = Math.min(Math.max(0, progress.seen), Math.max(0, total - done));
   const doneRatio = done / total;
   if (seen <= 0 || progress.segments.length === 0) return doneRatio;
 

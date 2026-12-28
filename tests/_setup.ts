@@ -26,8 +26,8 @@ function installWebStreamsPolyfill(): void {
   }
   if (
     typeof g.WritableStream === "undefined" ||
-    typeof (g.WritableStream as { prototype?: { getWriter?: unknown } }).prototype
-      ?.getWriter !== "function"
+    typeof (g.WritableStream as { prototype?: { getWriter?: unknown } })
+      .prototype?.getWriter !== "function"
   ) {
     g.ReadableStream = NodeReadableStream;
     g.WritableStream = NodeWritableStream;
@@ -52,34 +52,34 @@ installWebStreamsPolyfill();
  *    这里把它抹掉，退场帧回调里就会立刻完成卸载。
  */
 interface StubAnimation {
-    onfinish: (() => void) | null;
-    cancel: () => void;
-    finish: () => void;
-    addEventListener: (type: string, cb: () => void) => void;
-    removeEventListener: () => void;
+  onfinish: (() => void) | null;
+  cancel: () => void;
+  finish: () => void;
+  addEventListener: (type: string, cb: () => void) => void;
+  removeEventListener: () => void;
 }
 
 function installAnimationPolyfill(): void {
-    if (typeof Element === "undefined") return;
-    const proto = Element.prototype as unknown as {
-        animate?: (keyframes: unknown, options?: unknown) => StubAnimation;
-        getAnimations?: () => unknown[];
-    };
+  if (typeof Element === "undefined") return;
+  const proto = Element.prototype as unknown as {
+    animate?: (keyframes: unknown, options?: unknown) => StubAnimation;
+    getAnimations?: () => unknown[];
+  };
 
-    proto.animate = () => {
-        const animation: StubAnimation = {
-            onfinish: null,
-            cancel() {},
-            finish() {},
-            addEventListener(type, cb) {
-                if (type === "finish") queueMicrotask(cb);
-            },
-            removeEventListener() {},
-        };
-        queueMicrotask(() => animation.onfinish?.());
-        return animation;
+  proto.animate = () => {
+    const animation: StubAnimation = {
+      onfinish: null,
+      cancel() {},
+      finish() {},
+      addEventListener(type, cb) {
+        if (type === "finish") queueMicrotask(cb);
+      },
+      removeEventListener() {},
     };
-    proto.getAnimations = () => [];
+    queueMicrotask(() => animation.onfinish?.());
+    return animation;
+  };
+  proto.getAnimations = () => [];
 }
 
 installAnimationPolyfill();
@@ -101,11 +101,11 @@ installAnimationPolyfill();
 const INERT_WARNING = "Reading a derived belonging to a now-destroyed effect";
 
 for (const method of ["warn", "error"] as const) {
-    const original = console[method].bind(console);
-    console[method] = (...args: unknown[]) => {
-        if (typeof args[0] === "string" && args[0].includes(INERT_WARNING)) return;
-        original(...args);
-    };
+  const original = console[method].bind(console);
+  console[method] = (...args: unknown[]) => {
+    if (typeof args[0] === "string" && args[0].includes(INERT_WARNING)) return;
+    original(...args);
+  };
 }
 
 /**
@@ -113,5 +113,5 @@ for (const method of ["warn", "error"] as const) {
  * 后仍读到上一用例残留在单例缓存里的页面 UI 状态。
  */
 afterEach(() => {
-    uiStateStore.resetCache();
+  uiStateStore.resetCache();
 });

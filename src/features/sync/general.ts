@@ -144,7 +144,9 @@ export function mergeGeneral(params: {
       if (localNonEmpty && !remoteNonEmpty) {
         return local[key];
       }
-      return (localHasEdits ? local[key] : remoteGeneral[key]) as GeneralSnapshot[K];
+      return (
+        localHasEdits ? local[key] : remoteGeneral[key]
+      ) as GeneralSnapshot[K];
     }
     return pickScalar(
       base[key],
@@ -188,7 +190,9 @@ function mergeLibrary(params: {
 }): LibraryEntry[] {
   const { local, remote, base, alive, localHasEdits, resolutions } = params;
 
-  const index = (entries: readonly LibraryEntry[]): Map<string, LibraryEntry> => {
+  const index = (
+    entries: readonly LibraryEntry[],
+  ): Map<string, LibraryEntry> => {
     const map = new Map<string, LibraryEntry>();
     for (const entry of entries) map.set(entry.id, entry);
     return map;

@@ -64,7 +64,17 @@ describe("diffChars", () => {
   it("词边界偏好：LCS 相同时优先对齐同为词首的字符，避免跨词吸附", () => {
     // "toward sth" vs "towards sth"（去空格后为 towardsth vs towardssth）
     const ops = diffChars("towardsth", "towardssth", {
-      fromWordStarts: [true, false, false, false, false, false, true, false, false],
+      fromWordStarts: [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+      ],
       toWordStarts: [
         true,
         false,

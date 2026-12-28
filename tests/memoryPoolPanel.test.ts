@@ -109,9 +109,9 @@ async function mountView(
 }
 
 function buttonWithText(text: string): HTMLButtonElement {
-  const button = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (candidate) => candidate.textContent?.includes(text),
-  );
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>("button"),
+  ].find((candidate) => candidate.textContent?.includes(text));
   if (!button) throw new Error(`找不到按钮：${text}`);
   return button;
 }
@@ -160,7 +160,9 @@ describe("MemoryPoolPanel 交互与总览联动", () => {
     buttonWithText("学习新的题目").click();
     flushSync();
 
-    const poolEl = document.querySelector<HTMLElement>('[aria-label="本轮题目"]');
+    const poolEl = document.querySelector<HTMLElement>(
+      '[aria-label="本轮题目"]',
+    );
     expect(poolEl).not.toBeNull();
     // 初始已掌握为空 → 分割线隐藏
     expect(poolEl!.querySelector('[data-pool-divider="true"]')).toBeNull();
@@ -169,7 +171,9 @@ describe("MemoryPoolPanel 交互与总览联动", () => {
 
     // 初始池中应有 3 道（剔除当前题），且按队列顺序列在下方
     const initialLearning = [
-      ...poolEl!.querySelectorAll<HTMLElement>('[data-memory-pool-section="learning"]'),
+      ...poolEl!.querySelectorAll<HTMLElement>(
+        '[data-memory-pool-section="learning"]',
+      ),
     ].map((el) => el.dataset.memoryPoolItem!);
     expect(initialLearning).toHaveLength(3);
     const firstId = ["m1", "m2", "m3", "m4"].find(
@@ -195,10 +199,14 @@ describe("MemoryPoolPanel 交互与总览联动", () => {
     await tick();
 
     const masteredIds = [
-      ...poolEl!.querySelectorAll<HTMLElement>('[data-memory-pool-section="mastered"]'),
+      ...poolEl!.querySelectorAll<HTMLElement>(
+        '[data-memory-pool-section="mastered"]',
+      ),
     ].map((el) => el.dataset.memoryPoolItem);
     const learningIds = [
-      ...poolEl!.querySelectorAll<HTMLElement>('[data-memory-pool-section="learning"]'),
+      ...poolEl!.querySelectorAll<HTMLElement>(
+        '[data-memory-pool-section="learning"]',
+      ),
     ].map((el) => el.dataset.memoryPoolItem);
 
     expect(masteredIds).toEqual([firstId]);
@@ -319,7 +327,9 @@ describe("刷题模式 PoolPanel 题号跳转与只读 indicator", () => {
     });
     cleanup = mounted.destroy;
 
-    const poolEl = document.querySelector<HTMLElement>('[aria-label="活动题目池"]');
+    const poolEl = document.querySelector<HTMLElement>(
+      '[aria-label="活动题目池"]',
+    );
     expect(poolEl).not.toBeNull();
 
     // 池内 indicator 为只读 span[role="img"]，不存在「标记为已掌握」按钮

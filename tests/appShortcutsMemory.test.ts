@@ -63,7 +63,10 @@ const ui: KeyboardUiActions = {
 };
 
 function mkEvent(
-  init: Partial<KeyboardEvent> & { target?: HTMLElement; keyCode?: number } = {},
+  init: Partial<KeyboardEvent> & {
+    target?: HTMLElement;
+    keyCode?: number;
+  } = {},
 ): KeyboardEvent {
   const e: any = {
     key: init.key ?? " ",
@@ -125,9 +128,10 @@ describe("记忆模式：题目级按键", () => {
   it("`Esc` = 结束本轮（会话进行中）", () => {
     const session = makeMemorySession({ isSessionActive: true });
 
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ key: "Escape", code: "Escape" }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ key: "Escape", code: "Escape" }));
 
     expect(session.exitSession).toHaveBeenCalledOnce();
   });
@@ -135,9 +139,10 @@ describe("记忆模式：题目级按键", () => {
   it("`Esc` 在首页（没有进行中的会话）不做事", () => {
     const session = makeMemorySession({ isSessionActive: false });
 
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ key: "Escape", code: "Escape" }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ key: "Escape", code: "Escape" }));
 
     expect(session.exitSession).not.toHaveBeenCalled();
   });
@@ -215,9 +220,15 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
       const handler = createAppKeyboardHandler(session, spyUi);
       handler(mkEvent({ code: "Space", key: " ", target: document.body }));
       handler(mkEvent({ code: "Semicolon", key: ";", target: document.body }));
-      handler(mkEvent({ code: "Escape", key: "Escape", target: document.body }));
       handler(
-        mkEvent({ metaKey: true, key: SHORTCUTS.toggleSettings, target: document.body }),
+        mkEvent({ code: "Escape", key: "Escape", target: document.body }),
+      );
+      handler(
+        mkEvent({
+          metaKey: true,
+          key: SHORTCUTS.toggleSettings,
+          target: document.body,
+        }),
       );
 
       expect(session.submit).not.toHaveBeenCalled();
@@ -245,7 +256,11 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
       expect(session.submit).not.toHaveBeenCalled();
 
       handler(
-        mkEvent({ metaKey: true, key: SHORTCUTS.toggleReview, target: document.body }),
+        mkEvent({
+          metaKey: true,
+          key: SHORTCUTS.toggleReview,
+          target: document.body,
+        }),
       );
       expect(spyUi.toggleReview).toHaveBeenCalledOnce();
 
@@ -255,7 +270,11 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
       document.body.appendChild(menu);
       try {
         handler(
-          mkEvent({ metaKey: true, key: SHORTCUTS.toggleSettings, target: document.body }),
+          mkEvent({
+            metaKey: true,
+            key: SHORTCUTS.toggleSettings,
+            target: document.body,
+          }),
         );
         expect(spyUi.toggleSettings).not.toHaveBeenCalled();
       } finally {
@@ -280,9 +299,15 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
       const handler = createAppKeyboardHandler(session, spyUi);
       handler(mkEvent({ code: "Space", key: " ", target: document.body }));
       handler(mkEvent({ code: "Quote", key: "'", target: document.body }));
-      handler(mkEvent({ code: "Escape", key: "Escape", target: document.body }));
       handler(
-        mkEvent({ metaKey: true, key: SHORTCUTS.toggleReview, target: document.body }),
+        mkEvent({ code: "Escape", key: "Escape", target: document.body }),
+      );
+      handler(
+        mkEvent({
+          metaKey: true,
+          key: SHORTCUTS.toggleReview,
+          target: document.body,
+        }),
       );
 
       expect(session.submit).not.toHaveBeenCalled();
@@ -301,9 +326,10 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
     document.body.appendChild(closing);
 
     try {
-      createAppKeyboardHandler(session, ui)(
-        mkEvent({ code: "Space", key: " ", target: document.body }),
-      );
+      createAppKeyboardHandler(
+        session,
+        ui,
+      )(mkEvent({ code: "Space", key: " ", target: document.body }));
       expect(session.submit).toHaveBeenCalledOnce();
     } finally {
       document.body.removeChild(closing);
@@ -314,9 +340,10 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
     const session = makeMemorySession();
     const input = document.createElement("input");
 
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Space", key: " ", target: input }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Space", key: " ", target: input }));
 
     expect(session.submit).not.toHaveBeenCalled();
     expect(session.selectedAnswers).toEqual([]);
@@ -330,9 +357,10 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
     dialog.appendChild(button);
     document.body.appendChild(dialog);
 
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Semicolon", key: ";", target: button }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Semicolon", key: ";", target: button }));
 
     expect(session.submit).not.toHaveBeenCalled();
     expect(session.exitSession).not.toHaveBeenCalled();
@@ -342,15 +370,18 @@ describe("记忆模式：上下文守卫（与刷题模式同一套）", () => {
   it("已经处理过 / 输入法组词中（含 keyCode 229）的按键不再介入", () => {
     const session = makeMemorySession();
 
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Space", key: " ", isComposing: true }),
-    );
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Enter", key: "Enter", keyCode: 229 }),
-    );
-    createAppKeyboardHandler(session, ui)(
-      mkEvent({ code: "Space", key: " ", defaultPrevented: true }),
-    );
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Space", key: " ", isComposing: true }));
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Enter", key: "Enter", keyCode: 229 }));
+    createAppKeyboardHandler(
+      session,
+      ui,
+    )(mkEvent({ code: "Space", key: " ", defaultPrevented: true }));
 
     expect(session.submit).not.toHaveBeenCalled();
   });

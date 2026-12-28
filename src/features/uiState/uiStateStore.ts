@@ -74,7 +74,11 @@ const VALID_MEMORY_STATUS = new Set<string>([
 ]);
 const VALID_MEMORY_SORT_KEYS = new Set<string>(["id", "nextDue", "mastery"]);
 const VALID_SORT_DIRS = new Set<string>(["asc", "desc"]);
-const VALID_QUIZ_LEARNING = new Set<string>(["unlearned", "learning", "mastered"]);
+const VALID_QUIZ_LEARNING = new Set<string>([
+  "unlearned",
+  "learning",
+  "mastered",
+]);
 const VALID_CORRECTNESS = new Set<string>(["correct", "incorrect"]);
 const VALID_QUESTION_TYPES = new Set<string>([
   "judgment",
@@ -92,7 +96,11 @@ function filterStringArray<T extends string>(
   if (!Array.isArray(raw)) return [];
   const out: T[] = [];
   for (const item of raw) {
-    if (typeof item === "string" && allowed.has(item) && !out.includes(item as T)) {
+    if (
+      typeof item === "string" &&
+      allowed.has(item) &&
+      !out.includes(item as T)
+    ) {
       out.push(item as T);
     }
   }
@@ -103,7 +111,10 @@ function normalizeBankUiState(raw: unknown): BankUiPageState | null {
   if (!isRecord(raw)) return null;
   const state: BankUiPageState = {};
 
-  if (typeof raw.routeMode === "string" && VALID_ROUTE_MODES.has(raw.routeMode)) {
+  if (
+    typeof raw.routeMode === "string" &&
+    VALID_ROUTE_MODES.has(raw.routeMode)
+  ) {
     state.routeMode = raw.routeMode as RouteMode;
   }
   if (typeof raw.modal === "string" && VALID_MODALS.has(raw.modal)) {

@@ -347,7 +347,8 @@ function normalizeConflicts(value: unknown): Record<string, number> {
   }
   const result: Record<string, number> = {};
   for (const [key, at] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof at === "number" && Number.isFinite(at) && at > 0) result[key] = at;
+    if (typeof at === "number" && Number.isFinite(at) && at > 0)
+      result[key] = at;
   }
   return result;
 }

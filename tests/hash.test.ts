@@ -42,17 +42,20 @@ describe("hashQuestionsJson / 与 Node 端 SHA-1 算法一致", () => {
   });
 
   it("纯 ASCII", async () => {
-    const input = '[{"id":"q1","type":"single","question":"hello","answer":[0]}]';
+    const input =
+      '[{"id":"q1","type":"single","question":"hello","answer":[0]}]';
     expect(await hashQuestionsJson(input)).toBe(nodeHash(input));
   });
 
   it("含 Unicode（中文）", async () => {
-    const input = '[{"id":"中1","type":"judgment","question":"测试题目","answer":true}]';
+    const input =
+      '[{"id":"中1","type":"judgment","question":"测试题目","answer":true}]';
     expect(await hashQuestionsJson(input)).toBe(nodeHash(input));
   });
 
   it("含 Unicode（Emoji + 中英混排）", async () => {
-    const input = '[{"id":"q-emoji","type":"blank","question":"答案是 hello 世界","answer":"hello 世界"}]';
+    const input =
+      '[{"id":"q-emoji","type":"blank","question":"答案是 hello 世界","answer":"hello 世界"}]';
     expect(await hashQuestionsJson(input)).toBe(nodeHash(input));
   });
 
@@ -101,25 +104,34 @@ describe("sha1Hex / 纯 JS 兜底与 WebCrypto 逐字节一致", () => {
     ["64 字节块边界", "a".repeat(64)],
     ["65 字节块边界", "a".repeat(65)],
     ["128 字节双块边界", "b".repeat(128)],
-    ["UTF-8 中文字符串", '[{"id":"中1","question":"操作系统与计算机网络","answer":"进程调度"}]'],
+    [
+      "UTF-8 中文字符串",
+      '[{"id":"中1","question":"操作系统与计算机网络","answer":"进程调度"}]',
+    ],
     ["Emoji 与中英混排", "Quiz! aPP. 🧠 记忆模式 + 刷题模式 🚀"],
   ];
 
-  it.each(cases)("%s：纯 JS SHA-1 与 WebCrypto / Node SHA-1 完全一致", async (_label, input) => {
-    const webCryptoHex = await sha1Hex(input);
-    const fallbackHex = sha1HexFallback(input);
-    const expected = nodeSha1(input);
+  it.each(cases)(
+    "%s：纯 JS SHA-1 与 WebCrypto / Node SHA-1 完全一致",
+    async (_label, input) => {
+      const webCryptoHex = await sha1Hex(input);
+      const fallbackHex = sha1HexFallback(input);
+      const expected = nodeSha1(input);
 
-    expect(webCryptoHex).toBe(expected);
-    expect(fallbackHex).toBe(webCryptoHex);
-  });
+      expect(webCryptoHex).toBe(expected);
+      expect(fallbackHex).toBe(webCryptoHex);
+    },
+  );
 
   it("非 HTTPS 源（crypto.subtle 不可用）时 sha1Hex 与 hashQuestionsJson 自动回落且结果一致", async () => {
-    const input = '[{"id":"lan1","question":"局域网非 HTTPS 题目","answer":"一致"}]';
+    const input =
+      '[{"id":"lan1","question":"局域网非 HTTPS 题目","answer":"一致"}]';
     const expectedFull = nodeSha1(input);
 
     vi.stubGlobal("crypto", {
-      getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),
+      getRandomValues: globalThis.crypto.getRandomValues.bind(
+        globalThis.crypto,
+      ),
       subtle: undefined,
     });
 

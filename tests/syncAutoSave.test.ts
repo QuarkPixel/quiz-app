@@ -10,10 +10,7 @@ import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import { activeWork } from "@/features/sync/activeWork.svelte";
 import { SyncConfigStore } from "@/features/sync/config.svelte";
 import { SyncEngine, syncEngine } from "@/features/sync/engine.svelte";
-import {
-  FETCH_KEEPALIVE_MAX_BYTES,
-  GiteeClient,
-} from "@/features/sync/gitee";
+import { FETCH_KEEPALIVE_MAX_BYTES, GiteeClient } from "@/features/sync/gitee";
 import { installStorageHook } from "@/features/sync/storage";
 import { GlobalSettingsStore } from "@/features/globalSettings.svelte";
 import type { MemoryBank } from "@/source/types";
@@ -48,7 +45,15 @@ function seedLocalBank(bank: MemoryBank): void {
       activeBank: bank.id,
       defaultSettings: {},
       globalSettings: {},
-      library: [{ id: bank.id, name: bank.name, mode: "memory", count: bank.questions.length, addedAt: 1 }],
+      library: [
+        {
+          id: bank.id,
+          name: bank.name,
+          mode: "memory",
+          count: bank.questions.length,
+          addedAt: 1,
+        },
+      ],
     }),
   );
 }
@@ -73,22 +78,25 @@ describe("GiteeClient keepalive 载荷守卫", () => {
 
   test("keepalive: true 时 GET 与 ≤ 60 KiB 请求体携带 keepalive: true", async () => {
     const inits: Array<{ method: string; keepalive: boolean | undefined }> = [];
-    vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
-      inits.push({
-        method: (init?.method ?? "GET").toUpperCase(),
-        keepalive: init?.keepalive,
-      });
-      return new Response(
-        JSON.stringify({
-          id: "g1",
-          html_url: "https://gitee.com/u/codes/g1",
-          description: "quiz-app sync",
-          updated_at: "2026-10-10T04:00:00Z",
-          files: {},
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    });
+    vi.stubGlobal(
+      "fetch",
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        inits.push({
+          method: (init?.method ?? "GET").toUpperCase(),
+          keepalive: init?.keepalive,
+        });
+        return new Response(
+          JSON.stringify({
+            id: "g1",
+            html_url: "https://gitee.com/u/codes/g1",
+            description: "quiz-app sync",
+            updated_at: "2026-10-10T04:00:00Z",
+            files: {},
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    );
 
     const client = new GiteeClient(
       {
@@ -113,22 +121,25 @@ describe("GiteeClient keepalive 载荷守卫", () => {
 
   test("请求体超过 60 KiB 时平滑回退（省略 keepalive，不抛错）", async () => {
     const inits: Array<{ method: string; keepalive: boolean | undefined }> = [];
-    vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
-      inits.push({
-        method: (init?.method ?? "GET").toUpperCase(),
-        keepalive: init?.keepalive,
-      });
-      return new Response(
-        JSON.stringify({
-          id: "g1",
-          html_url: "https://gitee.com/u/codes/g1",
-          description: "quiz-app sync",
-          updated_at: "2026-10-10T04:00:00Z",
-          files: {},
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    });
+    vi.stubGlobal(
+      "fetch",
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        inits.push({
+          method: (init?.method ?? "GET").toUpperCase(),
+          keepalive: init?.keepalive,
+        });
+        return new Response(
+          JSON.stringify({
+            id: "g1",
+            html_url: "https://gitee.com/u/codes/g1",
+            description: "quiz-app sync",
+            updated_at: "2026-10-10T04:00:00Z",
+            files: {},
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    );
 
     const client = new GiteeClient(
       {
@@ -193,7 +204,9 @@ describe("SyncEngine.flush 与窗口退出自动保存", () => {
     // 立即 flush
     await engine.flush();
     expect(fake.requests.length).toBeGreaterThan(baselineRequests);
-    expect(fake.requests.some((req) => req.startsWith("PATCH /gists/"))).toBe(true);
+    expect(fake.requests.some((req) => req.startsWith("PATCH /gists/"))).toBe(
+      true,
+    );
 
     // 推进 25 秒，不应再重复触发先前排队的防抖请求
     const afterFlushRequests = fake.requests.length;
@@ -244,15 +257,21 @@ describe("SyncEngine.flush 与窗口退出自动保存", () => {
     const bank = makeMemoryBank(1);
     seedLocalBank(bank);
 
-    const keepaliveFlags: Array<{ method: string; keepalive: boolean | undefined }> = [];
+    const keepaliveFlags: Array<{
+      method: string;
+      keepalive: boolean | undefined;
+    }> = [];
     const baseFetch = fake.fetch;
-    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-      keepaliveFlags.push({
-        method: (init?.method ?? "GET").toUpperCase(),
-        keepalive: init?.keepalive,
-      });
-      return baseFetch(input, init);
-    });
+    vi.stubGlobal(
+      "fetch",
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        keepaliveFlags.push({
+          method: (init?.method ?? "GET").toUpperCase(),
+          keepalive: init?.keepalive,
+        });
+        return baseFetch(input, init);
+      },
+    );
 
     store.update({ enabled: true, token: "tok", autoSync: true });
     engine.init();
@@ -267,7 +286,9 @@ describe("SyncEngine.flush 与窗口退出自动保存", () => {
     window.dispatchEvent(new Event("pagehide"));
     await vi.waitFor(() => {
       expect(
-        keepaliveFlags.some((f) => f.method === "PATCH" && f.keepalive === true),
+        keepaliveFlags.some(
+          (f) => f.method === "PATCH" && f.keepalive === true,
+        ),
       ).toBe(true);
     });
     await vi.waitFor(() => {
@@ -280,7 +301,10 @@ describe("SyncEngine.flush 与窗口退出自动保存", () => {
       STORAGE_PREFIX_STATE + bank.id,
       JSON.stringify({ masteredIds: [] }),
     );
-    const originalVisibility = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    const originalVisibility = Object.getOwnPropertyDescriptor(
+      document,
+      "visibilityState",
+    );
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
       get: () => "hidden",
@@ -289,7 +313,9 @@ describe("SyncEngine.flush 与窗口退出自动保存", () => {
       document.dispatchEvent(new Event("visibilitychange"));
       await vi.waitFor(() => {
         expect(
-          keepaliveFlags.some((f) => f.method === "PATCH" && f.keepalive === true),
+          keepaliveFlags.some(
+            (f) => f.method === "PATCH" && f.keepalive === true,
+          ),
         ).toBe(true);
       });
       await vi.waitFor(() => {

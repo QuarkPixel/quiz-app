@@ -8,7 +8,14 @@
  *   - 尺寸是写死的像素，写进 svg 的 width/height（曾被"撑满行高"的 CSS 坑过一次）
  */
 
-import { afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "vitest";
 import { flushSync, mount, unmount } from "svelte";
 
 import Identicon from "@/components/Identicon.svelte";

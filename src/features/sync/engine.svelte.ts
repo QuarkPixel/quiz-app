@@ -473,7 +473,9 @@ export class SyncEngine {
             if (raw !== null) {
               try {
                 const current = normalizeGeneralSnapshot(JSON.parse(raw));
-                if (syncableGeneralHash(current) === syncableGeneralHash(baseline)) {
+                if (
+                  syncableGeneralHash(current) === syncableGeneralHash(baseline)
+                ) {
                   return;
                 }
               } catch {
@@ -512,7 +514,9 @@ export class SyncEngine {
       void this.flushOnExit();
     };
     window.addEventListener("pagehide", onPageHide);
-    this.unlisten.push(() => window.removeEventListener("pagehide", onPageHide));
+    this.unlisten.push(() =>
+      window.removeEventListener("pagehide", onPageHide),
+    );
 
     const onOnline = () => {
       void this.run("merge");
@@ -730,7 +734,10 @@ export class SyncEngine {
   }
 
   /** 为单个冲突题库记录裁决（保留本地 / 保留云端），然后重跑一轮同步。 */
-  resolveConflict(bankId: string, kind: ConflictResolution): Promise<SyncOutcome> {
+  resolveConflict(
+    bankId: string,
+    kind: ConflictResolution,
+  ): Promise<SyncOutcome> {
     return this.applyConflictResolutions([[bankId, kind]]);
   }
 
@@ -792,7 +799,11 @@ export class SyncEngine {
     } else {
       this.dismissedWrites.set(
         prompt.bankId,
-        remoteWriteSignature(prompt.bankId, prompt.operation, prompt.remoteHash),
+        remoteWriteSignature(
+          prompt.bankId,
+          prompt.operation,
+          prompt.remoteHash,
+        ),
       );
     }
     this.prompt = null;
@@ -1021,7 +1032,9 @@ export class SyncEngine {
     target: SyncTarget | null;
     error?: string;
   } {
-    const config = override ? { ...this.config.value, ...override } : this.config.value;
+    const config = override
+      ? { ...this.config.value, ...override }
+      : this.config.value;
     return resolveSyncTarget(config, this.apiBase);
   }
 
@@ -1138,9 +1151,7 @@ export class SyncEngine {
     // 这里不再记 `localChangeFallback = true`：探针的结论在 `init` 里已经一次
     // 记进 `storage`（`hook-silent`），再写一遍就成了两个可以各写各的字段。
     if (this.localPollTimer !== null) return;
-    console.warn(
-      "[sync] localStorage 钩子不生效，改用定时比对本地改动",
-    );
+    console.warn("[sync] localStorage 钩子不生效，改用定时比对本地改动");
     this.localPollTimer = setInterval(() => {
       this.pollLocalChanges();
     }, SYNC_LOCAL_POLL_MS);
@@ -1179,7 +1190,8 @@ export class SyncEngine {
   ): Promise<SyncOutcome> {
     if (this.running) {
       if (mode === "merge" && options.manual) {
-        if (this.pendingManualFollowUp !== null) return this.pendingManualFollowUp;
+        if (this.pendingManualFollowUp !== null)
+          return this.pendingManualFollowUp;
         const previous = this.running.task;
         const previousMode = this.running.mode;
         const followUp = previous
@@ -1275,7 +1287,11 @@ export class SyncEngine {
 
     this.setStatus(
       "syncing",
-      mode === "merge" ? "正在同步…" : mode === "push" ? "正在上传…" : "正在下载…",
+      mode === "merge"
+        ? "正在同步…"
+        : mode === "push"
+          ? "正在上传…"
+          : "正在下载…",
     );
 
     try {
@@ -1300,7 +1316,9 @@ export class SyncEngine {
         this.patchConfig({ gistId: gist.id, gistUrl: gist.htmlUrl });
         // 基准线写失败要出声：云端已经建好了，但账本没记上，下一轮会以为
         // "还是第一次同步"——轻则白建一条 Gist，重则两边的题库列表对不上。
-        const firstMetaSaved = saveSyncMeta(baselineMeta(local, gist.updatedAt));
+        const firstMetaSaved = saveSyncMeta(
+          baselineMeta(local, gist.updatedAt),
+        );
         const outcome: SyncOutcome = {
           ...IDLE_OUTCOME,
           pushed: local.banks.size,
@@ -1488,7 +1506,9 @@ export class SyncEngine {
       if (this.isRunStale(epoch)) return IDLE_OUTCOME;
       debugLog(
         "sync:error",
-        error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+        error instanceof Error
+          ? `${error.name}: ${error.message}`
+          : String(error),
       );
       return this.fail(error);
     } finally {
@@ -1505,7 +1525,8 @@ export class SyncEngine {
   ): Promise<Record<string, string>> {
     const entries = await Promise.all(
       local.map(
-        async (file) => [file.name, await encodePayload(file.snapshot)] as const,
+        async (file) =>
+          [file.name, await encodePayload(file.snapshot)] as const,
       ),
     );
     return Object.fromEntries(entries);
@@ -1582,7 +1603,9 @@ export class SyncEngine {
     const pendingUploadedBanks = new Map<string, BankRecord>();
     for (const index of plan.pushShards) {
       const name = shardFileName(index);
-      const banks = [...after.banks.values()].filter((bank) => bank.shard === index);
+      const banks = [...after.banks.values()].filter(
+        (bank) => bank.shard === index,
+      );
       if (banks.length === 0) {
         // 飞行期间该分片唯一题库被本机删除：若云端存在该分片则一并删除，避免残留孤儿分片
         if (remote.files.some((file) => file.name === name)) {
@@ -1593,7 +1616,10 @@ export class SyncEngine {
       const snapshot = buildShardSnapshot(banks);
       const remoteFile = remote.files.find((file) => file.name === name);
       // 内容没变就不传（同片的别的题库可能刚好把内容凑回原样），此时云端即与 `banks` 一致
-      if (remoteFile !== undefined && stableHash(snapshot) === remoteFile.hash) {
+      if (
+        remoteFile !== undefined &&
+        stableHash(snapshot) === remoteFile.hash
+      ) {
         for (const bank of banks) settledBanks.set(bank.bankId, bank);
         continue;
       }
@@ -1693,7 +1719,8 @@ export class SyncEngine {
     // 作答草稿与滚动位置一起丢——用暴力掩盖缺失的通道。
     // 数据这一轮已经落好了，但**账本没记上**——那就不能报「已同步」：
     // 指示点会一直黄、下一轮还会基于陈旧基准重规划，得让用户看到"本地存储满了"。
-    if (metaWritten) this.finishStatus(outcome, fileCount, remoteBankCount(plan));
+    if (metaWritten)
+      this.finishStatus(outcome, fileCount, remoteBankCount(plan));
     return outcome;
   }
 

@@ -23,10 +23,7 @@ import {
   CORRECT_STREAK_TO_MASTER,
   CORRECT_STREAK_AFTER_MISTAKE,
 } from "@/bankSettings";
-import {
-  STORAGE_PREFIX_STATE,
-  STORAGE_KEY_GENERAL,
-} from "@/config";
+import { STORAGE_PREFIX_STATE, STORAGE_KEY_GENERAL } from "@/config";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 import type {
   MemoryQuestion,
@@ -800,7 +797,10 @@ describe("buildRuntimeState 对记忆进度的清理", () => {
   }
 
   it("丢掉题库里不存在的进度条目与对应的待办", () => {
-    const runtime = buildRuntimeState(memoryQuestions, stateWithStaleProgress());
+    const runtime = buildRuntimeState(
+      memoryQuestions,
+      stateWithStaleProgress(),
+    );
 
     expect(Object.keys(runtime.memory!.progress)).toEqual(["m1"]);
     expect(runtime.memory!.sessions?.review?.targets).toEqual({ m1: 2 });
@@ -827,11 +827,7 @@ describe("buildRuntimeState 对记忆进度的清理", () => {
 // ---------------------------------------------------------------------------
 
 describe("stageOf", () => {
-  const questions = [
-    makeQuestion("a"),
-    makeQuestion("b"),
-    makeQuestion("c"),
-  ];
+  const questions = [makeQuestion("a"), makeQuestion("b"), makeQuestion("c")];
 
   function state(masteredIds: string[], pooledIds: string[]): RuntimeState {
     return buildRuntimeState(questions, {
@@ -978,8 +974,6 @@ describe("isUntouchedStoredState / removeStoredState", () => {
     removeStoredState(HASH);
 
     expect(localStorage.getItem(STORAGE_PREFIX_STATE + HASH)).toBeNull();
-    expect(
-      localStorage.getItem(STORAGE_PREFIX_STATE + "other"),
-    ).not.toBeNull();
+    expect(localStorage.getItem(STORAGE_PREFIX_STATE + "other")).not.toBeNull();
   });
 });

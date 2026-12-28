@@ -69,10 +69,7 @@ import {
 } from "../lib/compression";
 import { sanitizeBankSettings } from "../bankSettings";
 import { sanitizeMemorySettings } from "./memory/settings";
-import {
-  MAX_DUE_TIMESTAMP,
-  normalizeMemoryProgress,
-} from "./memory/normalize";
+import { MAX_DUE_TIMESTAMP, normalizeMemoryProgress } from "./memory/normalize";
 
 /**
  * 进度编解码只依赖题目的 id，因此刷题模式（Question）与记忆模式

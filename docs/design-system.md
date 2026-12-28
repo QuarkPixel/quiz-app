@@ -69,20 +69,20 @@
 
 定义在 `src/app.css`（`@theme inline`）与 `src/config/motion.ts`：
 
-| CSS 变量 | JS 常量 | 曲线 | 适用场景 |
-|---|---|---|---|
-| `--ease-emphasized` | `EASE_EMPHASIZED` | `cubic-bezier(0.42, 0, 0, 1)` | 布局伸缩、折叠面板、弹窗开关、侧栏与空间滚动跳转（**进出同曲线**，先快后慢，禁用镜像急刹） |
-| `--ease-out` | `EASE_OUT` | `cubic-bezier(0.215, 0.61, 0.355, 1)` (`cubicOut`) | 换屏/换题（`SwapFade`）、常规进场、光晕渐褪、同步回执 |
-| `--ease-in` | `EASE_IN` | `cubic-bezier(0.55, 0.055, 0.675, 0.19)` (`cubicIn`) | 延迟淡出、退场 |
-| `--ease-spring` | `EASE_SPRING` | `cubic-bezier(0.32, 1.3, 0.41, 1)` (`backOut`) | 轻量正反馈弹性强调（带轻微过冲） |
+| CSS 变量            | JS 常量           | 曲线                                                 | 适用场景                                                                                   |
+| ------------------- | ----------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `--ease-emphasized` | `EASE_EMPHASIZED` | `cubic-bezier(0.42, 0, 0, 1)`                        | 布局伸缩、折叠面板、弹窗开关、侧栏与空间滚动跳转（**进出同曲线**，先快后慢，禁用镜像急刹） |
+| `--ease-out`        | `EASE_OUT`        | `cubic-bezier(0.215, 0.61, 0.355, 1)` (`cubicOut`)   | 换屏/换题（`SwapFade`）、常规进场、光晕渐褪、同步回执                                      |
+| `--ease-in`         | `EASE_IN`         | `cubic-bezier(0.55, 0.055, 0.675, 0.19)` (`cubicIn`) | 延迟淡出、退场                                                                             |
+| `--ease-spring`     | `EASE_SPRING`     | `cubic-bezier(0.32, 1.3, 0.41, 1)` (`backOut`)       | 轻量正反馈弹性强调（带轻微过冲）                                                           |
 
 ### 3.3 标准时长阶梯
 
-| 档位 | 时长 | 典型场景 |
-|---|---|---|
-| 微反馈 / 退场 | `120–150ms` | 弹窗退场 `120ms`、热力图高亮 pop `150ms`、侧栏折叠文字淡出 `150ms` |
-| 标准过渡 | `160–200ms` | 弹窗进场 `160ms`、换屏/换题 `SWAP_MS = 200ms`、网格折叠 / 多选槽 / 侧栏遮罩 `180–200ms` |
-| 状态回执与氛围 | `650ms+` | 手动同步 `wink` `700ms` + 波纹环 `650ms`、呼吸灯 `1.4s ease-in-out infinite`、答题光晕渐褪 |
+| 档位           | 时长        | 典型场景                                                                                   |
+| -------------- | ----------- | ------------------------------------------------------------------------------------------ |
+| 微反馈 / 退场  | `120–150ms` | 弹窗退场 `120ms`、热力图高亮 pop `150ms`、侧栏折叠文字淡出 `150ms`                         |
+| 标准过渡       | `160–200ms` | 弹窗进场 `160ms`、换屏/换题 `SWAP_MS = 200ms`、网格折叠 / 多选槽 / 侧栏遮罩 `180–200ms`    |
+| 状态回执与氛围 | `650ms+`    | 手动同步 `wink` `700ms` + 波纹环 `650ms`、呼吸灯 `1.4s ease-in-out infinite`、答题光晕渐褪 |
 
 ### 3.4 动效工程红线
 
@@ -128,21 +128,21 @@
 
 新增或调整 `src/sound/cues.ts` 映射时，仅从以下官方合法 cue 名中按精确语义选用：
 
-| 分类 | Cue 与语义定义 |
-|---|---|
-| **Input（输入接触）** | `hover` 精细指针发现（未提交）；`press` 控件按下；`release` 控件回弹；`double-click` 快速二次激活；`focus` 控件就绪接收键盘/文本输入；`long-press` 长按呼出次级操作 |
-| **Selection（选择与状态）** | `select` 进入选中集；`deselect` 移出选中集；`toggle-on` 二元开关开启；`toggle-off` 二元开关关闭；`check` 勾选/任务完成；`uncheck` 取消勾选/回到未完成 |
-| **Navigation（导航与层级）** | `open` 菜单/抽屉/面板/详情出现；`close` 浮层退场；`back` 返回上一处；`forward` 前进到下一处；`expand` 折叠区展开；`collapse` 展开区收起 |
-| **Editing（编辑与变更）** | `delete` 破坏性删除已提交；`cancel` 放弃未应用的操作；`undo` 撤销最近修改；`redo` 重做已撤销修改；`copy` 写入剪贴板；`paste` 粘贴剪贴板内容 |
-| **Movement（空间移动）** | `drag-start` 拖起元素；`drop` 落入有效目标；`snap` 吸附对齐；`swipe` 空间滑动切换；`reorder` 排序落位；`invalid-drop` 落入无效目标 |
-| **Communication（消息与提醒）** | `send` 发出消息/对象；`receive` 收到回复/对象；`notification` 非紧急新信息提示；`mention` 直接提醒用户；`typing` 文本输入的轻触键音；`reaction` 轻量回应 |
-| **Feedback（结果与状态反馈）** | `success` 操作按预期完成；`error` 操作失败需关注；`warning` 高风险状态需确认；`info` 中性系统事实提示；`blocked` 当前状态下被阻止；`retry` 对失败操作发起重试 |
-| **Progress（流程进度）** | `start` 会话/流程开始；`stop` 会话/流程结束；`progress-step` 长流程推进一小步；`complete` 多步流程抵达终态；`queued` 任务已入队等待；`checkpoint` 关键阶段已保存 |
-| **Loops（持续循环态）** | `loading` 加载等待；`processing` 持续处理中；`recording` 录制中；`connecting` 连接搜索中；`scanning` 扫描发现中；`streaming` 实时流传输中 |
-| **Media（媒体控制）** | `play` 播放/继续；`pause` 暂停；`seek` 拖动进度；`volume-change` 音量调节；`skip-next` 下一项；`skip-previous` 上一项 |
-| **System（系统与连接）** | `connect` 服务/设备已连接；`disconnect` 离线/断开；`lock` 锁定；`unlock` 解锁；`wake` 唤醒；`sleep` 休眠 |
-| **Reward（里程碑与奖励）** | `reward` 获得小单位回馈；`level-up` 等级/能力提升；`achievement` 稀有里程碑庆祝；`streak` 连续达成延展；`badge` 获得徽章；`bonus` 额外奖励 |
-| **Commerce（交易）** | `add-to-cart` / `remove-from-cart` / `checkout` / `purchase` / `coupon` / `refund` |
+| 分类                            | Cue 与语义定义                                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Input（输入接触）**           | `hover` 精细指针发现（未提交）；`press` 控件按下；`release` 控件回弹；`double-click` 快速二次激活；`focus` 控件就绪接收键盘/文本输入；`long-press` 长按呼出次级操作 |
+| **Selection（选择与状态）**     | `select` 进入选中集；`deselect` 移出选中集；`toggle-on` 二元开关开启；`toggle-off` 二元开关关闭；`check` 勾选/任务完成；`uncheck` 取消勾选/回到未完成               |
+| **Navigation（导航与层级）**    | `open` 菜单/抽屉/面板/详情出现；`close` 浮层退场；`back` 返回上一处；`forward` 前进到下一处；`expand` 折叠区展开；`collapse` 展开区收起                             |
+| **Editing（编辑与变更）**       | `delete` 破坏性删除已提交；`cancel` 放弃未应用的操作；`undo` 撤销最近修改；`redo` 重做已撤销修改；`copy` 写入剪贴板；`paste` 粘贴剪贴板内容                         |
+| **Movement（空间移动）**        | `drag-start` 拖起元素；`drop` 落入有效目标；`snap` 吸附对齐；`swipe` 空间滑动切换；`reorder` 排序落位；`invalid-drop` 落入无效目标                                  |
+| **Communication（消息与提醒）** | `send` 发出消息/对象；`receive` 收到回复/对象；`notification` 非紧急新信息提示；`mention` 直接提醒用户；`typing` 文本输入的轻触键音；`reaction` 轻量回应            |
+| **Feedback（结果与状态反馈）**  | `success` 操作按预期完成；`error` 操作失败需关注；`warning` 高风险状态需确认；`info` 中性系统事实提示；`blocked` 当前状态下被阻止；`retry` 对失败操作发起重试       |
+| **Progress（流程进度）**        | `start` 会话/流程开始；`stop` 会话/流程结束；`progress-step` 长流程推进一小步；`complete` 多步流程抵达终态；`queued` 任务已入队等待；`checkpoint` 关键阶段已保存    |
+| **Loops（持续循环态）**         | `loading` 加载等待；`processing` 持续处理中；`recording` 录制中；`connecting` 连接搜索中；`scanning` 扫描发现中；`streaming` 实时流传输中                           |
+| **Media（媒体控制）**           | `play` 播放/继续；`pause` 暂停；`seek` 拖动进度；`volume-change` 音量调节；`skip-next` 下一项；`skip-previous` 上一项                                               |
+| **System（系统与连接）**        | `connect` 服务/设备已连接；`disconnect` 离线/断开；`lock` 锁定；`unlock` 解锁；`wake` 唤醒；`sleep` 休眠                                                            |
+| **Reward（里程碑与奖励）**      | `reward` 获得小单位回馈；`level-up` 等级/能力提升；`achievement` 稀有里程碑庆祝；`streak` 连续达成延展；`badge` 获得徽章；`bonus` 额外奖励                          |
+| **Commerce（交易）**            | `add-to-cart` / `remove-from-cart` / `checkout` / `purchase` / `coupon` / `refund`                                                                                  |
 
 ---
 
@@ -153,13 +153,13 @@
 - **纯原版（10 个，可随时对照上游无损替换）**：`alert`、`card`、`context-menu`、`input`、`kbd`、`label`、`separator`、`switch`、`toggle`、`toggle-group`。
 - **已定制（8 个）**：
 
-| 目录 | 定制点与原因 |
-|---|---|
-| `button/` | `button.svelte` 新增 `variant="success"` |
-| `dialog/` | `dialog-content.svelte` 换 Tabler `x` 图标、新增 `mobileFullscreen` + safe-area、移除原版 `animate-in/out` 改由 `app.css` 统一驱动、改用 `z-(--z-dialog)`；`dialog-overlay.svelte` 同步改用 `z-(--z-dialog)` 与 `app.css` 淡入淡出 |
-| `drawer/` | `drawer-content.svelte` 新增左右方向抽屉竖向拖拽把手；层级统一走 `z-(--z-drawer)` |
-| `dropdown-menu/` | `dropdown-menu-sub-trigger.svelte` 换 Tabler `chevron-right` 图标（其余保持原版） |
-| `sidebar/` | 接入 `SHORTCUTS.sidebar` 与弹窗内屏蔽；`sidebar-mobile-drawer.svelte` 懒加载 `vaul-svelte`；`Tooltip.Provider` `delayDuration={0}`；桌面底色 `bg-sidebar-desktop` + `isolate`；全套子组件折叠过渡对齐 `ease-emphasized` 与 `motion-reduce:transition-none` |
-| `slider/` | 转发 `children` snippet（透出 `tickItems`），拆出 `range` / `thumb` / `tick` / `tick-label` / `thumb-label` 5 个子组件 |
-| `tabs/` | `tabs.svelte` / `tabs-trigger.svelte` 新增 `TabsContext` 与 `allowDeselect`（支持再次点击取消选中）；`tabs-list.svelte` 新增 `variant="line"` |
-| `tooltip/` | `tooltip-content.svelte`（含 arrow）改用 `z-(--z-tooltip)` |
+| 目录             | 定制点与原因                                                                                                                                                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `button/`        | `button.svelte` 新增 `variant="success"`                                                                                                                                                                                                                   |
+| `dialog/`        | `dialog-content.svelte` 换 Tabler `x` 图标、新增 `mobileFullscreen` + safe-area、移除原版 `animate-in/out` 改由 `app.css` 统一驱动、改用 `z-(--z-dialog)`；`dialog-overlay.svelte` 同步改用 `z-(--z-dialog)` 与 `app.css` 淡入淡出                         |
+| `drawer/`        | `drawer-content.svelte` 新增左右方向抽屉竖向拖拽把手；层级统一走 `z-(--z-drawer)`                                                                                                                                                                          |
+| `dropdown-menu/` | `dropdown-menu-sub-trigger.svelte` 换 Tabler `chevron-right` 图标（其余保持原版）                                                                                                                                                                          |
+| `sidebar/`       | 接入 `SHORTCUTS.sidebar` 与弹窗内屏蔽；`sidebar-mobile-drawer.svelte` 懒加载 `vaul-svelte`；`Tooltip.Provider` `delayDuration={0}`；桌面底色 `bg-sidebar-desktop` + `isolate`；全套子组件折叠过渡对齐 `ease-emphasized` 与 `motion-reduce:transition-none` |
+| `slider/`        | 转发 `children` snippet（透出 `tickItems`），拆出 `range` / `thumb` / `tick` / `tick-label` / `thumb-label` 5 个子组件                                                                                                                                     |
+| `tabs/`          | `tabs.svelte` / `tabs-trigger.svelte` 新增 `TabsContext` 与 `allowDeselect`（支持再次点击取消选中）；`tabs-list.svelte` 新增 `variant="line"`                                                                                                              |
+| `tooltip/`       | `tooltip-content.svelte`（含 arrow）改用 `z-(--z-tooltip)`                                                                                                                                                                                                 |

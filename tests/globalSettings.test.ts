@@ -54,9 +54,9 @@ describe("sanitizeGlobalSettings", () => {
     );
     expect(sanitizeGlobalSettings({ soundVolume: 4 }).soundVolume).toBe(1);
     expect(sanitizeGlobalSettings({ soundVolume: -1 }).soundVolume).toBe(0);
-    expect(
-      sanitizeGlobalSettings({ soundVolume: 0.333 }).soundVolume,
-    ).toBe(0.33);
+    expect(sanitizeGlobalSettings({ soundVolume: 0.333 }).soundVolume).toBe(
+      0.33,
+    );
     expect(sanitizeGlobalSettings({ soundVolume: "loud" }).soundVolume).toBe(
       SOUND_VOLUME_DEFAULT,
     );
@@ -84,7 +84,7 @@ describe("applyFontFamily", () => {
     delete document.documentElement.dataset.font;
   });
 
-  it("serif 时在根节点写入 data-font=\"serif\"，切回 sans 时移除", () => {
+  it('serif 时在根节点写入 data-font="serif"，切回 sans 时移除', () => {
     applyFontFamily("serif");
     expect(document.documentElement.dataset.font).toBe("serif");
 

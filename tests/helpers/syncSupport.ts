@@ -12,7 +12,10 @@
 import { vi } from "vitest";
 
 import { SyncEngine, syncEngine } from "@/features/sync/engine.svelte";
-import { SyncConfigStore, syncConfigStore } from "@/features/sync/config.svelte";
+import {
+  SyncConfigStore,
+  syncConfigStore,
+} from "@/features/sync/config.svelte";
 import { activeWork } from "@/features/sync/activeWork.svelte";
 import { installStorageHook, writeLocal } from "@/features/sync/storage";
 import { decodePayload } from "@/features/sync/payload";
@@ -70,7 +73,9 @@ export class FakeGitee {
   private authorized(url: URL, authHeader: string | null): boolean {
     const fromHeader = authHeader?.replace(/^Bearer\s+/i, "");
     const fromQuery = url.searchParams.get("access_token");
-    return fromHeader === this.expectedToken || fromQuery === this.expectedToken;
+    return (
+      fromHeader === this.expectedToken || fromQuery === this.expectedToken
+    );
   }
 
   private jsonResponse(status: number, payload?: unknown): Response {
@@ -146,7 +151,9 @@ export class FakeGitee {
       const gist: StoredGist = {
         files,
         description:
-          typeof parsed.description === "string" ? parsed.description : "quiz-app sync",
+          typeof parsed.description === "string"
+            ? parsed.description
+            : "quiz-app sync",
         updatedAt: new Date(this.now()).toISOString(),
       };
       this.gists.set(id, gist);
@@ -173,7 +180,8 @@ export class FakeGitee {
       const gist = this.gists.get(id);
       if (!gist) return this.jsonResponse(404, { message: "Not Found" });
 
-      if (method === "GET") return this.jsonResponse(200, this.gistBody(id, gist));
+      if (method === "GET")
+        return this.jsonResponse(200, this.gistBody(id, gist));
 
       if (method === "PATCH") {
         const parsed = JSON.parse(bodyText || "{}") as {
@@ -181,7 +189,8 @@ export class FakeGitee {
         };
         for (const [name, entry] of Object.entries(parsed.files ?? {})) {
           if (entry === null) gist.files.delete(name);
-          else if (typeof entry?.content === "string") gist.files.set(name, entry.content);
+          else if (typeof entry?.content === "string")
+            gist.files.set(name, entry.content);
         }
         gist.updatedAt = new Date(this.now()).toISOString();
         return this.jsonResponse(200, this.gistBody(id, gist));
@@ -326,7 +335,9 @@ export class SyncHarness {
   use(name: string): void {
     if (this.current === name) return;
     localStorage.clear();
-    for (const [key, value] of Object.entries(this.devices.get(name)?.storage ?? {})) {
+    for (const [key, value] of Object.entries(
+      this.devices.get(name)?.storage ?? {},
+    )) {
       writeLocal(key, value);
     }
     this.current = name;
@@ -387,7 +398,10 @@ export class SyncHarness {
   }
 
   /** 切到某台设备 → 执行逻辑 → 推进时钟并存回快照。 */
-  async on<T>(name: string, fn: (engine: SyncEngine) => Promise<T>): Promise<T> {
+  async on<T>(
+    name: string,
+    fn: (engine: SyncEngine) => Promise<T>,
+  ): Promise<T> {
     const engine = this.engine(name);
     const result = await fn(engine);
     this.tick();
@@ -408,7 +422,12 @@ export class SyncHarness {
       `quiz_app_questions_${hash}`,
       JSON.stringify([
         { id: "q1", type: "memory", question: marker, answer: marker },
-        { id: "q2", type: "memory", question: `${marker}2`, answer: `${marker}2` },
+        {
+          id: "q2",
+          type: "memory",
+          question: `${marker}2`,
+          answer: `${marker}2`,
+        },
       ]),
     );
     if (withState) {
@@ -417,7 +436,9 @@ export class SyncHarness {
         JSON.stringify({ currentRound: 1, memory: { progress: {} } }),
       );
     }
-    const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
+    const general = JSON.parse(
+      localStorage.getItem("quiz_app_general") ?? "{}",
+    );
     general.library = [
       ...(general.library ?? []).filter((b: { id: string }) => b.id !== hash),
       { id: hash, name, mode: "memory", count: 2, addedAt: this.clock },
@@ -427,7 +448,9 @@ export class SyncHarness {
   }
 
   setActive(hash: string | null): void {
-    const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
+    const general = JSON.parse(
+      localStorage.getItem("quiz_app_general") ?? "{}",
+    );
     general.activeBank = hash;
     localStorage.setItem("quiz_app_general", JSON.stringify(general));
     this.tick();
@@ -449,7 +472,9 @@ export class SyncHarness {
   }
 
   moveBankToTop(hash: string): void {
-    const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
+    const general = JSON.parse(
+      localStorage.getItem("quiz_app_general") ?? "{}",
+    );
     const library = (general.library ?? []) as Array<{ id: string }>;
     const entry = library.find((item) => item.id === hash);
     if (!entry) throw new Error(`题库不在列表里：${hash}`);
@@ -461,7 +486,9 @@ export class SyncHarness {
   deleteBank(hash: string): void {
     localStorage.removeItem(`quiz_app_questions_${hash}`);
     localStorage.removeItem(`quiz_app_state_${hash}`);
-    const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
+    const general = JSON.parse(
+      localStorage.getItem("quiz_app_general") ?? "{}",
+    );
     general.library = (general.library ?? []).filter(
       (b: { id: string }) => b.id !== hash,
     );
@@ -470,7 +497,9 @@ export class SyncHarness {
   }
 
   localLibrary(): Array<{ id: string; name: string }> {
-    const general = JSON.parse(localStorage.getItem("quiz_app_general") ?? "{}");
+    const general = JSON.parse(
+      localStorage.getItem("quiz_app_general") ?? "{}",
+    );
     return general.library ?? [];
   }
 
@@ -484,7 +513,10 @@ export class SyncHarness {
     return this.fake.filesOf(gistId);
   }
 
-  async cloudShard(gistId: string, hash: string): Promise<ShardSnapshot | null> {
+  async cloudShard(
+    gistId: string,
+    hash: string,
+  ): Promise<ShardSnapshot | null> {
     const raw = this.cloudFiles(gistId)[shardFileName(shardIndexOf(hash))];
     if (!raw) return null;
     const json = await decodePayload(raw);
