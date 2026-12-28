@@ -115,7 +115,7 @@
             "overflow-x-hidden overflow-y-auto",
             edges.scrollable ? "overscroll-y-contain" : "overscroll-y-none",
           ],
-      hideScrollbar && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+      hideScrollbar && "scrollbar-none [&::-webkit-scrollbar]:hidden",
       viewportClass,
     )}
   >

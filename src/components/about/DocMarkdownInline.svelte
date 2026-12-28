@@ -44,7 +44,7 @@
       <IconExternalLink
         size={12}
         stroke={1.75}
-        class="inline shrink-0 translate-y-[1px] opacity-65"
+        class="inline shrink-0 translate-y-px opacity-65"
         aria-hidden="true"
       />
     </a>

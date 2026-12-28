@@ -38,7 +38,7 @@
     label,
     tooltip,
     shortcut,
-    rotateClass = "hover:rotate-[10deg]",
+    rotateClass = "hover:rotate-10",
     expanded,
     pressed = false,
     onclick,

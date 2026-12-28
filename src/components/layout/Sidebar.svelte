@@ -529,7 +529,7 @@
             <IconAdjustments size={18} stroke={1.75} />
             {#if syncIssue}
               <span
-                class="absolute -end-0.5 -top-0.5 size-2 rounded-full bg-destructive"
+                class="absolute -inset-e-0.5 -top-0.5 size-2 rounded-full bg-destructive"
                 aria-hidden="true"
               ></span>
             {/if}

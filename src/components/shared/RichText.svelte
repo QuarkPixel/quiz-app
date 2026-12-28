@@ -63,15 +63,15 @@
 {/snippet}
 
 {#if inline}
-  <span class={cn("break-words whitespace-pre-wrap", className)}>
+  <span class={cn("wrap-break-word whitespace-pre-wrap", className)}>
     <RichTextInline nodes={inlineNodes} />
   </span>
 {:else if blockNodes.length === 1 && blockNodes[0].kind === "paragraph"}
-  <div class={cn("break-words whitespace-pre-wrap", className)}>
+  <div class={cn("wrap-break-word whitespace-pre-wrap", className)}>
     <RichTextInline nodes={blockNodes[0].children} />
   </div>
 {:else}
-  <div class={cn("flex flex-col gap-2 break-words", className)}>
+  <div class={cn("flex flex-col gap-2 wrap-break-word", className)}>
     {#each blockNodes as block, index (index)}
       {@render renderBlock(block)}
     {/each}

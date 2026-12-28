@@ -173,7 +173,7 @@
 >
   <div class="flex min-h-0 flex-1 flex-col pt-(--app-shell-content-top)">
     <div
-      class="session-grid grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] justify-center transition-[grid-template-columns] duration-[450ms] ease-emphasized"
+      class="session-grid grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] justify-center transition-[grid-template-columns] duration-450 ease-emphasized"
       style:grid-template-columns={columns}
     >
       <section class="session-main flex min-h-0 min-w-0 flex-col">

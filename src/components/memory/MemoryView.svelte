@@ -263,7 +263,7 @@
       icon={IconSettings}
       label="当前题库设置"
       shortcut="toggleSettings"
-      rotateClass="hover:rotate-[30deg]"
+      rotateClass="hover:rotate-30"
       expanded={modal.showSettings}
       onclick={() => modal.toggleSettings()}
       onPrefetch={() => void memorySettingsLoader.load()}
@@ -273,7 +273,7 @@
       icon={IconBook2}
       label="总览"
       shortcut="toggleReview"
-      rotateClass="hover:rotate-[10deg]"
+      rotateClass="hover:rotate-10"
       expanded={modal.showOverview}
       onclick={() => modal.toggleOverview()}
       onPrefetch={() => void memoryOverviewLoader.load()}
@@ -349,7 +349,7 @@
           label="查看本轮题目"
           tooltip="查看本轮题目"
           shortcut="togglePool"
-          rotateClass="hover:-rotate-[8deg]"
+          rotateClass="hover:rotate-[-8deg]"
           onclick={() => setPoolDrawerOpen(true)}
         />
       {:else}
@@ -358,7 +358,7 @@
           label="查看本轮题目"
           tooltip="{session.appState.ui.showPool ? '收起' : '展开'}本轮题目"
           shortcut="togglePool"
-          rotateClass="hover:-rotate-[8deg]"
+          rotateClass="hover:rotate-[-8deg]"
           pressed={session.appState.ui.showPool}
           onclick={() => session.togglePool()}
         />

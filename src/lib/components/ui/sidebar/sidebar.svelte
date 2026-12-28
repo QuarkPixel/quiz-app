@@ -92,8 +92,8 @@
       class={cn(
         "fixed inset-y-0 z-(--z-local) hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-emphasized motion-reduce:transition-none md:flex",
         side === "left"
-          ? "start-0 group-data-[collapsible=offcanvas]:start-[calc(var(--sidebar-width)*-1)]"
-          : "end-0 group-data-[collapsible=offcanvas]:end-[calc(var(--sidebar-width)*-1)]",
+          ? "inset-s-0 group-data-[collapsible=offcanvas]:-inset-s-(--sidebar-width)"
+          : "inset-e-0 group-data-[collapsible=offcanvas]:-inset-e-(--sidebar-width)",
         // Adjust the padding for floating and inset variants.
         variant === "floating" || variant === "inset"
           ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"

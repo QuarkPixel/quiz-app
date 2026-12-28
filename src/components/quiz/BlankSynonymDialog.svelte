@@ -130,7 +130,7 @@
                 第 {item.index + 1} 空
               </span>
             {/if}
-            <div class="font-mono leading-5 break-words">
+            <div class="font-mono leading-5 wrap-break-word">
               <span class="text-muted-foreground">{item.existing}</span><span
                 class="whitespace-pre text-foreground"
               >
