@@ -15,22 +15,16 @@
 import { describe, it, expect, test } from "vitest";
 import {
   DEVICE_LOCAL_BANK_FIELDS,
-  DEVICE_LOCAL_GENERAL_FIELDS,
   SYNCED_BANK_FIELDS,
-  SYNCED_GENERAL_FIELDS,
   attachDeviceLocal,
   stripDeviceLocal,
 } from "@/features/sync/model/policy";
-import type { GeneralSnapshot } from "@/features/sync/types";
 import type { StoredState } from "@/types";
 
 // ── 1. 编译期穷尽（护栏本体在 src 里，见下） ───────────────────────────────
 //
-// **注意**：类型层面的穷尽检查**不能写在测试文件里**——`pnpm check` 用的是
-// `tsconfig.json`，它的 `include` 只有 `src/**`，`tests/` 根本不参与类型检查，
-// 写在测试里等于没有护栏（这个坑真踩过：加了个假字段，检查依然是 0 错）。
-//
-// 所以护栏搬到了 `model/policy.ts` 末尾（`POLICY_COVERAGE`），由 `pnpm check` 兜住。
+// **说明**：类型层面的穷尽检查放在 `model/policy.ts` 末尾（`POLICY_COVERAGE`），
+// 紧邻字段登记表维护，由 `pnpm check`（`tsconfig.json` + `tests/tsconfig.json` + `tsconfig.node.json`）兜住。
 // 这里只做两件事：确认那几项都是 `true`、以及做运行期行为检查。
 
 import { POLICY_COVERAGE } from "@/features/sync/model/policy";

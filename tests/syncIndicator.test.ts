@@ -16,7 +16,7 @@ import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
 import { preloadSound } from "@/sound/app";
 import { syncConfigStore } from "@/features/sync/config.svelte";
-import { syncEngine } from "@/features/sync/engine.svelte";
+import { syncEngine, type SyncOutcome } from "@/features/sync/engine.svelte";
 import { installStorageHook } from "@/features/sync/storage";
 import { resetSyncSingletons, SyncHarness } from "./helpers/syncSupport";
 
@@ -129,6 +129,17 @@ function expectBreathing(tone: string): void {
   );
 }
 
+const IDLE_OUTCOME: SyncOutcome = {
+  pushed: 0,
+  pulled: 0,
+  newOnCloud: 0,
+  newLocally: 0,
+  removed: 0,
+  settingsChanged: false,
+  conflicts: [],
+  awaiting: [],
+};
+
 beforeEach(() => {
   installStorageHook();
   resetSyncSingletons();
@@ -139,6 +150,7 @@ beforeEach(() => {
     phase: "idle",
     message: "还没同步过",
     at: 0,
+    lastSyncAt: 0,
     remoteCount: 0,
     remoteBanks: 0,
     conflicts: [],
@@ -289,7 +301,7 @@ describe("头部的云同步指示点", () => {
       expect(indicator()?.getAttribute("aria-disabled")).toBe("false");
       expectToneDot();
 
-      const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(undefined);
+      const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(IDLE_OUTCOME);
       indicator()?.click();
       expect(spy, "绿色时点一下应该触发一次同步").toHaveBeenCalledTimes(1);
       // 绿色点击是同步，不是把人送去设置
@@ -448,7 +460,7 @@ describe("头部的云同步指示点", () => {
         phase: "error",
         message: "云端那条 Gist 不见了（被删了，或令牌换了账号）。",
       };
-      return { pushed: 0, pulled: 0, conflicts: 0 };
+      return IDLE_OUTCOME;
     });
     indicator()?.click();
     await vi.waitFor(() => {
@@ -474,7 +486,7 @@ describe("头部的云同步指示点", () => {
         phase: "idle",
         message: "已同步",
       };
-      return { pushed: 0, pulled: 0, conflicts: 0 };
+      return IDLE_OUTCOME;
     });
     indicator()?.click();
     await vi.waitFor(() => {

@@ -19,7 +19,6 @@ import {
   bankContentHash,
   bankProgressHash,
   collectLocalState,
-  stableHash,
   syncableGeneralHash,
   type BankRecord,
   type CollectedState,
@@ -88,7 +87,7 @@ function makeBankSnapshot(
 function localBank(
   bankId: string,
   name: string,
-  options: { localAt?: number; state?: unknown } = {},
+  options: { localAt?: number; state?: unknown; marker?: string } = {},
 ): BankRecord {
   const snapshot = makeBankSnapshot(name, options);
   return {
@@ -104,7 +103,7 @@ function localBank(
 function remoteBank(
   bankId: string,
   name: string,
-  options: { state?: unknown } = {},
+  options: { state?: unknown; marker?: string } = {},
 ): RemoteBank {
   const snapshot = makeBankSnapshot(name, options);
   return {
@@ -694,7 +693,7 @@ describe("合并计划", () => {
     const local = localBank(HASH_A, "题库一", { localAt: 100 });
     const remote = remoteBank(HASH_A, "题库一");
     const general = {
-      library: [{ hash: HASH_A, name: "题库一", mode: "memory" as const, count: 1 }],
+      library: [{ id: HASH_A, name: "题库一", mode: "memory" as const, count: 1 }],
     };
     const plan = buildSyncPlan({
       local: localState([local], general),
@@ -1019,13 +1018,13 @@ describe("general 的合并", () => {
 
   test("题库名按「哪边改过听哪边」：云端改了名就跟着改", () => {
     const base = normalizeGeneralSnapshot({
-      library: [{ hash: HASH_A, name: "旧名字" }],
+      library: [{ id: HASH_A, name: "旧名字" }],
     });
     const local = normalizeGeneralSnapshot({
-      library: [{ hash: HASH_A, name: "旧名字" }],
+      library: [{ id: HASH_A, name: "旧名字" }],
     });
     const remote = normalizeGeneralSnapshot({
-      library: [{ hash: HASH_A, name: "新名字" }],
+      library: [{ id: HASH_A, name: "新名字" }],
     });
     const merged = mergeGeneral({
       local,
@@ -1050,8 +1049,8 @@ describe("「设置也变了」这条信号", () => {
       [localBank(HASH_A, "题库一"), localBank(HASH_B, "题库二")],
       {
         library: [
-          { hash: HASH_B, name: "题库二" },
-          { hash: HASH_A, name: "题库一" },
+          { id: HASH_B, name: "题库二" },
+          { id: HASH_A, name: "题库一" },
         ],
       },
     );
@@ -1059,8 +1058,8 @@ describe("「设置也变了」这条信号", () => {
       [remoteBank(HASH_A, "题库一"), remoteBank(HASH_B, "题库二")],
       {
         library: [
-          { hash: HASH_A, name: "题库一" },
-          { hash: HASH_B, name: "题库二" },
+          { id: HASH_A, name: "题库一" },
+          { id: HASH_B, name: "题库二" },
         ],
       },
     );
@@ -1077,8 +1076,8 @@ describe("「设置也变了」这条信号", () => {
         },
         normalizeGeneralSnapshot({
           library: [
-            { hash: HASH_A, name: "题库一" },
-            { hash: HASH_B, name: "题库二" },
+            { id: HASH_A, name: "题库一" },
+            { id: HASH_B, name: "题库二" },
           ],
         }),
       ),
@@ -1091,7 +1090,7 @@ describe("「设置也变了」这条信号", () => {
 
   test("导入一个新题库 → 不算设置变了（那是「新增」在报的事）", () => {
     const local = localState([localBank(HASH_A, "题库一")], {
-      library: [{ hash: HASH_A, name: "题库一" }],
+      library: [{ id: HASH_A, name: "题库一" }],
     });
     const remote = remoteState([], {});
 
@@ -1107,11 +1106,11 @@ describe("「设置也变了」这条信号", () => {
   test("只有云端改过设置 → 设置变了", () => {
     const local = localState([localBank(HASH_A, "题库一")], {
       globalSettings: { soundEnabled: false },
-      library: [{ hash: HASH_A, name: "题库一" }],
+      library: [{ id: HASH_A, name: "题库一" }],
     });
     const remote = remoteState([remoteBank(HASH_A, "题库一")], {
       globalSettings: { soundEnabled: true },
-      library: [{ hash: HASH_A, name: "题库一" }],
+      library: [{ id: HASH_A, name: "题库一" }],
     });
 
     const plan = buildSyncPlan({
@@ -1121,7 +1120,7 @@ describe("「设置也变了」这条信号", () => {
         { [bankRowKey(HASH_A)]: local.banks.get(HASH_A)!.contentHash },
         normalizeGeneralSnapshot({
           globalSettings: { soundEnabled: false },
-          library: [{ hash: HASH_A, name: "题库一" }],
+          library: [{ id: HASH_A, name: "题库一" }],
         }),
       ),
     });
@@ -1133,12 +1132,12 @@ describe("「设置也变了」这条信号", () => {
     const local = localState([localBank(HASH_A, "题库一")], {
       activeBank: HASH_A,
       globalSettings: { sound: true },
-      library: [{ hash: HASH_A, name: "题库一" }],
+      library: [{ id: HASH_A, name: "题库一" }],
     });
     const remote = remoteState([remoteBank(HASH_A, "题库一")], {
       activeBank: HASH_A,
       globalSettings: { sound: true },
-      library: [{ hash: HASH_A, name: "题库一" }],
+      library: [{ id: HASH_A, name: "题库一" }],
     });
 
     const plan = buildSyncPlan({
@@ -1156,10 +1155,10 @@ describe("「设置也变了」这条信号", () => {
 
   test("改名只算设置变了（题库内容哈希不看名字，别报成「上传」）", () => {
     const local = localState([localBank(HASH_A, "新名字")], {
-      library: [{ hash: HASH_A, name: "新名字" }],
+      library: [{ id: HASH_A, name: "新名字" }],
     });
     const remote = remoteState([remoteBank(HASH_A, "旧名字")], {
-      library: [{ hash: HASH_A, name: "旧名字" }],
+      library: [{ id: HASH_A, name: "旧名字" }],
     });
 
     const plan = buildSyncPlan({
@@ -1167,7 +1166,7 @@ describe("「设置也变了」这条信号", () => {
       remote,
       meta: metaWith(
         { [bankRowKey(HASH_A)]: local.banks.get(HASH_A)!.contentHash },
-        normalizeGeneralSnapshot({ library: [{ hash: HASH_A, name: "旧名字" }] }),
+        normalizeGeneralSnapshot({ library: [{ id: HASH_A, name: "旧名字" }] }),
       ),
     });
 
@@ -1392,6 +1391,7 @@ describe("同步元数据", () => {
         },
       },
       generalBaseline: baseline,
+      conflicts: {},
     });
     const meta = loadSyncMeta();
     expect(meta.bootstrapped).toBe(true);

@@ -23,8 +23,10 @@ afterEach(() => {
 function client(gistId = ""): GiteeClient {
   return new GiteeClient({
     apiBase: FAKE_GITEE_BASE,
+    enabled: true,
     token: "good-token",
     gistId,
+    gistUrl: "",
     autoSync: true,
   });
 }
@@ -82,8 +84,10 @@ describe("Gitee 客户端", () => {
   test("令牌不对时抛出可读的中文错误", async () => {
     const bad = new GiteeClient({
       apiBase: FAKE_GITEE_BASE,
+      enabled: true,
       token: "wrong-token",
       gistId: "",
+      gistUrl: "",
       autoSync: true,
     });
     await expect(bad.createGist({ "a.json": "x" })).rejects.toThrow(GiteeError);

@@ -9,11 +9,19 @@ import { hasPendingLocalChanges, sha1Hex } from "@/features/sync/pending";
 import { canonicalJson, stableHash } from "@/features/sync/hash";
 import { same } from "@/features/sync/model/same";
 import {
+  bankContentHash,
   bankFullHash,
-  type CollectedBank,
+  bankProgressHash,
+  syncableGeneralHash,
+  type BankRecord,
   type CollectedState,
 } from "@/features/sync/collect";
-import { bankRowKey, type GeneralSnapshot, type SyncMeta } from "@/features/sync/types";
+import {
+  bankRowKey,
+  shardIndexOf,
+  type GeneralSnapshot,
+  type SyncMeta,
+} from "@/features/sync/types";
 
 function makeGeneral(overrides: Partial<GeneralSnapshot> = {}): GeneralSnapshot {
   return {
@@ -25,20 +33,24 @@ function makeGeneral(overrides: Partial<GeneralSnapshot> = {}): GeneralSnapshot 
   };
 }
 
-function makeBank(id: string, name = "库一"): CollectedBank {
+function makeBank(id: string, name = "库一"): BankRecord {
+  const snapshot = {
+    mode: "memory" as const,
+    name,
+    questions: [{ id: "q1", type: "memory", question: "q", answer: "a" }],
+    state: { currentRound: 1 },
+  };
   return {
     bankId: id,
-    mtime: 1000,
-    snapshot: {
-      mode: "memory",
-      name,
-      questions: [{ id: "q1", type: "memory", question: "q", answer: "a" }],
-      state: { currentRound: 1 },
-    },
+    shard: shardIndexOf(id),
+    contentHash: bankContentHash(snapshot),
+    progressHash: bankProgressHash(snapshot),
+    localAt: 1000,
+    snapshot,
   };
 }
 
-function makeCleanStateAndMeta(bank: CollectedBank): {
+function makeCleanStateAndMeta(bank: BankRecord): {
   local: CollectedState;
   meta: SyncMeta;
 } {
@@ -47,21 +59,26 @@ function makeCleanStateAndMeta(bank: CollectedBank): {
   });
   const local: CollectedState = {
     general,
-    generalMtime: 1000,
+    generalHash: syncableGeneralHash(general),
+    generalLocalAt: 1000,
+    generalHasEdits: true,
     banks: new Map([[bank.bankId, bank]]),
   };
   const meta: SyncMeta = {
-    lastSyncAt: 1000,
+    lastSyncedAt: 1000,
+    bootstrapped: true,
     generalBaseline: makeGeneral({
       library: [{ id: bank.bankId, name: bank.snapshot.name, mode: "memory", count: 1, addedAt: 1 }],
     }),
     rows: {
       [bankRowKey(bank.bankId)]: {
         remoteHash: bankFullHash(bank.snapshot),
+        syncedAt: 1000,
+        remoteUpdatedAt: 1000,
         snapshot: { mode: "memory", state: bank.snapshot.state },
       },
     },
-    conflicts: [],
+    conflicts: {},
   };
   return { local, meta };
 }

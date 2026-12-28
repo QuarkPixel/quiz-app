@@ -18,7 +18,7 @@ import AppShellHarness from "./harnesses/AppShellHarness.svelte";
 import { SHORTCUTS } from "@/config";
 import { globalSettingsDialog } from "@/features/globalSettingsDialog.svelte";
 import { syncConfigStore } from "@/features/sync/config.svelte";
-import { syncEngine } from "@/features/sync/engine.svelte";
+import { syncEngine, type SyncOutcome } from "@/features/sync/engine.svelte";
 import {
   handleSyncNowShortcut,
   isSyncNowShortcut,
@@ -73,7 +73,7 @@ describe("同步快捷键：键位识别", () => {
     expect(
       isSyncNowShortcut(
         keydownOn(document.body, {
-          key: SHORTCUTS.exportProgress,
+          key: SHORTCUTS.copyQuestion,
         }),
       ),
     ).toBe(false);
@@ -138,6 +138,17 @@ describe("同步快捷键：等价于点击指示点", () => {
   });
 });
 
+const IDLE_OUTCOME: SyncOutcome = {
+  pushed: 0,
+  pulled: 0,
+  newOnCloud: 0,
+  newLocally: 0,
+  removed: 0,
+  settingsChanged: false,
+  conflicts: [],
+  awaiting: [],
+};
+
 describe("接线：窗口监听挂在页头上", () => {
   let app: ReturnType<typeof mount> | null = null;
   let target: HTMLElement;
@@ -151,6 +162,7 @@ describe("接线：窗口监听挂在页头上", () => {
       phase: "idle",
       message: "还没同步过",
       at: 0,
+      lastSyncAt: 0,
       remoteCount: 0,
       remoteBanks: 0,
       conflicts: [],
@@ -187,7 +199,7 @@ describe("接线：窗口监听挂在页头上", () => {
   it("窗口上按 ⌘Y → 同步一次（跟点指示点同一个动作）", () => {
     enableSync();
     render();
-    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(undefined);
+    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(IDLE_OUTCOME);
 
     const event = keydownOn(window);
     flushSync();
@@ -199,7 +211,7 @@ describe("接线：窗口监听挂在页头上", () => {
   it("云同步关着 → 快捷键不存在（不碰按键、也不同步）", () => {
     syncConfigStore.update({ enabled: false, token: "tok", gistId: "" });
     render();
-    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(undefined);
+    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(IDLE_OUTCOME);
 
     const event = keydownOn(window);
     flushSync();
@@ -216,11 +228,7 @@ describe("接线：窗口监听挂在页头上", () => {
       message: "Gitee 令牌无效或过期",
     };
     render();
-    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue({
-      pushed: 0,
-      pulled: 0,
-      conflicts: 0,
-    });
+    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(IDLE_OUTCOME);
 
     keydownOn(window);
     await vi.waitFor(() => {
@@ -237,20 +245,16 @@ describe("接线：窗口监听挂在页头上", () => {
       phase: "conflict",
       conflicts: [
         {
-          bankHash: "h1",
-          title: "题库一",
-          localMtime: 1,
-          remoteMtime: 2,
-          reason: "both-modified",
+          bankId: "h1",
+          name: "题库一",
+          detail: "两边都改过",
+          localAt: 1,
+          remoteHash: "remote-hash",
         },
       ],
     };
     render();
-    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue({
-      pushed: 0,
-      pulled: 0,
-      conflicts: 0,
-    });
+    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(IDLE_OUTCOME);
 
     keydownOn(window);
     flushSync();
@@ -263,7 +267,7 @@ describe("接线：窗口监听挂在页头上", () => {
   it("正在同步中按 ⌘Y → 空操作（跟不可点的指示点一致），按键仍然吃掉", () => {
     enableSync();
     render();
-    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(undefined);
+    const spy = vi.spyOn(syncEngine, "sync").mockResolvedValue(IDLE_OUTCOME);
     syncEngine.status = { ...syncEngine.status, phase: "syncing" };
 
     const event = keydownOn(window);

@@ -327,7 +327,6 @@ describe("引擎（端到端，对着替身）", () => {
     const engine = h.open("A");
     h.seedBank(HASH_A, "题库一", "云端版");
     await engine.sync();
-    const gistId = h.store("A").value.gistId;
     h.tick();
     h.save("A");
 
@@ -1089,8 +1088,8 @@ describe("引擎（端到端，对着替身）", () => {
     h.save("A");
 
     // B 端推一个新题库到云端
-    h.freshDevice("B", gistId);
-    const b = h.open("B");
+    h.freshDevice("B");
+    const b = h.open("B", { gistId });
     await b.sync();
     h.seedBank(HASH_B, "云端新题库", "新题");
     await b.sync();

@@ -31,6 +31,16 @@ function plan(pushShards: number[]): SyncPlan {
 }
 
 function action(bankId: string, kind: BankAction["kind"]): BankAction {
+  if (kind === "conflict") {
+    return {
+      bankId,
+      name: "题库",
+      kind,
+      conflictKind: "both-present",
+      localAt: 0,
+      reason: "测试",
+    };
+  }
   return { bankId, name: "题库", kind, localAt: 0, reason: "测试" };
 }
 

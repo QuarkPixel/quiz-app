@@ -13,7 +13,6 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 
-import type { SyncEngine } from "@/features/sync/engine.svelte";
 import { shardFileName, shardIndexOf } from "@/features/sync/types";
 import { decodePayload, encodePayload } from "@/features/sync/payload";
 import { SyncHarness } from "./helpers/syncSupport";
@@ -698,7 +697,7 @@ test("跨层集成：BankStore + storageBus + MemorySession + SyncEngine 联动�
   const { subscribeStoredStateWrite } = await import("@/store");
 
   h.freshDevice("A");
-  h.seedBank(HASH_A, "计基概念", "题 1", { mode: "memory" });
+  h.seedBank(HASH_A, "计基概念", "题 1");
   h.open("A");
   await h.on("A", (engine) => engine.sync());
   const gistId = h.store("A").value.gistId;
@@ -716,7 +715,7 @@ test("跨层集成：BankStore + storageBus + MemorySession + SyncEngine 联动�
   expect(initialBank?.mode).toBe("memory");
   if (!initialBank || initialBank.mode !== "memory") return;
 
-  const session = new MemorySession(initialBank, { toast: () => {} });
+  const session = new MemorySession(initialBank, { toast: () => {}, flash: () => {} });
   const offState = subscribeStoredStateWrite((bankId) => {
     if (bankId === HASH_A) session.reloadFromStorage();
   });

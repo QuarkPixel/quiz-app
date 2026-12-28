@@ -241,9 +241,15 @@ export function resetSyncSingletons(): void {
   syncConfigStore.reload();
   syncEngine.pendingChanges = false;
   syncEngine.targetMissing = false;
-  syncEngine.status = { phase: "idle", message: "", at: 0 };
-  syncEngine.conflicts = [];
-  syncEngine.lastOutcome = null;
+  syncEngine.status = {
+    phase: "idle",
+    message: "",
+    at: 0,
+    lastSyncAt: 0,
+    remoteCount: 0,
+    remoteBanks: 0,
+    conflicts: [],
+  };
 }
 
 // ── 多设备脚手架 ─────────────────────────────────────────────────────────────

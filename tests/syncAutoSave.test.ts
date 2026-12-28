@@ -26,7 +26,7 @@ function makeMemoryBank(count = 2): MemoryBank {
   const questions: MemoryQuestion[] = Array.from({ length: count }, (_, i) => ({
     id: `m-${i + 1}`,
     type: "memory",
-    stem: `题干 ${i + 1}`,
+    question: `题干 ${i + 1}`,
     answer: `答案 ${i + 1}`,
   }));
   return {
@@ -91,7 +91,14 @@ describe("GiteeClient keepalive 载荷守卫", () => {
     });
 
     const client = new GiteeClient(
-      { apiBase: FAKE_GITEE_BASE, token: "tok", gistId: "g1" },
+      {
+        apiBase: FAKE_GITEE_BASE,
+        enabled: true,
+        token: "tok",
+        gistId: "g1",
+        gistUrl: "",
+        autoSync: true,
+      },
       { keepalive: true },
     );
 
@@ -124,7 +131,14 @@ describe("GiteeClient keepalive 载荷守卫", () => {
     });
 
     const client = new GiteeClient(
-      { apiBase: FAKE_GITEE_BASE, token: "tok", gistId: "g1" },
+      {
+        apiBase: FAKE_GITEE_BASE,
+        enabled: true,
+        token: "tok",
+        gistId: "g1",
+        gistUrl: "",
+        autoSync: true,
+      },
       { keepalive: true },
     );
 
