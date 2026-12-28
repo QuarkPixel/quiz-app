@@ -152,5 +152,8 @@ test-results/
 .workbuddy-ai/
 .workbuddy/
 
+# 本地编辑器配置，不进仓库
+.zed/
+
 # 本地待办清单，不进仓库
 TODO.md
