@@ -410,6 +410,7 @@ export class QuizSession extends ProgressSessionBase {
       );
       this.appState = next;
       this.flow = resetFlow();
+      this.pendingFilterType = null;
       if (!this.restoreQuizSession()) {
         this.selectNext({ silentCompletion: true });
       } else {

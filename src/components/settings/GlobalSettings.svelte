@@ -200,6 +200,7 @@
         showToast("暂无可恢复的同步前备份", undefined, "destructive");
         return;
       }
+      syncEngine.clearTransientUiState();
       appSound.play("data-imported");
       showToast(
         "已恢复同步前备份",

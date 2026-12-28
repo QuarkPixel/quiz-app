@@ -180,6 +180,28 @@ describe("写回本地时贴回本机的设备本地字段", () => {
     expect("ui" in merged).toBe(false);
     expect("activePool" in merged).toBe(false);
   });
+
+  it("覆写本地进度时丢弃旧 quizSession，避免把旧判分页/草稿贴回云端进度", () => {
+    const localWithQuizSession = {
+      ...FULL_STATE,
+      quizSession: {
+        currentId: "q1",
+        phase: "judged",
+        correct: false,
+        selectedAnswers: [1],
+        blankAnswerInputs: [],
+        optionOrder: [0, 1],
+        rev: 3,
+      },
+    };
+    const merged = attachDeviceLocal(
+      { currentRound: 0, masteredIds: [], activePool: [], resetRev: 1 },
+      localWithQuizSession,
+    )!;
+    expect(merged.ui).toEqual(FULL_STATE.ui);
+    expect(merged.filterType).toBe(FULL_STATE.filterType);
+    expect("quizSession" in merged).toBe(false);
+  });
 });
 
 /**

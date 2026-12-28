@@ -934,6 +934,59 @@ describe("引擎（端到端，对着替身）", () => {
     expect(b.status.conflicts).toEqual([]);
   });
 
+  test("冲突裁决期间断网失败后清空未落地裁决：重连后重新冲突提示，不静默覆盖新本地进度", async () => {
+    h.freshDevice("A");
+    const a = h.open("A");
+    h.seedBank(HASH_A, "题库一", "initial");
+    h.studyBank(HASH_A, 1);
+    await a.sync();
+    const gistId = h.store("A").value.gistId;
+    h.tick();
+    h.save("A");
+
+    h.freshDevice("B");
+    const b = h.open("B", { gistId });
+    await b.sync();
+    h.tick();
+    h.save("B");
+
+    // A 推 round 3，B 本地改 round 2 → 制造冲突
+    h.engine("A");
+    h.studyBank(HASH_A, 3);
+    await a.sync();
+    h.tick();
+    h.save("A");
+
+    h.engine("B");
+    h.studyBank(HASH_A, 2);
+    const first = await b.sync();
+    expect(first.conflicts).toEqual([HASH_A]);
+
+    // 点击「保留云端」时刚好断网失败
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }) as typeof globalThis.fetch,
+    );
+    try {
+      await b.keepRemote();
+      expect(b.status.phase).toBe("offline");
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+
+    // 用户离线期间继续推进到 round 5，恢复联网后再次同步：
+    // 绝不能沿用上次失败的「保留云端」静默擦掉 round 5，必须重新报冲突
+    h.studyBank(HASH_A, 5);
+    const afterReconnect = await b.sync();
+    expect(afterReconnect.conflicts).toEqual([HASH_A]);
+    expect(
+      JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}"),
+    ).toMatchObject({ currentRound: 5 });
+  });
+
   test("远程同步覆盖本地前自动留一份同步前备份，且纯上传不会冲掉这份备份", async () => {
     const { getPreSyncBackupMeta, restorePreSyncBackup } =
       await import("@/features/sync/localBackup");

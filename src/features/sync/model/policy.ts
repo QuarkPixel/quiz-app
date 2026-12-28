@@ -48,15 +48,17 @@ if (import.meta.env.DEV) {
 }
 
 /**
- * **明确不参与同步**的字段：每台设备各自维护的纯视图与本地会话状态。
- *
- * - `ui` / `filterType`：面板开合、题型筛选，传了只会让另一台设备被动改变界面；
- * - `quizSession`：刷题屏上临时会话草稿，由本机各自恢复；
- * - （`general` 里的 `activeBank` 同理，见 `DEVICE_LOCAL_GENERAL_FIELDS`）。
+ * 覆写本地进度（云端拉取 / 备份恢复）时仍须保留的设备本地字段：
+ * 纯视图偏好，与具体题库进度快照无关。
  */
-export const DEVICE_LOCAL_BANK_FIELDS = [
-  "ui",
-  "filterType",
+export const PRESERVED_DEVICE_LOCAL_BANK_FIELDS = ["ui", "filterType"] as const;
+
+/**
+ * 不参与同步、但在云端 / 备份覆写本地进度时必须丢弃的临时会话字段：
+ * `quizSession` 强绑定覆写前的 `activePool` 与作答现场，继续贴回会把旧的
+ * 判分页 / 错题重试页 / 作答草稿复活到新进度上。
+ */
+export const EPHEMERAL_DEVICE_LOCAL_BANK_FIELDS = [
   /**
    * 刷题模式的「屏上会话」（停在哪道题 / 判分页 / 作答草稿）。
    *
@@ -68,9 +70,21 @@ export const DEVICE_LOCAL_BANK_FIELDS = [
    *      正在做题的人被弹一次"云端有更新"——而进度其实一模一样。
    *
    * 它仍然**落盘**（刷新后回到同一道题，见 `quiz/session/quizSession.ts`），
-   * 只是不跨设备。真正要跨设备的是 `memory.sessions`（3 / 5 那种进度）。
+   * 只是不跨设备，且在外部覆写进度时随旧现场一并作废。
    */
   "quizSession",
+] as const;
+
+/**
+ * **明确不参与同步**的字段：每台设备各自维护的纯视图与本地会话状态。
+ *
+ * - `ui` / `filterType`：面板开合、题型筛选，覆写进度时保留；
+ * - `quizSession`：刷题屏上临时会话草稿，仅本机刷新恢复，覆写进度时丢弃；
+ * - （`general` 里的 `activeBank` 同理，见 `DEVICE_LOCAL_GENERAL_FIELDS`）。
+ */
+export const DEVICE_LOCAL_BANK_FIELDS = [
+  ...PRESERVED_DEVICE_LOCAL_BANK_FIELDS,
+  ...EPHEMERAL_DEVICE_LOCAL_BANK_FIELDS,
 ] as const;
 
 /** general 里参与同步的字段。`activeBank` 是设备本地的（各设备看自己的题库）。 */
@@ -141,10 +155,10 @@ export function stripDeviceLocal(state: unknown): Json | undefined {
 }
 
 /**
- * 把「可同步的部分」写回本地时，**保留本机的设备本地字段**。
+ * 把「可同步的部分」写回本地时，**仅保留与进度无关的本机视图偏好**（`ui` / `filterType`）。
  *
- * 拉取 / 合并的结果里没有 `ui` / `activePool` 这些字段；直接覆盖会让本机的
- * UI 状态和当前这一轮的池子凭空消失。所以写回前先把本机那份贴回去。
+ * `quizSession` 属于绑定旧进度快照的临时屏上现场，覆写时必须丢弃，避免旧的判分页
+ * 或重试草稿复活到云端 / 备份的新进度上。
  */
 export function attachDeviceLocal(
   syncable: unknown,
@@ -160,7 +174,7 @@ export function attachDeviceLocal(
   const local = asRecord(existingLocal);
   const next: Json = { ...(syncable as Json) };
   if (local !== undefined) {
-    for (const field of DEVICE_LOCAL_BANK_FIELDS) {
+    for (const field of PRESERVED_DEVICE_LOCAL_BANK_FIELDS) {
       if (field in local) next[field] = local[field];
     }
   }
@@ -221,7 +235,7 @@ type CoveredTopLevel = Exclude<AnyField, `memory.${string}`> | "memory";
 type CoveredMemory = StripMemoryPrefix<AnyField>;
 
 /** 记忆卡片字段清单（供编译期穷尽护栏核对 `MemoryProgress` 字段覆盖）。 */
-const CARD_FIELDS_FROM_WINNER = [
+const CARD_FIELDS = [
   "state",
   "level",
   "streak",
@@ -231,13 +245,12 @@ const CARD_FIELDS_FROM_WINNER = [
   "difficulty",
   "lastReview",
   "rev",
+  "lapses",
 ] as const;
-const CARD_FIELDS_SEPARATE = ["lapses"] as const;
 
 type UncoveredCard = Exclude<
   keyof MemoryProgress,
-  | (typeof CARD_FIELDS_FROM_WINNER)[number]
-  | (typeof CARD_FIELDS_SEPARATE)[number]
+  (typeof CARD_FIELDS)[number]
 >;
 type UncoveredTopLevel = Exclude<keyof StoredState, CoveredTopLevel>;
 type UncoveredMemory = Exclude<keyof MemoryStoredState, CoveredMemory>;

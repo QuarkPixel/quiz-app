@@ -820,27 +820,39 @@ export class SyncEngine {
   /**
    * 记下用户的选择，然后**重新**跑一次同步。
    *
-   * 如果此刻正好有一次同步在跑，它已经读过裁决表了——必须先等它结束再跑，
-   * 否则用户点了按钮却什么都没发生（裁决还躺在表里等下一轮）。
+   * 如果此刻正好有一次同步在跑，必须先等它结束再写入裁决表与批准表：
+   *   1. 避免在途同步在 `approvedConflictBanks` 尚未写入时抢先消费 `resolutions`；
+   *   2. 避免在途同步的 `finally` 把刚登记的 `approvedConflictBanks` 顺手清空，
+   *      导致「保留云端」又被"你正在做题"拦一次。
    */
   private async applyConflictResolutions(
     entries: ReadonlyArray<readonly [string, ConflictResolution]>,
   ): Promise<SyncOutcome> {
+    const running = this.running?.task ?? null;
+    if (running !== null) await running.catch(() => {});
+
     for (const [bankId, kind] of entries) {
       this.resolutions.set(bankId, kind);
     }
 
-    const running = this.running?.task ?? null;
-    if (running !== null) await running.catch(() => {});
-
-    // 等它结束**之后**再记"已经批准覆盖"：那一轮的 finally 会把这张表清空，
-    // 提前记会被顺手抹掉，于是「保留云端」又会被"你正在做题"拦一次。
     // 连同此前已裁决但尚未落地的题库一起登记，避免逐库裁决最后一库时前序选择被拦。
     for (const bankId of this.resolutions.keys()) {
       this.approvedConflictBanks.add(bankId);
     }
 
     return this.run("merge");
+  }
+
+  /**
+   * 清理同步弹窗与未执行的冲突裁决等瞬态 UI 状态（例如恢复同步前备份后）。
+   */
+  clearTransientUiState(): void {
+    this.prompt = null;
+    this.resolutions.clear();
+    this.approvedWrites.clear();
+    this.approvedConflictBanks.clear();
+    this.dismissedWrites.clear();
+    this.dismissedConflictSignature = "";
   }
 
   /**
@@ -1891,6 +1903,9 @@ export class SyncEngine {
   }
 
   private fail(error: unknown): SyncOutcome {
+    // 同步失败（离线 / 网络异常 / 接口报错）时清空尚未落地的冲突裁决，
+    // 防止用户继续学习后重新联网时被过期的「保留云端 / 保留本地」静默覆盖。
+    this.resolutions.clear();
     const navigatorOffline =
       typeof navigator !== "undefined" && navigator.onLine === false;
     const isNetworkError =
