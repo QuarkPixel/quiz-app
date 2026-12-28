@@ -33,7 +33,7 @@ This file provides guidance to coding agents working in this repository.
 - **`$state` 初始化读取 `$derived` 一律包 `untrack(...)`**：避免触发 Svelte `state_referenced_locally` 警告，明确「只取初始快照」的意图。
 - **模式与题型收窄**：`Bank = QuizBank | MemoryBank` 是判别联合，新增消费 `bank.questions` 的代码必须先按 `bank.mode` 收窄。新增题库模式按 `src/quiz/modes/types.ts` 的 `BankModeDef` 注释执行。
 - **严格类型与编译期护栏**：
-  - 新增可同步字段必须在 `src/features/sync/model/policy.ts` 登记（内含编译期穷尽护栏；护栏紧邻定义放在 `src/` 下，确保 `tsconfig.json` 单独检查 `src/**` 时即可暴露问题；`tests/` 与 `e2e/` 分别由 `tests/tsconfig.json` 和 `tsconfig.node.json` 检查，均已纳入 `pnpm check`）。
+  - 新增可同步字段必须在 `src/features/sync/model/policy.ts` 登记（内含编译期穷尽护栏；护栏紧邻定义放在 `src/` 下，确保 `tsconfig.app.json` 单独检查 `src/**` 时即可暴露问题；`tests/` 与 `e2e/` 分别由 `tests/tsconfig.json` 和 `tsconfig.node.json` 检查，均已纳入 `pnpm check`）。
   - 新增 `StoredState` 字段时同步核查四处：`persistedState`（`src/store.ts`）、`toStoredStateLike`（`src/features/quiz/settings.ts`）、`rebuildRuntimeState` / `rebuildRuntimeStateForFilterChange`（`src/features/quiz/runtime.ts`）、以及同步字段策略表（`src/features/sync/model/policy.ts`）。
   - `src/features/importExport.ts` 每次升级 `FORMAT_VERSION` 都必须保留历史版本的解码分支（最低支持 v4）。
 - **图标规范**：全应用统一使用 `@tabler/icons-svelte` **深路径导入**（如 `@tabler/icons-svelte/icons/check`），不混用第二套图标库。
@@ -93,7 +93,7 @@ This file provides guidance to coding agents working in this repository.
 pnpm dev                       # 开发服务器
 pnpm build                     # → dist/index.html + assets
 pnpm preview                   # 预览最近一次构建
-pnpm check                     # svelte-check --tsconfig ./tsconfig.json
+pnpm check                     # 并行类型检查（src / tests / node）+ ESLint（Tailwind/架构护栏）+ Prettier 格式检查
 pnpm test                      # vitest run
 pnpm test:watch                # vitest watch
 pnpm test:e2e                  # Playwright 真浏览器冒烟测试（e2e/）
