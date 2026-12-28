@@ -23,6 +23,11 @@ if (!token) {
 
 const q = (extra = "") => `access_token=${encodeURIComponent(token)}${extra ? `&${extra}` : ""}`;
 
+/**
+ * @param {string} label
+ * @param {string} path
+ * @param {RequestInit} [init]
+ */
 async function call(label, path, init) {
   const res = await fetch(`${API}${path}`, init);
   const text = await res.text();
@@ -33,7 +38,11 @@ async function call(label, path, init) {
   return { res, body };
 }
 
-/** 从 gist 响应里安全取某个文件的内容。 */
+/**
+ * 从 gist 响应里安全取某个文件的内容。
+ * @param {{ files?: Record<string, string | { content?: string }> } | undefined} gist
+ * @param {string} name
+ */
 function fileContent(gist, name) {
   const files = gist?.files;
   if (!files || typeof files !== "object") return undefined;
@@ -43,6 +52,7 @@ function fileContent(gist, name) {
   return entry?.content;
 }
 
+/** @param {{ files?: Record<string, string | { content?: string }> } | undefined} gist */
 function summarize(gist) {
   const files = gist?.files;
   if (!files || typeof files !== "object") return `files 形状异常: ${JSON.stringify(files)?.slice(0, 120)}`;
@@ -136,7 +146,7 @@ try {
     console.log("   返回:", JSON.stringify(r.body)?.slice(0, 160));
   }
 } catch (error) {
-  if (error?.message !== "__abort__") throw error;
+  if (!(error instanceof Error && error.message === "__abort__")) throw error;
 } finally {
   if (gistId) {
     const del = await call("5. 清理：删除探针 Gist", `/gists/${gistId}?${q()}`, { method: "DELETE" });

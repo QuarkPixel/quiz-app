@@ -24,6 +24,10 @@ if (!token) {
 const H = { authorization: `Bearer ${token}`, "content-type": "application/json" };
 const q = `access_token=${encodeURIComponent(token)}`;
 
+/**
+ * @param {Record<string, { content: string }>} files
+ * @param {string} [description]
+ */
 async function create(files, description = `quiz-app-limits-${Date.now()}`.slice(0, 30)) {
   const res = await fetch(`${API}/gists?${q}`, {
     method: "POST",
@@ -36,11 +40,16 @@ async function create(files, description = `quiz-app-limits-${Date.now()}`.slice
   return { status: res.status, body, id: body?.id };
 }
 
+/** @param {string | undefined} id */
 async function drop(id) {
   if (!id) return;
   await fetch(`${API}/gists/${id}?${q}`, { method: "DELETE", headers: H });
 }
 
+/**
+ * @param {number} n
+ * @param {(i: number) => string} [name]
+ */
 const filesOf = (n, name = (i) => `f${i}.json`) =>
   Object.fromEntries(Array.from({ length: n }, (_, i) => [name(i), { content: "{}" }]));
 

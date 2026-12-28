@@ -3,6 +3,8 @@
     "target": "ESNext",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": true,
     "types": ["node"],
     "strict": true,
     "noUnusedLocals": true,
@@ -10,5 +12,11 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "e2e/**/*.ts"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "svelte.config.js",
+    "e2e/**/*.ts",
+    "scripts/**/*.mjs"
+  ]
 }

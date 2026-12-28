@@ -7,6 +7,10 @@ const H = { authorization: `Bearer ${token}`, "content-type": "application/json"
 const q = `access_token=${encodeURIComponent(token)}`;
 
 // 先建两条：一条「我们的」（描述 + _general.json），一条干扰项
+/**
+ * @param {string} desc
+ * @param {Record<string, { content: string }>} files
+ */
 const mk = async (desc, files) =>
   (await (await fetch(`${API}/gists?${q}`, { method: "POST", headers: H,
     body: JSON.stringify({ description: desc, public: false, files }) })).json());

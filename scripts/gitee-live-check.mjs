@@ -19,6 +19,11 @@ if (!token) {
 const H = { authorization: `Bearer ${token}`, "content-type": "application/json" };
 const q = `access_token=${encodeURIComponent(token)}`;
 
+/**
+ * @param {string} method
+ * @param {string} path
+ * @param {unknown} [body]
+ */
 async function req(method, path, body) {
   const res = await fetch(`${API}${path}${path.includes("?") ? "&" : "?"}${q}`, {
     method,
@@ -31,6 +36,7 @@ async function req(method, path, body) {
   return { status: res.status, body: parsed };
 }
 
+/** @param {{ files?: Record<string, string | { content?: string }> } | undefined} gist */
 const filesOf = (gist) =>
   Object.fromEntries(
     Object.entries(gist?.files ?? {}).map(([k, v]) => [

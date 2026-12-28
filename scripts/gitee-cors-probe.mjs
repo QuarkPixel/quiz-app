@@ -15,7 +15,12 @@ if (!token) {
 const API = "https://gitee.com/api/v5";
 const ORIGIN = "https://quiz-app.example.com"; // 冒充一个第三方网页的源
 
+/**
+ * @param {string} label
+ * @param {Response} res
+ */
 const show = (label, res) => {
+  /** @param {string} n */
   const h = (n) => res.headers.get(n);
   console.log(`\n── ${label}`);
   console.log("   HTTP", res.status);
