@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:watch": "vitest",
-    "verify": "pnpm check && pnpm test && pnpm test:e2e && pnpm build"
+    "verify": "pnpm check && pnpm test && pnpm build && SKIP_E2E_BUILD=1 pnpm test:e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
