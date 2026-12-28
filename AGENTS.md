@@ -63,7 +63,7 @@ This file provides guidance to coding agents working in this repository.
 ### 持久化、云同步、音效与时间规范
 
 - **配置增量写入**：所有对 `general` 配置的修改统一走 `updateGeneralConfig(patch)`（读-改-写）；做题流持久化容错（warn 不抛），导入题库需识别配额错误并回滚。
-- **外部落盘必须广播**：任何非当前会话发起的存储写入（如云同步 `applyRemoteState`、覆盖导入）都应经 `src/lib/storageBus.ts` 广播键名，由挂载中的会话调用 `reloadFromStorage()` 同步内存快照。
+- **外部落盘必须广播**：任何非当前会话发起的存储写入（如云同步 `applyPlanLocally`、覆盖导入）都应经 `src/lib/storageBus.ts` 广播键名，由挂载中的会话调用 `reloadFromStorage()` 同步内存快照。
 - **同步覆盖不变量**：单边改动按整份快照覆盖另一端，双边改动一律进入 `conflict` 交用户二选一，绝不做进度逐字段合并；判定相等使用键序无关的 `canonicalJson`（`model/same.ts`）；每次远程覆盖本地前自动留存同步前快照（`quiz_app_sync_pre_backup`）（详见 [`docs/sync.md`](./docs/sync.md)）。
 - **音效唯一出口**：业务代码只调用 `appSound.play("<semantic-event>")`，所有事件到 uisfx cue 的映射集中在 `src/sound/cues.ts`；一次交互原则上只响一声，破坏性操作仅在确认提交后发声（详见 [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md)）。
 - **时间口径（凌晨 5 点换日）**：记忆模式使用两套明确分工的时间原语——`DayKey`（`YYYYMMDD` 整数，`dayKeyOf`）表示「哪一天」，`nextDue` / `lastReview` 写入时经 `dueAnchor` 锚定在 UTC 10:00（覆盖 UTC-10 至 UTC+13:59，跨时区同步不偏移且前后兼容），读取时统一用 `studyDay` / `startOfDay` / `diffDays` 按本地日历比较。不直接用 `startOfDay` 替代 `studyDay` 或硬减时间戳，也不在测试里写死 `Date.now()`。
@@ -71,6 +71,7 @@ This file provides guidance to coding agents working in this repository.
 ### 测试与工具链规范
 
 - **改动必须配套测试，并遵循测试工程准则**：新增功能、修改状态机或修复 Bug 时必须同步补充 / 更新对应测试；分层策略、覆盖清单、夹具规范、确定性约束与避坑指南详见 [`docs/testing.md`](./docs/testing.md)。
+- **全量验证统一使用 `pnpm verify`**：需要全量验证代码是否通过时，请统一执行 `pnpm verify`（涵盖 `check`、`test`、`build` 与 `test:e2e`）。
 - **pnpm 由 Homebrew 统一管理，严禁在 `package.json` 写入 `packageManager` 字段**：
   - pnpm 12 读到 `packageManager` 会触发自动切换/下载路径，在本机曾导致进程死锁并向 `pnpm-lock.yaml` 注入大量 `packageManagerDependencies`；`.npmrc` 的 `manage-package-manager-versions=false` 在 pnpm 12 上无效。唯一可靠做法是不写该字段。
   - `brew upgrade` 在 macOS agent 沙箱中因嵌套 `sandbox-exec` 会失败，升级 pnpm 请由用户本机终端执行。

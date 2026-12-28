@@ -55,7 +55,7 @@
   - 只有两种情况弹 `SyncPromptDialog`：`conflict`（题目或进度双边改动）与 `remote-write`（要写本地且 `activeWork.isBusy(id)` 为真，即刷题有已判分/草稿或记忆不在首页，提供「稍后 / 现在更新·现在删除」）。
   - 存在未裁决冲突时整轮中止；含冲突分片整片冻结。云同步关闭时不启动轮询定时器，也不在启动时扫描全部本地题库。
   - **自动上传触发与退出落盘**：普通本地写入走 20 秒防抖上传（`schedulePush`）。记忆模式在退出学习/复习（`exitSession`）、结束本轮（`endRound`）、完成学习轮（`finishLearningRound`）或完成复习（`finishSession`）时，先同步释放 `activeWork` 再调用 `engine.flush()` 立即上传并取消防抖定时器。窗口触发 `pagehide` 或 `visibilitychange → hidden` 时调用 `engine.flushOnExit()`：跳过 `navigator.locks` 并在 `GiteeClient` 中对无 body 或 UTF-8 body ≤ 60 KiB（`FETCH_KEEPALIVE_MAX_BYTES`）的请求启用 `keepalive: true`（超限平滑回退普通 `fetch`）。`flush` / `flushOnExit` 共用 `flushInternal()` 守卫，在未启用、关闭自动同步、无令牌、冲突态或无实际本地改动时不发请求。
-  - 写本地唯一入口为 `localwrite.ts` 的 `applyRemoteState`（不写 mtime，用 `attachDeviceLocal` 贴回本机设备本地字段，并通过 `storageBus` 广播键名供会话重载，不做整页刷新）。远程即将改写本地前由 `localBackup.ts` 的 `savePreSyncBackup` 自动留档；纯上传不冲掉既有同步前备份。已有 `gistId` 时先拉取并解包远端再采集本地快照；上传前须在落盘完成后重新 `collectLocalState()`，但基准账本（`nextMeta`）只记录本轮确认与云端对齐的快照（`settled`），绝不把网络飞行期间未上传的本地新改动写入基准；若收尾检测到同步期间产生了新改动则补排防抖上传；文件编解码通过 `Promise.all` 并发执行。
+  - 写本地唯一入口为 `localwrite.ts` 的 `applyPlanLocally`（不写 mtime，用 `attachDeviceLocal` 仅保留 `ui`/`filterType` 并丢弃旧 `quizSession`，通过 `storageBus` 广播键名供会话重载，不做整页刷新）。远程即将改写本地前由 `localBackup.ts` 的 `savePreSyncBackup` 自动留档；纯上传不冲掉既有同步前备份。已有 `gistId` 时先拉取并解包远端再采集本地快照；上传前须在落盘完成后重新 `collectLocalState()`，但基准账本（`nextMeta`）只记录本轮确认与云端对齐的快照（`settled`），绝不把网络飞行期间未上传的本地新改动写入基准；若收尾检测到同步期间产生了新改动则补排防抖上传；文件编解码通过 `Promise.all` 并发执行。
 - **存储健康探针（`probeStorageHealth`）**：启动探测 `localStorage` 钩子状态（`ok` / `hook-silent` 装 5s 内容哈希兜底轮询 / `blocked` 标红提示）。
 - **指示点（`indicator.ts` + `AppShell.svelte`）**：所有同步事实收敛为 `SyncIndicator` 判别联合，经 `toneOf` / `labelOf` 映射为绿（`ok`）/ 黄（`pending`）/ 红（`danger`，点开全局设置）。离线标黄不标红；手动同步跑完播放 `animate-wink`，成功追加 `sync-succeeded`（`reaction`）。
 - **编辑态草稿（`draft.ts` + `SyncSettings.svelte`）**：纯草稿态 `TokenDraft`（`idle | editing | testing | verified | failed`），仅「保存」落盘并立即 `syncNow()`；编辑态测试连接仅验令牌不带旧 `gistId`；展示页自检亮绿勾 `SYNC_VERIFIED_FLASH_MS`（2s）。`status.lastSyncAt` 仅在真实同步完成时更新。
@@ -76,7 +76,7 @@ src/features/sync/
   general.ts                   general 三方合并（含空壳保护与顺序合并）
   localBackup.ts               本地完整备份、覆盖恢复与同步前自动留档
   remote.ts                    云端分片解包与损坏检测
-  localwrite.ts                唯一本地落盘入口（applyRemoteState）与基准记账
+  localwrite.ts                唯一本地落盘入口（applyPlanLocally）与基准记账
   collect.ts                   本地快照收集与分片打包
   indicator.ts                 同步指示点判别联合（SyncIndicator）与投影
   draft.ts                     设置面板草稿状态机（TokenDraft）

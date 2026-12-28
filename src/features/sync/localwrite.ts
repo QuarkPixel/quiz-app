@@ -6,8 +6,7 @@
  * 所以可以单独测试与推理。
  *
  * 两组东西：
- *   - **落盘**：`applyRemoteState`（唯一入口，负责保留本机的设备本地字段）、
- *     `writeBankLocally` / `ensureLibraryEntry` / `removeBankLocally`
+ *   - **落盘**：`applyPlanLocally`（唯一原子落盘入口，负责保留本机视图偏好、配额回滚与总线广播）
  *   - **记账**：`baselineMeta`（第一次建云端）/ `nextMeta`（同步成功后刷新基准线）
  *     ——「谁对齐了就写谁」是这里最容易出错的地方：冲突中的题库必须保持旧基准，
  *     否则下一轮会误判成「云端改过」而把本地改动悄悄拉掉。
@@ -37,7 +36,6 @@ import { bankFullHash, type BankRecord, type CollectedState } from "./collect";
 import type { GeneralSnapshot } from "./types";
 import { attachDeviceLocal } from "./model/policy";
 import {
-  applyRemoteValue,
   clearMtime,
   loadSyncMeta,
   mtimeKeyOf,
@@ -141,107 +139,6 @@ export function toConflict(
 }
 
 // ── 落盘 ────────────────────────────────────────────────────────────────────
-
-/**
- * 把「可同步的状态」写回某个题库，**同时保留本机的设备本地字段**。
- *
- * 云端 / 合并结果里没有 `ui` / `filterType` / `quizSession` 这些字段
- * （它们不参与同步，见 `model/policy.ts`）。直接覆盖会让本机的界面状态和
- * 屏上会话凭空消失——所以写回前先把本机那份贴回去。
- *
- * 这里是**唯一**把状态落盘的入口（拉取与合并都走它），漏一处就会丢本机状态。
- */
-export function applyRemoteState(bankId: string, syncable: unknown): void {
-  const stateKey = STORAGE_PREFIX_STATE + bankId;
-  const existing = (() => {
-    const raw = readLocal(stateKey);
-    if (raw === null) return undefined;
-    try {
-      return JSON.parse(raw) as unknown;
-    } catch {
-      return undefined;
-    }
-  })();
-  const next = attachDeviceLocal(syncable, existing);
-  if (next === undefined) {
-    removeLocal(stateKey);
-    // 删除也是一次外部改写：不广播的话盘上没了、内存里还留着那一份。
-    // 存在的那一支由 `applyRemoteValue` 统一广播（见 `@/lib/storageBus`）。
-    notifyStorageWrite(stateKey);
-  } else {
-    applyRemoteValue(stateKey, JSON.stringify(next));
-    // 诊断：写回本地的到底是哪一份（判定说"合并"时，这里能看出合并结果长什么样）
-    debugLog("sync:write", `${bankId.slice(0, 4)} ← ${sessionSummary(next)}`);
-  }
-}
-
-/**
- * 把一个题库写进 localStorage（拉取用）。
- *
- * 拉取**不碰 mtime**（见 `applyRemoteValue`）：这份内容来自云端，
- * 不是这台设备改的，记成「本地改动」会让下一次同步白推一遍甚至撞成冲突。
- */
-export function writeBankLocally(bank: {
-  bankId: string;
-  snapshot: { questions: unknown[]; state?: unknown };
-}): void {
-  const questionsKey = STORAGE_PREFIX_QUESTIONS + bank.bankId;
-  const stateKey = STORAGE_PREFIX_STATE + bank.bankId;
-
-  applyRemoteValue(questionsKey, JSON.stringify(bank.snapshot.questions));
-  // `state == null` = 云端这份没有进度 = 就是没有进度（跟着云端走，别留一份孤儿进度）。
-  // `== null` 而不是 `=== undefined`：两者是同一个意思，原样写下去会在盘上留下
-  // 字符串 `"null"`，然后被下游 `hasState` 误判成「有进度」。
-  applyRemoteState(bank.bankId, bank.snapshot.state);
-  clearMtime(questionsKey);
-  clearMtime(stateKey);
-}
-
-/**
- * 拉取之后把这个题库补进 `general.library`（只补 `mode`）。
- *
- * 为什么非得补：`collectLocalState` 是从库列表里取 `mode` 的，而**进度哈希**
- * 虽然不看 mode、**内容哈希**却看——库列表里没有这个题库时它会按默认的 `quiz`
- * 算，于是同一份题库在本地与云端算出两个哈希，下一轮同步平白判成「题目不一样」。
- * 库列表的权威是 `_general.json`（下一轮合并会把它补全），这里只是**先把哈希
- * 口径对齐**，不碰名字 / 顺序那些真正的列表内容。
- */
-export function ensureLibraryEntry(
-  bankId: string,
-  mode: "quiz" | "memory",
-): void {
-  const raw = readLocal(STORAGE_KEY_GENERAL);
-  if (raw === null) return;
-  let general: { library?: unknown };
-  try {
-    general = JSON.parse(raw) as { library?: unknown };
-  } catch {
-    return;
-  }
-  if (!Array.isArray(general.library)) return;
-  const entry = general.library.find(
-    (item): item is { id?: unknown; hash?: unknown } => {
-      if (item === null || typeof item !== "object") return false;
-      const record = item as { id?: unknown; hash?: unknown };
-      return record.id === bankId || record.hash === bankId;
-    },
-  );
-  if (entry === undefined) return; // 列表里没有它：那是 general 的事，别在这里插队
-  if ((entry as { mode?: unknown }).mode === mode) return;
-  (entry as { mode?: unknown }).mode = mode;
-  applyRemoteValue(STORAGE_KEY_GENERAL, JSON.stringify(general));
-}
-
-/** 删掉本地一个题库的题目与进度。 */
-export function removeBankLocally(bankId: string): void {
-  const questionsKey = STORAGE_PREFIX_QUESTIONS + bankId;
-  const stateKey = STORAGE_PREFIX_STATE + bankId;
-  removeLocal(questionsKey);
-  removeLocal(stateKey);
-  clearMtime(questionsKey);
-  clearMtime(stateKey);
-  uiStateStore.removeBankState(bankId);
-}
 
 function rollbackLocalSnapshot(
   snapshot: ReadonlyMap<string, string | null>,

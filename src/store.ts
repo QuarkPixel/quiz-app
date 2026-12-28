@@ -457,8 +457,8 @@ export const STORED_STATE_COVERAGE: Covered<MissingFromPersist> = true;
 // ── 「盘上那份被外部改写了」的通知 ──────────────────────────────────────
 //
 // 两个会话（`MemorySession` / `QuizSession`）都是**内存快照**：构造时读一次盘，
-// 之后只靠自己的 `save()` 单向下写。但盘上那份不只由它写——同步的拉取 / 合并
-// 结果经 `features/sync/localwrite.ts` 的 `applyRemoteState` 直接落进
+// 之后只靠自己的 `save()` 单向下写。但盘上那份不只由它写——同步的拉取覆盖
+// 结果经 `features/sync/localwrite.ts` 的 `applyPlanLocally` 直接落进
 // localStorage。
 //
 // 这条订阅只是把存储键翻译成题库 id；**广播本身在 `@/lib/storageBus`**，
