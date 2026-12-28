@@ -1,20 +1,9 @@
 <script lang="ts" module>
-  export type LazyDialogVariant = "panel" | "wide" | "compact" | "about";
-</script>
-
-<script lang="ts" generics="P extends Record<string, unknown>">
-  import { untrack, type Component, type Snippet } from "svelte";
-  import { fade } from "svelte/transition";
-  import { EASE_OUT } from "@/config/motion";
-  import { prefersReducedMotion } from "$lib/utils";
-  import * as Dialog from "$lib/components/ui/dialog";
-  import { Button } from "$lib/components/ui/button";
-  import ScrollFade from "@/components/shared/ScrollFade.svelte";
+  import type { Component, Snippet } from "svelte";
   import type { ShortcutId } from "@/config";
   import type { LazyComponent } from "@/lib/lazyComponent.svelte";
-  import { attachOverlaySound } from "@/sound";
-  import IconLoader2 from "@tabler/icons-svelte/icons/loader-2";
-  import IconRefresh from "@tabler/icons-svelte/icons/refresh";
+
+  export type LazyDialogVariant = "panel" | "wide" | "compact" | "about";
 
   /**
    * 懒加载弹窗的统一常驻外壳（随首屏主包下发）。
@@ -26,7 +15,7 @@
    *   - 模块已缓存（再次打开或悬停预热命中）时首帧直接渲染内容，无加载闪烁；
    *   - 关闭弹窗后内容随 `Dialog.Content` 卸载，局部瞬态自然归零。
    */
-  interface Props {
+  export interface LazyDialogProps<P extends Record<string, unknown>> {
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     loader: LazyComponent<P>;
@@ -55,6 +44,19 @@
     /** 模块加载就绪后，由调用方渲染具体内容组件 */
     children: Snippet<[Component<P>]>;
   }
+</script>
+
+<script lang="ts" generics="P extends Record<string, unknown>">
+  import { untrack } from "svelte";
+  import { fade } from "svelte/transition";
+  import { EASE_OUT } from "@/config/motion";
+  import { prefersReducedMotion } from "$lib/utils";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import { Button } from "$lib/components/ui/button";
+  import ScrollFade from "@/components/shared/ScrollFade.svelte";
+  import { attachOverlaySound } from "@/sound";
+  import IconLoader2 from "@tabler/icons-svelte/icons/loader-2";
+  import IconRefresh from "@tabler/icons-svelte/icons/refresh";
 
   let {
     open = $bindable(false),
@@ -69,7 +71,7 @@
     skipCloseSound,
     shortcutId,
     children,
-  }: Props = $props();
+  }: LazyDialogProps<P> = $props();
 
   const isFullscreenOnMobile = $derived(variant !== "compact");
 

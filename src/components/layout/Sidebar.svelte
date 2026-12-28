@@ -416,7 +416,7 @@
       onfocus={() => void aboutDialogLoader.load()}
     >
       <div
-        class="flex size-8 shrink-0 items-center justify-center text-sidebar-foreground transition-transform duration-200 ease-emphasized group-hover/about:-rotate-[8deg] motion-reduce:transition-none [&_svg]:size-6.5"
+        class="flex size-8 shrink-0 items-center justify-center text-sidebar-foreground transition-transform duration-200 ease-emphasized group-hover/about:rotate-[-8deg] motion-reduce:transition-none [&_svg]:size-6.5"
         aria-hidden="true"
       >
         {@html iconMonoRaw}
