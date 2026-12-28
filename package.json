@@ -8,9 +8,9 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json && svelte-check --tsconfig ./tests/tsconfig.json && tsc -p ./tsconfig.node.json --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "pnpm build && playwright test",
     "test:watch": "vitest",
-    "verify": "pnpm check && pnpm test && pnpm build && SKIP_E2E_BUILD=1 pnpm test:e2e"
+    "verify": "pnpm check && pnpm test && pnpm test:e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
