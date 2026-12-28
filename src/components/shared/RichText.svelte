@@ -46,7 +46,7 @@
     </p>
   {:else if block.kind === "code"}
     <pre
-      class="overflow-x-auto overflow-y-hidden rounded-md bg-muted/70 px-3 py-2 font-mono text-xs leading-relaxed text-foreground"><code
+      class="overflow-x-auto overflow-y-hidden rounded-md bg-muted/70 px-3 py-2 font-mono text-xs/relaxed text-foreground"><code
         >{block.text}</code
       ></pre>
   {:else if block.kind === "list"}

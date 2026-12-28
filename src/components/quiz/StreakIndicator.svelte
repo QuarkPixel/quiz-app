@@ -86,7 +86,7 @@
     cn(
       "relative inline-flex items-center justify-center rounded-full",
       "transition-[width,background-color] duration-200",
-      variant === "streak" ? (size === "default" ? "p-1" : "p-[3px]") : "",
+      variant === "streak" ? (size === "default" ? "p-1" : "p-0.75") : "",
       variant === "label"
         ? "text-warning hover:bg-foreground/10"
         : "bg-foreground/10 hover:bg-foreground/15",

@@ -192,7 +192,7 @@
         <IconFishBoneFilled size={56} class="text-muted-foreground" />
         <div class="flex flex-col gap-1.5">
           <p class="text-lg font-medium text-foreground">还没有题库</p>
-          <p class="text-sm leading-relaxed text-muted-foreground">
+          <p class="text-sm/relaxed text-muted-foreground">
             导入 JSON 题库文件，或将文件直接拖入窗口任意位置即可开始。
           </p>
         </div>

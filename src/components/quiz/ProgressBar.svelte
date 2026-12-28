@@ -188,8 +188,8 @@
   </div>
   <div
     class={cn(
-      "progress-bar flex h-[3px] transition-[height] duration-200 ease-emphasized motion-reduce:transition-none",
-      barFocused && "h-[7px]",
+      "progress-bar flex h-0.75 transition-[height] duration-200 ease-emphasized motion-reduce:transition-none",
+      barFocused && "h-1.75",
     )}
   >
     <div
@@ -229,7 +229,7 @@
   <PointerBlurButton
     unstyled
     class={cn(
-      "group block h-[42px] w-full cursor-pointer rounded-md py-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground disabled:cursor-default",
+      "group block h-10.5 w-full cursor-pointer rounded-md py-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground disabled:cursor-default",
       barFocused && "focused",
     )}
     onclick={onToggleFocus}
@@ -241,7 +241,7 @@
 {:else}
   <!-- 纯展示形态（记忆模式）：同一个条、同一套数字动画，只是不可点 -->
   <div
-    class="block h-[42px] w-full py-1.5 text-left"
+    class="block h-10.5 w-full py-1.5 text-left"
     role="progressbar"
     aria-label={ariaLabel}
     aria-valuenow={stats.mastered}

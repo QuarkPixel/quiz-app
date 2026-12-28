@@ -130,7 +130,7 @@
     <!-- 有吸顶题型分组头时：留一条薄底色带盖住从圆角分组头上方露出的卡片。 -->
     <div
       style="top: {stickyTopInset}px"
-      class="sticky left-0 z-(--z-local) -mb-6 h-6 w-[calc(100%+0.5rem)] -translate-x-1 -translate-y-1 bg-card"
+      class="sticky left-0 z-(--z-local) -mb-6 h-6 w-[calc(100%+0.5rem)] -translate-1 bg-card"
     ></div>
   {/if}
 
@@ -140,7 +140,7 @@
       <div
         style="top: {stickyTopInset + STICKY_HEADER_TOP_PX}px"
         class={cn(
-          "sticky z-(--z-local) flex items-center gap-2 rounded-full border border-foreground/10 bg-card py-1.5 pr-3 pl-3",
+          "sticky z-(--z-local) flex items-center gap-2 rounded-full border border-foreground/10 bg-card px-3 py-1.5",
           section.gapBefore > 0 && "mt-3",
         )}
         use:vs.measureHeight={section.header.id}
@@ -221,7 +221,7 @@
     bind:viewport={vs.listEl}
     viewportAction={vs.observeViewport}
     class="-mr-3 -ml-1 min-h-0 flex-1"
-    viewportClass="relative pr-1 pl-1 [overflow-anchor:none]"
+    viewportClass="relative px-1 [overflow-anchor:none]"
     contentClass="pb-6"
   >
     {@render listBody()}

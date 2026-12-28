@@ -250,12 +250,10 @@ type UncoveredGeneral = Exclude<
 /** 有漏登记的字段时，下面每个常量的类型都会变成 `never`，赋值 `true` 立刻编译不过。 */
 type Covered<T> = [T] extends [never] ? true : never;
 
-/* eslint-disable @typescript-eslint/no-unused-vars */
 const CARD_FIELDS_COVERED: Covered<UncoveredCard> = true;
 const TOP_LEVEL_FIELDS_COVERED: Covered<UncoveredTopLevel> = true;
 const MEMORY_FIELDS_COVERED: Covered<UncoveredMemory> = true;
 const GENERAL_FIELDS_COVERED: Covered<UncoveredGeneral> = true;
-/* eslint-enable @typescript-eslint/no-unused-vars */
 
 /** 给测试用的锚点（顺带让上面几个常量不至于"声明未使用"）。 */
 export const POLICY_COVERAGE = {

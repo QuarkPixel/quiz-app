@@ -44,12 +44,12 @@
       </h3>
     {/if}
   {:else if block.kind === "paragraph"}
-    <p class="text-sm leading-relaxed text-muted-foreground">
+    <p class="text-sm/relaxed text-muted-foreground">
       <DocMarkdownInline nodes={block.children} />
     </p>
   {:else if block.kind === "blockquote"}
     <blockquote
-      class="flex flex-col gap-1.5 rounded-r-md border-l-2 border-border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+      class="flex flex-col gap-1.5 rounded-r-md border-l-2 border-border bg-muted/40 px-3.5 py-2.5 text-xs/relaxed text-muted-foreground"
     >
       {#each block.blocks as child, index (index)}
         {@render renderBlock(child)}
@@ -57,7 +57,7 @@
     </blockquote>
   {:else if block.kind === "code"}
     <pre
-      class="overflow-x-auto overflow-y-hidden rounded-lg bg-muted/70 px-3.5 py-2.5 font-mono text-xs leading-relaxed text-foreground"><code
+      class="overflow-x-auto overflow-y-hidden rounded-lg bg-muted/70 px-3.5 py-2.5 font-mono text-xs/relaxed text-foreground"><code
         >{block.text}</code
       ></pre>
   {:else if block.kind === "list"}

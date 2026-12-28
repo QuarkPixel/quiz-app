@@ -463,7 +463,7 @@
                     于是所有列的衬底统一画在所有格子之下，后一列的外扩底色不会盖住前一列方块的右缘。 -->
       <div
         data-column={column.index}
-        class="absolute top-0 flex flex-col before:pointer-events-none before:absolute before:inset-[-3px] before:-z-1 before:rounded-[7px] before:bg-(--surface-bg) before:content-['']"
+        class="absolute top-0 flex flex-col before:pointer-events-none before:absolute before:-inset-0.75 before:-z-1 before:rounded-[7px] before:bg-(--surface-bg) before:content-['']"
         style="left: {column.index * OVERVIEW_CELL_STRIDE}px;"
       >
         {#each column.items as cell, row (row)}

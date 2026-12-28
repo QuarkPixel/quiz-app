@@ -244,14 +244,14 @@
   {#if isCollapsed}
     <div
       data-preview-stem="collapsed"
-      class="mt-2.5 h-6 truncate text-sm leading-6 font-medium text-foreground"
+      class="mt-2.5 h-6 truncate text-sm/6 font-medium text-foreground"
     >
       <RichText text={collapsedStem} inline class="whitespace-nowrap" />
     </div>
   {:else}
     <RichText
       text={question.question}
-      class="mt-2.5 text-sm leading-6 font-medium text-foreground"
+      class="mt-2.5 text-sm/6 font-medium text-foreground"
     />
   {/if}
 

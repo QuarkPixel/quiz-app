@@ -257,7 +257,7 @@
       )}
     >
       <div class="overflow-hidden">
-        <div class="flex items-center justify-between gap-2 px-0.5 py-0.5">
+        <div class="flex items-center justify-between gap-2 p-0.5">
           <div class="flex items-center gap-2.5">
             {#if onToggleSelectAll}
               <Button

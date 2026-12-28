@@ -103,7 +103,7 @@
   {#if question && typeDef && inputProps}
     <RichText
       text={question.question}
-      class="text-lg leading-relaxed font-medium text-foreground"
+      class="text-lg/relaxed font-medium text-foreground"
     />
 
     <div

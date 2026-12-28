@@ -279,7 +279,7 @@
                       aria-pressed={railPinned}
                       onclick={toggleRailPinned}
                       class={cn(
-                        "h-8 w-8",
+                        "size-8",
                         railPinned &&
                           "border-border bg-secondary text-foreground",
                       )}

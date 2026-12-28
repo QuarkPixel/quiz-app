@@ -177,7 +177,7 @@
             <SegmentedProgressBar
               progress={badge?.progress}
               class={cn(
-                "h-[2px] w-full rounded-full bg-foreground/10 transition-opacity duration-200 ease-emphasized motion-reduce:transition-none",
+                "h-0.5 w-full rounded-full bg-foreground/10 transition-opacity duration-200 ease-emphasized motion-reduce:transition-none",
                 !isActive && "opacity-60",
               )}
             />

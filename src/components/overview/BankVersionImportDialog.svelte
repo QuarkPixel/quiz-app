@@ -321,7 +321,7 @@
           </span>
           <span class="text-xs font-medium">修改内容</span>
         </div>
-        <p class="text-xs leading-relaxed text-muted-foreground">
+        <p class="text-xs/relaxed text-muted-foreground">
           发给 AI 或自行修改 JSON，保持题号不变即可保留进度。
         </p>
       </section>
@@ -421,7 +421,7 @@
               }}
               rows={5}
               placeholder="按 ⌘V / Ctrl+V 直接粘贴新版本 JSON（支持 Markdown 代码块），或将题库文件拖入此处"
-              class="block w-full resize-none bg-transparent px-3 py-2.5 font-mono text-xs leading-5 outline-none placeholder:text-muted-foreground dark:bg-input/30"
+              class="block w-full resize-none bg-transparent px-3 py-2.5 font-mono text-xs/5 outline-none placeholder:text-muted-foreground dark:bg-input/30"
             ></textarea>
           </div>
         {/if}

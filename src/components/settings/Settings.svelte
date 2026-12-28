@@ -153,7 +153,7 @@
     bind:value={session.appState.settings.correctStreakToMaster}
     onChange={algorithmChanged}
   >
-    <div class="h-2 w-2 rounded-full bg-success"></div>
+    <div class="size-2 rounded-full bg-success"></div>
   </SettingNumberRow>
   <SettingNumberRow
     id="streak-mistake"
@@ -163,7 +163,7 @@
     bind:value={session.appState.settings.correctStreakAfterMistake}
     onChange={algorithmChanged}
   >
-    <div class="h-2 w-2 rounded-full bg-warning"></div>
+    <div class="size-2 rounded-full bg-warning"></div>
   </SettingNumberRow>
 </SettingsSection>
 

@@ -27,16 +27,16 @@
   <Drawer.Content class="z-(--z-drawer) max-h-[85vh] overflow-hidden">
     <Drawer.Header class="border-b px-5 py-3.5 text-start">
       <Drawer.Title class="text-base font-semibold">云同步说明</Drawer.Title>
-      <Drawer.Description class="text-xs leading-relaxed">
+      <Drawer.Description class="text-xs/relaxed">
         通过 Gitee 私有代码片段，在多台设备间同步题库与学习进度。
       </Drawer.Description>
     </Drawer.Header>
 
     <ScrollFade
       class="min-h-0 flex-1"
-      viewportClass="px-5 py-5"
+      viewportClass="p-5"
       viewportProps={{ "data-vaul-no-drag": "" }}
-      contentClass="text-muted-foreground select-text flex flex-col gap-7 text-sm leading-7 max-w-160 m-auto"
+      contentClass="text-muted-foreground select-text flex flex-col gap-7 text-sm/7 max-w-160 m-auto"
     >
       <!-- 功能简介 -->
       <section class="flex flex-col gap-2">
@@ -111,7 +111,7 @@
               </p>
               <div class="mt-2 grid gap-2 sm:grid-cols-2">
                 <div
-                  class="rounded-lg border bg-muted/40 px-3 py-2 text-xs leading-relaxed"
+                  class="rounded-lg border bg-muted/40 px-3 py-2 text-xs/relaxed"
                 >
                   <p class="font-semibold text-foreground">
                     首次使用 → 选择「新建」
@@ -121,7 +121,7 @@
                   </p>
                 </div>
                 <div
-                  class="rounded-lg border bg-muted/40 px-3 py-2 text-xs leading-relaxed"
+                  class="rounded-lg border bg-muted/40 px-3 py-2 text-xs/relaxed"
                 >
                   <p class="font-semibold text-foreground">
                     已在其他设备配置 → 选择已有片段
@@ -136,7 +136,7 @@
         </ol>
 
         <div
-          class="flex gap-2.5 rounded-lg border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed"
+          class="flex gap-2.5 rounded-lg border bg-muted/40 px-3.5 py-2.5 text-xs/relaxed"
         >
           <IconShieldLock
             size={15}
@@ -161,7 +161,7 @@
               <IconCheck size={14} stroke={2} class="shrink-0 text-success" />
               会同步
             </p>
-            <ul class="space-y-1 text-xs leading-relaxed">
+            <ul class="space-y-1 text-xs/relaxed">
               <li>题库内容、列表与顺序</li>
               <li>各题库的学习进度</li>
               <li>全局设置与题库默认设置</li>
@@ -178,13 +178,13 @@
               />
               不会上传（仅留本机）
             </p>
-            <ul class="space-y-1 text-xs leading-relaxed">
+            <ul class="space-y-1 text-xs/relaxed">
               <li>Gitee 私人令牌</li>
               <li>本地同步记录（时间与版本）</li>
             </ul>
           </div>
         </div>
-        <p class="text-xs leading-relaxed">
+        <p class="text-xs/relaxed">
           Gitee 单条片段最多存放 10 个文件。为此，应用将列表与设置写入
           <code
             class="rounded bg-muted px-1 py-0.5 text-[11px] text-foreground"
@@ -230,7 +230,7 @@
             <p class="mt-0.5">立即检查一次云端更新。</p>
           </div>
         </div>
-        <p class="text-xs leading-relaxed">
+        <p class="text-xs/relaxed">
           若在「更多设置」中关闭「自动同步」，上述自动检查随之停止，此后仅在点击「立即同步」时触发。
         </p>
 
@@ -279,7 +279,7 @@
           若同一题库在两台设备上均被修改，应用会暂停该题库的同步，并在设置面板中请你手动选定保留哪一端。在你选择前，该题库保持不变，页面其他内容也不会自动刷新。
         </p>
         <div
-          class="flex gap-2.5 rounded-lg border border-warning/40 bg-warning/5 px-3.5 py-2.5 text-xs leading-relaxed"
+          class="flex gap-2.5 rounded-lg border border-warning/40 bg-warning/5 px-3.5 py-2.5 text-xs/relaxed"
         >
           <IconAlertTriangle
             size={15}

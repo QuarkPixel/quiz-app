@@ -914,7 +914,7 @@
                 <span
                   data-slot="sync-card-note"
                   title={cardNoteTitle}
-                  class="text-xs leading-snug font-medium text-foreground"
+                  class="text-xs/snug font-medium text-foreground"
                 >
                   {cardNote}
                 </span>

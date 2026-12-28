@@ -12,7 +12,6 @@ export interface ShuffledOption extends Option {
  * 避免类型链炸开。模板里实际使用时 props（size/stroke/class）由 svelte
  * 编译器按运行时校验。
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type IconComponent = any;
 
 /**

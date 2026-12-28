@@ -36,8 +36,8 @@
     class={cn(
       "fixed z-(--z-dialog) grid w-full gap-4 bg-popover text-sm text-popover-foreground ring-foreground/10 outline-none",
       mobileFullscreen
-        ? "inset-0 h-dvh max-h-none max-w-none rounded-none ring-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:p-4 sm:ring-1"
-        : "top-1/2 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl p-4 ring-1 sm:max-w-sm",
+        ? "inset-0 h-dvh max-h-none max-w-none rounded-none ring-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-auto sm:max-w-sm sm:-translate-1/2 sm:rounded-xl sm:p-4 sm:ring-1"
+        : "top-1/2 left-1/2 max-w-[calc(100%-2rem)] -translate-1/2 rounded-xl p-4 ring-1 sm:max-w-sm",
       className,
     )}
     {...restProps}

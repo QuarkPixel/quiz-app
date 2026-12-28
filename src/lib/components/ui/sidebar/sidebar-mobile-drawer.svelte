@@ -43,7 +43,7 @@
     </Drawer.Header>
     <div
       class={cn(
-        "relative isolate flex h-full w-full flex-col",
+        "relative isolate flex size-full flex-col",
         side === "left" ? "pr-2" : "pl-2",
       )}
     >

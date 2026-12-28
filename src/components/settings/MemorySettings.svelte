@@ -457,7 +457,7 @@
         </Button>
       </div>
     </div>
-    <p class="text-xs leading-relaxed text-muted-foreground">
+    <p class="text-xs/relaxed text-muted-foreground">
       把「今天」往后推一天，回到首页点「复习」就能看到到期的卡片。
     </p>
   </SettingsSection>
