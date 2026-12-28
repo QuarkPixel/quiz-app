@@ -448,8 +448,7 @@ function persistedState(state: StoredState): StoredState {
  * 编译期护栏：`StoredState` 的每个字段都得被 `persistedState` 写出去。
  * 漏一个 → 这里的类型不成立 → `pnpm check` 直接不过。
  *
- * **必须放在 `src/` 里**：`tsconfig.json` 的 `include` 只有 `src/**`，
- * `tests/` 不参与类型检查（写在测试里等于没有护栏）。
+ * 放在 `src/` 里紧邻 `persistedState` 维护，这样 `tsconfig.json`（仅检查 `src/**`）也能兜住。
  */
 type Covered<T> = [T] extends [never] ? true : never;
 type MissingFromPersist = Exclude<keyof StoredState, keyof ReturnType<typeof persistedState>>;
