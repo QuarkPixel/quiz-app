@@ -312,7 +312,7 @@ describe("刷题模式 PoolPanel 题号跳转与只读 indicator", () => {
     document.body.innerHTML = "";
   });
 
-  it("点击活动池题号打开总览且默认展开答案；池内 indicator 不可点击", async () => {
+  it("题干为纯文本不可跳转；点击活动池题号打开总览且默认展开答案；池内 indicator 不可点击", async () => {
     const mounted = await mountView(QUIZ_BANK, {
       masteredIds: [],
       masteredMistakes: {},
@@ -338,13 +338,23 @@ describe("刷题模式 PoolPanel 题号跳转与只读 indicator", () => {
     ).toBeNull();
     expect(poolEl!.querySelector('[role="img"]')).not.toBeNull();
 
-    // 题干使用 link 按钮，点击题干或题号均打开总览并默认展开答案
-    const stemBtn = poolEl!.querySelector<HTMLButtonElement>(
-      '[data-pool-stem-jump][data-slot="button"]',
+    // 刷题模式题干为纯文本，不渲染跳转按钮，点击题干不打开总览
+    expect(poolEl!.querySelector("[data-pool-stem-jump]")).toBeNull();
+    const stemEl = poolEl!.querySelector<HTMLParagraphElement>(
+      "li.pool-item > p:not(.pool-answer)",
     );
-    expect(stemBtn).not.toBeNull();
-    const targetId = stemBtn!.dataset.poolStemJump!;
-    stemBtn!.click();
+    expect(stemEl).not.toBeNull();
+    stemEl!.click();
+    flushSync();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    // 点击题号打开总览并默认展开答案
+    const idBtn = poolEl!.querySelector<HTMLButtonElement>(
+      "[data-pool-id-jump]",
+    );
+    expect(idBtn).not.toBeNull();
+    const targetId = idBtn!.dataset.poolIdJump!;
+    idBtn!.click();
     flushSync();
 
     const row = await waitForOverviewRow(targetId);

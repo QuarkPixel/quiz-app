@@ -61,3 +61,9 @@ export const EASE_EMPHASIZED = cubicBezier(0.42, 0, 0, 1);
 export const EASE_OUT = cubicOut;
 export const EASE_IN = cubicIn;
 export const EASE_SPRING = backOut;
+
+/** 活动池 / 本轮题目列表项的 flip / in 动画时长（毫秒）。 */
+export const POOL_ITEM_FLIP_DURATION_MS = 420;
+
+/** 活动池 / 本轮题目列表项的 out 动画时长（毫秒）。 */
+export const POOL_ITEM_OUT_DURATION_MS = 260;

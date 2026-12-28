@@ -4,7 +4,12 @@
   import { useMemorySession } from "@/features/memory/context";
   import { flip } from "svelte/animate";
   import { fade, fly } from "svelte/transition";
-  import { EASE_OUT, EASE_SPRING } from "@/config/motion";
+  import {
+    EASE_OUT,
+    EASE_SPRING,
+    POOL_ITEM_FLIP_DURATION_MS,
+    POOL_ITEM_OUT_DURATION_MS,
+  } from "@/config/motion";
   import { MediaQuery } from "svelte/reactivity";
   import { COMPACT_LAYOUT_QUERY } from "@/config";
   import { prefersReducedMotion } from "$lib/utils";
@@ -18,12 +23,6 @@
   import { QuestionCopyStatusStore } from "@/components/quiz/useQuestionCopyStatus.svelte";
   import { QuestionCopyPattern } from "@/quiz/types/types";
   import IconCheck from "@tabler/icons-svelte/icons/check";
-
-  /** 列表项的 flip / in 动画时长（毫秒）。 */
-  const POOL_ITEM_FLIP_DURATION_MS = 420;
-
-  /** 列表项的 out 动画时长（毫秒）。 */
-  const POOL_ITEM_OUT_DURATION_MS = 260;
 
   /** 触发手动滚动接管的键盘导航键。 */
   const SCROLL_KEYS = new Set([

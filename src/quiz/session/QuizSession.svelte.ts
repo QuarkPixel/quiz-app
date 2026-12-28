@@ -582,7 +582,7 @@ export class QuizSession extends ProgressSessionBase {
   }
 
   /**
-   * 把任意一道题标为已掌握（顶部 indicator / PoolPanel 双击）。
+   * 把任意一道题标为已掌握（顶部 indicator / 总览）。
    * 如果掌握的就是屏上这一道，自动进入下一步流程（必要时先展示新题预览）。
    */
   markAsMastered(questionId: string): void {

@@ -5,11 +5,15 @@
   import { cn, prefersReducedMotion } from "$lib/utils";
   import { flip } from "svelte/animate";
   import { fly } from "svelte/transition";
-  import { EASE_OUT, EASE_SPRING } from "@/config/motion";
+  import {
+    EASE_OUT,
+    EASE_SPRING,
+    POOL_ITEM_FLIP_DURATION_MS,
+    POOL_ITEM_OUT_DURATION_MS,
+  } from "@/config/motion";
   import { onDestroy } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { COMPACT_LAYOUT_QUERY } from "@/config";
-  import { Button } from "$lib/components/ui/button";
   import * as Tooltip from "$lib/components/ui/tooltip";
   import ScrollFade from "@/components/shared/ScrollFade.svelte";
   import RichText from "@/components/shared/RichText.svelte";
@@ -27,13 +31,7 @@
 
   let { onSelectQuestion }: Props = $props();
 
-  /** 活动池列表项的 flip / in 动画时长（毫秒）。 */
-  const POOL_ITEM_FLIP_DURATION_MS = 420;
-
-  /** 活动池列表项的 out 动画时长（毫秒）。 */
-  const POOL_ITEM_OUT_DURATION_MS = 260;
-
-  /** 活动池里「答案在这张卡上」的指示点展示时长（毫秒）。 */
+  /** 活动池里触控轻点后答案淡出展示的时长（毫秒）。 */
   const POOL_ANSWER_POINTER_REVEAL_MS = 3000;
 
   /** 活动池里判定「这是一次点击而不是拖动」的位移容差（像素）。 */
@@ -278,27 +276,13 @@
             />
           </div>
 
-          <Button
-            variant="link"
-            data-pool-stem-jump={entry.item.id}
-            aria-label={`在总览中查看题目 ${entry.item.id}`}
-            class="h-auto w-full justify-start border-0 p-0 text-left text-[13px] leading-normal font-normal whitespace-normal text-foreground/90 underline-offset-2 hover:text-foreground"
-            onclick={(event) => {
-              event.stopPropagation();
-              jumpToQuestion(entry.item.id);
-            }}
-            onpointerdown={(event) => event.stopPropagation()}
-            onpointermove={(event) => event.stopPropagation()}
-            onpointerup={(event) => event.stopPropagation()}
-            onpointercancel={(event) => event.stopPropagation()}
-          >
-            <span class="line-clamp-2 pb-0.5">
-              <RichText text={entry.question.question} inline />
-            </span>
-          </Button>
+          <p class="line-clamp-2 text-[13px] text-foreground/90">
+            <RichText text={entry.question.question} inline />
+          </p>
 
           {#key revealedAnswerKeys[entry.item.id] ?? 0}
             <p
+              style:--pool-answer-reveal-ms={`${POOL_ANSWER_POINTER_REVEAL_MS}ms`}
               class={cn(
                 "pool-answer",
                 "text-[12px] text-success/90 transition-opacity duration-200 ease-out motion-reduce:transition-none",
@@ -322,7 +306,8 @@
   .pool-answer.pointer-reveal {
     /* `ease-in`：先基本维持不动、末尾才快速淡掉。匀速的话它从第一帧就开始
            变淡，三秒里一直「正在消失」，反而看不清答案 */
-    animation: pool-answer-fade-out 3000ms var(--ease-in) forwards;
+    animation: pool-answer-fade-out var(--pool-answer-reveal-ms) var(--ease-in)
+      forwards;
   }
 
   @keyframes pool-answer-fade-out {
