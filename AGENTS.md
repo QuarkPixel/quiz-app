@@ -99,6 +99,7 @@ pnpm test                      # vitest run
 pnpm test:watch                # vitest watch
 pnpm test:e2e                  # Playwright 真浏览器冒烟测试（e2e/）
 pnpm verify                    # check + test + build + test:e2e
+pnpm push                      # verify + git push
 ```
 
 跑单个测试：`pnpm vitest run tests/answerMatcher.test.ts -t '<name>'`。

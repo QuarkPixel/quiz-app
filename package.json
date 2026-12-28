@@ -14,11 +14,11 @@
     "check:format": "prettier --check --cache .",
     "lint:fix": "eslint --fix src",
     "format": "prettier --write .",
-    "format:check": "prettier --check --cache .",
     "test": "vitest run",
     "test:e2e": "pnpm build && playwright test",
     "test:watch": "vitest",
-    "verify": "pnpm check && pnpm test && pnpm test:e2e"
+    "verify": "pnpm check && pnpm test && pnpm test:e2e",
+    "push": "pnpm verify && git push"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
