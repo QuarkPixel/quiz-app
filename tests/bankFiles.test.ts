@@ -67,12 +67,12 @@ function createSource(
     }),
     findBanksByContentHash: vi.fn(async () => options.matches ?? []),
     duplicateBank: vi.fn(
-      async () => options.duplicateResult ?? { kind: "ok", id: "cloned" },
+      async () => options.duplicateResult ?? ({ kind: "ok", id: "cloned" } as const),
     ),
     duplicateBankWithState: vi.fn(
-      async () => options.duplicateResult ?? { kind: "ok", id: "cloned" },
+      async () => options.duplicateResult ?? ({ kind: "ok", id: "cloned" } as const),
     ),
-    applyStateToBank: vi.fn(async () => options.applyResult ?? { ok: true }),
+    applyStateToBank: vi.fn(async () => options.applyResult ?? ({ ok: true } as const)),
     exportBank: vi.fn(async () => null),
   };
 }
@@ -348,7 +348,10 @@ describe("computeBankProgressPercent", () => {
       activePool: [],
       masteredIds: [],
       masteredMistakes: {},
+      currentRound: 0,
+      filterType: "all",
       settings: createDefaultBankSettings(),
+      ui: { progressFocused: false, showPool: false },
     };
   }
 
@@ -376,8 +379,8 @@ describe("computeBankProgressPercent", () => {
     // q4: untouched -> 0
     // total = (1 + 0.75 + 0.25 + 0) / 4 = 0.5 -> 50%
     state.activePool = [
-      { id: "q2", consecutiveCorrect: 2, mistakes: 0 },
-      { id: "q3", consecutiveCorrect: 0, mistakes: 0 },
+      { id: "q2", consecutiveCorrect: 2, hasEverMistaken: false, hasBeenShown: true, lastSelectedRound: 0 },
+      { id: "q3", consecutiveCorrect: 0, hasEverMistaken: false, hasBeenShown: true, lastSelectedRound: 0 },
     ];
 
     expect(computeBankProgressPercent("quiz", questions, state)).toBe(50);
@@ -434,7 +437,6 @@ describe("computeBankProgressPercent", () => {
           lapses: 0,
         },
       },
-      daily: {},
     };
     // total = (1 + 6/7 + 1/7 + 0) / 4 = 2 / 4 = 0.5 -> 50%
     expect(computeBankProgressPercent("memory", questions, state)).toBe(50);

@@ -25,7 +25,7 @@ import type { MemoryProgress, MemoryQuestion, RuntimeState } from "@/types";
 const ACTIVE_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const SAMPLE_QUESTIONS: MemoryQuestion[] = [
-  { id: "q1", type: "memory", stem: "题干 1", answer: "答案 1" },
+  { id: "q1", type: "memory", question: "题干 1", answer: "答案 1" },
 ];
 
 function makeReviewProgress(dueAt: number): MemoryProgress {
@@ -42,6 +42,8 @@ function makeReviewProgress(dueAt: number): MemoryProgress {
 function makeQueryInput(progress: Record<string, MemoryProgress>, now: number) {
   const appState: RuntimeState = {
     ...createEmptyStoredState(),
+    masteredMistakes: {},
+    pendingIds: [],
     memory: {
       progress,
       settings: createDefaultMemorySettings(),

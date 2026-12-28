@@ -29,8 +29,42 @@ class FakeSource implements QuizSource {
     this.active = active;
   }
 
-  subscribe(): () => void {
+  subscribe(_listener?: () => void): () => void {
     return () => {};
+  }
+
+  async importBank() {
+    return { kind: "invalid" as const, errors: [] };
+  }
+
+  renameBank(): void {}
+
+  updateBankQuestions() {
+    return { ok: true as const };
+  }
+
+  removeBank(): void {}
+
+  moveBanksToTop(): void {}
+
+  async findBanksByContentHash() {
+    return [];
+  }
+
+  async duplicateBank() {
+    return { kind: "invalid" as const, errors: [] };
+  }
+
+  async duplicateBankWithState() {
+    return { kind: "invalid" as const, errors: [] };
+  }
+
+  async applyStateToBank() {
+    return { ok: false as const, error: "not implemented" };
+  }
+
+  async exportBank() {
+    return null;
   }
 
   listBanks(): BankSummary[] {

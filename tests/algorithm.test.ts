@@ -23,7 +23,7 @@ import type {
   RuntimeState,
   ActivePoolItem,
   QuestionType,
-  UserSettings,
+  BankSettings,
 } from "@/types";
 
 // ---------------------------------------------------------------------------
@@ -43,7 +43,7 @@ function makeQuestion(
   };
 }
 
-function makeSettings(overrides: Partial<UserSettings> = {}): UserSettings {
+function makeSettings(overrides: Partial<BankSettings> = {}): BankSettings {
   return { ...createDefaultSettings(), ...overrides };
 }
 

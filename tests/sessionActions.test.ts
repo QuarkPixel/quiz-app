@@ -39,6 +39,7 @@ function makeRuntimeState(overrides: Partial<RuntimeState> = {}): RuntimeState {
     masteredIds: [],
     masteredMistakes: {},
     pendingIds: [],
+    currentRound: 0,
     filterType: "all",
     settings: createDefaultBankSettings(),
     ui: { showPool: false, progressFocused: false },
@@ -139,6 +140,7 @@ describe("reconcileMemoryBankUpdate", () => {
     const q1: MemoryQuestion = { id: "m1", type: "memory", question: "卡1", answer: "答1" };
     const q2: MemoryQuestion = { id: "m2", type: "memory", question: "卡2", answer: "答2" };
     const round = createMemoryRound(["m1", "m2"], 2);
+    if (!round) throw new Error("expected round");
     const state = makeRuntimeState({
       memory: {
         progress: {},
@@ -146,6 +148,7 @@ describe("reconcileMemoryBankUpdate", () => {
         sessions: {
           learning: {
             id: "s1",
+            day: 20260610,
             rev: 1,
             queue: ["m1", "m2"],
             currentId: "m2",
@@ -193,6 +196,7 @@ describe("reconcileMemoryBankUpdate", () => {
         sessions: {
           learning: {
             id: "s1",
+            day: 20260610,
             rev: 1,
             queue: ["I-2-6"],
             currentId: "I-2-6",
@@ -220,6 +224,7 @@ describe("reconcileMemoryBankUpdate", () => {
     const q1: MemoryQuestion = { id: "m1", type: "memory", question: "卡1", answer: "答1" };
     const q3: MemoryQuestion = { id: "m3", type: "memory", question: "卡3", answer: "答3" };
     const round = createMemoryRound(["m1", "m2"], 2);
+    if (!round) throw new Error("expected round");
     const state = makeRuntimeState({
       settings: {
         ...makeRuntimeState().settings,
@@ -231,6 +236,7 @@ describe("reconcileMemoryBankUpdate", () => {
         sessions: {
           learning: {
             id: "s1",
+            day: 20260610,
             rev: 1,
             queue: ["m1", "m2"],
             currentId: "m1",

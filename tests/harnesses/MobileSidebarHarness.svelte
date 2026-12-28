@@ -28,7 +28,7 @@
 
 {#snippet controlsBridge()}
     {@const sidebar = Sidebar.useSidebar()}
-    {@const _ = onReady?.({
+    {void onReady?.({
         setOpenMobile: (open) => sidebar.setOpenMobile(open),
         getOpenMobile: () => sidebar.openMobile,
         isMobile: () => sidebar.isMobile,

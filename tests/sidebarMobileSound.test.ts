@@ -117,7 +117,7 @@ describe("移动端侧边栏抽屉音效", () => {
 
     expect(controls.getOpenMobile()).toBe(false);
     expect(globalSettingsDialog.open).toBe(true);
-    expect(play.mock.calls.map((c) => c[0])).toEqual(["dialog-open"]);
+    expect(play.mock.calls.map((c: unknown[]) => c[0])).toEqual(["dialog-open"]);
   });
 
   it("点击「关于」联动收起抽屉时只响 dialog-open 不叠音", async () => {
@@ -135,7 +135,7 @@ describe("移动端侧边栏抽屉音效", () => {
     flushSync();
 
     expect(controls.getOpenMobile()).toBe(false);
-    expect(play.mock.calls.map((c) => c[0])).toEqual(["dialog-open"]);
+    expect(play.mock.calls.map((c: unknown[]) => c[0])).toEqual(["dialog-open"]);
   });
 
   it("抽屉打开时由外部调用 globalSettingsDialog.showSync() 联动收起，只响 dialog-open", async () => {
@@ -149,7 +149,7 @@ describe("移动端侧边栏抽屉音效", () => {
 
     expect(controls.getOpenMobile()).toBe(false);
     expect(globalSettingsDialog.open).toBe(true);
-    expect(play.mock.calls.map((c) => c[0])).toEqual(["dialog-open"]);
+    expect(play.mock.calls.map((c: unknown[]) => c[0])).toEqual(["dialog-open"]);
   });
 
   it("单纯手动收起抽屉（无弹窗打开）仍正常播放 sidebar-collapse", async () => {
@@ -162,6 +162,6 @@ describe("移动端侧边栏抽屉音效", () => {
     flushSync();
 
     expect(controls.getOpenMobile()).toBe(false);
-    expect(play.mock.calls.map((c) => c[0])).toEqual(["sidebar-collapse"]);
+    expect(play.mock.calls.map((c: unknown[]) => c[0])).toEqual(["sidebar-collapse"]);
   });
 });

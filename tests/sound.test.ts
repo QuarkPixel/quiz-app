@@ -130,7 +130,9 @@ function setup(options: {
     soundEnabled: options.enabled ?? true,
     soundVolume: options.volume ?? 0.7,
   };
-  const createPlayer = vi.fn(() => fake.player);
+  const createPlayer = vi.fn<(_options: unknown) => UISFXPlayer>(
+    () => fake.player,
+  );
   const service = createSoundService({
     getPreferences: () => prefs,
     createPlayer,

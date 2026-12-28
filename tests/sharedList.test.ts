@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, unmount, type ComponentProps } from "svelte";
 import SharedListHarness from "./harnesses/SharedListHarness.svelte";
 import type { FilterGroupDef } from "@/components/shared/FilterBar.svelte";
 import type { QuestionGroup } from "@/components/overview/list/types";
@@ -20,7 +20,7 @@ import { appSound } from "@/sound";
 
 const mounted: Array<() => void> = [];
 
-function render(props: Record<string, unknown>) {
+function render(props: ComponentProps<typeof SharedListHarness>) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const app = mount(SharedListHarness, { target: host, props });

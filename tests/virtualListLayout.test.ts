@@ -27,9 +27,9 @@ function q(
 ): Question {
   const base: Question =
     type === "single"
-      ? { id, type: "single", question: `q-${id}`, options: ["A", "B", "C", "D"], answer: 0 }
+      ? { id, type: "single", question: `q-${id}`, options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }], answer: [0] }
       : type === "multiple"
-        ? { id, type: "multiple", question: `q-${id}`, options: ["A", "B", "C", "D"], answer: [0, 1] }
+        ? { id, type: "multiple", question: `q-${id}`, options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }], answer: [0, 1] }
         : type === "memory"
           ? { id, type: "memory", question: `q-${id}`, answer: "记忆答案内容" }
           : type === "blank"
@@ -67,7 +67,7 @@ describe("定高收起态 + 展开态兜底估算", () => {
             id: "s1",
             question: q("s1", "single", {
               question: "第一行\n第二行\n第三行\n第四行",
-              options: ["A", "B", "C", "D", "E", "F"],
+              options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }, { text: "E" }, { text: "F" }],
             }),
           },
           {
@@ -94,11 +94,11 @@ describe("定高收起态 + 展开态兜底估算", () => {
   });
 
   it("展开态估算大于收起态，且随选项数与多行题干增长", () => {
-    const fourOpts = q("s4", "single", { options: ["A", "B", "C", "D"] });
-    const sixOpts = q("s6", "single", { options: ["A", "B", "C", "D", "E", "F"] });
+    const fourOpts = q("s4", "single", { options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }] });
+    const sixOpts = q("s6", "single", { options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }, { text: "E" }, { text: "F" }] });
     const multiLine = q("sm", "single", {
       question: "第一行\n第二行\n第三行",
-      options: ["A", "B", "C", "D"],
+      options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }],
     });
 
     expect(estimateExpandedQuestionHeight(fourOpts)).toBeGreaterThan(

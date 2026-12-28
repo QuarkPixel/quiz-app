@@ -167,7 +167,7 @@ async function decodePayload(encoded: string): Promise<unknown> {
 
 function compact(
   overrides: Partial<{
-    version: unknown;
+    version: number;
     questionCount: unknown;
     masteredBitmap: unknown;
     activePool: unknown;

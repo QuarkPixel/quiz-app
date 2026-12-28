@@ -596,7 +596,9 @@ describe("BankStore 导出：进度编不出来也要把题库导出去", () => 
     if (imported.kind !== "ok") throw new Error("import failed");
 
     // 校验不通过
-    expect(source.updateBankQuestions(imported.id, []).kind).toBe("invalid");
+    const invalidRes = source.updateBankQuestions(imported.id, []);
+    expect(invalidRes.ok).toBe(false);
+    if (!invalidRes.ok) expect(invalidRes.kind).toBe("invalid");
 
     // 题量变化触发索引写盘配额满 → 回滚旧题目
     const origSet = Storage.prototype.setItem;

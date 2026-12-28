@@ -648,7 +648,7 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
         // 本轮的池子与轮模型一起清了：下次点「学习新的题目」是**新的一轮**
         const stored = loadStoredState(view.bank.id);
         expect(stored.activePool).toEqual([]);
-        expect(stored.round).toBeUndefined();
+        expect(stored.memory?.sessions?.learning).toBeUndefined();
     });
 
     it("触发区只有箭头那一块：指针扫过这一行的别处不会点亮", async () => {

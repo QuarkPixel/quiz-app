@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, unmount, type ComponentProps } from "svelte";
 import ProgressBarHarness from "./harnesses/ProgressBarHarness.svelte";
 import MemoryProgressBar from "@/components/memory/MemoryProgressBar.svelte";
 import { MASTERED_CELEBRATE_DURATION_MS } from "@/components/quiz/ProgressBar.svelte";
@@ -142,7 +142,7 @@ describe("记忆形态（非交互）", () => {
 });
 
 describe("记忆模式的本轮进度条（ProgressBar 的适配器）", () => {
-  function renderMemory(props: Record<string, unknown>) {
+  function renderMemory(props: ComponentProps<typeof MemoryProgressBar>) {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const instance = mount(MemoryProgressBar, { target: host, props });

@@ -620,11 +620,15 @@ describe("模式能力分发", () => {
   });
 
   it("Esc：会话进行中才结束本轮", () => {
-    const session = makeSessionStub() as unknown as KeyboardSession & {
-      exitSession: ReturnType<typeof vi.fn>;
+    const exitSession = vi.fn<() => void>();
+    const session = makeSessionStub() as unknown as Omit<
+      KeyboardSession,
+      "exitSession" | "isSessionActive"
+    > & {
+      exitSession: ReturnType<typeof vi.fn<() => void>>;
       isSessionActive?: boolean;
     };
-    session.exitSession = vi.fn();
+    session.exitSession = exitSession;
     session.isSessionActive = true;
 
     createAppKeyboardHandler(session, makeUiStub())(

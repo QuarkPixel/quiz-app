@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, unmount, type ComponentProps } from "svelte";
 import ToolbarIconButtonHarness from "./harnesses/ToolbarIconButtonHarness.svelte";
 import { APP_SHORTCUTS } from "@/config";
 import { modKeyLabel } from "@/lib/platform";
@@ -15,12 +15,12 @@ import { modKeyLabel } from "@/lib/platform";
 
 const mounted: Array<() => void> = [];
 
-function render(props: Record<string, unknown> = {}) {
+function render(props: Partial<ComponentProps<typeof ToolbarIconButtonHarness>> = {}) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const app = mount(ToolbarIconButtonHarness, {
     target: host,
-    props: { ...props, onclick: props.onclick ?? (() => {}) },
+    props: { label: "设置", ...props, onclick: props.onclick ?? (() => {}) },
   });
   flushSync();
   mounted.push(() => {

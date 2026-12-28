@@ -43,7 +43,7 @@ async function mountQuizOverview() {
     makeStoredState({
       masteredIds: ["q1"],
       activePool: [
-        { ...createActivePoolItem("q2"), hasBeenShown: true, hasMistake: true, consecutiveCorrect: 0 },
+        { ...createActivePoolItem("q2"), hasBeenShown: true, hasEverMistaken: true, consecutiveCorrect: 0 },
         { ...createActivePoolItem("q3"), hasBeenShown: true, consecutiveCorrect: 1 },
       ],
     }),

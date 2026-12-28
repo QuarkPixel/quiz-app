@@ -24,7 +24,7 @@ import type {
   Question,
   QuestionType,
   RuntimeState,
-  UserSettings,
+  BankSettings,
 } from "@/types";
 
 function makeQuestion(id: string, type: QuestionType = "judgment"): Question {
@@ -49,6 +49,8 @@ function makeQuestion(id: string, type: QuestionType = "judgment"): Question {
       };
     case "blank":
       return { id, type, question: `q-${id}`, answer: "blank-answer" };
+    case "memory":
+      return { id, type, question: `q-${id}`, answer: "mem-answer" };
   }
 }
 
@@ -60,7 +62,7 @@ function makeState(overrides: Partial<RuntimeState> = {}): RuntimeState {
     pendingIds: [],
     currentRound: 0,
     filterType: "all",
-    settings: createDefaultSettings() as UserSettings,
+    settings: createDefaultSettings() as BankSettings,
     ui: createDefaultUiPreferences(),
   };
   return {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import { flushSync, tick } from "svelte";
+import { tick } from "svelte";
 import {
   QuizSession,
   SUBMIT_COOLDOWN_MS,
@@ -101,7 +101,6 @@ describe("QuizSession 构造", () => {
       filterType: "single",
       settings: createDefaultSettings(),
       ui: { progressFocused: true, showPool: true },
-      pendingIds: [],
     });
     const { deps } = makeDeps();
     const session = new QuizSession(makeBank(), deps);
@@ -1136,7 +1135,7 @@ describe("unmasterQuestion 与批量掌握 / 重学", () => {
     session.initialize();
 
     const currentId = session.currentQuestion!.id;
-    session.selectedAnswers = ["true"];
+    session.selectedAnswers = [0];
     session.submit();
     expect(session.showResult).toBe(true);
 

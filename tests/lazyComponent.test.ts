@@ -16,9 +16,9 @@ describe("LazyComponent 状态机", () => {
 
   it("慢网超过 slowDelayMs 才暴露 isSlowLoading，完成后归零并缓存组件", async () => {
     let resolveLoad!: (mod: { default: Component<Record<string, never>> }) => void;
-    const loader = new LazyComponent(
+    const loader = new LazyComponent<Record<string, never>>(
       () =>
-        new Promise((resolve) => {
+        new Promise<{ default: Component<Record<string, never>> }>((resolve) => {
           resolveLoad = resolve;
         }),
       { slowDelayMs: 180 },

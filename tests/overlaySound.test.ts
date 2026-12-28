@@ -32,7 +32,7 @@ function render(props: {
     open?: boolean;
     skipOpen?: () => boolean;
     skipClose?: () => boolean;
-}): Harness {
+} = {}): Harness {
     const host = document.createElement("div");
     document.body.appendChild(host);
     mounted = mount(OverlaySoundHarness, { target: host, props });

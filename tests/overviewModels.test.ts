@@ -46,6 +46,9 @@ function baseState(): StoredState {
       correctStreakAfterMistake: 4,
       selectionMode: "sequential",
       notifyNewQuestionInPool: false,
+      autoSubmitOnSelection: false,
+      autoNextOnCorrect: false,
+      retryBlankOnWrong: false,
     },
     ui: { progressFocused: false, showPool: false },
   };

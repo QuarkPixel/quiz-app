@@ -10,7 +10,11 @@ import {
   CORRECT_STREAK_AFTER_MISTAKE,
   sanitizeBankSettings,
 } from "@/bankSettings";
-import { createActivePoolItem, createDefaultSettings } from "@/store";
+import {
+  createActivePoolItem,
+  createDefaultSettings,
+  createDefaultUiPreferences,
+} from "@/store";
 import type {
   Question,
   RuntimeState,
@@ -38,11 +42,13 @@ function makeSettings(overrides: Partial<BankSettings> = {}): BankSettings {
 function makeState(overrides: Partial<RuntimeState> = {}): RuntimeState {
   return {
     masteredIds: [],
+    masteredMistakes: {},
     activePool: [],
     pendingIds: [],
     currentRound: 0,
     filterType: "all",
     settings: makeSettings(),
+    ui: createDefaultUiPreferences(),
     ...overrides,
   };
 }

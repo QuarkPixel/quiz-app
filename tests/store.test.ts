@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   createDefaultSettings,
+  createDefaultUiPreferences,
   createEmptyStoredState,
   isUntouchedStoredState,
   loadDefaultSettings,
@@ -292,6 +293,7 @@ describe("loadStoredState", () => {
       currentRound: 7,
       filterType: "single",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
     };
     localStorage.setItem(STORAGE_PREFIX_STATE + HASH, JSON.stringify(stored));
     const loaded = loadStoredState(HASH);
@@ -344,6 +346,7 @@ describe("loadStoredState", () => {
       currentRound: 1,
       filterType: "all",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
     };
     localStorage.setItem(STORAGE_PREFIX_STATE + "h1", JSON.stringify(a));
     expect(loadStoredState("h1").masteredIds).toEqual(["a"]);
@@ -359,10 +362,12 @@ describe("saveState", () => {
   it("saveState → loadStoredState round-trip", () => {
     const runtime: RuntimeState = {
       masteredIds: ["a"],
+      masteredMistakes: {},
       activePool: [createActivePoolItem("b")],
       currentRound: 3,
       filterType: "blank",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
       pendingIds: ["c", "d"],
     };
     saveState(HASH, runtime);
@@ -377,10 +382,12 @@ describe("saveState", () => {
   it("不持久化 pendingIds", () => {
     const runtime: RuntimeState = {
       masteredIds: [],
+      masteredMistakes: {},
       activePool: [],
       currentRound: 0,
       filterType: "all",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
       pendingIds: ["x", "y", "z"],
     };
     saveState(HASH, runtime);
@@ -392,10 +399,12 @@ describe("saveState", () => {
   it("默认不更新持久化默认设置", () => {
     const runtime: RuntimeState = {
       masteredIds: [],
+      masteredMistakes: {},
       activePool: [],
       currentRound: 0,
       filterType: "all",
       settings: { ...createDefaultSettings(), activePoolSize: 33 },
+      ui: createDefaultUiPreferences(),
       pendingIds: [],
     };
 
@@ -407,6 +416,7 @@ describe("saveState", () => {
   it("传入 updateDefaultSettings 时同步写入 general 配置的默认模板", () => {
     const runtime: RuntimeState = {
       masteredIds: [],
+      masteredMistakes: {},
       activePool: [],
       currentRound: 0,
       filterType: "all",
@@ -416,6 +426,7 @@ describe("saveState", () => {
         selectionMode: "sequential",
         notifyNewQuestionInPool: true,
       },
+      ui: createDefaultUiPreferences(),
       pendingIds: [],
     };
 
@@ -433,10 +444,12 @@ describe("saveState", () => {
       });
     const runtime: RuntimeState = {
       masteredIds: [],
+      masteredMistakes: {},
       activePool: [],
       currentRound: 0,
       filterType: "all",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
       pendingIds: [],
     };
     expect(() => saveState(HASH, runtime)).not.toThrow();
@@ -457,7 +470,7 @@ describe("resetStoredState", () => {
       currentRound: 5,
       filterType: "all",
       settings: createDefaultSettings(),
-      pendingIds: [],
+      ui: createDefaultUiPreferences(),
     });
     expect(localStorage.getItem(STORAGE_PREFIX_STATE + HASH)).not.toBeNull();
     resetStoredState(HASH);
@@ -476,7 +489,7 @@ describe("resetStoredState", () => {
       currentRound: 10,
       filterType: "single",
       settings,
-      pendingIds: [],
+      ui: createDefaultUiPreferences(),
     });
     const reset = resetStoredState(HASH);
     expect(reset.filterType).toBe("single");
@@ -491,7 +504,7 @@ describe("resetStoredState", () => {
       currentRound: 10,
       filterType: "single",
       settings: createDefaultSettings(),
-      pendingIds: [],
+      ui: createDefaultUiPreferences(),
     });
     const reset = resetStoredState(HASH);
     expect(reset.masteredIds).toEqual([]);
@@ -564,6 +577,7 @@ describe("computePendingIds", () => {
       currentRound: 0,
       filterType: "all",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
     };
     expect(computePendingIds(questions, state)).toEqual(["c", "d"]);
   });
@@ -581,6 +595,7 @@ describe("computePendingIds", () => {
       currentRound: 0,
       filterType: "single",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
     };
     expect(computePendingIds(questions, state)).toEqual(["b", "c"]);
   });
@@ -592,6 +607,7 @@ describe("computePendingIds", () => {
       currentRound: 0,
       filterType: "all",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
     };
     expect(computePendingIds([], state)).toEqual([]);
   });
@@ -614,6 +630,7 @@ describe("buildRuntimeState", () => {
       currentRound: 0,
       filterType: "single",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
     };
     const runtime = buildRuntimeState(questions, state);
     expect(runtime.activePool.map((i) => i.id)).toEqual(["a", "b"]);
@@ -630,6 +647,7 @@ describe("buildRuntimeState", () => {
       currentRound: 0,
       filterType: "all",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
     };
     const runtime = buildRuntimeState(questions, state);
     expect(runtime.activePool.map((i) => i.id)).toEqual(["a"]);
@@ -648,6 +666,7 @@ describe("buildRuntimeState", () => {
       currentRound: 0,
       filterType: "single",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
     };
     const runtime = buildRuntimeState(questions, state);
     expect(runtime.pendingIds).toEqual(["c"]);
@@ -661,6 +680,7 @@ describe("buildRuntimeState", () => {
       currentRound: 0,
       filterType: "all",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
     };
     const runtime = buildRuntimeState(questions, state);
     expect(runtime.pendingIds).toEqual(["a", "b", "c"]);
@@ -674,6 +694,7 @@ describe("buildRuntimeState", () => {
       currentRound: 42,
       filterType: "all",
       settings: { ...createDefaultSettings(), notifyNewQuestionInPool: true },
+      ui: createDefaultUiPreferences(),
     };
     const runtime = buildRuntimeState(questions, state);
     expect(runtime.currentRound).toBe(42);
@@ -690,10 +711,12 @@ describe("getActivePoolItem", () => {
   function makeRuntime(pool: ActivePoolItem[]): RuntimeState {
     return {
       masteredIds: [],
+      masteredMistakes: {},
       activePool: pool,
       currentRound: 0,
       filterType: "all",
       settings: createDefaultSettings(),
+      ui: createDefaultUiPreferences(),
       pendingIds: [],
     };
   }
@@ -752,7 +775,12 @@ describe("buildRuntimeState 对记忆进度的清理", () => {
             lapses: 1,
           },
         },
-        settings: { graduateLevel: 6, roundTarget: 5 },
+        settings: {
+          graduateReviews: 4,
+          targetRetention: 0.9,
+          roundTarget: 5,
+          lockRoundPool: false,
+        },
         sessions: {
           review: {
             day: 20250101,
@@ -778,8 +806,10 @@ describe("buildRuntimeState 对记忆进度的清理", () => {
     expect(runtime.memory!.sessions?.review?.targets).toEqual({ m1: 2 });
     expect(runtime.memory!.sessions?.review?.queue).toEqual(["m1"]);
     expect(runtime.memory!.settings).toEqual({
-      graduateLevel: 6,
+      graduateReviews: 4,
+      targetRetention: 0.9,
       roundTarget: 5,
+      lockRoundPool: false,
     });
   });
 

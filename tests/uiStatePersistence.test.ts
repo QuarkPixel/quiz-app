@@ -30,6 +30,40 @@ class FakeSource implements QuizSource {
     return () => {};
   }
 
+  async importBank() {
+    return { kind: "invalid" as const, errors: [] };
+  }
+
+  renameBank(): void {}
+
+  updateBankQuestions() {
+    return { ok: true as const };
+  }
+
+  removeBank(): void {}
+
+  moveBanksToTop(): void {}
+
+  async findBanksByContentHash() {
+    return [];
+  }
+
+  async duplicateBank() {
+    return { kind: "invalid" as const, errors: [] };
+  }
+
+  async duplicateBankWithState() {
+    return { kind: "invalid" as const, errors: [] };
+  }
+
+  async applyStateToBank() {
+    return { ok: false as const, error: "not implemented" };
+  }
+
+  async exportBank() {
+    return null;
+  }
+
   listBanks(): BankSummary[] {
     return this.banks.map((id) => ({
       id,
@@ -73,10 +107,10 @@ function createEnv(search = "") {
     },
     location: url,
     window: {
-      addEventListener: (type, cb) => {
+      addEventListener: (type: string, cb: EventListenerOrEventListenerObject) => {
         if (type === "popstate") listeners.add(cb as () => void);
       },
-      removeEventListener: (type, cb) => {
+      removeEventListener: (type: string, cb: EventListenerOrEventListenerObject) => {
         if (type === "popstate") listeners.delete(cb as () => void);
       },
     },

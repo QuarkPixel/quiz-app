@@ -93,26 +93,27 @@ describe("getBankSidebarBadge", () => {
     ];
     const state = createEmptyStoredState();
     state.memory = {
-      settings: { roundTarget: 10, targetRetention: 0.9, graduateReviews: 5, retryStreak: 2 },
+      settings: { roundTarget: 10, targetRetention: 0.9, graduateReviews: 5, lockRoundPool: false },
       progress: {
-        "due-today": { state: "reviewing", streak: 0, nextDue: today, stability: 2, difficulty: 5, reps: 1, lapses: 0 },
-        overdue: { state: "reviewing", streak: 0, nextDue: addDays(today, -2), stability: 2, difficulty: 5, reps: 1, lapses: 0 },
-        future: { state: "reviewing", streak: 0, nextDue: addDays(today, 2), stability: 4, difficulty: 5, reps: 2, lapses: 0 },
-        "retry-today": { state: "reviewing", streak: 0, nextDue: addDays(today, 1), stability: 1, difficulty: 6, reps: 2, lapses: 1 },
-        "done-today": { state: "reviewing", streak: 0, nextDue: today, stability: 2, difficulty: 5, reps: 1, lapses: 0 },
-        mastered: { state: "mastered", streak: 0, nextDue: 0, stability: 30, difficulty: 4, reps: 6, lapses: 0 },
-        learning: { state: "learning", streak: 1, nextDue: 0 },
+        "due-today": { state: "reviewing", level: 1, streak: 0, nextDue: today, stability: 2, difficulty: 5, lapses: 0 },
+        overdue: { state: "reviewing", level: 1, streak: 0, nextDue: addDays(today, -2), stability: 2, difficulty: 5, lapses: 0 },
+        future: { state: "reviewing", level: 2, streak: 0, nextDue: addDays(today, 2), stability: 4, difficulty: 5, lapses: 0 },
+        "retry-today": { state: "reviewing", level: 2, streak: 0, nextDue: addDays(today, 1), stability: 1, difficulty: 6, lapses: 1 },
+        "done-today": { state: "reviewing", level: 1, streak: 0, nextDue: today, stability: 2, difficulty: 5, lapses: 0 },
+        mastered: { state: "mastered", level: 6, streak: 0, nextDue: 0, stability: 30, difficulty: 4, lapses: 0 },
+        learning: { state: "learning", level: 0, streak: 1, nextDue: 0, lapses: 0 },
       },
       sessions: {
         review: {
-          id: "rev-1",
           day: todayKey,
           queue: [],
+          currentId: null,
+          answered: false,
           doneIds: ["done-today"],
           touchedIds: ["done-today", "retry-today"],
           targets: { "retry-today": 2 },
           streaks: { "retry-today": 0 },
-          failedIds: ["retry-today"],
+          failed: ["retry-today"],
           rev: 1,
         },
       },
@@ -139,21 +140,22 @@ describe("getBankSidebarBadge", () => {
     ];
     const state = createEmptyStoredState();
     state.memory = {
-      settings: { roundTarget: 10, targetRetention: 0.9, graduateReviews: 5, retryStreak: 2 },
+      settings: { roundTarget: 10, targetRetention: 0.9, graduateReviews: 5, lockRoundPool: false },
       progress: {
-        c1: { state: "reviewing", streak: 0, nextDue: today, stability: 2, difficulty: 5, reps: 1, lapses: 0 },
-        c2: { state: "reviewing", streak: 0, nextDue: addDays(today, 1), stability: 2, difficulty: 5, reps: 1, lapses: 0 },
+        c1: { state: "reviewing", level: 1, streak: 0, nextDue: today, stability: 2, difficulty: 5, lapses: 0 },
+        c2: { state: "reviewing", level: 1, streak: 0, nextDue: addDays(today, 1), stability: 2, difficulty: 5, lapses: 0 },
       },
       sessions: {
         review: {
-          id: "rev-old",
           day: yesterdayKey,
           queue: [],
+          currentId: null,
+          answered: false,
           doneIds: ["c1"],
           touchedIds: ["c1", "c2"],
           targets: { c2: 2 },
           streaks: { c2: 0 },
-          failedIds: ["c2"],
+          failed: ["c2"],
           rev: 1,
         },
       },
@@ -208,10 +210,10 @@ describe("getBankSidebarBadge", () => {
     const state = createEmptyStoredState();
     state.masteredIds = ["q1"];
     state.activePool = [
-      { id: "q1", consecutiveCorrect: 2, hasEverMistaken: false },
-      { id: "deleted-id", consecutiveCorrect: 0, hasEverMistaken: false },
-      { id: "q2", consecutiveCorrect: 0, hasEverMistaken: false },
-      { id: "q3", consecutiveCorrect: 1, hasEverMistaken: false },
+      { id: "q1", consecutiveCorrect: 2, hasEverMistaken: false, hasBeenShown: true, lastSelectedRound: 0 },
+      { id: "deleted-id", consecutiveCorrect: 0, hasEverMistaken: false, hasBeenShown: true, lastSelectedRound: 0 },
+      { id: "q2", consecutiveCorrect: 0, hasEverMistaken: false, hasBeenShown: true, lastSelectedRound: 0 },
+      { id: "q3", consecutiveCorrect: 1, hasEverMistaken: false, hasBeenShown: true, lastSelectedRound: 0 },
     ];
     seedBank("quiz-2", questions, state);
 

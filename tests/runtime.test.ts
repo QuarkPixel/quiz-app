@@ -448,7 +448,6 @@ describe("createResetRuntimeState", () => {
       masteredMistakes: {},
       settings,
       ui: createDefaultUiPreferences(),
-      pendingIds: [],
     });
     const reset = createResetRuntimeState(questions, HASH);
     expect(reset.filterType).toBe("single");
@@ -466,7 +465,6 @@ describe("createResetRuntimeState", () => {
       settings: createDefaultSettings(),
       masteredMistakes: {},
       ui: createDefaultUiPreferences(),
-      pendingIds: [],
     });
     const reset = createResetRuntimeState(questions, HASH);
     expect(reset.masteredIds).toEqual([]);
@@ -484,7 +482,6 @@ describe("createResetRuntimeState", () => {
       settings: createDefaultSettings(),
       masteredMistakes: {},
       ui: createDefaultUiPreferences(),
-      pendingIds: [],
     });
     expect(localStorage.getItem(STORAGE_PREFIX_STATE + HASH)).not.toBeNull();
     createResetRuntimeState(questions, HASH);
@@ -511,7 +508,6 @@ describe("createResetRuntimeState", () => {
       settings: createDefaultSettings(),
       masteredMistakes: {},
       ui: createDefaultUiPreferences(),
-      pendingIds: [],
     });
     const reset = createResetRuntimeState(questions, HASH);
     expect(reset.filterType).toBe("all");

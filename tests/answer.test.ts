@@ -189,9 +189,9 @@ describe("getCorrectChoiceLetters", () => {
     const q = makeQuestion("s", "single", [2]);
     // shuffled: originalIndex 顺序 [1, 2, 0] → 题目位置 A=1, B=2, C=0
     const shuffled = [
-      { originalIndex: 1 },
-      { originalIndex: 2 },
-      { originalIndex: 0 },
+      { text: "B", originalIndex: 1 },
+      { text: "C", originalIndex: 2 },
+      { text: "A", originalIndex: 0 },
     ];
     expect(getCorrectChoiceLetters(q, shuffled)).toBe("B");
   });
@@ -200,10 +200,10 @@ describe("getCorrectChoiceLetters", () => {
     const q = makeQuestion("m", "multiple", [0, 2]);
     // shuffled: [1, 2, 0, 3] → originalIndex=2 在 B 位，originalIndex=0 在 C 位
     const shuffled = [
-      { originalIndex: 1 },
-      { originalIndex: 2 },
-      { originalIndex: 0 },
-      { originalIndex: 3 },
+      { text: "B", originalIndex: 1 },
+      { text: "C", originalIndex: 2 },
+      { text: "A", originalIndex: 0 },
+      { text: "D", originalIndex: 3 },
     ];
     expect(getCorrectChoiceLetters(q, shuffled)).toBe("BC");
   });
@@ -211,10 +211,10 @@ describe("getCorrectChoiceLetters", () => {
   it("multiple：输入顺序不影响输出（结果会被 sort）", () => {
     const q = makeQuestion("m", "multiple", [2, 0]);
     const shuffled = [
-      { originalIndex: 1 },
-      { originalIndex: 2 },
-      { originalIndex: 0 },
-      { originalIndex: 3 },
+      { text: "B", originalIndex: 1 },
+      { text: "C", originalIndex: 2 },
+      { text: "A", originalIndex: 0 },
+      { text: "D", originalIndex: 3 },
     ];
     expect(getCorrectChoiceLetters(q, shuffled)).toBe("BC");
   });

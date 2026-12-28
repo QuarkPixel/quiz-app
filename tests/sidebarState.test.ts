@@ -29,8 +29,7 @@ const fakeRequest = {
 } as unknown as ImportResolveRequest;
 const fakeMessage: BankFileMessage = {
   title: "导入完成",
-  lines: ["已导入 1 份题库"],
-  variant: "info",
+  text: "已导入 1 份题库",
 };
 
 describe("sidebarState 显式状态机", () => {

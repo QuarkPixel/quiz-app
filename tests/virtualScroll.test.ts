@@ -65,8 +65,8 @@ function makeQuestions(count: number): Question[] {
     id: `q${i}`,
     type: "single",
     question: `第 ${i} 题`,
-    options: ["A", "B", "C", "D"],
-    answer: 0,
+    options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }],
+    answer: [0],
   }));
 }
 
