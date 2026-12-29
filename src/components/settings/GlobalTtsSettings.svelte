@@ -324,7 +324,7 @@
               正在下载 {downloadProgressPct("zh")}%
             {:else}
               <IconDownload size={13} stroke={1.75} />
-              需先下载再使用
+              下载中文模型
             {/if}
           </span>
           <span class="max-w-full truncate text-[10px] text-muted-foreground">
@@ -469,7 +469,7 @@
               正在下载 {downloadProgressPct("en")}%
             {:else}
               <IconDownload size={13} stroke={1.75} />
-              需先下载再使用
+              下载英文模型
             {/if}
           </span>
           <span class="max-w-full truncate text-[10px] text-muted-foreground">
