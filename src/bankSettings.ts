@@ -5,6 +5,7 @@
  */
 
 import { isRecord, toBoundedInt } from "./lib/utils";
+import { createDefaultTtsSettings, sanitizeTtsSettings } from "./tts/settings";
 import type { BankSettings } from "./types";
 
 /** 活动题目池默认大小 */
@@ -33,6 +34,7 @@ export function createDefaultBankSettings(): BankSettings {
     autoSubmitOnSelection: true,
     autoNextOnCorrect: false,
     retryBlankOnWrong: false,
+    tts: createDefaultTtsSettings(),
   };
 }
 
@@ -90,5 +92,6 @@ export function sanitizeBankSettings(
       typeof raw.retryBlankOnWrong === "boolean"
         ? raw.retryBlankOnWrong
         : fallback.retryBlankOnWrong,
+    tts: sanitizeTtsSettings(raw.tts, fallback.tts),
   };
 }

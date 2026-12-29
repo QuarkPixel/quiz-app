@@ -8,6 +8,7 @@ import { GlobalSettingsStore } from "@/features/globalSettings.svelte";
 import { QuizSession } from "@/quiz/session/QuizSession.svelte";
 import { MemorySession } from "@/features/memory/MemorySession.svelte";
 import { STORAGE_KEY_GENERAL, SOUND_VOLUME_DEFAULT } from "@/config";
+import { createDefaultGlobalTtsSettings } from "@/tts/settings";
 import type { QuizBank, MemoryBank } from "@/source/types";
 import type { SoundService } from "@/sound/types";
 
@@ -67,6 +68,7 @@ describe("音效开关", () => {
       soundEnabled: true,
       soundVolume: SOUND_VOLUME_DEFAULT,
       fontFamily: "sans",
+      tts: createDefaultGlobalTtsSettings(),
     });
     expect(sound.play).toHaveBeenCalledWith("sound-enabled");
     expect(

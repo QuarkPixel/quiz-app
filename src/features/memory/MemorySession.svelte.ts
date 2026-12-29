@@ -1946,10 +1946,11 @@ export class MemorySession extends ProgressSessionBase {
     this.save();
   }
 
-  /** 按库设置（连对次数、顺序）。记忆模式的数量设置在 `roundTarget`。 */
+  /** 按库设置（连对次数、顺序、朗读配置）。记忆模式的数量设置在 `roundTarget`。 */
   updateBankSettings(patch: {
     correctStreakToMaster?: number;
     selectionMode?: "random" | "sequential";
+    tts?: import("@/types").TtsSettings;
   }): void {
     this.appState = {
       ...this.appState,

@@ -24,6 +24,7 @@ import {
   createDefaultBankSettings,
   sanitizeBankSettings,
 } from "./bankSettings";
+import { createDefaultBankTtsSettings } from "./tts/settings";
 import {
   migrateLegacyMemoryRound,
   memoryRoundRemaining,
@@ -84,13 +85,24 @@ export function createDefaultSettings(): BankSettings {
 /** 从 general 配置读取「新题库默认设置」；缺失时回落到代码默认值。 */
 export function loadDefaultSettings(): BankSettings {
   const config = loadGeneralConfig();
-  return sanitizeBankSettings(config.defaultSettings);
+  const sanitized = sanitizeBankSettings(config.defaultSettings);
+  // 朗读开关严格按题库手动开启，不从「默认偏好模板」自动扩散到其他题库
+  return {
+    ...sanitized,
+    tts: { ...sanitized.tts, enabled: false },
+  };
 }
 
 /** 把设置写入 general 配置的默认模板。失败仅 warn，不打断当前题库设置保存流程。 */
 export function saveDefaultSettings(settings: BankSettings): void {
   try {
-    updateGeneralConfig({ defaultSettings: sanitizeBankSettings(settings) });
+    const sanitized = sanitizeBankSettings(settings);
+    updateGeneralConfig({
+      defaultSettings: {
+        ...sanitized,
+        tts: createDefaultBankTtsSettings(),
+      },
+    });
   } catch (e) {
     console.warn("Failed to save default settings:", e);
   }

@@ -18,6 +18,7 @@ import {
   decodeEnvelope,
   encodeEnvelope,
 } from "@/lib/compressedEnvelope";
+import { createDefaultTtsSettings } from "@/tts/settings";
 import type {
   Question,
   QuestionType,
@@ -100,6 +101,7 @@ function makeState(overrides: Partial<RuntimeState> = {}): RuntimeState {
       autoSubmitOnSelection: true,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     },
     ui: {
       progressFocused: false,
@@ -291,6 +293,7 @@ describe("exportProgress / importProgress round-trip", () => {
         autoSubmitOnSelection: true,
         autoNextOnCorrect: false,
         retryBlankOnWrong: false,
+        tts: createDefaultTtsSettings(),
       },
       ui: { progressFocused: false, showPool: false },
     };
@@ -509,6 +512,7 @@ describe("filterType / settings / ui round-trip", () => {
         autoSubmitOnSelection: false,
         autoNextOnCorrect: true,
         retryBlankOnWrong: true,
+        tts: createDefaultTtsSettings(),
       },
     });
     const encoded = await exportProgress(state, HASH, QUESTIONS);
@@ -552,6 +556,7 @@ describe("filterType / settings / ui round-trip", () => {
       autoSubmitOnSelection: true,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     });
   });
 
@@ -581,6 +586,7 @@ describe("filterType / settings / ui round-trip", () => {
       autoSubmitOnSelection: true,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     });
     expect("soundEnabled" in restored.settings).toBe(false);
   });
@@ -600,6 +606,7 @@ describe("filterType / settings / ui round-trip", () => {
       autoSubmitOnSelection: true,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     });
   });
 
@@ -624,6 +631,7 @@ describe("filterType / settings / ui round-trip", () => {
       autoSubmitOnSelection: true,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     });
 
     const v6Encoded = await encodePayload(
@@ -642,6 +650,7 @@ describe("filterType / settings / ui round-trip", () => {
       autoSubmitOnSelection: true,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     });
 
     const v8Encoded = await encodePayload(
@@ -660,6 +669,7 @@ describe("filterType / settings / ui round-trip", () => {
       retryBlankOnWrong: true,
       autoSubmitOnSelection: false,
       autoNextOnCorrect: true,
+      tts: createDefaultTtsSettings(),
     });
   });
 

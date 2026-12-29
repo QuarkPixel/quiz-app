@@ -8,6 +8,7 @@ import {
 } from "@/features/quiz/overview";
 import { memoryHeatmapCells } from "@/features/memory/overview";
 import { createActivePoolItem, saveState } from "@/store";
+import { createDefaultTtsSettings } from "@/tts/settings";
 import type {
   MemoryProgressMap,
   MemoryQuestion,
@@ -49,6 +50,7 @@ function baseState(): StoredState {
       autoSubmitOnSelection: false,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     },
     ui: { progressFocused: false, showPool: false },
   };

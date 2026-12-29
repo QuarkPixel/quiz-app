@@ -96,6 +96,51 @@ import type { FontFamily } from "./lib/fonts";
 
 export type { FontFamily };
 
+/** 朗读引擎类型：端侧离线模型 或 系统内置语音 */
+export type TtsProvider = "local" | "system";
+
+/** 朗读语言 / 音色类型（按题库手动切换） */
+export type TtsLanguage = "zh" | "en";
+
+/** 端侧中文朗读音色（mili-tts） */
+export type TtsChineseVoice = "suqing" | "linxi" | "luchuan";
+
+/** 端侧英文朗读模型规格（轻量 micro ~12.4 MB / 标准 tiny ~21.4 MB） */
+export type TtsEnglishModel = "micro" | "tiny";
+
+/** 全局朗读偏好（跨题库共享，存于 GlobalSettings） */
+export interface GlobalTtsSettings {
+  /** 语音引擎：端侧模型 或 系统内置语音 */
+  provider: TtsProvider;
+  /** 端侧中文音色：suqing（苏晴）/ linxi（林溪）/ luchuan（陆川） */
+  chineseVoice: TtsChineseVoice;
+  /** 端侧英文模型规格：micro（轻量 ~12.4 MB）或 tiny（标准 ~21.4 MB） */
+  englishModel: TtsEnglishModel;
+  /** 端侧英文内置音色索引（0–7，默认 2 = nf2 News 女声） */
+  englishVoice: number;
+  /** 系统语音：手动指定的中文 voiceURI（空串表示自动选择） */
+  systemVoiceZh: string;
+  /** 系统语音：手动指定的英文 voiceURI（空串表示自动选择） */
+  systemVoiceEn: string;
+  /** 语速倍率（0.6–1.6，默认 1.0） */
+  speed: number;
+  /** 朗读音量（0–1，默认 1.0） */
+  volume: number;
+}
+
+/** 按题库的朗读设置（刷题模式与记忆模式共用） */
+export interface BankTtsSettings {
+  /** 当前题库是否开启朗读功能 */
+  enabled: boolean;
+  /** 当前题库朗读语言：中文 或 英文 */
+  language: TtsLanguage;
+  /** 回答答案后自动朗读（不论正误） */
+  autoRead: boolean;
+}
+
+/** 向后兼容别名：按题库朗读设置。 */
+export type TtsSettings = BankTtsSettings;
+
 /**
  * 全局偏好：跨题库共享，与具体题库无关。
  * 存于 general 配置（`quiz_app_general`）的 `globalSettings`。
@@ -107,6 +152,8 @@ export interface GlobalSettings {
   soundVolume: number;
   /** 全局正文字体风格（非衬线体：Inter / QuizSans + Noto Sans SC；衬线体：EB Garamond / QuizSerif + Noto Serif SC） */
   fontFamily: FontFamily;
+  /** 全局朗读偏好（引擎、模型规格、语速、音量） */
+  tts: GlobalTtsSettings;
 }
 
 /**
@@ -131,6 +178,8 @@ export interface BankSettings {
   autoNextOnCorrect: boolean;
   /** 填空题答错后清空作答，要求重新输入正确后才能进入下一题 */
   retryBlankOnWrong: boolean;
+  /** 朗读功能设置（双模式共用） */
+  tts: TtsSettings;
 }
 
 /** UI 偏好（按 bank 持久化，但和「学习算法」分开） */

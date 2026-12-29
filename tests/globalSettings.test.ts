@@ -6,6 +6,7 @@ import {
 } from "@/globalSettings";
 import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import { SOUND_VOLUME_DEFAULT, STORAGE_KEY_GENERAL } from "@/config";
+import { createDefaultGlobalTtsSettings } from "@/tts/settings";
 
 beforeEach(() => {
   localStorage.clear();
@@ -38,6 +39,7 @@ describe("sanitizeGlobalSettings", () => {
       soundEnabled: true,
       soundVolume: SOUND_VOLUME_DEFAULT,
       fontFamily: "sans",
+      tts: createDefaultGlobalTtsSettings(),
     });
 
     const defaults = createDefaultGlobalSettings();
@@ -121,6 +123,7 @@ describe("globalSettingsStore", () => {
       soundEnabled: true,
       soundVolume: SOUND_VOLUME_DEFAULT,
       fontFamily: "serif",
+      tts: createDefaultGlobalTtsSettings(),
     });
   });
 

@@ -26,6 +26,7 @@ import {
 } from "@/features/memory/sessionQueries";
 import { dayKeyOf } from "@/features/memory/day";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
+import { createDefaultTtsSettings } from "@/tts/settings";
 import type { MemoryProgress, RuntimeState } from "@/types";
 
 const BASE_TIME = new Date(2025, 0, 10, 12, 0).getTime();
@@ -47,6 +48,7 @@ function baseRuntime(progress: Record<string, MemoryProgress>): RuntimeState {
       autoSubmitOnSelection: false,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     },
     ui: { progressFocused: false, showPool: false },
     filterType: "all",

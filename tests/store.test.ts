@@ -23,6 +23,7 @@ import {
   CORRECT_STREAK_TO_MASTER,
   CORRECT_STREAK_AFTER_MISTAKE,
 } from "@/bankSettings";
+import { createDefaultTtsSettings } from "@/tts/settings";
 import { STORAGE_PREFIX_STATE, STORAGE_KEY_GENERAL } from "@/config";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 import type {
@@ -131,6 +132,33 @@ describe("loadDefaultSettings", () => {
 
     expect(loadDefaultSettings()).toEqual(createDefaultSettings());
   });
+
+  it("朗读开关不随默认偏好模板扩散到其他题库（始终默认关闭）", () => {
+    seedDefaultSettings({
+      tts: { enabled: true, language: "en", autoRead: true },
+    });
+
+    const settings = loadDefaultSettings();
+    expect(settings.tts.enabled).toBe(false);
+
+    // 写入默认模板时同样剥离按题库朗读开关，避免跨题库泄漏
+    const custom = createDefaultSettings();
+    custom.tts = { enabled: true, language: "en", autoRead: false };
+    saveState(
+      "tts_default_guard",
+      {
+        masteredIds: [],
+        masteredMistakes: {},
+        activePool: [],
+        currentRound: 0,
+        filterType: "all",
+        settings: custom,
+        ui: createDefaultUiPreferences(),
+      },
+      { updateDefaultSettings: true },
+    );
+    expect(loadDefaultSettings().tts).toEqual(createDefaultSettings().tts);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -218,6 +246,7 @@ describe("loadStoredState", () => {
       autoSubmitOnSelection: true,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     });
   });
 

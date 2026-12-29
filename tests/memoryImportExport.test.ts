@@ -13,6 +13,7 @@ import {
 } from "@/lib/compressedEnvelope";
 import { deflateRaw, toBase64url } from "@/lib/compression";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
+import { createDefaultTtsSettings } from "@/tts/settings";
 import {
   addDays,
   createLearningProgress,
@@ -46,6 +47,7 @@ function baseState(memory?: MemoryStoredState): StoredState {
       autoSubmitOnSelection: false,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     },
     ui: { progressFocused: true, showPool: false },
     memory,

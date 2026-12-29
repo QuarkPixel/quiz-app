@@ -16,6 +16,7 @@ import {
   makeMemoryQuestion,
   makeStoredState,
 } from "./fixtures";
+import { createDefaultTtsSettings } from "@/tts/settings";
 import type { MemoryBank } from "@/source/types";
 import type { MemoryQuestion, StoredState } from "@/types";
 
@@ -48,6 +49,7 @@ export function emptyState(): StoredState {
       autoSubmitOnSelection: false,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+      tts: createDefaultTtsSettings(),
     },
     ui: { progressFocused: false, showPool: false },
   });

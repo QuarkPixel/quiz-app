@@ -13,6 +13,10 @@ import {
 } from "./config";
 import { ensureAppFonts } from "./lib/fonts";
 import { isRecord } from "./lib/utils";
+import {
+  createDefaultGlobalTtsSettings,
+  sanitizeGlobalTtsSettings,
+} from "./tts/settings";
 import type { FontFamily, GlobalSettings } from "./types";
 
 /** 代码内置的全局设置默认值。 */
@@ -21,6 +25,7 @@ export function createDefaultGlobalSettings(): GlobalSettings {
     soundEnabled: SOUND_ENABLED_BY_DEFAULT,
     soundVolume: SOUND_VOLUME_DEFAULT,
     fontFamily: "sans",
+    tts: createDefaultGlobalTtsSettings(),
   };
 }
 
@@ -79,5 +84,6 @@ export function sanitizeGlobalSettings(value: unknown): GlobalSettings {
     soundEnabled: toFlag(raw.soundEnabled, defaults.soundEnabled),
     soundVolume: sanitizeSoundVolume(raw.soundVolume, defaults.soundVolume),
     fontFamily: sanitizeFontFamily(raw.fontFamily, defaults.fontFamily),
+    tts: sanitizeGlobalTtsSettings(raw.tts, defaults.tts),
   };
 }
