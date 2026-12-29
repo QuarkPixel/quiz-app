@@ -176,7 +176,9 @@
     {#if loader.current}
       {@const Loaded = loader.current}
       <div
-        class="flex min-h-0 flex-1 flex-col"
+        class="flex min-h-0 flex-1 flex-col {variant === 'compact'
+          ? 'gap-4'
+          : ''}"
         in:fade={{
           duration: prefersReducedMotion ? 0 : 150,
           easing: EASE_OUT,

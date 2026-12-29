@@ -150,4 +150,24 @@ describe("LazyDialog 常驻外壳与按需内容加载", () => {
     await settle();
     expect(play).toHaveBeenCalledWith("dialog-close");
   });
+
+  it("compact 形态的内容容器保留 gap-4 以维持正文与 Dialog.Footer 的间距", async () => {
+    vi.spyOn(appSound, "play").mockReturnValue(false);
+    const loader = new LazyComponent<{ label?: string }>(async () => ({
+      default: LazyDialogChild,
+    }));
+    await loader.load();
+
+    const harness = render({
+      loader,
+      title: "题库冲突",
+      variant: "compact",
+    });
+
+    harness.setOpen(true);
+    flushSync();
+
+    const child = dialog()?.querySelector("[data-dialog-child]");
+    expect(child?.parentElement?.classList.contains("gap-4")).toBe(true);
+  });
 });
