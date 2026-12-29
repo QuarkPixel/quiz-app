@@ -2,8 +2,8 @@
  * 进度导入/导出版本化解码框架的类型定义。
  *
  * 每个历史格式版本独立成一个文件（`v<N>-<slug>.ts`），在
- * `src/features/importExport/index.ts` 中按版本号严格连续递增登记，
- * 由 `importProgress()` 根据 payload 头部版本号分发到对应解码器。
+ * `src/features/migrations/progress/index.ts` 中按版本号严格连续递增登记，
+ * 由 `decodeProgressCompact()` 根据 payload 头部版本号分发到对应解码器。
  */
 
 import type { BankMode, StoredState } from "@/types";

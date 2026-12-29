@@ -1,7 +1,7 @@
 /**
  * 同步文件的编解码：快照 ↔ 压缩后的 Gist 文件内容。
  *
- * 复用项目里已有的做法（`importExport/`）：`deflateRaw` + base64url。
+ * 复用项目里已有的做法（`importExport.ts`）：`deflateRaw` + base64url。
  * 实测 200 张卡的题库 44.2 KB → 5.6 KB（去掉 87%），所以「每次传整份」其实
  * 也不大；分文件的意义在于**只传改动的那一份**，不是省流量。
  *

@@ -34,7 +34,7 @@ export const STORAGE_KEY_SYNC_PRE_BACKUP = "quiz_app_sync_pre_backup";
 export const STORAGE_KEY_UI_STATE = "quiz_app_ui_state";
 
 /**
- * 本机已完成的本地存储迁移版本号（见 `src/migrations/`）。
+ * 本机已完成的本地存储迁移版本号（见 `src/features/migrations/storage/`）。
  *
  * 仅反映当前设备 `localStorage` 的结构版本，**绝不参与云同步**。
  */

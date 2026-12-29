@@ -2,7 +2,7 @@
  * 进度导入/导出共享编解码与校验原语。
  *
  * 集中管理 BitSet 位图、活动池、UI 偏好、按库设置（含历史布局）与记忆模式
- * `memoryPayload` 的编解码与校验，供 `encode.ts` 与 `v4`–`v10` 各版本解码器复用。
+ * `memoryPayload` 的编解码与校验，供 `importExport.ts` 与 `v4`–`v10` 各版本解码器复用。
  */
 
 import BitSet from "bitset";

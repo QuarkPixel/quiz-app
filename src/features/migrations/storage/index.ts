@@ -8,13 +8,13 @@
  *    键布局与存量结构，并将已完成的最高版本号持久化至 `STORAGE_KEY_STORAGE_VERSION`
  *    （设备本地键，不参与云同步）。
  * 2. **外部旧格式兼容（读时归一化 / 导入解码）**：
- *    历史备份文件（`importExport/` v4–v10、`parseLocalBackup`）与云同步远端旧快照
+ *    历史备份文件（`src/features/migrations/progress/` v4–v10、`parseLocalBackup`）与云同步远端旧快照
  *    在启动迁移之后仍可能被读入，因此 `generalConfig` / `store` / `memory/normalize` /
  *    `memory/settings` 仍保留纯读时归一化；本模块直接复用同一套纯转换函数，保持单一真相。
  *
  * ── 新增迁移步骤 ────────────────────────────────────────────────────────────
  *
- * 1. 新增 `src/migrations/v<N>-<slug>.ts`，导出 `version: N` 的 `StorageMigration`（确保幂等）；
+ * 1. 新增 `src/features/migrations/storage/v<N>-<slug>.ts`，导出 `version: N` 的 `StorageMigration`（确保幂等）；
  * 2. 追加到下方 `STORAGE_MIGRATIONS` 末尾（编译期护栏强制版本号严格连续 1..N）；
  * 3. 在 `tests/migrations.test.ts` 中补充该版本的正向、幂等与异常回归测试。
  */
@@ -118,7 +118,7 @@ export function readStorageVersion(
   if (!storage) return null;
   try {
     const raw = storage.getItem(STORAGE_KEY_STORAGE_VERSION);
-    if (raw === null) return null;
+    if (raw === null || raw.trim() === "") return null;
     const parsed = Number(raw);
     return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
   } catch {
@@ -154,7 +154,8 @@ export function runStorageMigrations(
   try {
     const raw = storage.getItem(STORAGE_KEY_STORAGE_VERSION);
     if (raw !== null) {
-      const parsed = Number(raw);
+      const trimmed = raw.trim();
+      const parsed = trimmed === "" ? Number.NaN : Number(trimmed);
       storedVersion = Number.isInteger(parsed) && parsed >= 0 ? parsed : 0;
     } else {
       storedVersion = null;

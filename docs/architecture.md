@@ -12,8 +12,10 @@
 src/lib/bankFile.ts       统一解析/序列化 { mode?, title?, state?, questions }
   └─ src/quiz/modes/      按 mode 分发校验（quiz / memory）
 src/source/bankStore.ts   BankStore（QuizSource 唯一实现）：维护 library + activeBank
-src/generalConfig.ts      general 配置读写与归一化
-src/migrations/           版本化本地存储启动迁移（v1/v2/v3，按版本号顺序执行）
+src/generalConfig.ts                  general 配置读写与归一化
+src/features/migrations/storage/      版本化本地存储启动迁移（v1–v3，按版本号顺序执行）
+src/features/migrations/progress/     版本化进度备份历史格式解码（v4–v10，仅由 importExport.ts 懒加载）
+src/features/importExport.ts          进度导入导出门面（压缩/解压、哈希校验与最新版编码，按需懒加载）
 ```
 
 ---
@@ -23,7 +25,6 @@ src/migrations/           版本化本地存储启动迁移（v1/v2/v3，按版�
 - **`src/types.ts`** — 核心领域类型：`BankMode`、`Question`、`MemoryQuestion`、`BankSettings`、`MemoryBankSettings`、`GlobalSettings`、`StoredState`、`MemoryStoredState`、`MemoryProgress`、`QuizSessionState`、`RuntimeState`。
 - **`src/config/`** — 应用级跨模块契约常量集中地：`layout.ts`、`motion.ts`、`shortcuts.ts`、`sound.ts`、`storage.ts`、`ui.ts`，统一从 `config/index.ts` 导出；只服务单一模块或子目录的常量就近放在消费它的模块旁边（如 `components/overview/constants.ts`）。
 - **`src/generalConfig.ts` / `src/bankSettings.ts` / `src/globalSettings.ts`** — `general` 配置与两层设置默认值及净化。
-- **`src/migrations/`** — 版本化本地存储启动迁移模块（`types.ts`、`v1-general-config.ts`、`v2-memory-state-schema.ts`、`v3-sync-pre-backup-cleanup.ts`、`index.ts`）：在 `src/main.ts` 挂载应用前按版本号顺序执行本机 `localStorage` 结构迁移，并将已完成版本记入 `quiz_app_storage_version`；复用业务层纯归一化函数，与外部旧数据读入兼容（历史备份导入、远端同步旧快照）边界清晰。
 - **`src/store.ts`** — 按题库 `id` 的状态读写、重置、未动存档判定（`isUntouchedStoredState` / `removeStoredState`）、阶段判据（`stageOf`）、`buildRuntimeState`（读盘收敛已删题目 ID）及外部写入订阅转发（`subscribeStoredStateWrite`）。
 - **`src/algorithm.ts`** — 刷题模式核心算法：`fillActivePool`、`selectNextFromPool`、`processAnswer`、`applyAnswer`。
 - **`src/source/`** — 题库仓库：`bankStore.ts`（import / export / rename / remove / moveToTop / 导出降级 warning / 内容哈希缓存）、`bankExportMeta.ts`（加权进度百分比与导出文件名纯函数）、`types.ts`（`Bank` 判别联合、`BankSummary`、`QuizSource`）、`context.ts`。
@@ -37,7 +38,10 @@ src/migrations/           版本化本地存储启动迁移（v1/v2/v3，按版�
   - `types/`：`registry-logic.ts`（纯逻辑注册表，含 `QUESTION_TYPE_ORDER` 仅刷题四型）、`registry.ts`（含 UI 组件）、`_choice.ts`（含 `evaluateChoiceAnswer`）、`_ChoiceReview.svelte`（单选/多选共用只读预览）、`copy.ts`、`optionFeedback.ts`、`optionSurface.ts`（单选/多选/判断共用五态透光表面）、五种题型子目录 `judgment/` / `single/` / `multiple/` / `blank/` / `memory/`。
   - `session/`：`ProgressSessionBase.svelte.ts`（双模式共享基类：进度导入导出、复制、全局开关、`isReloading` 守卫）、`QuizSession.svelte.ts`、`quizFlow.ts`（纯状态机 `empty | asking | retrying | judged | preview`）、`quizSession.ts`（跨刷新屏上记录，`phase: "asking" | "retrying" | "judged"` 判别联合）、`quizMastery.ts`（纯批量标熟/重学与新题入池 diff）、`quizSessionRestore.ts`（纯屏上恢复与题库原地更新收敛）、`types.ts`（共享类型如 `FlashTone` / `KeyboardUiActions`）、`context.ts`、`uiContext.ts`。
 - **`src/features/`** — 业务特性层：
-  - 跨模式共享：`appShortcuts.ts`（双模式共用窗口级快捷键分发 `createAppKeyboardHandler`；与会话无关的 `⌘⇧I` 与 `⌘Y` 独立挂载）、`bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` / `loadBankEditPrompt` 按需懒加载 `assets/prompts/*.md?raw`、`buildBankEditClipboardText` 与 `BANK_PROMPT_META`）、`importExport/`（版本化进度编解码模块：`types.ts`、`primitives.ts`、`encode.ts`、`v4-quiz-base.ts`–`v10-memory-fsrs.ts`、`index.ts`，按需懒加载）。
+  - `migrations/`（版本化演进模块，按数据域平行分为两个兄弟子目录，不设合并 barrel 以防首屏拉入 `bitset`）：
+    - `storage/`（本机 `localStorage` 启动迁移：`types.ts`、`v1-general-config.ts`–`v3-sync-pre-backup-cleanup.ts`、`index.ts`）：在 `src/main.ts` 挂载应用前按版本号顺序执行，完成后将最高版本记入 `quiz_app_storage_version`。
+    - `progress/`（进度备份历史格式解码：`types.ts`、`primitives.ts`、`v4-quiz-base.ts`–`v10-memory-fsrs.ts`、`index.ts`）：按版本号分发解码 v4–v10 紧凑进度 payload，仅由 `importExport.ts` 按需懒加载。
+  - 跨模式共享：`appShortcuts.ts`（双模式共用窗口级快捷键分发 `createAppKeyboardHandler`；与会话无关的 `⌘⇧I` 与 `⌘Y` 独立挂载）、`bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` / `loadBankEditPrompt` 按需懒加载 `assets/prompts/*.md?raw`、`buildBankEditClipboardText` 与 `BANK_PROMPT_META`）、`importExport.ts`（进度导入导出门面，按需懒加载）。
   - 全局设置与提示：`globalSettings.svelte.ts`、`globalSettingsActions.ts`、`globalSettingsDialog.svelte.ts`、`globalSettingsShortcut.ts`、`sidebarSelection.ts`（侧边栏多选逻辑）、`toast.svelte.ts`（唯一全局提示单例 `toastStore`，显式三态 `idle | showing | fading`）。
   - `routing/`：`route.ts`（纯路径解析，支持 `?bank=<id>`、`?bank=<id>&mode=learn|review` 与旧版 `/<id>` / `#/...` 兼容读取）、`router.svelte.ts`（`Router`）、`context.ts`。
   - `quiz/`：`runtime.ts`、`answer.ts`、`answerMatcher.ts`、`filters.ts`、`reviewFilters.ts`、`questionClassification.ts`、`learningProgress.ts`、`overview.ts`、`progressActions.ts`、`settings.ts`、`keyboard.ts`。
@@ -73,7 +77,7 @@ quiz_app_sync_pre_backup      当前会话内远程同步覆盖本地前自动�
 quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 ```
 
-- 启动期本地存储迁移由 `src/migrations/` 统一按版本顺序执行（`v1` 旧版拆分键合并与 `library.hash` 归一化、`v2` 旧版记忆模式状态字段收敛、`v3` 清理旧版残留于 `localStorage` 的 `quiz_app_sync_pre_backup`），完成后持久化至 `quiz_app_storage_version`。
+- 启动期本地存储迁移由 `src/features/migrations/storage/` 统一按版本顺序执行（`v1` 旧版拆分键合并与 `library.hash` 归一化、`v2` 旧版记忆模式状态字段收敛、`v3` 清理旧版残留于 `localStorage` 的 `quiz_app_sync_pre_backup`），完成后持久化至 `quiz_app_storage_version`。
 
 ### 题库身份、内容哈希与文件格式
 
@@ -86,7 +90,7 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 ### 进度备份与重置传播
 
-- **进度备份（`src/features/importExport/`，`LATEST_PROGRESS_FORMAT_VERSION = 10`）**：
+- **进度备份（`src/features/importExport.ts` + `src/features/migrations/progress/`，`LATEST_PROGRESS_FORMAT_VERSION = 10`）**：
   - 格式 `{hash}.{base64url-deflate}`，仅装长期进度（不含短周期 `quizSession` / `memory.sessions`）。
   - 刷题为 9 元数组，记忆为 10 元数组：第 10 项 `memoryPayload = [progress[][], memorySettings[], trailing]`，其中 v10 `progress` 复习中条目含 `stability / difficulty / lastReview`，`memorySettings = [graduateReviews, roundTarget, lockRoundPool, targetRetention]`。
   - 按版本拆分为 `v4-quiz-base.ts`–`v10-memory-fsrs.ts` 并在 `PROGRESS_FORMAT_DECODERS` 中连续递增登记（最低支持 `MIN_SUPPORTED_PROGRESS_FORMAT_VERSION = 4`，由 `PROGRESS_FORMAT_VERSION_ORDER_OK` 编译期护栏校验；v9 旧版 `graduateLevel` 无损迁移）。

@@ -7,7 +7,7 @@
 - 纯数学核心：[src/features/memory/fsrs.ts](../src/features/memory/fsrs.ts)
 - 调度与兼容层：[src/features/memory/algorithm.ts](../src/features/memory/algorithm.ts)
 - 设置与迁移：[src/features/memory/settings.ts](../src/features/memory/settings.ts)、[src/features/memory/normalize.ts](../src/features/memory/normalize.ts)
-- 进度编解码（v10，兼容 v4–v9）：[src/features/importExport/index.ts](../src/features/importExport/index.ts)
+- 进度编解码与历史版本解码（v10，兼容 v4–v9）：[src/features/importExport.ts](../src/features/importExport.ts)、[src/features/migrations/progress/index.ts](../src/features/migrations/progress/index.ts)
 
 ---
 
@@ -143,7 +143,7 @@ FSRS 全局默认权重 $w_2 = 3.17$ 拟合自包含大量“已有部分印象�
 
 - **已有卡片进度（`MemoryProgress`）**：老数据缺少 `stability` / `difficulty` / `lastReview` 时，**原样保留既有 `nextDue`**（不会导致待复习数量突增），读取时由 `effectiveStability`（按旧版 `2^(level-1)`）、`effectiveDifficulty`（按初始难度 + `lapses × 0.4`）与 `effectiveLastReview`（`nextDue - stability`）无损推导；下次复习该卡时自动落盘原生 FSRS 字段（保留两位小数确保同步哈希收敛）。
 - **已有题库设置（`MemoryBankSettings`）**：`sanitizeMemorySettings` 自动将旧版 `graduateLevel`（3–10，默认 7）映射到 `graduateReviews`（`clamp(level - 3, 2, 7)`，默认 4），`targetRetention` 默认取 `0.90`。
-- **进度备份与云同步**：`src/features/importExport/` 当前采用 `LATEST_PROGRESS_FORMAT_VERSION = 10`（同时在 `PROGRESS_FORMAT_DECODERS` 中保留 v4–v9 独立历史解码器）；云同步策略表（`sync/model/policy.ts`）在编译期穷尽护栏中登记 `stability` / `difficulty` / `lastReview`，同步按整份题库快照单边覆盖、双边进入 `conflict`（绝不逐字段合并进度，详见 [`docs/sync.md`](./sync.md)）。
+- **进度备份与云同步**：`src/features/importExport.ts` 与 `src/features/migrations/progress/` 当前采用 `LATEST_PROGRESS_FORMAT_VERSION = 10`（同时在 `PROGRESS_FORMAT_DECODERS` 中保留 v4–v9 独立历史解码器）；云同步策略表（`sync/model/policy.ts`）在编译期穷尽护栏中登记 `stability` / `difficulty` / `lastReview`，同步按整份题库快照单边覆盖、双边进入 `conflict`（绝不逐字段合并进度，详见 [`docs/sync.md`](./sync.md)）。
 
 ---
 

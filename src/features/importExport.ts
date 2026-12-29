@@ -1,14 +1,31 @@
 /**
- * 进度导出编码实现（按当前最新格式版本写入）。
+ * 进度导入/导出门面模块（按需懒加载）。
  *
- * 编码流程：
- *   StoredState + 当前题库 → 紧凑数组格式 → JSON → deflate-raw 压缩 → Base64url
- *   最终格式：`{16字符hash}.{Base64url压缩数据}`
+ * - **导出（`exportProgress`）**：按 `LATEST_PROGRESS_FORMAT_VERSION` 将长期学习进度
+ *   编码为紧凑数组并经 `deflate-raw` + Base64url 封装为 `{16字符hash}.{payload}`；
+ * - **导入（`importProgress`）**：完成前缀哈希校验、Base64url 解码、解压与 JSON 解析，
+ *   再将紧凑数组委托给 `src/features/migrations/progress/` 按版本号分发解码。
  */
 
-import { deflateRaw, toBase64url } from "@/lib/compression";
+import {
+  deflateRaw,
+  fromBase64url,
+  inflateRaw,
+  toBase64url,
+} from "@/lib/compression";
 import { sanitizeMemorySettings } from "@/features/memory/settings";
-import type { MemoryStoredState, StoredState } from "@/types";
+import {
+  LATEST_PROGRESS_FORMAT_VERSION,
+  MIN_SUPPORTED_PROGRESS_FORMAT_VERSION,
+  PROGRESS_FORMAT_DECODERS,
+  PROGRESS_FORMAT_VERSION_ORDER_OK,
+  decodeProgressCompact,
+  validateProgressFormatDecoders,
+  type ImportProgressOptions,
+  type ProgressDecodeContext,
+  type ProgressFormatDecoder,
+  type ProgressQuestion,
+} from "@/features/migrations/progress";
 import {
   FILTER_TO_CODE,
   MEMORY_STATE_TO_CODE,
@@ -19,8 +36,20 @@ import {
   encodeMasteredMistakesBitmap,
   encodeUiPreferences,
   getExportedMasteredIds,
-} from "./primitives";
-import type { ProgressQuestion } from "./types";
+} from "@/features/migrations/progress/primitives";
+import type { MemoryStoredState, StoredState } from "@/types";
+
+export {
+  LATEST_PROGRESS_FORMAT_VERSION,
+  MIN_SUPPORTED_PROGRESS_FORMAT_VERSION,
+  PROGRESS_FORMAT_DECODERS,
+  PROGRESS_FORMAT_VERSION_ORDER_OK,
+  validateProgressFormatDecoders,
+  type ImportProgressOptions,
+  type ProgressDecodeContext,
+  type ProgressFormatDecoder,
+  type ProgressQuestion,
+};
 
 /** 紧凑数组 → `${hash}.${Base64url(deflate(json))}`：导出的唯一收尾。 */
 async function compressToCode(
@@ -111,9 +140,11 @@ async function encodeMemoryProgress(
   return compressToCode(hash, compact);
 }
 
-/** 将学习进度编码为指定版本的紧凑进度串。 */
-export async function encodeProgress(
-  formatVersion: number,
+/**
+ * 将学习进度导出为紧凑编码字符串（异步，因为压缩是异步的）。
+ * 返回格式：`{16字符hash}.{Base64url压缩数据}`。
+ */
+export async function exportProgress(
   state: StoredState,
   hash: string,
   questions: readonly ProgressQuestion[],
@@ -129,7 +160,7 @@ export async function encodeProgress(
   // 提前算它们只会让「题库里没有的旧 id」这类刷题侧的问题把记忆模式的导出也带崩。
   if (memory) {
     return encodeMemoryProgress(
-      formatVersion,
+      LATEST_PROGRESS_FORMAT_VERSION,
       state,
       memory,
       hash,
@@ -142,7 +173,7 @@ export async function encodeProgress(
   const exportedMasteredIds = getExportedMasteredIds(state, ids, idToIndex);
 
   const compact: unknown[] = [
-    formatVersion,
+    LATEST_PROGRESS_FORMAT_VERSION,
     ids.length,
     encodeMasteredBitmap(exportedMasteredIds, idToIndex),
     encodeActivePool(state.activePool, idToIndex),
@@ -154,4 +185,57 @@ export async function encodeProgress(
   ];
 
   return compressToCode(hash, compact);
+}
+
+/**
+ * 从编码字符串导入学习进度（异步）。
+ * 成功返回 `StoredState`，失败抛出 `Error`（message 为中文，可直接展示给用户）。
+ */
+export async function importProgress(
+  encoded: string,
+  hash: string,
+  questions: readonly ProgressQuestion[],
+  options: ImportProgressOptions = {},
+): Promise<StoredState> {
+  const { ids } = buildQuestionIndex(questions);
+  const dotIndex = encoded.indexOf(".");
+  if (dotIndex === -1) {
+    throw new Error("格式无效：找不到版本分隔符，请检查导入内容是否完整。");
+  }
+
+  const importedHash = encoded.slice(0, dotIndex);
+  const base64urlPart = encoded.slice(dotIndex + 1);
+
+  if (options.verifyHash && importedHash !== hash) {
+    throw new Error(
+      `题库内容不匹配，无法导入进度。\n当前题库哈希：${hash}\n进度文件哈希：${importedHash}\n请确认该进度文件是由相同题库导出的。`,
+    );
+  }
+
+  // Base64url 解码
+  let compressed: Uint8Array<ArrayBuffer>;
+  try {
+    compressed = fromBase64url(base64urlPart) as Uint8Array<ArrayBuffer>;
+  } catch {
+    throw new Error("内容已损坏，无法解码。");
+  }
+
+  // deflate-raw 解压
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = await inflateRaw(compressed);
+  } catch {
+    throw new Error("解压失败，导入内容可能已损坏。");
+  }
+
+  // JSON 解析
+  let compact: unknown;
+  try {
+    const json = new TextDecoder().decode(bytes);
+    compact = JSON.parse(json);
+  } catch {
+    throw new Error("内容已损坏，无法解析。");
+  }
+
+  return decodeProgressCompact(compact, ids, options.expectedMode);
 }

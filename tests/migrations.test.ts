@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * `src/migrations/` 本地存储版本化迁移框架与各版本迁移单元测试：
+ * `src/features/migrations/storage/` 本地存储版本化迁移框架与各版本迁移单元测试：
  *   - 注册表顺序校验、存储键不上传（`isSyncableKey === false`）与 `clearAllLocalStorage` 清理
  *   - 执行器语义：全新安装跳过旧迁移、老用户 v0 顺序升级、中间版本续升、高版本不降级、
  *     损坏版本号兜底、幂等性、单步失败保留已完成版本且不阻断启动、存储不可访问安全降级、`storageBus` 广播
@@ -19,19 +19,20 @@ import { subscribeStorageWrite } from "@/lib/storageBus";
 import {
   LATEST_STORAGE_VERSION,
   STORAGE_MIGRATIONS,
+  STORAGE_MIGRATIONS_VERSION_ORDER_OK,
   readStorageVersion,
   runStorageMigrations,
   validateMigrations,
   type StorageMigration,
-} from "@/migrations";
+} from "@/features/migrations/storage";
 import {
   LEGACY_STORAGE_KEY_ACTIVE_BANK,
   LEGACY_STORAGE_KEY_DEFAULT_SETTINGS,
   LEGACY_STORAGE_KEY_LIBRARY,
   v1GeneralConfigMigration,
-} from "@/migrations/v1-general-config";
-import { v2MemoryStateSchemaMigration } from "@/migrations/v2-memory-state-schema";
-import { v3SyncPreBackupCleanupMigration } from "@/migrations/v3-sync-pre-backup-cleanup";
+} from "@/features/migrations/storage/v1-general-config";
+import { v2MemoryStateSchemaMigration } from "@/features/migrations/storage/v2-memory-state-schema";
+import { v3SyncPreBackupCleanupMigration } from "@/features/migrations/storage/v3-sync-pre-backup-cleanup";
 import { isSyncableKey } from "@/features/sync/storage";
 import { clearAllLocalStorage } from "@/features/sync/localBackup";
 import { makeQuotaError } from "./helpers/fixtures";
@@ -71,6 +72,7 @@ afterEach(() => {
 
 describe("迁移注册表与存储契约", () => {
   it("内置迁移清单版本号从 1 开始严格递增且与 LATEST_STORAGE_VERSION 一致", () => {
+    expect(STORAGE_MIGRATIONS_VERSION_ORDER_OK).toBe(true);
     expect(STORAGE_MIGRATIONS.length).toBeGreaterThanOrEqual(3);
     expect(() => validateMigrations(STORAGE_MIGRATIONS)).not.toThrow();
     STORAGE_MIGRATIONS.forEach((m, index) => {

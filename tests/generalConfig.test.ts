@@ -5,7 +5,7 @@
  *   - `updateGeneralConfig` 读-改-写不误伤兄弟字段
  *
  * 注：旧版三键（`quiz_app_library` / `active_bank` / `default_settings`）的一次性迁移已收敛至
- * `src/migrations/v1-general-config.ts`，对应测试见 `tests/migrations.test.ts`。
+ * `src/features/migrations/storage/v1-general-config.ts`，对应测试见 `tests/migrations.test.ts`。
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

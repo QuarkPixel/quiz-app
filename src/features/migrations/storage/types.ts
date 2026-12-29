@@ -1,7 +1,7 @@
 /**
  * 本地存储版本化迁移框架的类型定义。
  *
- * 每条迁移独立成一个文件（`v<N>-<slug>.ts`），在 `src/migrations/index.ts` 中
+ * 每条迁移独立成一个文件（`v<N>-<slug>.ts`），在 `src/features/migrations/storage/index.ts` 中
  * 按版本号严格递增登记，由 `runStorageMigrations()` 在应用启动时按序执行。
  */
 
