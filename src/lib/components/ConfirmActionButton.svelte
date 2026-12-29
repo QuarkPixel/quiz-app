@@ -19,8 +19,9 @@
     confirmStyle?: string;
     idleLabel?: string;
     confirmLabel?: string;
-    idleTitle?: string;
-    confirmTitle?: string;
+    /** 传 `null` 可显式关闭原生 `title`（例如外层已挂自定义 `<Tooltip>`），不影响 `aria-label` 回退。 */
+    idleTitle?: string | null;
+    confirmTitle?: string | null;
     idleAriaLabel?: string;
     confirmAriaLabel?: string;
     variant?: ButtonVariant;
@@ -40,8 +41,8 @@
     confirmLabel,
     idleTitle = idleLabel,
     confirmTitle = confirmLabel,
-    idleAriaLabel = idleTitle ?? idleLabel,
-    confirmAriaLabel = confirmTitle ?? confirmLabel,
+    idleAriaLabel = (idleTitle || undefined) ?? idleLabel,
+    confirmAriaLabel = (confirmTitle || undefined) ?? confirmLabel,
     variant = "default",
     size = "default",
     unstyled = false,
@@ -61,7 +62,10 @@
   const resolvedStyle = $derived(
     action.confirming ? (confirmStyle ?? style) : style,
   );
-  const resolvedTitle = $derived(action.confirming ? confirmTitle : idleTitle);
+  const resolvedTitle = $derived.by(() => {
+    const raw = action.confirming ? confirmTitle : idleTitle;
+    return raw && raw.length > 0 ? raw : undefined;
+  });
   const resolvedAriaLabel = $derived(
     action.confirming ? confirmAriaLabel : idleAriaLabel,
   );
