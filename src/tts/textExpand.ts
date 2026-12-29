@@ -1,10 +1,26 @@
+import type { TtsLanguage } from "@/types";
+
 /**
- * 英文朗读缩写展开映射表。
+ * 朗读文本符号与词典缩写展开映射表。
  *
- * 与 `src/features/quiz/answerMatcher.ts` 中的英语占位词定义保持对齐，
- * 将词典/背诵题库里常见的缩写（如 `sb.`、`sth.`、`sp.`）展开为完整单词，
- * 避免语音合成模型误读为逐字母拼读或乱音。
+ * 与 `src/features/quiz/answerMatcher.ts` 中的英语占位词定义保持对齐：
+ * - 英文：将词典常见缩写（如 `sb.`、`sth.`、`sp.`）与符号（`/`、`=`）展开为可自然朗读的单词；
+ * - 中文：将 `/` 与 `=`（含全角形式）展开为「或」「等于」。
  */
+
+const ENGLISH_SYMBOL_RULES: ReadonlyArray<
+  readonly [pattern: RegExp, replacement: string]
+> = [
+  [/\s*[/／]+\s*/g, " or "],
+  [/\s*[=＝]+\s*/g, " equal "],
+];
+
+const CHINESE_SYMBOL_RULES: ReadonlyArray<
+  readonly [pattern: RegExp, replacement: string]
+> = [
+  [/\s*[/／]+\s*/g, "或"],
+  [/\s*[=＝]+\s*/g, "等于"],
+];
 
 export const SPEECH_ABBREVIATION_RULES: ReadonlyArray<
   readonly [pattern: RegExp, replacement: string]
@@ -24,10 +40,26 @@ export const SPEECH_ABBREVIATION_RULES: ReadonlyArray<
   [/\bvs\.(?=\s|$)/gi, "versus"],
 ];
 
-/** 将英文文本中的常见词典占位缩写展开为完整拼写。 */
+/** 将英文文本中的常见符号（`/`、`=`）与词典占位缩写展开为完整拼写。 */
 export function expandEnglishSpeechAbbreviations(text: string): string {
   let out = text;
+  // 先展开 `/`、`=`，保证类似 `sb./sth.` 在后续缩写规则里拥有空格边界
+  for (const [pattern, replacement] of ENGLISH_SYMBOL_RULES) {
+    out = out.replace(pattern, replacement);
+  }
   for (const [pattern, replacement] of SPEECH_ABBREVIATION_RULES) {
+    out = out.replace(pattern, replacement);
+  }
+  return out.replace(/\s{2,}/g, " ").trim();
+}
+
+/** 按目标朗读语言展开符号与缩写（英文含词典缩写与 `/`、`=`；中文展开 `/`、`=`）。 */
+export function expandSpeechText(text: string, language: TtsLanguage): string {
+  if (language === "en") {
+    return expandEnglishSpeechAbbreviations(text);
+  }
+  let out = text;
+  for (const [pattern, replacement] of CHINESE_SYMBOL_RULES) {
     out = out.replace(pattern, replacement);
   }
   return out.replace(/\s{2,}/g, " ").trim();

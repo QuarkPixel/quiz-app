@@ -9,7 +9,7 @@ import type {
   TtsProvider,
 } from "@/types";
 import { DEFAULT_ENGLISH_VOICE_INDEX } from "./calibration";
-import { expandEnglishSpeechAbbreviations } from "./textExpand";
+import { expandSpeechText } from "./textExpand";
 import type { TtsEngineKey } from "./types";
 
 export const TTS_SPEED_BOUNDS = {
@@ -175,14 +175,14 @@ export function stripMarkdownForSpeech(text: string): string {
     .trim();
 }
 
-/** 面向具体语言的文本预处理（Markdown 清理 + 英文词典缩写展开）。 */
+/** 面向具体语言的文本预处理（Markdown 清理 + 符号与英文词典缩写展开）。 */
 export function normalizeSpeechText(
   rawText: string,
   language: TtsLanguage,
 ): string {
   const plain = stripMarkdownForSpeech(rawText);
   if (!plain) return "";
-  return language === "en" ? expandEnglishSpeechAbbreviations(plain) : plain;
+  return expandSpeechText(plain, language);
 }
 
 /**

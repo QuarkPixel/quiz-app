@@ -35,7 +35,10 @@ import {
   sanitizeGlobalTtsSettings,
   stripMarkdownForSpeech,
 } from "@/tts/settings";
-import { expandEnglishSpeechAbbreviations } from "@/tts/textExpand";
+import {
+  expandEnglishSpeechAbbreviations,
+  expandSpeechText,
+} from "@/tts/textExpand";
 import type { Question } from "@/types";
 
 describe("global and per-bank tts settings", () => {
@@ -180,6 +183,17 @@ describe("extractAnswerSpeechText & abbreviation expansion", () => {
     expect(
       expandEnglishSpeechAbbreviations("e.g. apples, etc. vs. oranges"),
     ).toBe("for example apples, et cetera versus oranges");
+    expect(expandSpeechText("wave hello/goodbye to sb.", "en")).toBe(
+      "wave hello or goodbye to somebody",
+    );
+    expect(expandSpeechText("tell sb./sth.", "en")).toBe(
+      "tell somebody or something",
+    );
+    expect(expandSpeechText("A = B / C", "en")).toBe("A equal B or C");
+    expect(expandSpeechText("大/小", "zh")).toBe("大或小");
+    expect(expandSpeechText("速度 = 路程/时间", "zh")).toBe(
+      "速度等于路程或时间",
+    );
   });
 
   it("strips markdown formatting cleanly", () => {
