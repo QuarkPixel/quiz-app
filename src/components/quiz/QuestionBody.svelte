@@ -9,7 +9,7 @@
   import { useQuizSession } from "@/quiz/session/context";
   import { useQuizUiActions } from "@/quiz/session/uiContext";
   import { toastStore } from "@/features/toast.svelte";
-  import { appTts, extractAnswerSpeechText } from "@/tts";
+  import { appTts } from "@/tts";
   import type { Question } from "@/types";
   import type { QuestionInputProps } from "@/quiz/types/types";
   import IconConfetti from "@tabler/icons-svelte/icons/confetti";
@@ -77,6 +77,8 @@
         blankAnswerInputs: previewBlankAnswerInputs(question),
         onSelectedAnswersChange: () => {},
         onBlankAnswerInputsChange: () => {},
+        ttsSettings: session.appState.settings.tts,
+        ttsRequestId: `preview:${session.presentationSeq}:${question.id}`,
       };
     }
 
@@ -105,38 +107,53 @@
       : `empty:${session.stats.total}:${session.stats.mastered}:${session.allMastered}`,
   );
 
-  // 提交答案后自动朗读正确答案（不论正误）；换题或离开视图时立即停止旧朗读。
+  function autoSpeakQuestion(
+    q: Question | null,
+    tts: typeof session.appState.settings.tts,
+    requestId: string,
+  ): void {
+    if (!tts.autoRead) return;
+    const speakable = appTts.resolveSpeakable(q, tts);
+    if (!speakable) return;
+    void appTts.speak(speakable.text, speakable.language, requestId, {
+      onError: (msg) => toastStore.show("语音朗读失败", msg, "destructive"),
+    });
+  }
+
+  // 提交答案或进入新题预览时自动朗读正确答案（不论正误）；换题或离开视图时立即停止旧朗读。
   let prevAutoReadSeq = session.presentationSeq;
   let prevAutoReadShown = session.showResult;
+  let prevPreviewKey = "";
   $effect(() => {
     const seq = session.presentationSeq;
     const shown = session.showResult;
     const isPreview = previewing;
     const q = question;
     const tts = session.appState.settings.tts;
+    const previewKey = isPreview && q ? `${seq}:${q.id}` : "";
 
     if (seq !== prevAutoReadSeq) {
       appTts.stop();
       prevAutoReadSeq = seq;
       prevAutoReadShown = shown;
+      prevPreviewKey = previewKey;
+      if (isPreview && q) {
+        autoSpeakQuestion(q, tts, `preview:${seq}:${q.id}`);
+      }
       return;
     }
 
-    if (
-      !prevAutoReadShown &&
-      shown &&
-      !isPreview &&
-      q &&
-      tts.enabled &&
-      tts.autoRead &&
-      appTts.canPlay(tts.language)
-    ) {
-      const text = extractAnswerSpeechText(q, tts.language);
-      if (text) {
-        void appTts.speak(text, tts.language, `quiz:${seq}:${q.id}`, {
-          onError: (msg) => toastStore.show("语音朗读失败", msg, "destructive"),
-        });
+    if (previewKey !== prevPreviewKey) {
+      prevPreviewKey = previewKey;
+      if (isPreview && q) {
+        autoSpeakQuestion(q, tts, `preview:${seq}:${q.id}`);
+      } else if (!isPreview) {
+        appTts.stop();
       }
+    }
+
+    if (!prevAutoReadShown && shown && !isPreview && q) {
+      autoSpeakQuestion(q, tts, `quiz:${seq}:${q.id}`);
     }
     prevAutoReadShown = shown;
   });

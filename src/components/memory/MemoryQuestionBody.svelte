@@ -5,7 +5,7 @@
   import MemoryInput from "@/quiz/types/memory/Input.svelte";
   import { useMemorySession } from "@/features/memory/context";
   import { toastStore } from "@/features/toast.svelte";
-  import { appTts, extractAnswerSpeechText } from "@/tts";
+  import { appTts } from "@/tts";
   import { prefersReducedMotion } from "$lib/utils";
   import { slide } from "svelte/transition";
   import { EASE_OUT } from "@/config/motion";
@@ -95,6 +95,24 @@
       : "",
   );
 
+  function autoSpeakCurrent(
+    question: typeof session.currentQuestion,
+    tts: typeof session.appState.settings.tts,
+    seq: number,
+  ): void {
+    if (!tts.autoRead || !question) return;
+    const speakable = appTts.resolveSpeakable(question, tts);
+    if (!speakable) return;
+    void appTts.speak(
+      speakable.text,
+      speakable.language,
+      `memory:${seq}:${question.id}`,
+      {
+        onError: (msg) => toastStore.show("语音朗读失败", msg, "destructive"),
+      },
+    );
+  }
+
   // 回答揭示时自动朗读（不论知道 / 模糊 / 忘记）；换题或离开视图时立即停止旧朗读。
   let prevAutoReadSeq = session.presentationSeq;
   let prevAutoReadShown = session.showResult;
@@ -108,43 +126,12 @@
       appTts.stop();
       prevAutoReadSeq = seq;
       prevAutoReadShown = shown;
-      if (
-        shown &&
-        question &&
-        tts.enabled &&
-        tts.autoRead &&
-        appTts.canPlay(tts.language)
-      ) {
-        const text = extractAnswerSpeechText(question, tts.language);
-        if (text) {
-          void appTts.speak(
-            text,
-            tts.language,
-            `memory:${seq}:${question.id}`,
-            {
-              onError: (msg) =>
-                toastStore.show("语音朗读失败", msg, "destructive"),
-            },
-          );
-        }
-      }
+      if (shown) autoSpeakCurrent(question, tts, seq);
       return;
     }
 
-    if (
-      !prevAutoReadShown &&
-      shown &&
-      question &&
-      tts.enabled &&
-      tts.autoRead &&
-      appTts.canPlay(tts.language)
-    ) {
-      const text = extractAnswerSpeechText(question, tts.language);
-      if (text) {
-        void appTts.speak(text, tts.language, `memory:${seq}:${question.id}`, {
-          onError: (msg) => toastStore.show("语音朗读失败", msg, "destructive"),
-        });
-      }
+    if (!prevAutoReadShown && shown) {
+      autoSpeakCurrent(question, tts, seq);
     }
     prevAutoReadShown = shown;
   });

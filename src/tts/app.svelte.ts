@@ -8,7 +8,12 @@
  */
 
 import { globalSettingsStore } from "@/features/globalSettings.svelte";
-import type { GlobalTtsSettings, TtsLanguage } from "@/types";
+import type {
+  BankTtsSettings,
+  GlobalTtsSettings,
+  Question,
+  TtsLanguage,
+} from "@/types";
 import { hasCachedTtsEngine } from "./cache";
 import {
   DEFAULT_TTS_CALIBRATION,
@@ -22,7 +27,11 @@ import {
   stopSystemTts,
 } from "./engines/systemTts";
 import { TtsAudioPlayer } from "./player";
-import { normalizeSpeechText, resolveTtsEngineKey } from "./settings";
+import {
+  extractAnswerSpeechText,
+  normalizeSpeechText,
+  resolveTtsEngineKey,
+} from "./settings";
 import type {
   TtsEngine,
   TtsEngineKey,
@@ -136,6 +145,36 @@ class AppTtsController {
     const globalTts = globalSettingsStore.value.tts;
     if (globalTts.provider === "system") return isSystemTtsSupported();
     return this.isModelDownloaded(language, globalTts);
+  }
+
+  /** 判断当前题库设置 + 全局引擎配置下是否具备直接朗读条件。 */
+  isBankPlayable(bankTts: BankTtsSettings | null | undefined): boolean {
+    return Boolean(bankTts?.enabled && this.canPlay(bankTts.language));
+  }
+
+  /**
+   * 所有朗读按钮与自动朗读共用的唯一题目级显隐与文本判定入口。
+   * 仅当题库开启朗读、对应引擎可播且题目存在可朗读答案文本时返回 `{ text, language }`，否则返回 `null`。
+   */
+  resolveSpeakable(
+    question: Question | null | undefined,
+    bankTts: BankTtsSettings | null | undefined,
+  ): { text: string; language: TtsLanguage } | null {
+    if (!question || !bankTts || !this.isBankPlayable(bankTts)) return null;
+    const text = extractAnswerSpeechText(question, bankTts.language);
+    return text ? { text, language: bankTts.language } : null;
+  }
+
+  /**
+   * 任意单段文本的朗读判定入口（总览点击选项 / 答案文本朗读共用同一可播条件）。
+   */
+  resolveTextSpeakable(
+    rawText: string,
+    bankTts: BankTtsSettings | null | undefined,
+  ): { text: string; language: TtsLanguage } | null {
+    if (!bankTts || !this.isBankPlayable(bankTts)) return null;
+    const text = normalizeSpeechText(rawText, bankTts.language);
+    return text ? { text, language: bankTts.language } : null;
   }
 
   /** 实时更新当前播放音量（端侧模型自动叠加当前引擎的实测响度补偿）。 */

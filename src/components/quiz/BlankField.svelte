@@ -26,6 +26,8 @@
     tone?: "neutral" | "success" | "warning" | "destructive";
     /** 只读展示时用：内容替掉 input */
     children?: Snippet;
+    /** 右侧内嵌操作区（位于下划线正上方，如预览态朗读按钮） */
+    trailing?: Snippet;
     /** 多空题的序号（从 1 起）；单空题不传 */
     index?: number;
   }
@@ -38,6 +40,7 @@
     ariaLabel,
     tone = "neutral",
     children,
+    trailing,
     index,
   }: Props = $props();
 </script>
@@ -73,6 +76,11 @@
       autocapitalize="off"
       spellcheck="false"
     />
+  {/if}
+  {#if trailing}
+    <div class="pointer-events-auto ml-2 shrink-0 self-center">
+      {@render trailing()}
+    </div>
   {/if}
 
   <!-- 下划线：底一条常态线，上面再叠一条聚焦时才从中间展开的深色线 -->

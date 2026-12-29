@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import { onDestroy, onMount, type Snippet } from "svelte";
   import { fly } from "svelte/transition";
   import { EASE_OUT } from "@/config/motion";
   import { cn, isCoarsePointer, prefersReducedMotion } from "$lib/utils";
@@ -13,6 +13,7 @@
     SortGroupDef,
   } from "@/components/shared/FilterBar.svelte";
   import { playSettingToggle } from "@/sound";
+  import { appTts } from "@/tts";
   import { OVERVIEW_RAIL_COLLAPSE_DISTANCE } from "./constants";
   import OverviewRail from "./OverviewRail.svelte";
   import OverviewFilterBar from "./OverviewFilterBar.svelte";
@@ -20,6 +21,7 @@
   import type { QuestionGroup, QuestionRowContext } from "./list/types";
   import IconLayoutNavbar from "@tabler/icons-svelte/icons/layout-navbar";
   import IconPlus from "@tabler/icons-svelte/icons/plus";
+  import IconVolume from "@tabler/icons-svelte/icons/volume";
 
   /**
    * 总览窗口的内部版面（刷题 / 记忆共用，由 `LazyDialog` 提供外层弹窗壳与标题栏）。
@@ -75,9 +77,11 @@
     filter: OverviewFilterConfig;
     list: OverviewListConfig;
     row: Snippet<[QuestionRowContext]>;
+    /** 可朗读时在总览窗口底部展示的单行功能提示 */
+    ttsHint?: string | null;
   }
 
-  let { cards, filter, list, row }: Props = $props();
+  let { cards, filter, list, row, ttsHint = null }: Props = $props();
 
   const scrollEdges = new ScrollEdges("y");
   let scrollViewport = $state<HTMLElement | null>(null);
@@ -167,6 +171,10 @@
   // 挂载后把焦点交给搜索框；触屏设备不抢焦点，免得弹键盘。
   onMount(() => {
     if (!isCoarsePointer) searchInputRef?.focus();
+  });
+
+  onDestroy(() => {
+    appTts.stop();
   });
 </script>
 
@@ -335,6 +343,16 @@
     </div>
   </ScrollFade>
 
+  {#if ttsHint}
+    <div
+      data-slot="overview-tts-hint"
+      class="flex shrink-0 items-center justify-center gap-1.5 border-t border-border/50 bg-card/90 px-5 py-2 text-xs text-muted-foreground"
+    >
+      <IconVolume size={13} stroke={1.8} class="shrink-0" />
+      <span>{ttsHint}</span>
+    </div>
+  {/if}
+
   {#if isManaging && filter.onCreate}
     <div
       data-slot="overview-floating-actions"
@@ -344,7 +362,10 @@
         easing: EASE_OUT,
       }}
       style="z-index: var(--z-content-chrome)"
-      class="absolute right-6 bottom-5 flex items-center gap-1.5 rounded-full border border-border/80 bg-popover/95 p-1.5 shadow-lg backdrop-blur-md"
+      class={cn(
+        "absolute right-6 flex items-center gap-1.5 rounded-full border border-border/80 bg-popover/95 p-1.5 shadow-lg backdrop-blur-md",
+        ttsHint ? "bottom-12" : "bottom-5",
+      )}
     >
       <Button
         type="button"

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { type Snippet, untrack } from "svelte";
-  import type { Question } from "@/types";
+  import type { BankTtsSettings, Question } from "@/types";
   import type { HTMLAttributes } from "svelte/elements";
   import { cn, prefersReducedMotion } from "$lib/utils";
   import { Button } from "$lib/components/ui/button";
@@ -8,7 +8,9 @@
   import { QUESTION_TYPES } from "@/quiz/types/registry";
   import RichText from "@/components/shared/RichText.svelte";
   import DotPattern from "@/components/shared/DotPattern.svelte";
+  import { toastStore } from "@/features/toast.svelte";
   import { playSettingToggle } from "@/sound";
+  import { appTts } from "@/tts";
   import IconCheck from "@tabler/icons-svelte/icons/check";
   import IconChevronDown from "@tabler/icons-svelte/icons/chevron-down";
 
@@ -32,6 +34,8 @@
     onToggleExpand?: () => void;
     /** 跳转落地后的短时高亮光环 */
     highlighted?: boolean;
+    /** 当前题库朗读设置（传入且可播时，展开后的选项与答案文本支持点击朗读） */
+    ttsSettings?: BankTtsSettings;
   }
 
   let {
@@ -45,11 +49,39 @@
     expanded = false,
     onToggleExpand,
     highlighted = false,
+    ttsSettings,
     class: className,
     ...rest
   }: Props = $props();
 
   const ReviewComponent = $derived(QUESTION_TYPES[question.type].Review);
+  const canSpeakReview = $derived(
+    question.type !== "judgment" && appTts.isBankPlayable(ttsSettings),
+  );
+  const overviewSpeakPrefix = $derived(`overview:${question.id}:`);
+  const activeSpeakKey = $derived.by(() => {
+    if (!canSpeakReview) return null;
+    const status = appTts.status;
+    if (
+      (status.kind === "loading" ||
+        status.kind === "synthesizing" ||
+        status.kind === "playing") &&
+      status.requestId?.startsWith(overviewSpeakPrefix)
+    ) {
+      return status.requestId.slice(overviewSpeakPrefix.length);
+    }
+    return null;
+  });
+
+  function handleSpeakReviewText(rawText: string, itemKey: string): void {
+    if (window.getSelection()?.toString()) return;
+    const speakable = appTts.resolveTextSpeakable(rawText, ttsSettings);
+    if (!speakable) return;
+    const requestId = `${overviewSpeakPrefix}${itemKey}`;
+    void appTts.toggleSpeak(speakable.text, speakable.language, requestId, {
+      onError: (msg) => toastStore.show("语音朗读失败", msg, "destructive"),
+    });
+  }
   const isCollapsed = $derived(collapsible && !expanded);
   const showBody = $derived(!isCollapsed);
 
@@ -264,7 +296,11 @@
     >
       <div class="preview-body-inner">
         <div class="pt-2.5">
-          <ReviewComponent {question} />
+          <ReviewComponent
+            {question}
+            onSpeakText={canSpeakReview ? handleSpeakReviewText : undefined}
+            {activeSpeakKey}
+          />
         </div>
       </div>
     </div>

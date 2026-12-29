@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Question } from "@/types";
+  import type { BankTtsSettings, Question } from "@/types";
   import { cn } from "$lib/utils";
   import { Button } from "$lib/components/ui/button";
   import * as Tooltip from "$lib/components/ui/tooltip";
@@ -36,6 +36,7 @@
     onToggleSelect?: () => void;
     expanded?: boolean;
     onToggleExpand?: () => void;
+    ttsSettings?: BankTtsSettings;
     /** 额外的卡片样式（热力图跳转过来的高亮） */
     class?: string;
   }
@@ -57,6 +58,7 @@
     onToggleSelect,
     expanded = false,
     onToggleExpand,
+    ttsSettings,
     class: className,
   }: Props = $props();
 </script>
@@ -70,6 +72,7 @@
   {expanded}
   {onToggleExpand}
   {highlighted}
+  {ttsSettings}
   data-review-question-id={question.id}
   class={className}
 >

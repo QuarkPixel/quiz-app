@@ -64,6 +64,7 @@
   import OverviewLayout from "./OverviewLayout.svelte";
   import QuestionEditorDialog from "./QuestionEditorDialog.svelte";
   import { OverviewFocusController } from "./useOverviewFocus.svelte";
+  import { appTts } from "@/tts";
 
   /**
    * 记忆模式的总览：只准备数据 + 画每一行。
@@ -374,9 +375,15 @@
       untrack(() => void bankVersionImportDialogLoader.load());
     }
   });
+  const overviewTtsHint = $derived(
+    appTts.isBankPlayable(session.appState.settings.tts)
+      ? "点击展开后的答案文本可朗读"
+      : null,
+  );
 </script>
 
 <OverviewLayout
+  ttsHint={overviewTtsHint}
   filter={{
     subject: "展示卡片",
     searchTerm,
@@ -430,6 +437,7 @@
       expanded={focus.expandedIds.has(question.id)}
       onToggleExpand={() => focus.toggleExpand(question.id)}
       highlighted={highlight}
+      ttsSettings={session.appState.settings.tts}
       data-review-question-id={question.id}
     >
       {#snippet status()}

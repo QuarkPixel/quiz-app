@@ -62,6 +62,7 @@
   import QuestionEditorDialog from "@/components/overview/QuestionEditorDialog.svelte";
   import { OverviewFocusController } from "@/components/overview/useOverviewFocus.svelte";
   import { QuestionCopyStatusStore } from "../quiz/useQuestionCopyStatus.svelte";
+  import { appTts } from "@/tts";
 
   /**
    * 刷题模式的总览：只准备数据 + 画每一行。
@@ -376,9 +377,16 @@
       untrack(() => void bankVersionImportDialogLoader.load());
     }
   });
+  const overviewTtsHint = $derived(
+    appTts.isBankPlayable(session.appState.settings.tts) &&
+      session.questions.some((q) => q.type !== "judgment")
+      ? "点击展开后的选项或答案文本可朗读"
+      : null,
+  );
 </script>
 
 <OverviewLayout
+  ttsHint={overviewTtsHint}
   filter={{
     subject: "展示题目",
     searchTerm,
@@ -438,6 +446,7 @@
       onToggleSelect={() => toggleSelectQuestion(question.id)}
       expanded={focus.expandedIds.has(question.id)}
       onToggleExpand={() => focus.toggleExpand(question.id)}
+      ttsSettings={session.appState.settings.tts}
     />
   {/snippet}
 </OverviewLayout>

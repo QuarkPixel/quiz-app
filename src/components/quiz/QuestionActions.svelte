@@ -11,7 +11,7 @@
     isBlankQuestion,
   } from "@/features/quiz/blankSynonym";
   import { appSound } from "@/sound";
-  import { extractAnswerSpeechText } from "@/tts";
+  import { appTts } from "@/tts";
   import { useQuizSession } from "@/quiz/session/context";
   import { fade, slide } from "svelte/transition";
   import { EASE_OUT } from "@/config/motion";
@@ -38,11 +38,13 @@
 
   const previewing = $derived(session.isPreviewingNewQuestion);
   const showFeedback = $derived(!previewing && session.showResult);
-  const ttsSettings = $derived(session.appState.settings.tts);
-  const answerSpeechText = $derived(
-    showFeedback && session.currentQuestion && ttsSettings.enabled
-      ? extractAnswerSpeechText(session.currentQuestion, ttsSettings.language)
-      : "",
+  const speakable = $derived(
+    showFeedback
+      ? appTts.resolveSpeakable(
+          session.currentQuestion,
+          session.appState.settings.tts,
+        )
+      : null,
   );
   const ttsRequestId = $derived(
     session.currentQuestion
@@ -113,10 +115,10 @@
           )}
           role="status"
         >
-          {#if answerSpeechText}
+          {#if speakable}
             <TtsSpeakButton
-              text={answerSpeechText}
-              language={ttsSettings.language}
+              text={speakable.text}
+              language={speakable.language}
               requestId={ttsRequestId}
               class="absolute top-2 right-2 text-current/70 hover:bg-current/10 hover:text-current"
             />

@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { QuestionInputProps } from "../types";
   import BlankField from "@/components/quiz/BlankField.svelte";
+  import TtsSpeakButton from "@/components/shared/TtsSpeakButton.svelte";
   import { smoothCaret } from "@/lib/smoothCaret";
+  import { appTts, normalizeSpeechText } from "@/tts";
   import { computeBlankDiff } from "./diff";
   import {
     findNextEmptyBlankIndex,
@@ -24,7 +26,15 @@
     autoSubmitOnSelection: _autoSubmitOnSelection,
     blankAnswerInputs,
     onBlankAnswerInputsChange,
+    ttsSettings,
+    ttsRequestId,
   }: QuestionInputProps = $props();
+
+  const previewSpeakable = $derived(
+    readonlyDisplayMode === "preview"
+      ? appTts.resolveSpeakable(question, ttsSettings)
+      : null,
+  );
 
   const answers = $derived(getBlankAnswers(question));
 
@@ -150,6 +160,9 @@
         </span>
       </BlankField>
     {:else}
+      {@const previewSpeechText = previewSpeakable
+        ? normalizeSpeechText(answers[i] ?? "", previewSpeakable.language)
+        : ""}
       <BlankField
         tone={tones[i]}
         value={blankAnswerInputs[i] ?? ""}
@@ -158,7 +171,17 @@
         placeholder={numbered ? undefined : "根据提示默写答案"}
         ariaLabel={numbered ? `第 ${i + 1} 空` : "填空答案"}
         disabled={showResult}
-      />
+      >
+        {#snippet trailing()}
+          {#if previewSpeakable && previewSpeechText}
+            <TtsSpeakButton
+              text={previewSpeechText}
+              language={previewSpeakable.language}
+              requestId={`${ttsRequestId ?? `preview:${question.id}`}:${i}`}
+            />
+          {/if}
+        {/snippet}
+      </BlankField>
     {/if}
   {/each}
 </div>

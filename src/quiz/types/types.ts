@@ -55,6 +55,10 @@ export interface QuestionInputProps {
 /** 只读预览组件的 props（用于 ReviewView 答案列表）。 */
 export interface QuestionReviewProps {
   question: Question;
+  /** 可选朗读回调（总览具备朗读条件时传入，点击选项或答案文本触发朗读） */
+  onSpeakText?: (rawText: string, itemKey: string) => void;
+  /** 当前正在朗读的条目键（用于给对应选项或答案提供视觉反馈） */
+  activeSpeakKey?: string | null;
 }
 
 /** 复制当前题目时需要的答题上下文。 */
