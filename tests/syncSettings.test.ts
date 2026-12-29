@@ -655,12 +655,12 @@ describe("云同步设置面板", () => {
     expect(target.querySelectorAll('button[role="switch"]').length).toBe(1);
 
     openDetails();
-    expect(button("上传云端")?.getAttribute("aria-label")).toBe(
-      "用本地覆盖云端",
-    );
-    expect(button("覆盖本地")?.getAttribute("aria-label")).toBe(
-      "用云端覆盖本地",
-    );
+    const uploadBtn = button("上传云端");
+    const downloadBtn = button("覆盖本地");
+    expect(uploadBtn?.getAttribute("aria-label")).toBe("用本地覆盖云端");
+    expect(uploadBtn?.getAttribute("title")).toBeNull();
+    expect(downloadBtn?.getAttribute("aria-label")).toBe("用云端覆盖本地");
+    expect(downloadBtn?.getAttribute("title")).toBeNull();
     expect(button("恢复备份")?.disabled).toBe(true);
     expect(text()).toContain("暂无备份");
     // 展开后多了「自动同步」那个 switch，而且提示挂在它的 label 上
@@ -689,6 +689,35 @@ describe("云同步设置面板", () => {
     flushSync();
     expect(toastStore.current?.title).toBe("已恢复同步前备份");
     expect(toastStore.current?.variant).toBe("success");
+  });
+
+  test("关闭云同步开关时：无同步前备份不显示；有备份则在下方单独显示并可恢复", () => {
+    syncConfigStore.update({ enabled: false, token: "tok", gistId: "g1" });
+    render();
+    expect(button("恢复备份")).toBeUndefined();
+    expect(text()).not.toContain("上次同步前备份");
+
+    const h = new SyncHarness();
+    h.seedBank(HASH, "测试题库", "first");
+    expect(savePreSyncBackup()).toBe(true);
+
+    // 重新挂载读取最新备份
+    if (app) void unmount(app);
+    app = null;
+    target.innerHTML = "";
+    render();
+
+    const restoreBtn = button("恢复备份");
+    expect(restoreBtn).toBeDefined();
+    expect(restoreBtn!.disabled).toBe(false);
+    expect(text()).toContain("上次同步前备份");
+    expect(text()).toContain("1 个题库");
+
+    restoreBtn!.click();
+    flushSync();
+    button("确认恢复")!.click();
+    flushSync();
+    expect(toastStore.current?.title).toBe("已恢复同步前备份");
   });
 
   test("展示页那个小按钮：成功亮 2 秒绿勾再自己恢复，失败变红并弹提示", async () => {

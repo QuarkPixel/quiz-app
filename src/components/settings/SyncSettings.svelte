@@ -7,9 +7,6 @@
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { Switch } from "$lib/components/ui/switch";
-  import * as Tooltip from "$lib/components/ui/tooltip";
-  import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
-  import ScrollFade from "@/components/shared/ScrollFade.svelte";
   import Identicon from "../Identicon.svelte";
   import { preloadIdenticon } from "$lib/identicon";
   import { cn, formatErrorMessage, prefersReducedMotion } from "$lib/utils";
@@ -18,18 +15,13 @@
   import IconCloudOff from "@tabler/icons-svelte/icons/cloud-off";
   import IconCloudCheck from "@tabler/icons-svelte/icons/cloud-check";
   import IconCloudUp from "@tabler/icons-svelte/icons/cloud-up";
-  import IconCloudUpload from "@tabler/icons-svelte/icons/cloud-upload";
-  import IconCloudDownload from "@tabler/icons-svelte/icons/cloud-download";
-  import IconHistory from "@tabler/icons-svelte/icons/history";
-  import IconTrashX from "@tabler/icons-svelte/icons/trash-x";
   import IconDatabasePlus from "@tabler/icons-svelte/icons/database-plus";
   import IconEdit from "@tabler/icons-svelte/icons/edit";
-  import IconEye from "@tabler/icons-svelte/icons/eye";
-  import IconEyeOff from "@tabler/icons-svelte/icons/eye-off";
-  import IconCheck from "@tabler/icons-svelte/icons/check";
   import { toastStore } from "@/features/toast.svelte";
-  import { appSound, playSettingChoice, playSettingToggle } from "@/sound";
-  import SettingsCollapsible from "./SettingsCollapsible.svelte";
+  import { appSound, playSettingToggle } from "@/sound";
+  import SyncEditForm from "./SyncEditForm.svelte";
+  import SyncMoreSettings from "./SyncMoreSettings.svelte";
+  import SyncPreSyncBackupRow from "./SyncPreSyncBackupRow.svelte";
   import {
     getPreSyncBackupMeta,
     restorePreSyncBackup,
@@ -43,7 +35,6 @@
   import { describeSyncResult } from "@/features/sync/summary";
   import SyncConflictPanel from "./SyncConflictPanel.svelte";
   import { mtimeOf } from "@/features/sync/storage";
-  import { looksLikeSyncGist } from "@/features/sync/types";
   import {
     IDLE_DRAFT,
     NEW_GIST,
@@ -51,8 +42,6 @@
     beginProbe,
     beginTest,
     clearProbe,
-    draftState,
-    draftText,
     dropGist,
     editText,
     failTest,
@@ -85,7 +74,6 @@
    */
   let panel = $state<TokenDraft>(IDLE_DRAFT);
 
-  let keyVisible = $state(false);
   const autoSync = $derived(syncConfigStore.value.autoSync);
   /**
    * 除「验令牌」之外的云操作：删除 / 同步 / 覆盖。
@@ -162,27 +150,11 @@
     }
   }
 
-  // ── 云端代码片段的选择 ──
-  // 列表与选中的 id 都不在这里了：它们只存在于 `panel` 的 `verified` 那一支，
-  // 「验过却没列表」「没验过却选了一条」于是根本表示不出来。
-
-  /**
-   * 代码片段列表每行行首的图标边长（px）。
-   *
-   * 就是个死数：identicon 和「新建」的数据库图标取同一个值，两种行的文字
-   * 左边缘才对得齐。（"撑满行高"那套 CSS 在浏览器里会把图标整个弄没，不折腾了。）
-   */
-  const ICON_SIZE = 30;
-
   /** 顶部「目标仓库」卡片里那张 identicon 的边长（px），比列表里的稍大一点。 */
   const CARD_ICON_SIZE = 40;
 
   const status = $derived(syncEngine.status);
   const savedGistId = $derived(syncConfigStore.value.gistId);
-
-  /** 输入框里的草稿（常规态没有草稿，是空串）。 */
-  const tokenText = $derived(draftText(panel));
-  const draftValid = $derived(tokenText.trim().length > 0);
 
   /**
    * 这次编辑是不是「第一次配置」。
@@ -199,9 +171,6 @@
   /** 编辑态：草稿区露出来了（`idle` 之外都是）。 */
   const editing = $derived(panel.kind !== "idle");
 
-  /** 验过的那一支——模板里从它取列表与选中项。 */
-  const verifiedDraft = $derived(panel.kind === "verified" ? panel : null);
-
   /** 有请求在飞：按钮全禁掉（验令牌那两种也算）。 */
   const anyBusy = $derived(busy !== "" || isTesting(panel));
 
@@ -212,11 +181,6 @@
    * 只在打开面板那一刻是对的，后台同步完也不会更新（线上表现：永远显示 0）。
    */
   const remoteBankCount = $derived(status.remoteBanks);
-
-  /** 列表里看起来是本应用建的那些。 */
-  const syncGists = $derived(
-    (verifiedDraft?.gists ?? []).filter((g) => looksLikeSyncGist(g)),
-  );
 
   /**
    * 目标仓库那张卡片里，状态是不是正常的。
@@ -341,7 +305,6 @@
    * 「换一条云端」现在就走这条路（不再有单独的「切换目标 Gists」）。
    */
   function startEditing(): void {
-    keyVisible = false;
     const token = syncConfigStore.value.token;
     panel = beginEditing(token);
     if (token.trim().length > 0) testConnection();
@@ -362,7 +325,6 @@
     syncEngine.clearSyncState("云同步配置已清空");
     syncConfigStore.clear();
     panel = IDLE_DRAFT;
-    keyVisible = false;
     refreshLocalBytes();
     toastStore.show("已清空云同步配置", "Gitee 上存储的代码片段仍被保留");
   }
@@ -588,113 +550,12 @@
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
   }
-
-  function formatTime(at: number): string {
-    return at ? formatAbsoluteTime(at) : "从未";
-  }
 </script>
 
 {#if guideDrawerLoader.current}
   {@const GuideDrawer = guideDrawerLoader.current}
   <GuideDrawer bind:open={guideOpen} />
 {/if}
-
-{#snippet gistOption(value: string, primary: string, secondary: string)}
-  <!--
-        行是 div、里面才是 label：垃圾桶必须待在 label **外面**。
-        在 label 里点任何东西都可能顺带选中这一行（HTML 的 label 激活规则在
-        各实现里并不一致），删一条片段不该顺手改「同步到哪条」。
-    -->
-  <div
-    data-slot="gist-option"
-    data-value={value}
-    data-selected={verifiedDraft?.pickedId === value ? "true" : "false"}
-    class={cn(
-      "flex items-center gap-2 px-2.5 py-2 transition-colors",
-      verifiedDraft?.pickedId === value
-        ? "bg-accent"
-        : "focus-within:bg-accent/60 hover:bg-accent/60",
-    )}
-  >
-    <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-      <input
-        type="radio"
-        name="sync-gist"
-        class="sr-only"
-        {value}
-        checked={verifiedDraft?.pickedId === value}
-        onchange={() => {
-          panel = pickGist(panel, value);
-          playSettingChoice();
-        }}
-      />
-      {#if value === NEW_GIST}
-        <!-- 还没建出来的那条：一眼看出是「新建」，不假装成一条已有片段 -->
-        <IconDatabasePlus
-          size={ICON_SIZE}
-          stroke={1.5}
-          class="shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-      {:else}
-        <!-- 每条代码片段一张 identicon：seed 用 id，换条目就换一张脸 -->
-        <Identicon seed={value} size={ICON_SIZE} />
-      {/if}
-      <!-- 已有片段把「更新时间 / 题库数」放主行，ID 弱化为次要装饰编号；「新建」保持标题在上 -->
-      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        {#if value === NEW_GIST}
-          <span class="truncate text-xs font-medium" data-slot="gist-option-id">
-            {primary}
-          </span>
-          <span
-            class="truncate text-[11px] text-muted-foreground"
-            data-slot="gist-option-meta"
-          >
-            {secondary}
-          </span>
-        {:else}
-          <span
-            class="truncate text-xs font-medium text-foreground"
-            data-slot="gist-option-meta"
-          >
-            {secondary}
-          </span>
-          <span
-            class="truncate font-display-accent text-[10px] tracking-[0.06em] text-muted-foreground/60 uppercase"
-            data-slot="gist-option-id"
-          >
-            {primary}
-          </span>
-        {/if}
-      </span>
-    </label>
-    {#if verifiedDraft?.pickedId === value}
-      <IconCheck size={14} stroke={2} class="shrink-0" />
-    {/if}
-    {#if value !== NEW_GIST}
-      <!--
-                「新建」那一行没有东西可删，所以垃圾桶只出现在真片段上。
-                点两下才真删（`ConfirmActionButton`）：第一下只是变成红圈确认态。
-            -->
-      <span class="flex shrink-0 items-center" data-slot="gist-delete">
-        <ConfirmActionButton
-          unstyled
-          class="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-destructive"
-          confirmClass="text-destructive ring-destructive/40 ring-2"
-          idleTitle="删除此云端片段"
-          confirmTitle="再次点击以删除（不可恢复）"
-          aria-label={`删除代码片段 ${value}`}
-          disabled={anyBusy}
-          onConfirm={() => removeGist(value)}
-        >
-          {#snippet children()}
-            <IconTrashX size={14} stroke={1.5} />
-          {/snippet}
-        </ConfirmActionButton>
-      </span>
-    {/if}
-  </div>
-{/snippet}
 
 <section class="flex flex-col gap-3">
   <!-- ── 标题行：标签 + 说明 + 开关 ─────────────────────────────────── -->
@@ -756,158 +617,20 @@
       {/if}
       {#if editing}
         <!-- ── 编辑态 ─────────────────────────────────────────── -->
-        <div class="flex gap-2">
-          <Input
-            value={tokenText}
-            type={keyVisible ? "text" : "password"}
-            placeholder="Gitee 私人令牌"
-            aria-label="Gitee 私人令牌"
-            class="font-mono text-[11px]"
-            oninput={(event) => {
-              // 令牌一变，之前那次自检就不算数了：列表收起来、保存变灰
-              panel = editText(event.currentTarget.value);
-            }}
-            onkeydown={(event) => {
-              if (event.key === "Enter" && !event.isComposing && draftValid)
-                testConnection();
-            }}
-          />
-          <Button
-            variant="outline"
-            size="icon"
-            class="shrink-0"
-            title={keyVisible ? "隐藏" : "显示"}
-            aria-label={keyVisible ? "隐藏令牌" : "显示令牌"}
-            onclick={() => (keyVisible = !keyVisible)}
-          >
-            {#if keyVisible}
-              <IconEyeOff size={15} stroke={1.5} />
-            {:else}
-              <IconEye size={15} stroke={1.5} />
-            {/if}
-          </Button>
-        </div>
-
-        <p class="text-[11px] leading-relaxed text-muted-foreground">
-          <a
-            class="underline underline-offset-2"
-            href="https://gitee.com/profile/personal_access_tokens"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Gitee → 设置 → 私人令牌
-          </a>，权限仅需 <code>gists</code>。令牌仅存储于本机，不会上传。
-        </p>
-
-        <!-- 反馈只有按钮自己：验过变绿、错了变红（具体原因走全局提示） -->
-        <Button
-          variant={panel.kind === "failed" ? "destructive" : "outline"}
-          data-state={draftState(panel)}
-          size="sm"
-          class="w-full"
-          disabled={!draftValid || anyBusy}
-          onclick={() => testConnection()}
-        >
-          <IconCloudCheck size={15} stroke={1.5} />
-          {panel.kind === "testing" ? "测试中…" : "测试连接"}
-          {#if panel.kind === "verified"}
-            <IconRosetteDiscountCheckFilled class="text-success" />
-          {/if}
-        </Button>
-
-        <!-- ── 选一条代码片段 ─────────────────────────────── -->
-        {#if verifiedDraft}
-          <div
-            class="flex flex-col gap-2"
-            transition:slide={{
-              duration: prefersReducedMotion ? 0 : 200,
-              easing: EASE_OUT,
-            }}
-          >
-            <p class="text-xs font-medium">选择代码片段</p>
-
-            <!--
-                            这里原来挂的是 shadcn 的 Select。它在这个面板里注定难用：
-                            弹层要在 Dialog（z-(--z-dialog)、overflow-hidden）里开，既要压 z-index、
-                            又会被祖先的 overflow 裁；条目还是单行 nowrap，长长一条 id
-                            就把弹层撑得比面板还宽，触发器里的字也被硬切掉。
-                            干脆摊成一份常驻的单选列表，每条两行：一行说「选哪条」，
-                            一行放时间与 id。没有浮层，也就没有层级和裁剪的问题。
-                        -->
-            <ScrollFade
-              fadeSize={16}
-              class="max-h-56 rounded-lg border border-input"
-              contentClass="divide-border/60 divide-y"
-              viewportProps={{
-                role: "radiogroup",
-                "aria-label": "选择代码片段",
-              }}
-            >
-              {@render gistOption(NEW_GIST, "新建", "新建代码片段")}
-              {#each syncGists as gist (gist.id)}
-                <!--
-                                    每条只报「id + 更新时间」。云端题库数只有**当前用的
-                                    那条**是现成的（上次自检 / 同步数出来的）；别的条目
-                                    要数就得逐条拉内容，打开一次列表就是十几个请求，
-                                    不值当——所以不报。
-                                -->
-                {@render gistOption(
-                  gist.id,
-                  gist.id,
-                  gist.id === savedGistId
-                    ? `更新于 ${formatTime(gist.updatedAt)} · 云端 ${remoteBankCount} 个题库`
-                    : `更新于 ${formatTime(gist.updatedAt)}`,
-                )}
-              {/each}
-            </ScrollFade>
-          </div>
-        {/if}
-
-        <div class="flex items-center gap-2">
-          <!--
-                        保存是**唯一**落盘的地方：上面填的令牌、选的片段都只是草稿，
-                        取消或直接刷新页面都不会生效（以前「测试连接」会顺手写进去）。
-
-                        能点它的前提是「这次测试连接过了」（`verifiedDraft` 非空）：
-                          - 第一次配置：没验过连按钮都不出现（列表也还没出来，没什么可保存的）；
-                          - 再次编辑：按钮一直在，但验过之前是灰的；改了令牌立刻又变灰。
-                    -->
-          {#if !firstTime || verifiedDraft}
-            <Button
-              size="sm"
-              class="flex-1"
-              disabled={!verifiedDraft || anyBusy}
-              onclick={() => save()}
-            >
-              <IconCheck size={15} stroke={1.5} />
-              保存
-            </Button>
-          {/if}
-          {#if !firstTime}
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={anyBusy}
-              onclick={() => cancelEditing()}
-            >
-              取消
-            </Button>
-          {/if}
-
-          {#if !firstTime}
-            <ConfirmActionButton
-              variant="ghost"
-              size="sm"
-              class="text-destructive hover:text-destructive"
-              idleLabel="清空配置"
-              confirmLabel="确认清空"
-              idleTitle="清空本地同步配置"
-              confirmTitle="确认清空？本地题库与进度不受影响"
-              disabled={anyBusy}
-              onConfirm={() => clearConfig()}
-            />
-          {/if}
-        </div>
+        <SyncEditForm
+          {panel}
+          {firstTime}
+          {anyBusy}
+          {savedGistId}
+          {remoteBankCount}
+          onEditText={(next) => (panel = editText(next))}
+          onPickGist={(gistId) => (panel = pickGist(panel, gistId))}
+          onTestConnection={() => testConnection()}
+          onRemoveGist={(gistId) => removeGist(gistId)}
+          onSave={() => save()}
+          onCancel={() => cancelEditing()}
+          onClearConfig={() => clearConfig()}
+        />
       {:else}
         <!--
                     ── 常规态：上面「信息展示」，下面「操作」────────────────
@@ -1092,157 +815,33 @@
           </div>
         {/if}
 
-        <!--
-                    ── 更多设置 ────────────────────────────────────────
-                    自动同步、强制覆盖与同步前备份都收在这儿：它们不是日常动作，
-                    全摊在外面会让面板看上去一堆按钮。
-                -->
-        <SettingsCollapsible title="更多设置" bind:open={detailsOpen}>
-          <div class="flex items-center justify-between gap-3">
-            <!-- 提示直接挂在这个 label 上：不用再多一个小问号按钮 -->
-            <Tooltip.Root>
-              <Tooltip.Trigger>
-                {#snippet child({ props })}
-                  <Label {...props} for="sync-auto" class="text-sm font-normal">
-                    自动同步
-                  </Label>
-                {/snippet}
-              </Tooltip.Trigger>
-              <Tooltip.Content side="top" align="start" class="max-w-64">
-                <span class="text-xs">
-                  停止编辑 20 秒后自动上传；每 3
-                  分钟同步一次。关闭后仅支持手动同步。
-                </span>
-              </Tooltip.Content>
-            </Tooltip.Root>
-            <Switch
-              id="sync-auto"
-              checked={autoSync}
-              onCheckedChange={(checked) => setAutoSync(checked)}
-              size="sm"
-            />
-          </div>
-
-          <div class="flex items-center justify-between gap-3">
-            <div class="flex min-w-0 flex-col">
-              <span class="text-sm font-normal">上次同步前备份</span>
-              <span
-                class="truncate text-xs text-muted-foreground tabular-nums"
-                title={preSyncBackup
-                  ? formatAbsoluteTime(preSyncBackup.savedAt)
-                  : undefined}
-              >
-                {#if preSyncBackup}
-                  {`${formatRelativeTime(preSyncBackup.savedAt, now)} · ${preSyncBackup.bankCount} 个题库`}
-                {:else}
-                  暂无备份
-                {/if}
-              </span>
-            </div>
-            {#if preSyncBackup}
-              {@const backup = preSyncBackup}
-              <ConfirmActionButton
-                variant="outline"
-                size="sm"
-                class="shrink-0 gap-1.5"
-                confirmClass="ring-destructive/40 ring-2"
-                idleLabel="恢复上次同步前备份"
-                confirmLabel="再次点击以覆盖当前本地数据"
-                idleTitle={formatAbsoluteTime(backup.savedAt)}
-                disabled={anyBusy}
-                onConfirm={handleRestorePreSyncBackup}
-              >
-                {#snippet children({ confirming })}
-                  <IconHistory size={14} stroke={1.75} />
-                  {confirming ? "确认恢复" : "恢复备份"}
-                {/snippet}
-              </ConfirmActionButton>
-            {:else}
-              <Button
-                variant="outline"
-                size="sm"
-                class="shrink-0 gap-1.5"
-                disabled
-              >
-                <IconHistory size={14} stroke={1.75} />
-                恢复备份
-              </Button>
-            {/if}
-          </div>
-
-          <div
-            class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
-          >
-            <span class="shrink-0 text-sm font-normal">手动管理</span>
-            <div
-              role="group"
-              aria-label="手动管理"
-              data-slot="button-group"
-              class="inline-flex items-center"
-            >
-              <Tooltip.Root>
-                <Tooltip.Trigger>
-                  {#snippet child({ props })}
-                    <ConfirmActionButton
-                      {...props}
-                      variant="outline"
-                      size="sm"
-                      class="relative shrink-0 gap-1.5 rounded-r-none! focus-visible:z-(--z-local)"
-                      confirmClass="z-(--z-local) ring-destructive/40 ring-2"
-                      idleLabel="上传云端"
-                      confirmLabel="确认覆盖"
-                      idleTitle=""
-                      confirmTitle=""
-                      idleAriaLabel="用本地覆盖云端"
-                      confirmAriaLabel="确认用本地覆盖云端"
-                      disabled={anyBusy}
-                      onConfirm={() => forceUpload()}
-                    >
-                      {#snippet children({ confirming })}
-                        <IconCloudUpload size={14} stroke={1.75} />
-                        {confirming ? "确认覆盖" : "上传云端"}
-                      {/snippet}
-                    </ConfirmActionButton>
-                  {/snippet}
-                </Tooltip.Trigger>
-                <Tooltip.Content side="top" align="center">
-                  <span class="text-xs">用本地覆盖云端</span>
-                </Tooltip.Content>
-              </Tooltip.Root>
-
-              <Tooltip.Root>
-                <Tooltip.Trigger>
-                  {#snippet child({ props })}
-                    <ConfirmActionButton
-                      {...props}
-                      variant="outline"
-                      size="sm"
-                      class="relative -ml-px shrink-0 gap-1.5 rounded-l-none! focus-visible:z-(--z-local)"
-                      confirmClass="z-(--z-local) ring-destructive/40 ring-2"
-                      idleLabel="覆盖本地"
-                      confirmLabel="确认覆盖"
-                      idleTitle=""
-                      confirmTitle=""
-                      idleAriaLabel="用云端覆盖本地"
-                      confirmAriaLabel="确认用云端覆盖本地"
-                      disabled={anyBusy}
-                      onConfirm={() => forceDownload()}
-                    >
-                      {#snippet children({ confirming })}
-                        <IconCloudDownload size={14} stroke={1.75} />
-                        {confirming ? "确认覆盖" : "覆盖本地"}
-                      {/snippet}
-                    </ConfirmActionButton>
-                  {/snippet}
-                </Tooltip.Trigger>
-                <Tooltip.Content side="top" align="center">
-                  <span class="text-xs">用云端覆盖本地</span>
-                </Tooltip.Content>
-              </Tooltip.Root>
-            </div>
-          </div>
-        </SettingsCollapsible>
+        <SyncMoreSettings
+          bind:open={detailsOpen}
+          {autoSync}
+          {anyBusy}
+          {preSyncBackup}
+          {now}
+          onAutoSyncChange={(checked) => setAutoSync(checked)}
+          onRestorePreSyncBackup={handleRestorePreSyncBackup}
+          onForceUpload={() => forceUpload()}
+          onForceDownload={() => forceDownload()}
+        />
       {/if}
+    </div>
+  {:else if preSyncBackup}
+    <!-- 云同步关闭时若仍留有上次同步前备份，单独露出恢复入口 -->
+    <div
+      transition:slide={{
+        duration: prefersReducedMotion ? 0 : 200,
+        easing: EASE_OUT,
+      }}
+    >
+      <SyncPreSyncBackupRow
+        backup={preSyncBackup}
+        {now}
+        disabled={anyBusy}
+        onRestore={handleRestorePreSyncBackup}
+      />
     </div>
   {/if}
 </section>
