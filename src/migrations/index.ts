@@ -8,7 +8,7 @@
  *    键布局与存量结构，并将已完成的最高版本号持久化至 `STORAGE_KEY_STORAGE_VERSION`
  *    （设备本地键，不参与云同步）。
  * 2. **外部旧格式兼容（读时归一化 / 导入解码）**：
- *    历史备份文件（`importExport.ts` v4–v10、`parseLocalBackup`）与云同步远端旧快照
+ *    历史备份文件（`importExport/` v4–v10、`parseLocalBackup`）与云同步远端旧快照
  *    在启动迁移之后仍可能被读入，因此 `generalConfig` / `store` / `memory/normalize` /
  *    `memory/settings` 仍保留纯读时归一化；本模块直接复用同一套纯转换函数，保持单一真相。
  *

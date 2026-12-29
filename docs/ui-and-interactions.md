@@ -54,7 +54,7 @@
 | `SyncGuideDrawer.svelte` + `vaul-svelte`                                              | `SyncSettings`                                                      | 点「云同步说明」                                   |
 | `PoolDrawer.svelte` + `vaul-svelte`                                                   | `QuizView` / `MemoryView` 窄屏活动池                                | 窄屏进入刷题视图或记忆会话时                       |
 | `sidebar-mobile-drawer.svelte` + `vaul-svelte`                                        | `Sidebar` 窄屏抽屉                                                  | 窄屏视口进入或打开移动端侧边栏时                   |
-| `importExport.ts`（含 `bitset`）                                                      | `BankStore` / `progressActions`                                     | 导入/导出题库或进度备份时                          |
+| `importExport/`（含 `bitset`）                                                        | `BankStore` / `progressActions`                                     | 导入/导出题库或进度备份时                          |
 | `clipboard-polyfill` & `assets/prompts/*.md?raw`                                      | `Sidebar` / `bankFiles` / `ProgressSessionBase` / `progressActions` | 复制题目、复制 Prompt 或剪贴板导入导出时           |
 | `@dicebear/core` + `slice`（`$lib/identicon.ts`）                                     | `Identicon` / `SyncSettings`                                        | 打开云同步 / 渲染头像                              |
 | `@number-flow/svelte`（`$lib/numberFlow.ts`）                                         | `AnimatedNumber`                                                    | 渲染滚动数字时动态加载（加载前静态格式化兜底）     |

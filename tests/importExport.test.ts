@@ -1,6 +1,15 @@
 // @vitest-environment node
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { exportProgress, importProgress } from "@/features/importExport";
+import {
+  LATEST_PROGRESS_FORMAT_VERSION,
+  MIN_SUPPORTED_PROGRESS_FORMAT_VERSION,
+  PROGRESS_FORMAT_DECODERS,
+  PROGRESS_FORMAT_VERSION_ORDER_OK,
+  exportProgress,
+  importProgress,
+  validateProgressFormatDecoders,
+  type ProgressFormatDecoder,
+} from "@/features/importExport";
 import type {
   Question,
   QuestionType,
@@ -191,6 +200,56 @@ function compact(
   ];
   return version >= 5 ? [...base, overrides.masteredMistakes ?? "0"] : base;
 }
+
+describe("进度格式解码器注册表与版本护栏", () => {
+  it("内置解码器版本号从 MIN_SUPPORTED_PROGRESS_FORMAT_VERSION 起严格连续递增至 LATEST_PROGRESS_FORMAT_VERSION", () => {
+    expect(PROGRESS_FORMAT_VERSION_ORDER_OK).toBe(true);
+    expect(MIN_SUPPORTED_PROGRESS_FORMAT_VERSION).toBe(4);
+    expect(LATEST_PROGRESS_FORMAT_VERSION).toBe(10);
+    expect(PROGRESS_FORMAT_DECODERS).toHaveLength(
+      LATEST_PROGRESS_FORMAT_VERSION -
+        MIN_SUPPORTED_PROGRESS_FORMAT_VERSION +
+        1,
+    );
+    expect(() =>
+      validateProgressFormatDecoders(PROGRESS_FORMAT_DECODERS),
+    ).not.toThrow();
+
+    PROGRESS_FORMAT_DECODERS.forEach((decoder, index) => {
+      expect(decoder.version).toBe(
+        MIN_SUPPORTED_PROGRESS_FORMAT_VERSION + index,
+      );
+    });
+    expect(LATEST_PROGRESS_FORMAT_VERSION).toBe(
+      PROGRESS_FORMAT_DECODERS[PROGRESS_FORMAT_DECODERS.length - 1].version,
+    );
+  });
+
+  it("validateProgressFormatDecoders 拒绝空清单、非法版本号、跳号、重复或倒序", () => {
+    const stub = (version: number): ProgressFormatDecoder => ({
+      version,
+      id: `v${version}`,
+      description: "",
+      decode: () => makeState(),
+    });
+
+    expect(() => validateProgressFormatDecoders([])).toThrow();
+    expect(() => validateProgressFormatDecoders([stub(4)], 0)).toThrow();
+    expect(() => validateProgressFormatDecoders([stub(0)], 4)).toThrow();
+    expect(() => validateProgressFormatDecoders([stub(-1)], 4)).toThrow();
+    expect(() => validateProgressFormatDecoders([stub(4.5)], 4)).toThrow();
+    expect(() => validateProgressFormatDecoders([stub(5)], 4)).toThrow();
+    expect(() =>
+      validateProgressFormatDecoders([stub(4), stub(6)], 4),
+    ).toThrow();
+    expect(() =>
+      validateProgressFormatDecoders([stub(4), stub(4)], 4),
+    ).toThrow();
+    expect(() =>
+      validateProgressFormatDecoders([stub(5), stub(4)], 4),
+    ).toThrow();
+  });
+});
 
 describe("exportProgress / importProgress round-trip", () => {
   it("完整 state round-trip 恢复 StoredState 字段", async () => {
@@ -446,6 +505,66 @@ describe("filterType / settings / ui round-trip", () => {
       autoSubmitOnSelection: true,
       autoNextOnCorrect: false,
       retryBlankOnWrong: false,
+    });
+  });
+
+  it("旧进度（v5 / v6 / v8）按各自版本布局解码已掌握错误位图与按库设置", async () => {
+    const v5Encoded = await encodePayload(
+      compact({
+        version: 5,
+        masteredBitmap: "3",
+        masteredMistakes: "2",
+        settings: [1, 12, 2, 5, "sequential"],
+      }),
+    );
+    const v5Restored = await importProgress(v5Encoded, HASH, QUESTIONS);
+    expect(v5Restored.masteredIds).toEqual(["single_1", "blank_2"]);
+    expect(v5Restored.masteredMistakes).toEqual({ blank_2: true });
+    expect(v5Restored.settings).toEqual({
+      activePoolSize: 12,
+      correctStreakToMaster: 2,
+      correctStreakAfterMistake: 5,
+      selectionMode: "sequential",
+      notifyNewQuestionInPool: false,
+      autoSubmitOnSelection: true,
+      autoNextOnCorrect: false,
+      retryBlankOnWrong: false,
+    });
+
+    const v6Encoded = await encodePayload(
+      compact({
+        version: 6,
+        settings: [1, 1, 16, 4, 6, "sequential", 1],
+      }),
+    );
+    const v6Restored = await importProgress(v6Encoded, HASH, QUESTIONS);
+    expect(v6Restored.settings).toEqual({
+      activePoolSize: 16,
+      correctStreakToMaster: 4,
+      correctStreakAfterMistake: 6,
+      selectionMode: "sequential",
+      notifyNewQuestionInPool: false,
+      autoSubmitOnSelection: true,
+      autoNextOnCorrect: false,
+      retryBlankOnWrong: false,
+    });
+
+    const v8Encoded = await encodePayload(
+      compact({
+        version: 8,
+        settings: [18, 3, 5, "random", 1, 1, 0, 1],
+      }),
+    );
+    const v8Restored = await importProgress(v8Encoded, HASH, QUESTIONS);
+    expect(v8Restored.settings).toEqual({
+      activePoolSize: 18,
+      correctStreakToMaster: 3,
+      correctStreakAfterMistake: 5,
+      selectionMode: "random",
+      notifyNewQuestionInPool: true,
+      retryBlankOnWrong: true,
+      autoSubmitOnSelection: false,
+      autoNextOnCorrect: true,
     });
   });
 

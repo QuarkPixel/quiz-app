@@ -37,7 +37,7 @@ src/migrations/           版本化本地存储启动迁移（v1/v2/v3，按版�
   - `types/`：`registry-logic.ts`（纯逻辑注册表，含 `QUESTION_TYPE_ORDER` 仅刷题四型）、`registry.ts`（含 UI 组件）、`_choice.ts`（含 `evaluateChoiceAnswer`）、`_ChoiceReview.svelte`（单选/多选共用只读预览）、`copy.ts`、`optionFeedback.ts`、`optionSurface.ts`（单选/多选/判断共用五态透光表面）、五种题型子目录 `judgment/` / `single/` / `multiple/` / `blank/` / `memory/`。
   - `session/`：`ProgressSessionBase.svelte.ts`（双模式共享基类：进度导入导出、复制、全局开关、`isReloading` 守卫）、`QuizSession.svelte.ts`、`quizFlow.ts`（纯状态机 `empty | asking | retrying | judged | preview`）、`quizSession.ts`（跨刷新屏上记录，`phase: "asking" | "retrying" | "judged"` 判别联合）、`quizMastery.ts`（纯批量标熟/重学与新题入池 diff）、`quizSessionRestore.ts`（纯屏上恢复与题库原地更新收敛）、`types.ts`（共享类型如 `FlashTone` / `KeyboardUiActions`）、`context.ts`、`uiContext.ts`。
 - **`src/features/`** — 业务特性层：
-  - 跨模式共享：`appShortcuts.ts`（双模式共用窗口级快捷键分发 `createAppKeyboardHandler`；与会话无关的 `⌘⇧I` 与 `⌘Y` 独立挂载）、`bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` / `loadBankEditPrompt` 按需懒加载 `assets/prompts/*.md?raw`、`buildBankEditClipboardText` 与 `BANK_PROMPT_META`）、`importExport.ts`（进度编解码 v4–v10，按需懒加载）。
+  - 跨模式共享：`appShortcuts.ts`（双模式共用窗口级快捷键分发 `createAppKeyboardHandler`；与会话无关的 `⌘⇧I` 与 `⌘Y` 独立挂载）、`bankFiles.ts`（文件/剪贴板导入状态机 `ImportSessionPhase`、判别联合 `BankImportFailure` 与导出）、`bankModeMeta.ts`（模式元信息）、`bankPrompts.ts`（LLM Prompt，`loadBankPrompt` / `loadBankEditPrompt` 按需懒加载 `assets/prompts/*.md?raw`、`buildBankEditClipboardText` 与 `BANK_PROMPT_META`）、`importExport/`（版本化进度编解码模块：`types.ts`、`primitives.ts`、`encode.ts`、`v4-quiz-base.ts`–`v10-memory-fsrs.ts`、`index.ts`，按需懒加载）。
   - 全局设置与提示：`globalSettings.svelte.ts`、`globalSettingsActions.ts`、`globalSettingsDialog.svelte.ts`、`globalSettingsShortcut.ts`、`sidebarSelection.ts`（侧边栏多选逻辑）、`toast.svelte.ts`（唯一全局提示单例 `toastStore`，显式三态 `idle | showing | fading`）。
   - `routing/`：`route.ts`（纯路径解析，支持 `?bank=<id>`、`?bank=<id>&mode=learn|review` 与旧版 `/<id>` / `#/...` 兼容读取）、`router.svelte.ts`（`Router`）、`context.ts`。
   - `quiz/`：`runtime.ts`、`answer.ts`、`answerMatcher.ts`、`filters.ts`、`reviewFilters.ts`、`questionClassification.ts`、`learningProgress.ts`、`overview.ts`、`progressActions.ts`、`settings.ts`、`keyboard.ts`。
@@ -86,10 +86,10 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 ### 进度备份与重置传播
 
-- **进度备份（`src/features/importExport.ts`，`FORMAT_VERSION = 10`）**：
+- **进度备份（`src/features/importExport/`，`LATEST_PROGRESS_FORMAT_VERSION = 10`）**：
   - 格式 `{hash}.{base64url-deflate}`，仅装长期进度（不含短周期 `quizSession` / `memory.sessions`）。
   - 刷题为 9 元数组，记忆为 10 元数组：第 10 项 `memoryPayload = [progress[][], memorySettings[], trailing]`，其中 v10 `progress` 复习中条目含 `stability / difficulty / lastReview`，`memorySettings = [graduateReviews, roundTarget, lockRoundPool, targetRetention]`。
-  - 每次升级 `FORMAT_VERSION` 必须保留历史版本解码分支（最低支持 v4，v9 旧版 `graduateLevel` 无损迁移）。
+  - 按版本拆分为 `v4-quiz-base.ts`–`v10-memory-fsrs.ts` 并在 `PROGRESS_FORMAT_DECODERS` 中连续递增登记（最低支持 `MIN_SUPPORTED_PROGRESS_FORMAT_VERSION = 4`，由 `PROGRESS_FORMAT_VERSION_ORDER_OK` 编译期护栏校验；v9 旧版 `graduateLevel` 无损迁移）。
   - 压缩流读写必须并发 `Promise.all` 防背压死锁；`nextDue` 校验须为非负安全整数且不超过 `MAX_DUE_TIMESTAMP`。
 - **重置代次（`StoredState.resetRev`）**：
   - 每次重置题库进度或覆盖导入进度时单调递增 `resetRev`，标记进度已发生代次切换。
