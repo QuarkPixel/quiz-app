@@ -85,8 +85,12 @@
       shuffledOptions: session.shuffledOptions,
       selectedAnswers: session.selectedAnswers,
       blankAnswerInputs: session.blankAnswerInputs,
-      onSelectedAnswersChange: (value) => (session.selectedAnswers = value),
-      onBlankAnswerInputsChange: (value) => (session.blankAnswerInputs = value),
+      onSelectedAnswersChange: (value) => {
+        session.selectedAnswers = value;
+      },
+      onBlankAnswerInputsChange: (value) => {
+        session.blankAnswerInputs = value;
+      },
       onAutoSubmit: () => session.submit(),
     };
   });
