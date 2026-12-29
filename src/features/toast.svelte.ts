@@ -13,10 +13,18 @@
 /** Toast 可见时长（毫秒）。 */
 export const TOAST_DURATION_MS = 2200;
 
+/** 带操作按钮的 Toast 可见时长（毫秒），留出点击余量。 */
+export const TOAST_ACTION_DURATION_MS = 4500;
+
 /** Toast 淡出后清理 DOM 节点的延迟（毫秒）。 */
 export const TOAST_FADE_MS = 250;
 
 export type ToastVariant = "default" | "success" | "destructive";
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
 
 /**
  * 抛一条提示的入口签名。
@@ -29,12 +37,14 @@ export type Toast = (
   title: string,
   description?: string,
   variant?: ToastVariant,
+  action?: ToastAction,
 ) => void;
 
 export interface ToastMessage {
   title: string;
   description?: string;
   variant: ToastVariant;
+  action?: ToastAction;
 }
 
 type ToastPhase =
@@ -69,10 +79,14 @@ export class ToastStore {
     title: string,
     description?: string,
     variant: ToastVariant = "default",
+    action?: ToastAction,
   ): void {
     this.clearTimers();
-    this.phase = { kind: "showing", message: { title, description, variant } };
-    this.startHideTimer();
+    this.phase = {
+      kind: "showing",
+      message: { title, description, variant, action },
+    };
+    this.startHideTimer(action ? TOAST_ACTION_DURATION_MS : TOAST_DURATION_MS);
   }
 
   /** 鼠标停在提示上：先别消失（即使已在淡出也立刻拉回展示）。 */
@@ -85,7 +99,13 @@ export class ToastStore {
 
   /** 鼠标移开：接着计时。 */
   release(): void {
-    if (this.phase.kind === "showing") this.startHideTimer();
+    if (this.phase.kind === "showing") {
+      this.startHideTimer(
+        this.phase.message.action
+          ? TOAST_ACTION_DURATION_MS
+          : TOAST_DURATION_MS,
+      );
+    }
   }
 
   /** 立刻收掉（测试隔离、以及「不想再看了」的场合）。 */
@@ -94,7 +114,7 @@ export class ToastStore {
     this.phase = { kind: "idle" };
   }
 
-  private startHideTimer(): void {
+  private startHideTimer(durationMs = TOAST_DURATION_MS): void {
     if (this.hideTimer !== null) clearTimeout(this.hideTimer);
     this.hideTimer = setTimeout(() => {
       this.hideTimer = null;
@@ -107,7 +127,7 @@ export class ToastStore {
           this.phase = { kind: "idle" };
         }
       }, TOAST_FADE_MS);
-    }, TOAST_DURATION_MS);
+    }, durationMs);
   }
 
   private clearTimers(): void {

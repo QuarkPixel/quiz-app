@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as AlertUI from "$lib/components/ui/alert";
+  import { Button } from "$lib/components/ui/button";
   import { cn } from "$lib/utils";
   import IconCheck from "@tabler/icons-svelte/icons/check";
   import IconAlertTriangle from "@tabler/icons-svelte/icons/alert-triangle";
@@ -57,6 +58,21 @@
         <AlertUI.Description>
           {toastStore.current.description}
         </AlertUI.Description>
+      {/if}
+      {#if toastStore.current.action}
+        {@const action = toastStore.current.action}
+        <div class="col-start-2 mt-1.5 flex justify-end">
+          <Button
+            variant="outline"
+            size="xs"
+            onclick={() => {
+              toastStore.dismiss();
+              action.onClick();
+            }}
+          >
+            {action.label}
+          </Button>
+        </div>
       {/if}
     </AlertUI.Root>
   {/if}

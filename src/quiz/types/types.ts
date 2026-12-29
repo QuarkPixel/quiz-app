@@ -1,5 +1,5 @@
 import type { Component } from "svelte";
-import type { Question, QuestionType, Option } from "@/types";
+import type { Option, Question, QuestionType, TtsSettings } from "@/types";
 
 /** shuffled 后保留原索引的选项，用于 single/multiple 的字母反馈 */
 export interface ShuffledOption extends Option {
@@ -46,6 +46,10 @@ export interface QuestionInputProps {
   onBlankAnswerInputsChange?: (value: string[]) => void;
   /** 单选 / 判断题点击后自动触发提交。多选 / 填空不调用。 */
   onAutoSubmit?: () => void;
+  /** 可选朗读设置（记忆模式答案卡用于渲染右上角朗读按钮） */
+  ttsSettings?: TtsSettings;
+  /** 可选朗读请求 ID */
+  ttsRequestId?: string;
 }
 
 /** 只读预览组件的 props（用于 ReviewView 答案列表）。 */

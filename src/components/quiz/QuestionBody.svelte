@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
   import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
   import SwapFade from "../shared/SwapFade.svelte";
@@ -7,6 +8,8 @@
   import { QUESTION_TYPES } from "@/quiz/types/registry";
   import { useQuizSession } from "@/quiz/session/context";
   import { useQuizUiActions } from "@/quiz/session/uiContext";
+  import { toastStore } from "@/features/toast.svelte";
+  import { appTts, extractAnswerSpeechText } from "@/tts";
   import type { Question } from "@/types";
   import type { QuestionInputProps } from "@/quiz/types/types";
   import IconConfetti from "@tabler/icons-svelte/icons/confetti";
@@ -101,6 +104,46 @@
       ? `q:${session.presentationSeq}:${previewing}`
       : `empty:${session.stats.total}:${session.stats.mastered}:${session.allMastered}`,
   );
+
+  // 提交答案后自动朗读正确答案（不论正误）；换题或离开视图时立即停止旧朗读。
+  let prevAutoReadSeq = session.presentationSeq;
+  let prevAutoReadShown = session.showResult;
+  $effect(() => {
+    const seq = session.presentationSeq;
+    const shown = session.showResult;
+    const isPreview = previewing;
+    const q = question;
+    const tts = session.appState.settings.tts;
+
+    if (seq !== prevAutoReadSeq) {
+      appTts.stop();
+      prevAutoReadSeq = seq;
+      prevAutoReadShown = shown;
+      return;
+    }
+
+    if (
+      !prevAutoReadShown &&
+      shown &&
+      !isPreview &&
+      q &&
+      tts.enabled &&
+      tts.autoRead &&
+      appTts.canPlay(tts.language)
+    ) {
+      const text = extractAnswerSpeechText(q, tts.language);
+      if (text) {
+        void appTts.speak(text, tts.language, `quiz:${seq}:${q.id}`, {
+          onError: (msg) => toastStore.show("语音朗读失败", msg, "destructive"),
+        });
+      }
+    }
+    prevAutoReadShown = shown;
+  });
+
+  onDestroy(() => {
+    appTts.stop();
+  });
 </script>
 
 <SwapFade seq={swapKey} class="flex flex-1 flex-col">

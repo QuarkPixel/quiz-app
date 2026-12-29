@@ -129,6 +129,7 @@ pnpm push                      # verify + git push
 | `src/quiz/`                                                  | 题库模式定义（`modes/`）、五种题型注册表（`types/`）与刷题会话状态机（`session/`）                                                                                                                                         |
 | `src/features/`                                              | 业务特性层：路由（`routing/`）、刷题（`quiz/`）、记忆（`memory/`）、总览（`overview/`）、云同步（`sync/`）、版本化迁移（`migrations/storage/` 与 `migrations/progress/`）、导入导出（`importExport.ts`）、快捷键与全局设置 |
 | `src/sound/`                                                 | 音效懒加载门面（`appSound`）、事件→cue 映射（`cues.ts`）与 uisfx 引擎（`service.ts`）                                                                                                                                      |
+| `src/tts/`                                                   | 双语语音朗读懒加载门面（`appTts`）、端侧 Worker 引擎（`mili-tts` 中文 + `micro/tiny-voca-english` 英文）、系统语音兜底（`systemTts.ts`）、Cache API 持久缓存与镜像回退（`cache.ts`）及英文词典缩写展开（`textExpand.ts`）  |
 | `src/components/`                                            | UI 装配层：`App.svelte`、`layout/`、`quiz/`、`memory/`、`overview/`、`settings/`、`shared/`                                                                                                                                |
 
 完整模块文件清单与数据流详见 [`docs/architecture.md`](./docs/architecture.md)。

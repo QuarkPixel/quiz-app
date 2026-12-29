@@ -26,6 +26,7 @@
   import { playSettingStep, playSettingToggle } from "@/sound";
   import SettingsSection from "./SettingsSection.svelte";
   import SettingNumberRow from "./SettingNumberRow.svelte";
+  import TtsSettingsSection from "./TtsSettingsSection.svelte";
   import AnimatedNumber from "$lib/components/AnimatedNumber.svelte";
   import ScrollFade from "@/components/shared/ScrollFade.svelte";
 
@@ -464,6 +465,17 @@
 
   <Separator />
 {/if}
+
+<TtsSettingsSection
+  settings={session.appState.settings.tts}
+  onUpdate={(patch) => {
+    session.updateBankSettings({
+      tts: { ...session.appState.settings.tts, ...patch },
+    });
+  }}
+/>
+
+<Separator />
 
 <!-- 快捷键说明：与刷题模式共用同一个组件，应用级那部分直接读
          `@/config` 的注册表（不手抄，应用级新键不会漏） -->

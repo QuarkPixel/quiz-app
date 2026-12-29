@@ -3,6 +3,7 @@
   import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
   import * as Tooltip from "$lib/components/ui/tooltip";
   import ToneSurface from "@/components/shared/ToneSurface.svelte";
+  import TtsSpeakButton from "@/components/shared/TtsSpeakButton.svelte";
   import { cn, prefersReducedMotion } from "$lib/utils";
   import { getCorrectChoiceLetters } from "@/features/quiz";
   import {
@@ -10,6 +11,7 @@
     isBlankQuestion,
   } from "@/features/quiz/blankSynonym";
   import { appSound } from "@/sound";
+  import { extractAnswerSpeechText } from "@/tts";
   import { useQuizSession } from "@/quiz/session/context";
   import { fade, slide } from "svelte/transition";
   import { EASE_OUT } from "@/config/motion";
@@ -36,6 +38,17 @@
 
   const previewing = $derived(session.isPreviewingNewQuestion);
   const showFeedback = $derived(!previewing && session.showResult);
+  const ttsSettings = $derived(session.appState.settings.tts);
+  const answerSpeechText = $derived(
+    showFeedback && session.currentQuestion && ttsSettings.enabled
+      ? extractAnswerSpeechText(session.currentQuestion, ttsSettings.language)
+      : "",
+  );
+  const ttsRequestId = $derived(
+    session.currentQuestion
+      ? `quiz:${session.presentationSeq}:${session.currentQuestion.id}`
+      : "",
+  );
   const blankSynonymPreview = $derived(
     showFeedback &&
       !session.isCorrect &&
@@ -100,6 +113,14 @@
           )}
           role="status"
         >
+          {#if answerSpeechText}
+            <TtsSpeakButton
+              text={answerSpeechText}
+              language={ttsSettings.language}
+              requestId={ttsRequestId}
+              class="absolute top-2 right-2 text-current/70 hover:bg-current/10 hover:text-current"
+            />
+          {/if}
           <span class="text-base font-semibold">
             {#if session.isCorrect}
               {session.currentPoolItem ? "回答正确" : "已掌握"}

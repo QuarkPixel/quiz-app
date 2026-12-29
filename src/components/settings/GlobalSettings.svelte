@@ -17,6 +17,7 @@
   import { slide } from "svelte/transition";
   import { EASE_OUT } from "@/config/motion";
   import SyncSettings from "./SyncSettings.svelte";
+  import GlobalTtsSettings from "./GlobalTtsSettings.svelte";
   import SettingsCollapsible from "./SettingsCollapsible.svelte";
   import IconDatabase from "@tabler/icons-svelte/icons/database";
   import IconDownload from "@tabler/icons-svelte/icons/download";
@@ -296,6 +297,10 @@
     </ToggleGroup.Root>
   </div>
 </section>
+
+<Separator />
+
+<GlobalTtsSettings />
 
 <Separator />
 

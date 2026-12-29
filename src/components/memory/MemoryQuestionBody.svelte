@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import SwapFade from "../shared/SwapFade.svelte";
   import RichText from "../shared/RichText.svelte";
   import MemoryInput from "@/quiz/types/memory/Input.svelte";
   import { useMemorySession } from "@/features/memory/context";
+  import { toastStore } from "@/features/toast.svelte";
+  import { appTts, extractAnswerSpeechText } from "@/tts";
   import { prefersReducedMotion } from "$lib/utils";
   import { slide } from "svelte/transition";
   import { EASE_OUT } from "@/config/motion";
@@ -85,6 +88,70 @@
         ? "warning"
         : "success",
   );
+
+  const ttsRequestId = $derived(
+    session.currentQuestion
+      ? `memory:${session.presentationSeq}:${session.currentQuestion.id}`
+      : "",
+  );
+
+  // 回答揭示时自动朗读（不论知道 / 模糊 / 忘记）；换题或离开视图时立即停止旧朗读。
+  let prevAutoReadSeq = session.presentationSeq;
+  let prevAutoReadShown = session.showResult;
+  $effect(() => {
+    const seq = session.presentationSeq;
+    const shown = session.showResult;
+    const question = session.currentQuestion;
+    const tts = session.appState.settings.tts;
+
+    if (seq !== prevAutoReadSeq) {
+      appTts.stop();
+      prevAutoReadSeq = seq;
+      prevAutoReadShown = shown;
+      if (
+        shown &&
+        question &&
+        tts.enabled &&
+        tts.autoRead &&
+        appTts.canPlay(tts.language)
+      ) {
+        const text = extractAnswerSpeechText(question, tts.language);
+        if (text) {
+          void appTts.speak(
+            text,
+            tts.language,
+            `memory:${seq}:${question.id}`,
+            {
+              onError: (msg) =>
+                toastStore.show("语音朗读失败", msg, "destructive"),
+            },
+          );
+        }
+      }
+      return;
+    }
+
+    if (
+      !prevAutoReadShown &&
+      shown &&
+      question &&
+      tts.enabled &&
+      tts.autoRead &&
+      appTts.canPlay(tts.language)
+    ) {
+      const text = extractAnswerSpeechText(question, tts.language);
+      if (text) {
+        void appTts.speak(text, tts.language, `memory:${seq}:${question.id}`, {
+          onError: (msg) => toastStore.show("语音朗读失败", msg, "destructive"),
+        });
+      }
+    }
+    prevAutoReadShown = shown;
+  });
+
+  onDestroy(() => {
+    appTts.stop();
+  });
 </script>
 
 <SwapFade seq={session.presentationSeq}>
@@ -118,6 +185,8 @@
           shuffledOptions={[]}
           selectedAnswers={session.selectedAnswers}
           blankAnswerInputs={[]}
+          ttsSettings={session.appState.settings.tts}
+          {ttsRequestId}
         />
       </div>
     {/if}

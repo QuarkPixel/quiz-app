@@ -19,6 +19,7 @@
   import { playSettingStep, playSettingToggle } from "@/sound";
   import SettingsSection from "./SettingsSection.svelte";
   import SettingNumberRow from "./SettingNumberRow.svelte";
+  import TtsSettingsSection from "./TtsSettingsSection.svelte";
   import { formatModCombo } from "$lib/platform";
 
   interface Props {
@@ -124,6 +125,19 @@
     </div>
   {/each}
 </SettingsSection>
+
+<Separator />
+
+<TtsSettingsSection
+  settings={session.appState.settings.tts}
+  onUpdate={(patch) => {
+    session.appState.settings.tts = {
+      ...session.appState.settings.tts,
+      ...patch,
+    };
+    session.handlePreferenceChange();
+  }}
+/>
 
 <Separator />
 
