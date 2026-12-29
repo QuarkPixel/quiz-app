@@ -10,7 +10,7 @@
 - **I2 本地默认只读**：仅本地改过、云端未动时只上传不写本地，不丢失本地改动。
 - **I3 删除不压过编辑**：一侧删除、另一侧修改题目内容时判为 `conflict` 交用户裁决。
 - **I4 设备本地字段隔离**：纯视图与本地会话字段（`ui`、`filterType`、`quizSession`、`general.activeBank`）不参与同步，落盘时保留本机值。
-- **I5 覆盖前自动留档**：每次远程同步即将改写本地前，自动在当前会话 `sessionStorage` 中保留一份经 `payload.ts` 压缩的同步前本地快照（`quiz_app_sync_pre_backup`，关闭标签页/浏览器后自动清除），支持在「全局设置 → 云同步 → 更多设置」（或关闭云同步时的临时提示行）中一键恢复。
+- **I5 覆盖前自动留档**：每次远程同步即将改写本地前，自动在当前会话 `sessionStorage` 中保留一份经 `src/lib/compressedEnvelope.ts` 压缩的同步前本地快照（`quiz_app_sync_pre_backup`，关闭标签页/浏览器后自动清除），支持在「全局设置 → 云同步 → 更多设置」（或关闭云同步时的临时提示行）中一键恢复。
 
 ## 2. 模型
 
@@ -44,8 +44,8 @@
 
 远端为无中转的哑 blob 存储（浏览器直连 Gitee Gists API，单条私有 Gist，描述为 `quiz-app sync`，硬限制最多 10 个文件），无服务端合并与文件级版本号：
 
-- **分片与压缩**：`_general.json`（题库列表、顺序、默认与全局设置）+ `banks-0.json`..`banks-8.json`（按 `shardIndexOf(id)` 归类的 9 个分片，空分片自动回收）。每个文件经 `deflateRaw` + base64url 压缩为 `{ "v": 1, "d": "..." }`。
-- **不上传的本地键**：`quiz_app_sync_config`（令牌与 Gist ID）、`quiz_app_sync_meta`（本地同步基准账本）、`quiz_app_sync_mtime:*`（本地修改时间戳）；另在 `sessionStorage` 临时保存 `quiz_app_sync_pre_backup`（当前会话内最近一次远程同步覆盖本地前的自动存档快照，统一复用 `payload.ts` 的压缩信封格式）。
+- **分片与压缩**：`_general.json`（题库列表、顺序、默认与全局设置）+ `banks-0.json`..`banks-8.json`（按 `shardIndexOf(id)` 归类的 9 个分片，空分片自动回收）。每个文件经 `src/lib/compressedEnvelope.ts`（`sync/payload.ts` 委托并透传 `SYNC_PAYLOAD_VERSION = 2`）压缩为 `{ "v": 2, "d": "..." }`。
+- **不上传的本地键**：`quiz_app_sync_config`（令牌与 Gist ID）、`quiz_app_sync_meta`（本地同步基准账本）、`quiz_app_sync_mtime:*`（本地修改时间戳）；另在 `sessionStorage` 临时保存 `quiz_app_sync_pre_backup`（当前会话内最近一次远程同步覆盖本地前的自动存档快照，直接复用 `src/lib/compressedEnvelope.ts`）。
 - **鉴权与识别**：请求同时携带 `Authorization: Bearer <token>` 与 `?access_token=<token>`（兼容官方 OpenAPI spec），并显式设置 `cache: "no-store"` 防止浏览器缓存返回陈旧 Gist 快照；识别同步 Gist 的判据是 `description === "quiz-app sync"` 且包含 `_general.json`（`looksLikeSyncGist`）。
 - **CORS 与限流**：Gitee CORS 放行任意源并仅暴露 `Etag, total_count, total_page`；限流由 403/429 状态码反推。
 

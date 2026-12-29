@@ -36,7 +36,7 @@ This file provides guidance to coding agents working in this repository.
 - **严格类型与编译期护栏**：
   - 新增可同步字段必须在 `src/features/sync/model/policy.ts` 登记（内含编译期穷尽护栏；护栏紧邻定义放在 `src/` 下，确保 `tsconfig.app.json` 单独检查 `src/**` 时即可暴露问题；`tests/` 与 `e2e/` 分别由 `tests/tsconfig.json` 和 `tsconfig.node.json` 检查，均已纳入 `pnpm check`）。
   - 新增 `StoredState` 字段时同步核查四处：`persistedState`（`src/store.ts`）、`toStoredStateLike`（`src/features/quiz/settings.ts`）、`rebuildRuntimeState` / `rebuildRuntimeStateForFilterChange`（`src/features/quiz/runtime.ts`）、以及同步字段策略表（`src/features/sync/model/policy.ts`）。
-  - `src/features/migrations/progress/` 每次升级 `LATEST_PROGRESS_FORMAT_VERSION` 都必须新增 `v<N>-<slug>.ts` 解码器并保留全部历史版本解码器（最低支持 `MIN_SUPPORTED_PROGRESS_FORMAT_VERSION = 4`，由 `PROGRESS_FORMAT_VERSION_ORDER_OK` 编译期校验连续性）；`src/features/migrations/storage/` 每次升级 `LATEST_STORAGE_VERSION` 同理新增 `v<N>-<slug>.ts` 迁移并由 `STORAGE_MIGRATIONS_VERSION_ORDER_OK` 校验连续性。
+  - `src/features/migrations/progress/` 已冻结为只读历史兼容层（`v4–v10` 紧凑数组码解码器，最低支持 `MIN_SUPPORTED_PROGRESS_FORMAT_VERSION = 4`，由 `PROGRESS_FORMAT_VERSION_ORDER_OK` 编译期校验连续性）；新导出的单份进度统一经 `src/lib/compressedEnvelope.ts` 输出 `{ v, d }` 压缩信封。`src/features/migrations/storage/` 每次升级 `LATEST_STORAGE_VERSION` 须新增 `v<N>-<slug>.ts` 迁移并由 `STORAGE_MIGRATIONS_VERSION_ORDER_OK` 校验连续性。
 - **图标规范**：全应用统一使用 `@tabler/icons-svelte` **深路径导入**（如 `@tabler/icons-svelte/icons/check`），不混用第二套图标库。
 - **Svelte 模板注意**：不要在 `<script>` 注释里出现字面量 `<style>` / `</script>` 等标签文本，否则 Svelte 解析器会误判标签闭合。
 

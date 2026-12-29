@@ -1,5 +1,10 @@
 import { parseBankFileJson, tryParseProgressFileJson } from "../lib/bankFile";
+import {
+  PROGRESS_ENVELOPE_KIND,
+  decodeEnvelope,
+} from "../lib/compressedEnvelope";
 import { hashQuestionsJson } from "../lib/hash";
+import { isRecord } from "../lib/utils";
 import type {
   BankContentMatch,
   ExportBankOptions,
@@ -13,8 +18,36 @@ export {
 
 const CLIPBOARD_DISPLAY_NAME = "剪贴板内容";
 const CLIPBOARD_BANK_NAME = "剪贴板题库";
-/** 进度备份码格式：`<16位小写hex内容哈希>.<base64url>` */
+/** 历史进度备份码格式：`<16位小写hex内容哈希>.<base64url>` */
 const PROGRESS_CODE_RE = /^([0-9a-f]{16})\.[A-Za-z0-9_-]+$/;
+const CONTENT_HASH_RE = /^[0-9a-f]{16}$/;
+
+async function extractProgressContentHash(
+  stateStr: string,
+): Promise<string | null> {
+  const trimmed = stateStr.trim();
+  const legacyMatch = PROGRESS_CODE_RE.exec(trimmed);
+  if (legacyMatch) return legacyMatch[1];
+
+  if (!trimmed.startsWith("{")) return null;
+  const decoded = await decodeEnvelope(trimmed);
+  if (decoded === null) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(decoded);
+  } catch {
+    return null;
+  }
+  if (
+    isRecord(parsed) &&
+    parsed.kind === PROGRESS_ENVELOPE_KIND &&
+    typeof parsed.hash === "string" &&
+    CONTENT_HASH_RE.test(parsed.hash)
+  ) {
+    return parsed.hash;
+  }
+  return null;
+}
 
 export interface BankFileMessage {
   title: string;
@@ -242,7 +275,7 @@ async function importProgressCode(
 
 /**
  * 统一解析导入内容（文件与剪贴板共用）：
- *   1. 纯进度备份（JSON `{ mode?, title?, state }` 或旧版纯文本 `<contentHash>.<base64url>`）：按内容哈希查找匹配题库
+ *   1. 纯进度备份（JSON `{ mode?, title?, state }`、新格式压缩信封 `{ v, d }` 或旧版纯文本 `<contentHash>.<base64url>`）：按内容哈希查找匹配题库
  *      - 0 匹配 → 报错
  *      - 1 匹配且无进度 → 直接导入成功
  *      - 1 匹配且有进度 / ≥2 匹配 → 弹窗由用户决定覆盖或新建题库副本
@@ -276,8 +309,8 @@ async function importRawContent(
         }),
       };
     }
-    const jsonProgressMatch = PROGRESS_CODE_RE.exec(progressFile.state);
-    if (!jsonProgressMatch) {
+    const contentHash = await extractProgressContentHash(progressFile.state);
+    if (!contentHash) {
       return {
         kind: "done",
         outcome: failure({
@@ -291,8 +324,16 @@ async function importRawContent(
       source,
       fileName,
       progressFile.state,
-      jsonProgressMatch[1],
+      contentHash,
     );
+  }
+
+  // 情况 1c：裸粘贴的新格式进度压缩信封（`{ v, d }`）
+  if (trimmed.startsWith("{")) {
+    const envelopeHash = await extractProgressContentHash(trimmed);
+    if (envelopeHash !== null) {
+      return importProgressCode(source, fileName, trimmed, envelopeHash);
+    }
   }
 
   // 解析 JSON 题库

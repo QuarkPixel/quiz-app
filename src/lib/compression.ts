@@ -1,5 +1,5 @@
 /**
- * 共享压缩与 Base64url 编解码原语（`importExport.ts` 与 `sync/payload.ts` 共用）。
+ * 共享压缩与 Base64url 编解码原语（`compressedEnvelope.ts` 与历史 `importExport.ts` 解码共用）。
  *
  * 读与写**必须并发**：TransformStream 的背压会让「先 await writer.write() 再开始
  * 读」永久挂住，用 `Promise.all` 同时驱动两端以彻底避免死锁。

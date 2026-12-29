@@ -14,8 +14,8 @@ src/lib/bankFile.ts       统一解析/序列化 { mode?, title?, state?, questi
 src/source/bankStore.ts   BankStore（QuizSource 唯一实现）：维护 library + activeBank
 src/generalConfig.ts                  general 配置读写与归一化
 src/features/migrations/storage/      版本化本地存储启动迁移（v1–v3，按版本号顺序执行）
-src/features/migrations/progress/     版本化进度备份历史格式解码（v4–v10，仅由 importExport.ts 懒加载）
-src/features/importExport.ts          进度导入导出门面（压缩/解压、哈希校验与最新版编码，按需懒加载）
+src/features/migrations/progress/     版本化进度备份历史格式只读解码（v4–v10，仅由 importExport.ts 懒加载）
+src/features/importExport.ts          进度导入导出门面（压缩信封编解码与历史 v4–v10 兼容解码，按需懒加载）
 ```
 
 ---
@@ -29,7 +29,7 @@ src/features/importExport.ts          进度导入导出门面（压缩/解压�
 - **`src/algorithm.ts`** — 刷题模式核心算法：`fillActivePool`、`selectNextFromPool`、`processAnswer`、`applyAnswer`。
 - **`src/source/`** — 题库仓库：`bankStore.ts`（import / export / rename / remove / moveToTop / 导出降级 warning / 内容哈希缓存）、`bankExportMeta.ts`（加权进度百分比与导出文件名纯函数）、`types.ts`（`Bank` 判别联合、`BankSummary`、`QuizSource`）、`context.ts`。
 - **`src/lib/`** — 通用基础设施：
-  - 数据与工具：`bankFile.ts`、`validateQuestions.ts`、`compression.ts`（`importExport` 与 `sync/payload` 共用压缩与 Base64url 编解码）、`hash.ts`、`rev.ts`、`storageBus.ts`、`debug.ts`、`time.ts`、`platform.ts`、`textDiff.ts`、`richText.ts`、`docMarkdown.ts`、`utils.ts`。
+  - 数据与工具：`bankFile.ts`、`validateQuestions.ts`、`compression.ts`（底层压缩与 Base64url 编解码）、`compressedEnvelope.ts`（共享版本化压缩信封 `{ v, d }`）、`hash.ts`、`rev.ts`、`storageBus.ts`、`debug.ts`、`time.ts`、`platform.ts`、`textDiff.ts`、`richText.ts`、`docMarkdown.ts`、`utils.ts`。
   - 懒加载与 DOM 观察：`lazyComponent.svelte.ts`（显式三态按需组件加载器 `LazyComponent`）、`identicon.ts`（DiceBear `slice` 异步加载唯一入口）、`numberFlow.ts`（`@number-flow/svelte` 异步加载入口）、`scrollEdges.svelte.ts`（`<ScrollFade>` 共用边缘状态，`ResizeObserver` + `MutationObserver`）。
   - 过渡与 Hooks：`transitions/swap.ts`（`swapIn` / `swapOut`）、`hooks/createConfirmAction.svelte.ts`、`hooks/is-mobile.svelte.ts`。
   - 通用原语组件：`components/AnimatedNumber.svelte`、`components/ConfirmActionButton.svelte`、`components/PointerBlurButton.svelte`、`components/ui/*`（shadcn-svelte 原语；`drawer` 为手动安装，`$UTILS$` 已替换为 `$lib/utils`）。
@@ -79,18 +79,18 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 - 启动期本地存储迁移由 `src/features/migrations/storage/` 统一按版本顺序执行（`v1` 旧版拆分键合并与 `library.hash` 归一化、`v2` 旧版记忆模式状态字段收敛、`v3` 清理旧版残留于 `localStorage` 的 `quiz_app_sync_pre_backup`），完成后持久化至 `quiz_app_storage_version`。
 
-- **同步前自动留档（`quiz_app_sync_pre_backup`）**：统一复用 `src/features/sync/payload.ts` 的 `encodePayload` / `decodePayload`（`{ "v": 2, "d": "<base64url(deflateRaw(json))>" }`）写入 `sessionStorage`，避免明文 JSON 触及配额上限。
+- **同步前自动留档（`quiz_app_sync_pre_backup`）**：直接复用 `src/lib/compressedEnvelope.ts` 的 `encodeEnvelope` / `decodeEnvelope`（`{ "v": 2, "d": "<base64url(deflateRaw(json))>" }`）写入 `sessionStorage`，避免明文 JSON 触及配额上限。
 
 ### 持久化与存档编解码选型
 
-不同存储介质与用途的编解码格式约定如下，新增存档 / 快照类功能前须对照本表选型（底层压缩原语统一来自 `src/lib/compression.ts`）：
+全项目现行对外与持久化格式统一收敛为两种（底层压缩原语统一来自 `src/lib/compression.ts`）：**明文 JSON** 与**版本化压缩信封 `{ v, d }`**。新增存档 / 快照类功能前须对照本表选型：
 
-| 场景                                                                      | 存储位置                     | 编解码格式                                                | 统一入口                                                                       | 选型原因                                             |
-| ------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| 日常运行态键（`general`、`questions_*`、`state_*`、`ui_state`、`sync_*`） | `localStorage`               | 明文 JSON                                                 | `store.ts` / `generalConfig.ts` / `bankStore.ts`                               | 高频同步读写，须保持同步 API                         |
-| 受配额 / 传输限制的全量或分片快照（云同步 Gist 文件、同步前自动存档）     | 远端 Gist / `sessionStorage` | 版本化压缩信封 `{ v: 2, d: base64url(deflateRaw(json)) }` | `src/features/sync/payload.ts`（`encodePayload` / `decodePayload`）            | 压缩率高（实测 ~85%+），规避 5 MB 配额与网络流量浪费 |
-| 单份题库进度导出码 / 题库 `state` 字段                                    | 导出文本 / 题库 JSON `state` | `{16字符hash}.{base64url(deflateRaw(compactArray))}`      | `src/features/importExport.ts` + `src/features/migrations/progress/`           | 含内容哈希校验与 v4–v10 紧凑数组版本迁移             |
-| 用户导出的本地全量备份文件（`quiz-backup-*.json`）                        | 本地磁盘文件                 | 明文 JSON（`LocalBackupData`）                            | `src/features/sync/localBackup.ts`（`createLocalBackup` / `parseLocalBackup`） | 不受浏览器配额限制，便于用户直接查看与排查           |
+| 场景                                                                                | 存储位置                                | 编解码格式                                                | 统一入口                                                                       | 选型原因                                             |
+| ----------------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| 日常运行态键（`general`、`questions_*`、`state_*`、`ui_state`、`sync_*`）           | `localStorage`                          | 明文 JSON                                                 | `store.ts` / `generalConfig.ts` / `bankStore.ts`                               | 高频同步读写，须保持同步 API                         |
+| 用户导出的本地全量备份文件（`quiz-backup-*.json`）                                  | 本地磁盘文件                            | 明文 JSON（`LocalBackupData`）                            | `src/features/sync/localBackup.ts`（`createLocalBackup` / `parseLocalBackup`） | 不受浏览器配额限制，便于用户直接查看与排查           |
+| 受配额 / 传输限制的快照（云同步 Gist 文件、同步前自动存档、新导出单份进度 `state`） | 远端 Gist / `sessionStorage` / 导出文本 | 版本化压缩信封 `{ v: 2, d: base64url(deflateRaw(json)) }` | `src/lib/compressedEnvelope.ts`（`encodeEnvelope` / `decodeEnvelope`）         | 压缩率高（实测 ~85%+），规避 5 MB 配额与网络流量浪费 |
+| 历史单份题库进度码（**只读冻结兼容层**，不再写出）                                  | 导入文本 / 旧题库 `state`               | `{16字符hash}.{base64url(deflateRaw(compactArray))}`      | `src/features/migrations/progress/`（v4–v10）                                  | 兼容历史导出的所有旧版进度码与题库文件               |
 
 ### 题库身份、内容哈希与文件格式
 
@@ -103,10 +103,9 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 ### 进度备份与重置传播
 
-- **进度备份（`src/features/importExport.ts` + `src/features/migrations/progress/`，`LATEST_PROGRESS_FORMAT_VERSION = 10`）**：
-  - 格式 `{hash}.{base64url-deflate}`，仅装长期进度（不含短周期 `quizSession` / `memory.sessions`）。
-  - 刷题为 9 元数组，记忆为 10 元数组：第 10 项 `memoryPayload = [progress[][], memorySettings[], trailing]`，其中 v10 `progress` 复习中条目含 `stability / difficulty / lastReview`，`memorySettings = [graduateReviews, roundTarget, lockRoundPool, targetRetention]`。
-  - 按版本拆分为 `v4-quiz-base.ts`–`v10-memory-fsrs.ts` 并在 `PROGRESS_FORMAT_DECODERS` 中连续递增登记（最低支持 `MIN_SUPPORTED_PROGRESS_FORMAT_VERSION = 4`，由 `PROGRESS_FORMAT_VERSION_ORDER_OK` 编译期护栏校验；v9 旧版 `graduateLevel` 无损迁移）。
+- **进度备份（`src/features/importExport.ts` + 只读冻结的 `src/features/migrations/progress/`）**：
+  - 新导出格式统一使用 `src/lib/compressedEnvelope.ts` 的版本化压缩信封 `{ "v": 2, "d": "<base64url(deflateRaw(json))>" }`，载荷为 `ProgressEnvelopePayload`（`kind: "quiz-app-progress"`, `version: 1`, `hash`, `mode: "quiz" | "memory"`, `state`），仅装长期进度（剥离短周期 `quizSession` / `memory.sessions` 与 `rev`）。
+  - 导入端双路径识别：先按压缩信封解包校验（`verifyHash`、`expectedMode`、题目 ID 合法性与字段归一化），非信封格式时回退到冻结的只读历史兼容层 `src/features/migrations/progress/`（`v4-quiz-base.ts`–`v10-memory-fsrs.ts`，`LATEST_PROGRESS_FORMAT_VERSION = 10`，最低支持 `MIN_SUPPORTED_PROGRESS_FORMAT_VERSION = 4`，由 `PROGRESS_FORMAT_VERSION_ORDER_OK` 编译期护栏校验连续性）。
   - 压缩流读写必须并发 `Promise.all` 防背压死锁；`nextDue` 校验须为非负安全整数且不超过 `MAX_DUE_TIMESTAMP`。
 - **重置代次（`StoredState.resetRev`）**：
   - 每次重置题库进度或覆盖导入进度时单调递增 `resetRev`，标记进度已发生代次切换。

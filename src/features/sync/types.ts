@@ -31,7 +31,7 @@
  * 结果必然一致，所以不需要在云端存一张「哪个题库在哪片」的映射表——
  * 那种表是派生数据，一旦和真实分片漂移就是新的 bug 来源。
  *
- * 每个文件的内容是压缩过的：`deflateRaw` + base64url，外面包一层版本号。
+ * 每个文件的内容统一使用共享压缩信封（`src/lib/compressedEnvelope.ts`，`{ v, d }`）。
  */
 
 /** 存放全局配置的文件名。 */
@@ -88,12 +88,6 @@ export function shardIndexOf(bankId: string): number {
 
 /** 每个同步文件的内容格式版本。改结构时 +1，解码端保留旧分支。 */
 export const SYNC_PAYLOAD_VERSION = 2;
-
-/** 压缩后的文件内容。`d` = deflateRaw + base64url。 */
-export interface SyncFilePayload {
-  v: number;
-  d: string;
-}
 
 /** `_general.json` 的内容。 */
 export interface GeneralSnapshot {

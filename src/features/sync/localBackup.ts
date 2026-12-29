@@ -29,7 +29,7 @@ import { quizModeDef } from "@/quiz/modes/quiz";
 import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { collectLocalState } from "./collect";
 import { attachDeviceLocal } from "./model/policy";
-import { decodePayload, encodePayload } from "./payload";
+import { decodeEnvelope, encodeEnvelope } from "@/lib/compressedEnvelope";
 import { mtimeOf } from "./storage";
 import {
   normalizeGeneralSnapshot,
@@ -411,7 +411,7 @@ export function restoreLocalBackup(
  * 远程同步改写本地前自动保留一份当前会话内的本地快照（仅当本地至少有一份题库时写入
  * `sessionStorage`，关闭标签页/浏览器后自动清除）。
  *
- * 统一复用 `sync/payload.ts` 的 `encodePayload`（`{ v: SYNC_PAYLOAD_VERSION, d: base64url(deflateRaw(json)) }`），
+ * 统一复用 `src/lib/compressedEnvelope.ts` 的 `encodeEnvelope`（`{ v: COMPRESSED_ENVELOPE_VERSION, d: base64url(deflateRaw(json)) }`），
  * 避免明文快照挤爆浏览器 `sessionStorage` 配额。
  * 写入失败（如配额不足）仅记录告警，不阻塞同步主流程。
  */
@@ -419,7 +419,7 @@ export async function savePreSyncBackup(now = new Date()): Promise<boolean> {
   try {
     const { payload, bankCount } = buildLocalBackupPayload(now);
     if (bankCount === 0) return false;
-    const encoded = await encodePayload(payload);
+    const encoded = await encodeEnvelope(payload);
     sessionStorage.setItem(STORAGE_KEY_SYNC_PRE_BACKUP, encoded);
     return true;
   } catch (error) {
@@ -433,7 +433,7 @@ export async function getPreSyncBackupMeta(): Promise<PreSyncBackupMeta | null> 
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY_SYNC_PRE_BACKUP);
     if (raw === null) return null;
-    const decoded = await decodePayload(raw);
+    const decoded = await decodeEnvelope(raw);
     if (decoded === null) return null;
     const parsed = parseLocalBackup(decoded);
     if (!parsed.ok) return null;
@@ -455,7 +455,7 @@ export async function restorePreSyncBackup(): Promise<RestoreLocalBackupSummary 
     return null;
   }
   if (raw === null) return null;
-  const decoded = await decodePayload(raw);
+  const decoded = await decodeEnvelope(raw);
   if (decoded === null) return null;
   const parsed = parseLocalBackup(decoded);
   if (!parsed.ok) return null;

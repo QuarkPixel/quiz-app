@@ -167,7 +167,8 @@ describe("本地完整备份与恢复（localBackup）", () => {
   });
 
   it("同步前自动备份：有题库时经压缩信封保存并一键恢复，空库时不写入", async () => {
-    const { decodePayload } = await import("@/features/sync/payload");
+    const { COMPRESSED_ENVELOPE_VERSION, decodeEnvelope } =
+      await import("@/lib/compressedEnvelope");
     expect(await getPreSyncBackupMeta()).toBeNull();
     expect(await savePreSyncBackup(new Date(1_700_000_000_000))).toBe(false);
     expect(await getPreSyncBackupMeta()).toBeNull();
@@ -189,12 +190,11 @@ describe("本地完整备份与恢复（localBackup）", () => {
     expect(storedRaw).not.toBeNull();
     expect(localStorage.getItem("quiz_app_sync_pre_backup")).toBeNull();
 
-    // 验证存入 sessionStorage 的是统一压缩信封 { v: SYNC_PAYLOAD_VERSION, d: "..." } 而非明文 JSON
-    const { SYNC_PAYLOAD_VERSION } = await import("@/features/sync/types");
+    // 验证存入 sessionStorage 的是统一压缩信封 { v: COMPRESSED_ENVELOPE_VERSION, d: "..." } 而非明文 JSON
     const envelope = JSON.parse(storedRaw!) as { v?: unknown; d?: unknown };
-    expect(envelope.v).toBe(SYNC_PAYLOAD_VERSION);
+    expect(envelope.v).toBe(COMPRESSED_ENVELOPE_VERSION);
     expect(typeof envelope.d).toBe("string");
-    const decoded = await decodePayload(storedRaw!);
+    const decoded = await decodeEnvelope(storedRaw!);
     expect(decoded).not.toBeNull();
     expect(JSON.parse(decoded!)).toMatchObject({ kind: "quiz-app-backup" });
 
@@ -430,6 +430,38 @@ describe("题库导出选项与旧版进度码剪贴板兼容", () => {
     if (prompt.kind !== "summary") return;
     expect(prompt.message.title).toBe("导入失败");
     expect(prompt.message.text).toContain("找不到与该进度匹配的题库");
+  });
+
+  it("侧边栏从剪贴板导入可识别 JSON 仅进度文件（包裹新格式压缩信封）", async () => {
+    const store = new BankStore();
+    const res = await store.importBank(
+      "新进度文件测试",
+      JSON.stringify({ mode: "quiz", questions: QUIZ_QUESTIONS_A }),
+    );
+    expect(res.kind).toBe("ok");
+    if (res.kind !== "ok") return;
+
+    const incoming = loadStoredState(res.id);
+    incoming.masteredIds = ["q1"];
+    const contentHash = await hashQuestionsJson(
+      JSON.stringify(QUIZ_QUESTIONS_A),
+    );
+    const state = await exportProgress(incoming, contentHash, QUIZ_QUESTIONS_A);
+    const progressFileJson = JSON.stringify({
+      mode: "quiz",
+      title: "新进度文件测试",
+      state,
+    });
+
+    const session = await BankImportSession.createFromClipboard(
+      store,
+      async () => progressFileJson,
+    );
+    const prompt = session.currentPrompt();
+    expect(prompt.kind).toBe("summary");
+    if (prompt.kind !== "summary") return;
+    expect(prompt.message.title).toBe("导入成功");
+    expect(loadStoredState(res.id).masteredIds).toEqual(["q1"]);
   });
 
   it("拒绝题目结构非法的备份，并在 overwrite 恢复时递增 resetRev", async () => {

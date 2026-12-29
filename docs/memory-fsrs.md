@@ -143,7 +143,7 @@ FSRS 全局默认权重 $w_2 = 3.17$ 拟合自包含大量“已有部分印象�
 
 - **已有卡片进度（`MemoryProgress`）**：老数据缺少 `stability` / `difficulty` / `lastReview` 时，**原样保留既有 `nextDue`**（不会导致待复习数量突增），读取时由 `effectiveStability`（按旧版 `2^(level-1)`）、`effectiveDifficulty`（按初始难度 + `lapses × 0.4`）与 `effectiveLastReview`（`nextDue - stability`）无损推导；下次复习该卡时自动落盘原生 FSRS 字段（保留两位小数确保同步哈希收敛）。
 - **已有题库设置（`MemoryBankSettings`）**：`sanitizeMemorySettings` 自动将旧版 `graduateLevel`（3–10，默认 7）映射到 `graduateReviews`（`clamp(level - 3, 2, 7)`，默认 4），`targetRetention` 默认取 `0.90`。
-- **进度备份与云同步**：`src/features/importExport.ts` 与 `src/features/migrations/progress/` 当前采用 `LATEST_PROGRESS_FORMAT_VERSION = 10`（同时在 `PROGRESS_FORMAT_DECODERS` 中保留 v4–v9 独立历史解码器）；云同步策略表（`sync/model/policy.ts`）在编译期穷尽护栏中登记 `stability` / `difficulty` / `lastReview`，同步按整份题库快照单边覆盖、双边进入 `conflict`（绝不逐字段合并进度，详见 [`docs/sync.md`](./sync.md)）。
+- **进度备份与云同步**：`src/features/importExport.ts` 新导出的进度统一经 `src/lib/compressedEnvelope.ts` 封装为 `{ v, d }` 压缩信封（内部 `kind: "quiz-app-progress"`，直接包含 `stability` / `difficulty` / `lastReview` 等现行字段）；`src/features/migrations/progress/` 作为只读历史兼容层保留 `v4–v10` 紧凑数组解码器；云同步策略表（`sync/model/policy.ts`）在编译期穷尽护栏中登记 `stability` / `difficulty` / `lastReview`，同步按整份题库快照单边覆盖、双边进入 `conflict`（绝不逐字段合并进度，详见 [`docs/sync.md`](./sync.md)）。
 
 ---
 

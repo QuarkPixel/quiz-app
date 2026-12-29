@@ -3,13 +3,21 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   LATEST_PROGRESS_FORMAT_VERSION,
   MIN_SUPPORTED_PROGRESS_FORMAT_VERSION,
+  PROGRESS_ENVELOPE_KIND,
+  PROGRESS_ENVELOPE_VERSION,
   PROGRESS_FORMAT_DECODERS,
   PROGRESS_FORMAT_VERSION_ORDER_OK,
   exportProgress,
   importProgress,
   validateProgressFormatDecoders,
+  type ProgressEnvelopePayload,
   type ProgressFormatDecoder,
 } from "@/features/importExport";
+import {
+  COMPRESSED_ENVELOPE_VERSION,
+  decodeEnvelope,
+  encodeEnvelope,
+} from "@/lib/compressedEnvelope";
 import type {
   Question,
   QuestionType,
@@ -291,38 +299,121 @@ describe("exportProgress / importProgress round-trip", () => {
     expect(restored).toEqual(state);
   });
 
-  it("导出格式：{hash}.{base64url}", async () => {
+  it("导出格式：版本化压缩信封 { v: 2, d: base64url }", async () => {
     const encoded = await exportProgress(makeState(), HASH, QUESTIONS);
-    expect(encoded.startsWith(`${HASH}.`)).toBe(true);
-    const body = encoded.slice(HASH.length + 1);
-    expect(body).toMatch(/^[A-Za-z0-9_-]+$/);
+    const outer = JSON.parse(encoded) as { v?: unknown; d?: unknown };
+    expect(outer.v).toBe(COMPRESSED_ENVELOPE_VERSION);
+    expect(typeof outer.d).toBe("string");
+    expect(outer.d).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  it("新格式载荷包含 kind/version/hash/mode/state 且剥离短周期 quizSession 与 pendingIds", async () => {
+    const state = makeState({
+      pendingIds: ["single_3"],
+      quizSession: {
+        currentId: "judgment_3",
+        selectedAnswers: [],
+        blankAnswerInputs: [],
+        optionOrder: [],
+        rev: 1,
+        phase: "asking",
+      },
+    });
+    const encoded = await exportProgress(state, HASH, QUESTIONS);
+    const decodedJson = await decodeEnvelope(encoded);
+    expect(decodedJson).not.toBeNull();
+    const payload = JSON.parse(decodedJson!) as ProgressEnvelopePayload & {
+      state: Record<string, unknown>;
+    };
+
+    expect(payload.kind).toBe(PROGRESS_ENVELOPE_KIND);
+    expect(payload.version).toBe(PROGRESS_ENVELOPE_VERSION);
+    expect(payload.hash).toBe(HASH);
+    expect(payload.mode).toBe("quiz");
+    expect("pendingIds" in payload.state).toBe(false);
+    expect("quizSession" in payload.state).toBe(false);
+  });
+
+  it("新格式信封支持 verifyHash、expectedMode 与错误拒绝", async () => {
+    const encoded = await exportProgress(makeState(), HASH, QUESTIONS);
+    await expect(
+      importProgress(encoded, "otherhash0000000", QUESTIONS, {
+        verifyHash: true,
+      }),
+    ).rejects.toThrow(/题库内容不匹配/);
+
+    await expect(
+      importProgress(encoded, HASH, QUESTIONS, { expectedMode: "memory" }),
+    ).rejects.toThrow(/属于刷题模式/);
+
+    const higherEnvelope = await encodeEnvelope(
+      { kind: PROGRESS_ENVELOPE_KIND },
+      COMPRESSED_ENVELOPE_VERSION + 1,
+    );
+    await expect(
+      importProgress(higherEnvelope, HASH, QUESTIONS),
+    ).rejects.toThrow(/压缩信封版本不支持/);
+
+    await expect(
+      importProgress(
+        JSON.stringify({ v: COMPRESSED_ENVELOPE_VERSION, d: "!!!!" }),
+        HASH,
+        QUESTIONS,
+      ),
+    ).rejects.toThrow(/内容已损坏，无法解码或解压/);
+
+    const missingIdEnvelope = await encodeEnvelope({
+      kind: PROGRESS_ENVELOPE_KIND,
+      version: PROGRESS_ENVELOPE_VERSION,
+      hash: HASH,
+      mode: "quiz",
+      state: {
+        masteredIds: ["missing_id"],
+        masteredMistakes: {},
+        activePool: [],
+        currentRound: 0,
+        filterType: "all",
+        settings: makeState().settings,
+        ui: makeState().ui,
+      },
+    });
+    await expect(
+      importProgress(missingIdEnvelope, HASH, QUESTIONS),
+    ).rejects.toThrow(/已掌握题目 id 不存在/);
   });
 });
 
-describe("bitmap / index 编码", () => {
-  it("已掌握题目用 bitmap hex，活动池题目用题库 index", async () => {
-    const encoded = await exportProgress(makeState(), HASH, QUESTIONS);
-    const payload = await decodePayload(encoded);
-
-    expect(payload).toEqual([
-      10,
-      QUESTIONS.length,
-      "3",
-      [
-        [2, 1, 0, 5, 1],
-        [3, 2, 1, 7, 1],
+describe("新格式信封字段归一与边界校验", () => {
+  it("新格式信封不含冗余题库外字段且严格保留按题库顺序的 masteredIds", async () => {
+    const state = makeState({
+      masteredIds: ["judgment_5", "single_1"],
+      masteredMistakes: { judgment_5: true },
+      activePool: [
+        {
+          id: "judgment_3",
+          consecutiveCorrect: 1,
+          hasEverMistaken: false,
+          hasBeenShown: true,
+          lastSelectedRound: 5,
+        },
+        {
+          id: "hardest",
+          consecutiveCorrect: 2,
+          hasEverMistaken: true,
+          hasBeenShown: true,
+          lastSelectedRound: 7,
+        },
       ],
-      8,
-      1,
-      [20, 3, 5, "sequential", 0, 0, 1, 0],
-      [0, 0],
-      "2",
-    ]);
-    expect(JSON.stringify(payload)).not.toContain("single_1");
-    expect(JSON.stringify(payload)).not.toContain("judgment_3");
+    });
+    const encoded = await exportProgress(state, HASH, QUESTIONS);
+    const restored = await importProgress(encoded, HASH, QUESTIONS);
+
+    expect(restored.masteredIds).toEqual(["single_1", "judgment_5"]);
+    expect(restored.masteredMistakes).toEqual({ judgment_5: true });
+    expect(restored.activePool).toEqual(state.activePool);
   });
 
-  it("活动池题目即使出现在 masteredIds 中，导出 bitmap 时也按 0 处理", async () => {
+  it("活动池题目即使出现在 masteredIds 中，导出时不计入已掌握列表", async () => {
     const state = makeState({
       masteredIds: ["single_1", "judgment_3"],
     });
@@ -426,8 +517,12 @@ describe("filterType / settings / ui round-trip", () => {
   });
 
   it("v8 settings 段只包含按库设置", async () => {
-    const state = makeState();
-    const encoded = await exportProgress(state, HASH, QUESTIONS);
+    const encoded = await encodePayload(
+      compact({
+        version: 8,
+        settings: [20, 3, 5, "sequential", 0, 0, 1, 0],
+      }),
+    );
     const payload = await decodePayload(encoded);
 
     expect((payload as unknown[])[6]).toEqual([
@@ -838,6 +933,8 @@ describe("压缩流不会因为背压死锁", () => {
       ),
     ]);
 
-    expect(encoded.startsWith(`${HASH}.`)).toBe(true);
+    const outer = JSON.parse(encoded) as { v?: unknown; d?: unknown };
+    expect(outer.v).toBe(COMPRESSED_ENVELOPE_VERSION);
+    expect(typeof outer.d).toBe("string");
   });
 });

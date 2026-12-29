@@ -1,6 +1,16 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { exportProgress, importProgress } from "@/features/importExport";
+import {
+  PROGRESS_ENVELOPE_KIND,
+  PROGRESS_ENVELOPE_VERSION,
+  exportProgress,
+  importProgress,
+  type ProgressEnvelopePayload,
+} from "@/features/importExport";
+import {
+  COMPRESSED_ENVELOPE_VERSION,
+  decodeEnvelope,
+} from "@/lib/compressedEnvelope";
 import { deflateRaw, toBase64url } from "@/lib/compression";
 import { createDefaultMemorySettings } from "@/features/memory/settings";
 import {
@@ -60,28 +70,6 @@ async function encodePayload(payload: unknown[]): Promise<string> {
     .replace(/=/g, "")}`;
 }
 
-/** 把导出的进度串解回紧凑数组（payload = base64url + deflate-raw + JSON） */
-async function decodePayload(encoded: string): Promise<unknown[]> {
-  const payload = encoded.slice(encoded.indexOf(".") + 1);
-  const binary = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
-  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-  const stream = new DecompressionStream("deflate-raw");
-  const writer = stream.writable.getWriter();
-  writer.write(bytes);
-  writer.close();
-  const chunks: Uint8Array[] = [];
-  const reader = stream.readable.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-  }
-  const text = new TextDecoder().decode(
-    Uint8Array.from(chunks.flatMap((c) => Array.from(c))),
-  );
-  return JSON.parse(text) as unknown[];
-}
-
 describe("记忆模式进度：导入导出往返", () => {
   it("导出再导入，进度与设置都还原", async () => {
     const memory: MemoryStoredState = {
@@ -102,7 +90,9 @@ describe("记忆模式进度：导入导出往返", () => {
     };
 
     const encoded = await exportProgress(baseState(memory), HASH, QUESTIONS);
-    expect(encoded.startsWith(`${HASH}.`)).toBe(true);
+    const outer = JSON.parse(encoded) as { v?: unknown; d?: unknown };
+    expect(outer.v).toBe(COMPRESSED_ENVELOPE_VERSION);
+    expect(typeof outer.d).toBe("string");
 
     const decoded = await importProgress(encoded, HASH, QUESTIONS);
 
@@ -116,11 +106,30 @@ describe("记忆模式进度：导入导出往返", () => {
     expect(decoded.currentRound).toBe(3);
   });
 
-  it("导出的版本号是 10；没有 memory 段的题库仍走刷题分支", async () => {
+  it("新格式导出为版本化压缩信封并剥离 memory.sessions 与 rev；没有 memory 段的题库仍走刷题分支", async () => {
     const withMemory = await exportProgress(
       baseState({
-        progress: { m1: createLearningProgress(1) },
+        progress: {
+          m1: { ...createLearningProgress(1), rev: 7 },
+        },
         settings: createDefaultMemorySettings(),
+        learnedDay: 20250310,
+        sessions: {
+          learning: {
+            id: "learn-1",
+            day: 20250310,
+            round: {
+              goal: 1,
+              cardIds: ["m1"],
+              masteredIds: [],
+              answers: 0,
+            },
+            queue: ["m1"],
+            currentId: "m1",
+            answered: false,
+            rev: 1,
+          },
+        },
       }),
       HASH,
       QUESTIONS,
@@ -131,8 +140,29 @@ describe("记忆模式进度：导入导出往返", () => {
       QUESTIONS,
     );
 
-    expect((await decodePayload(withMemory))[0]).toBe(10);
-    expect((await decodePayload(withoutMemory))[0]).toBe(10);
+    const memPayload = JSON.parse(
+      (await decodeEnvelope(withMemory))!,
+    ) as ProgressEnvelopePayload & {
+      state: { memory?: Record<string, unknown> };
+    };
+    expect(memPayload.kind).toBe(PROGRESS_ENVELOPE_KIND);
+    expect(memPayload.version).toBe(PROGRESS_ENVELOPE_VERSION);
+    expect(memPayload.mode).toBe("memory");
+    expect(memPayload.state.memory?.sessions).toBeUndefined();
+    expect(memPayload.state.memory?.learnedDay).toBe(20250310);
+    expect(
+      (
+        memPayload.state.memory?.progress as Record<
+          string,
+          Record<string, unknown>
+        >
+      ).m1?.rev,
+    ).toBeUndefined();
+
+    const quizPayload = JSON.parse(
+      (await decodeEnvelope(withoutMemory))!,
+    ) as ProgressEnvelopePayload;
+    expect(quizPayload.mode).toBe("quiz");
 
     // 完全没有 memory 段的（刷题模式）题库，解码后不应多出 memory 段
     const decoded = await importProgress(withoutMemory, HASH, QUESTIONS);
@@ -154,11 +184,15 @@ describe("记忆模式进度：导入导出往返", () => {
     };
 
     const encoded = await exportProgress(baseState(memory), HASH, QUESTIONS);
-    const payload = await decodePayload(encoded);
+    const payload = JSON.parse(
+      (await decodeEnvelope(encoded))!,
+    ) as ProgressEnvelopePayload;
 
-    expect(payload).toHaveLength(10);
-    // 第 10 项才是记忆 payload；设置数组为 [graduateReviews, roundTarget, lockRoundPool, targetRetention]
-    expect(payload[9]).toEqual([[], [3, 9, 1, 0.88], []]);
+    expect(payload.mode).toBe("memory");
+    if (payload.mode === "memory") {
+      expect(payload.state.memory.settings).toEqual(memory.settings);
+      expect(payload.state.memory.progress).toEqual({});
+    }
 
     const decoded = await importProgress(encoded, HASH, QUESTIONS);
     expect(
@@ -195,7 +229,7 @@ describe("记忆模式进度：导入导出往返", () => {
     });
   });
 
-  it("题目数量不匹配时报错，不同题库 ID 前缀仍可兼容导入", async () => {
+  it("不同题库 ID 前缀在题目结构匹配时仍可兼容导入；新格式遇到不存在的题目 id 会报错", async () => {
     const encoded = await exportProgress(
       baseState({
         progress: { m1: createLearningProgress(1) },
@@ -212,8 +246,8 @@ describe("记忆模式进度：导入导出往返", () => {
     );
     expect(restored.memory?.progress.m1?.streak).toBe(1);
     await expect(
-      importProgress(encoded, HASH, QUESTIONS.slice(0, 2)),
-    ).rejects.toThrow(/题目数量不匹配/);
+      importProgress(encoded, HASH, QUESTIONS.slice(1)),
+    ).rejects.toThrow(/题目 id 不存在/);
   });
 
   it("导入的进度里出现题库中不存在的题目索引时报错", async () => {

@@ -418,12 +418,18 @@ describe("记忆模式：每轮限定题数", () => {
     // 走真实路径：导出写进假剪贴板（mock 的 writeText 会存下来），再导入回来
     const ids = ["a", "b", "c", "d", "e", "f"];
     await session.exportProgress();
-    // 导出前缀应为题目内容哈希，而非随机题库 ID
+    // 导出应为版本化压缩信封，内部 hash 为题目内容哈希而非随机题库 ID
     const { hashQuestionsJson } = await import("@/lib/hash");
+    const { decodeEnvelope } = await import("@/lib/compressedEnvelope");
     const expectedContentHash = await hashQuestionsJson(
       JSON.stringify(ids.map(mq)),
     );
-    expect(clipboard.text.startsWith(`${expectedContentHash}.`)).toBe(true);
+    const decoded = await decodeEnvelope(clipboard.text);
+    expect(decoded).not.toBeNull();
+    expect(JSON.parse(decoded!)).toMatchObject({
+      kind: "quiz-app-progress",
+      hash: expectedContentHash,
+    });
     await session.startImport();
     await session.commitImport();
 
