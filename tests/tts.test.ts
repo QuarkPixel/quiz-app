@@ -184,12 +184,15 @@ describe("extractAnswerSpeechText & abbreviation expansion", () => {
       expandEnglishSpeechAbbreviations("e.g. apples, etc. vs. oranges"),
     ).toBe("for example apples, et cetera versus oranges");
     expect(expandSpeechText("wave hello/goodbye to sb.", "en")).toBe(
-      "wave hello or goodbye to somebody",
+      "wave hello, or goodbye to somebody",
     );
     expect(expandSpeechText("tell sb./sth.", "en")).toBe(
-      "tell somebody or something",
+      "tell somebody, or something",
     );
-    expect(expandSpeechText("A = B / C", "en")).toBe("A equals B or C");
+    expect(expandSpeechText("take sth./sb. for", "en")).toBe(
+      "take something, or somebody for",
+    );
+    expect(expandSpeechText("A = B / C", "en")).toBe("A equals B, or C");
     expect(expandSpeechText("大/小", "zh")).toBe("大或小");
     expect(expandSpeechText("速度 = 路程/时间", "zh")).toBe(
       "速度等于路程或时间",

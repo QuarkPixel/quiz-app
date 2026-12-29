@@ -11,6 +11,8 @@ import type { TtsLanguage } from "@/types";
 const ENGLISH_SYMBOL_RULES: ReadonlyArray<
   readonly [pattern: RegExp, replacement: string]
 > = [
+  // 在两个词之间的 `/` 展开为 `, or `：逗号提供短停顿，避免轻量端侧英文模型吞掉弱读的 `or`
+  [/(?<=\S)\s*,?\s*[/／]+\s*(?=\S)/g, ", or "],
   [/\s*[/／]+\s*/g, " or "],
   [/\s*[=＝]+\s*/g, " equals "],
 ];
