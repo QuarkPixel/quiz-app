@@ -311,11 +311,12 @@
       {/if}
     </div>
 
-    <!-- 主体虚拟列表区：独立不透明背景层，防止缩小中的看板从下方透出 -->
+    <!-- 主体虚拟列表区：独立不透明背景层，防止缩小中的看板从下方透出；
+         底部常驻预留 2~3 题高度，避免编辑态悬浮按钮遮挡末题，并避免切换模式时高度跳动。 -->
     <div
       bind:this={listRegionEl}
       data-slot="overview-list-region"
-      class="relative z-0 flex flex-1 flex-col bg-card px-5"
+      class="relative z-0 flex flex-1 flex-col bg-card px-5 pb-60"
     >
       <OverviewList
         grouped={list.groups}
