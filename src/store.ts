@@ -257,7 +257,7 @@ function poolIdsOf(value: unknown): string[] {
  * `roundPoolIds` / `learningPool`，而 `activePool` 刷题模式也有——拿它当判据
  * 的话，任何一个刷题题库都会凭空多出一轮。
  */
-function normalizeStoredLearningSession(
+export function normalizeStoredLearningSession(
   parsed: Record<string, unknown>,
 ): MemoryLearningSession | undefined {
   const round = normalizeMemoryRound(parsed.round);

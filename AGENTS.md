@@ -119,6 +119,7 @@ pnpm push                      # verify + git push
 | `src/types.ts`                                               | 核心领域类型（`BankMode`、题型、设置、`StoredState`、`MemoryProgress`、`RuntimeState` 等）                                             |
 | `src/config/`                                                | 跨模块全局调参集中地，统一从 `config/index.ts` 导出                                                                                    |
 | `src/store.ts` / `src/*Settings.ts` / `src/generalConfig.ts` | 按题库 `id` 的状态读写、配置净化、`stageOf` 与外部写入广播转发                                                                         |
+| `src/migrations/`                                            | 版本化本地存储启动迁移（一版本一文件，`v1`–`v3` + 统一执行器 `runStorageMigrations`）                                                  |
 | `src/algorithm.ts`                                           | 刷题模式核心算法（补池、加权随机选题、答对/答错转移）                                                                                  |
 | `src/source/`                                                | 题库仓库 `BankStore`（`QuizSource` 唯一实现）与 `Bank` 判别联合                                                                        |
 | `src/lib/`                                                   | 通用基础设施（题库文件编解码、压缩、哈希、`rev`、`storageBus`、懒加载器、过渡动画、shadcn 原语）                                       |
@@ -149,7 +150,7 @@ pnpm push                      # verify + git push
 
 ## 常用速查
 
-- **核心存储键**：`quiz_app_general`、`quiz_app_questions_<id>`、`quiz_app_state_<id>`；设备本地键（不上传）为 `quiz_app_ui_state`（本地 UI 状态），同步本地键（不上传）为 `quiz_app_sync_config`、`quiz_app_sync_meta`、`quiz_app_sync_mtime:<key>`，会话临时键（`sessionStorage`，不上传）为 `quiz_app_sync_pre_backup`。
+- **核心存储键**：`quiz_app_general`、`quiz_app_questions_<id>`、`quiz_app_state_<id>`；设备本地键（不上传）为 `quiz_app_ui_state`（本地 UI 状态）与 `quiz_app_storage_version`（本地存储迁移版本号），同步本地键（不上传）为 `quiz_app_sync_config`、`quiz_app_sync_meta`、`quiz_app_sync_mtime:<key>`，会话临时键（`sessionStorage`，不上传）为 `quiz_app_sync_pre_backup`。
 - **题库 JSON 顶层结构**：必须为对象 `{ "mode"?: "quiz" | "memory", "title"?: string, "state"?: string, "questions": [...] }`（拒绝裸数组）；题库身份为独立随机 16 位 `id`，内容哈希仅基于 canonical 化的 `questions` 数组。
 - **测试高频避坑**：
   - bits-ui 2.22+ 关闭对话框会先排一帧 `requestAnimationFrame`，断言关闭需等一帧 rAF + `tick()`。

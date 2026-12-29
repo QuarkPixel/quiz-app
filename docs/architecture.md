@@ -12,7 +12,8 @@
 src/lib/bankFile.ts       统一解析/序列化 { mode?, title?, state?, questions }
   └─ src/quiz/modes/      按 mode 分发校验（quiz / memory）
 src/source/bankStore.ts   BankStore（QuizSource 唯一实现）：维护 library + activeBank
-src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁移）
+src/generalConfig.ts      general 配置读写与归一化
+src/migrations/           版本化本地存储启动迁移（v1/v2/v3，按版本号顺序执行）
 ```
 
 ---
@@ -22,6 +23,7 @@ src/generalConfig.ts      general 配置读写（含旧版拆分键一次性迁�
 - **`src/types.ts`** — 核心领域类型：`BankMode`、`Question`、`MemoryQuestion`、`BankSettings`、`MemoryBankSettings`、`GlobalSettings`、`StoredState`、`MemoryStoredState`、`MemoryProgress`、`QuizSessionState`、`RuntimeState`。
 - **`src/config/`** — 应用级跨模块契约常量集中地：`layout.ts`、`motion.ts`、`shortcuts.ts`、`sound.ts`、`storage.ts`、`ui.ts`，统一从 `config/index.ts` 导出；只服务单一模块或子目录的常量就近放在消费它的模块旁边（如 `components/overview/constants.ts`）。
 - **`src/generalConfig.ts` / `src/bankSettings.ts` / `src/globalSettings.ts`** — `general` 配置与两层设置默认值及净化。
+- **`src/migrations/`** — 版本化本地存储启动迁移模块（`types.ts`、`v1-general-config.ts`、`v2-memory-state-schema.ts`、`v3-sync-pre-backup-cleanup.ts`、`index.ts`）：在 `src/main.ts` 挂载应用前按版本号顺序执行本机 `localStorage` 结构迁移，并将已完成版本记入 `quiz_app_storage_version`；复用业务层纯归一化函数，与外部旧数据读入兼容（历史备份导入、远端同步旧快照）边界清晰。
 - **`src/store.ts`** — 按题库 `id` 的状态读写、重置、未动存档判定（`isUntouchedStoredState` / `removeStoredState`）、阶段判据（`stageOf`）、`buildRuntimeState`（读盘收敛已删题目 ID）及外部写入订阅转发（`subscribeStoredStateWrite`）。
 - **`src/algorithm.ts`** — 刷题模式核心算法：`fillActivePool`、`selectNextFromPool`、`processAnswer`、`applyAnswer`。
 - **`src/source/`** — 题库仓库：`bankStore.ts`（import / export / rename / remove / moveToTop / 导出降级 warning / 内容哈希缓存）、`bankExportMeta.ts`（加权进度百分比与导出文件名纯函数）、`types.ts`（`Bank` 判别联合、`BankSummary`、`QuizSource`）、`context.ts`。
@@ -64,13 +66,14 @@ quiz_app_general              { activeBank, defaultSettings, library, globalSett
 quiz_app_questions_<id>       某份题库的 canonical minified JSON 数组
 quiz_app_state_<id>           某份题库的 StoredState（含刷题字段 + memory? 段）
 quiz_app_ui_state             设备本地 UI 状态（按题库子模式、弹层开关、总览筛选/搜索、侧栏状态等，不上传）
+quiz_app_storage_version      本机已完成的本地存储迁移版本号（设备本地，不上传）
 quiz_app_sync_config          { enabled, token, gistId, gistUrl, autoSync }（不上传）
 quiz_app_sync_meta            { lastSyncedAt, bootstrapped, rows, generalBaseline, conflicts }（不上传）
 quiz_app_sync_pre_backup      当前会话内远程同步覆盖本地前自动留存的快照（sessionStorage，不上传）
 quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 ```
 
-- 旧版拆分的 `quiz_app_library` / `quiz_app_active_bank` / `quiz_app_default_settings` 在 `loadGeneralConfig()` 首次加载时一次性迁移并清理。
+- 启动期本地存储迁移由 `src/migrations/` 统一按版本顺序执行（`v1` 旧版拆分键合并与 `library.hash` 归一化、`v2` 旧版记忆模式状态字段收敛、`v3` 清理旧版残留于 `localStorage` 的 `quiz_app_sync_pre_backup`），完成后持久化至 `quiz_app_storage_version`。
 
 ### 题库身份、内容哈希与文件格式
 

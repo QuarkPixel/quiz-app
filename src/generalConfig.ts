@@ -13,12 +13,7 @@
  * 所有写入都走这里，保证 general 键只有一个写入者视角、不会互相覆盖。
  */
 
-import {
-  LEGACY_STORAGE_KEY_ACTIVE_BANK,
-  LEGACY_STORAGE_KEY_DEFAULT_SETTINGS,
-  LEGACY_STORAGE_KEY_LIBRARY,
-  STORAGE_KEY_GENERAL,
-} from "./config";
+import { STORAGE_KEY_GENERAL } from "./config";
 import { isRecord } from "./lib/utils";
 import {
   createDefaultBankSettings,
@@ -75,7 +70,7 @@ function normalizeBankSummary(value: unknown): BankSummary | null {
   };
 }
 
-function normalizeLibrary(raw: unknown): BankSummary[] {
+export function normalizeLibrary(raw: unknown): BankSummary[] {
   if (!Array.isArray(raw)) {
     if (raw !== undefined) {
       console.warn("library 不是数组，已忽略。");
@@ -98,7 +93,7 @@ function normalizeLibrary(raw: unknown): BankSummary[] {
   return result;
 }
 
-function normalizeGeneralConfig(raw: unknown): GeneralConfig {
+export function normalizeGeneralConfig(raw: unknown): GeneralConfig {
   const defaults = createDefaultGeneralConfig();
   if (!isRecord(raw)) return defaults;
 
@@ -127,17 +122,6 @@ export function loadGeneralConfig(): GeneralConfig {
     console.error("Failed to load general config:", e);
   }
 
-  const legacy = readLegacyConfig();
-  if (legacy) {
-    try {
-      saveGeneralConfig(legacy);
-      clearLegacyConfigKeys();
-    } catch (e) {
-      console.warn("Failed to migrate legacy config:", e);
-    }
-    return legacy;
-  }
-
   return createDefaultGeneralConfig();
 }
 
@@ -162,72 +146,4 @@ export function updateGeneralConfig(
   const next = { ...loadGeneralConfig(), ...patch };
   saveGeneralConfig(next);
   return next;
-}
-
-// ── 一次性迁移：旧版把配置拆成 quiz_app_library / active_bank / default_settings ──
-
-function readLegacyConfig(): GeneralConfig | null {
-  let legacyLibraryRaw: string | null;
-  let legacyActiveRaw: string | null;
-  let legacyDefaultsRaw: string | null;
-  try {
-    legacyLibraryRaw = localStorage.getItem(LEGACY_STORAGE_KEY_LIBRARY);
-    legacyActiveRaw = localStorage.getItem(LEGACY_STORAGE_KEY_ACTIVE_BANK);
-    legacyDefaultsRaw = localStorage.getItem(
-      LEGACY_STORAGE_KEY_DEFAULT_SETTINGS,
-    );
-  } catch {
-    return null;
-  }
-  if (
-    legacyLibraryRaw === null &&
-    legacyActiveRaw === null &&
-    legacyDefaultsRaw === null
-  ) {
-    return null;
-  }
-
-  let library: BankSummary[] = [];
-  if (legacyLibraryRaw !== null) {
-    try {
-      library = normalizeLibrary(JSON.parse(legacyLibraryRaw));
-    } catch (e) {
-      console.warn("Failed to parse legacy library index:", e);
-    }
-  }
-
-  let defaultSettings = createDefaultBankSettings();
-  let globalSettings = createDefaultGlobalSettings();
-  if (legacyDefaultsRaw !== null) {
-    try {
-      const parsed = JSON.parse(legacyDefaultsRaw);
-      defaultSettings = sanitizeBankSettings(parsed);
-      // 旧版把全局字段和按库字段混在同一个对象里，这里一并拆出来。
-      globalSettings = sanitizeGlobalSettings(parsed);
-    } catch (e) {
-      console.warn("Failed to parse legacy default settings:", e);
-    }
-  }
-
-  const activeBank =
-    legacyActiveRaw !== null &&
-    library.some((bank) => bank.id === legacyActiveRaw)
-      ? legacyActiveRaw
-      : (library[0]?.id ?? null);
-
-  return { activeBank, library, defaultSettings, globalSettings };
-}
-
-function clearLegacyConfigKeys(): void {
-  for (const key of [
-    LEGACY_STORAGE_KEY_LIBRARY,
-    LEGACY_STORAGE_KEY_ACTIVE_BANK,
-    LEGACY_STORAGE_KEY_DEFAULT_SETTINGS,
-  ]) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      /* ignore */
-    }
-  }
 }

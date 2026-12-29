@@ -39,7 +39,7 @@
 1. **主路径**：典型输入与完整用户流程。
 2. **边界值**：空集合、单元素、极值钳位、凌晨 0–5 点换日边界、跨设备时钟偏差。
 3. **异常与回滚路径**：`QuotaExceededError` 写入失败后的原子回滚、损坏或畸形 `localStorage` JSON 降级、异步竞态与过期响应丢弃、网络/HTTP 错误恢复。
-4. **历史兼容**：`importExport` 历史格式版本解码、`generalConfig` 旧版存储键迁移、旧版记忆进度向 FSRS-5 迁移。
+4. **历史兼容**：`importExport` 历史格式版本解码、`migrations` 版本化本地存储迁移、旧版记忆进度向 FSRS-5 迁移。
 
 ### 1.5 目录组织、单一夹具源与文件规模
 
@@ -56,7 +56,7 @@
 - **视图冒烟与路由护栏**：`viewSmoke.test.ts`、`route.test.ts`、`router.test.ts`、`appRouting.test.ts`、`memoryRouting.test.ts`
 - **共享外壳与配置护栏**：`config.test.ts`（快捷键完整、层级严格递增、禁止裸 `z-[数字]`）、`viewShell.test.ts`、`scrollFade.test.ts`、`scrollEdges.test.ts`、`flashContainer.test.ts`、`swapTransition.test.ts`、`toolbarIconButton.test.ts`、`shortcutHelp.test.ts`、`settingsPrimitives.test.ts`、`sharedList.test.ts`、`progressBar.test.ts`、`heatmapCard.test.ts`、`overviewRail.test.ts`、`overviewModels.test.ts`
 - **音效与全局设置**：`sound.test.ts`、`soundWiring.test.ts`、`soundLazy.test.ts`、`optionFeedback.test.ts`、`overlaySound.test.ts`、`globalSettings*.test.ts`
-- **刷题与题库管理**：`algorithm.test.ts`、`answerMatcher.test.ts`、`answer.test.ts`、`store.test.ts`、`generalConfig.test.ts`、`bankStore.test.ts`、`bankFiles.test.ts`、`validateQuestions.test.ts`、`importExport.test.ts`、`quizFlow.test.ts`、`quizSession*.test.ts`、`quiz-types/*.test.ts`
+- **刷题与题库管理**：`algorithm.test.ts`、`answerMatcher.test.ts`、`answer.test.ts`、`store.test.ts`、`generalConfig.test.ts`、`migrations.test.ts`、`bankStore.test.ts`、`bankFiles.test.ts`、`validateQuestions.test.ts`、`importExport.test.ts`、`quizFlow.test.ts`、`quizSession*.test.ts`、`quiz-types/*.test.ts`
 - **记忆模式（FSRS-5 & 学习轮）**：`memoryFsrs.test.ts`、`memorySessionStore.test.ts`、`memoryRound.test.ts`、`memoryReview.test.ts`、`memorySession*.test.ts`、`memoryLoadBalance.test.ts`、`memoryForecast.test.ts`、`memoryOverview.test.ts`、`memoryImportExport.test.ts`
 - **云同步**：`giteeClient.test.ts`、`sync.test.ts`、`syncEngine.test.ts`、`syncTwoDevice.test.ts`、`syncQuizProgress.test.ts`、`syncPolicy.test.ts`、`syncDraft.test.ts`、`syncSettings.test.ts`、`syncIndicator.test.ts`、`syncResilience.test.ts`、`localBackup.test.ts`
 
