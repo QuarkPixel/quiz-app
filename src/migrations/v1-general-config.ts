@@ -118,19 +118,22 @@ export const v1GeneralConfigMigration = {
       return [STORAGE_KEY_GENERAL, ...removed];
     }
 
-    const touched: string[] = [];
-    touched.push(...removeLegacyKeys(storage));
-
+    let parsed: unknown;
     try {
-      const parsed: unknown = JSON.parse(existingGeneralRaw);
-      if (hasLegacyHashInLibrary(parsed)) {
-        const normalized = normalizeGeneralConfig(parsed);
-        storage.setItem(STORAGE_KEY_GENERAL, JSON.stringify(normalized));
-        touched.push(STORAGE_KEY_GENERAL);
-      }
+      parsed = JSON.parse(existingGeneralRaw);
     } catch {
-      // JSON 损坏留给 loadGeneralConfig() 走默认降级，不在这里强行覆盖
+      // JSON 损坏时不提前清理可能残留的旧键，留给 loadGeneralConfig() 走默认降级
+      return [];
     }
+
+    const touched: string[] = [];
+    if (hasLegacyHashInLibrary(parsed)) {
+      const normalized = normalizeGeneralConfig(parsed);
+      // 先落盘归一化后的新键，成功后再删残留旧键
+      storage.setItem(STORAGE_KEY_GENERAL, JSON.stringify(normalized));
+      touched.push(STORAGE_KEY_GENERAL);
+    }
+    touched.push(...removeLegacyKeys(storage));
 
     return touched;
   },

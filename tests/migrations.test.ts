@@ -384,6 +384,22 @@ describe("v1：旧版拆分配置键迁入 quiz_app_general", () => {
     // 幂等
     expect(v1GeneralConfigMigration.run(localStorage)).toEqual([]);
   });
+
+  it("quiz_app_general 存在但 JSON 损坏时：不覆写也不提前删除残留旧键", () => {
+    localStorage.setItem(STORAGE_KEY_GENERAL, "{broken");
+    localStorage.setItem(LEGACY_STORAGE_KEY_ACTIVE_BANK, "b1");
+    localStorage.setItem(
+      LEGACY_STORAGE_KEY_LIBRARY,
+      JSON.stringify([
+        { id: "b1", name: "老库", mode: "quiz", count: 3, addedAt: 10 },
+      ]),
+    );
+
+    expect(v1GeneralConfigMigration.run(localStorage)).toEqual([]);
+    expect(localStorage.getItem(STORAGE_KEY_GENERAL)).toBe("{broken");
+    expect(localStorage.getItem(LEGACY_STORAGE_KEY_ACTIVE_BANK)).toBe("b1");
+    expect(localStorage.getItem(LEGACY_STORAGE_KEY_LIBRARY)).not.toBeNull();
+  });
 });
 
 describe("v2：题库状态旧版记忆模式字段收敛", () => {
