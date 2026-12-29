@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { QuestionInputProps } from "../types";
   import BlankField from "@/components/quiz/BlankField.svelte";
+  import { smoothCaret } from "@/lib/smoothCaret";
   import { computeBlankDiff } from "./diff";
   import {
     findNextEmptyBlankIndex,
@@ -120,6 +121,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   bind:this={containerEl}
+  use:smoothCaret
   class="flex flex-col gap-1.5"
   onkeydown={handleKeyDown}
 >
