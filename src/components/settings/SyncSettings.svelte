@@ -117,18 +117,27 @@
   /** 「更多设置」展开：自动同步、强制覆盖与同步前备份收在里面。 */
   let detailsOpen = $state(false);
 
-  let preSyncBackup = $state<PreSyncBackupMeta | null>(getPreSyncBackupMeta());
+  let preSyncBackup = $state<PreSyncBackupMeta | null>(null);
+  let preSyncBackupSeq = 0;
+
+  function refreshPreSyncBackup(): void {
+    const seq = ++preSyncBackupSeq;
+    void getPreSyncBackupMeta().then((meta) => {
+      if (destroyed || seq !== preSyncBackupSeq) return;
+      preSyncBackup = meta;
+    });
+  }
 
   $effect(() => {
-    preSyncBackup = getPreSyncBackupMeta();
+    refreshPreSyncBackup();
     return syncEngine.subscribe(() => {
-      preSyncBackup = getPreSyncBackupMeta();
+      refreshPreSyncBackup();
     });
   });
 
-  function handleRestorePreSyncBackup(): void {
+  async function handleRestorePreSyncBackup(): Promise<void> {
     try {
-      const summary = restorePreSyncBackup();
+      const summary = await restorePreSyncBackup();
       if (!summary) {
         preSyncBackup = null;
         toastStore.show("暂无可恢复的同步前备份", undefined, "destructive");

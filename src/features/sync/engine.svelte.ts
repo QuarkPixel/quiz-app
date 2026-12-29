@@ -1576,7 +1576,8 @@ export class SyncEngine {
       plan.generalChangedLocal ||
       plan.actions.some((action) => actionWritesLocal(action));
     if (willOverwriteLocal) {
-      savePreSyncBackup(new Date(now));
+      await savePreSyncBackup(new Date(now));
+      if (this.isRunStale(epoch)) return IDLE_OUTCOME;
     }
 
     // ── ①② 原子落盘本地变更（先删释放配额 → 写下载题库 → 最后写 general；失败自动回滚）──

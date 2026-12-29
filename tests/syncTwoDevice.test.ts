@@ -740,8 +740,8 @@ test("并发写同一个分片：赢家覆盖了输家，输家下次同步要�
   // 同步前自动保留的备份完整保存了 A 同步前的 q1 进度，可一键恢复
   const { getPreSyncBackupMeta, restorePreSyncBackup } =
     await import("@/features/sync/localBackup");
-  expect(getPreSyncBackupMeta()?.bankCount).toBe(1);
-  expect(restorePreSyncBackup()?.totalBanks).toBe(1);
+  expect((await getPreSyncBackupMeta())?.bankCount).toBe(1);
+  expect((await restorePreSyncBackup())?.totalBanks).toBe(1);
   const restored = JSON.parse(
     localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}",
   );

@@ -1020,17 +1020,17 @@ describe("引擎（端到端，对着替身）", () => {
       JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}"),
     ).toMatchObject({ currentRound: 5 });
 
-    const backupMeta = getPreSyncBackupMeta();
+    const backupMeta = await getPreSyncBackupMeta();
     expect(backupMeta?.bankCount).toBe(1);
 
     // 之后 A 本地继续推进并纯上传：不应覆盖上次远程同步前保留的备份
     h.studyBank(HASH_A, 7);
     const pushed = await a.sync();
     expect(pushed.pushed).toBe(1);
-    expect(getPreSyncBackupMeta()?.savedAt).toBe(backupMeta?.savedAt);
+    expect((await getPreSyncBackupMeta())?.savedAt).toBe(backupMeta?.savedAt);
 
     // 一键恢复同步前备份 → 回到 round 2
-    const restored = restorePreSyncBackup();
+    const restored = await restorePreSyncBackup();
     expect(restored?.totalBanks).toBe(1);
     expect(
       JSON.parse(localStorage.getItem(`quiz_app_state_${HASH_A}`) ?? "{}"),

@@ -79,6 +79,19 @@ quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 
 - 启动期本地存储迁移由 `src/features/migrations/storage/` 统一按版本顺序执行（`v1` 旧版拆分键合并与 `library.hash` 归一化、`v2` 旧版记忆模式状态字段收敛、`v3` 清理旧版残留于 `localStorage` 的 `quiz_app_sync_pre_backup`），完成后持久化至 `quiz_app_storage_version`。
 
+- **同步前自动留档（`quiz_app_sync_pre_backup`）**：统一复用 `src/features/sync/payload.ts` 的 `encodePayload` / `decodePayload`（`{ "v": 2, "d": "<base64url(deflateRaw(json))>" }`）写入 `sessionStorage`，避免明文 JSON 触及配额上限。
+
+### 持久化与存档编解码选型
+
+不同存储介质与用途的编解码格式约定如下，新增存档 / 快照类功能前须对照本表选型（底层压缩原语统一来自 `src/lib/compression.ts`）：
+
+| 场景                                                                      | 存储位置                     | 编解码格式                                                | 统一入口                                                                       | 选型原因                                             |
+| ------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| 日常运行态键（`general`、`questions_*`、`state_*`、`ui_state`、`sync_*`） | `localStorage`               | 明文 JSON                                                 | `store.ts` / `generalConfig.ts` / `bankStore.ts`                               | 高频同步读写，须保持同步 API                         |
+| 受配额 / 传输限制的全量或分片快照（云同步 Gist 文件、同步前自动存档）     | 远端 Gist / `sessionStorage` | 版本化压缩信封 `{ v: 2, d: base64url(deflateRaw(json)) }` | `src/features/sync/payload.ts`（`encodePayload` / `decodePayload`）            | 压缩率高（实测 ~85%+），规避 5 MB 配额与网络流量浪费 |
+| 单份题库进度导出码 / 题库 `state` 字段                                    | 导出文本 / 题库 JSON `state` | `{16字符hash}.{base64url(deflateRaw(compactArray))}`      | `src/features/importExport.ts` + `src/features/migrations/progress/`           | 含内容哈希校验与 v4–v10 紧凑数组版本迁移             |
+| 用户导出的本地全量备份文件（`quiz-backup-*.json`）                        | 本地磁盘文件                 | 明文 JSON（`LocalBackupData`）                            | `src/features/sync/localBackup.ts`（`createLocalBackup` / `parseLocalBackup`） | 不受浏览器配额限制，便于用户直接查看与排查           |
+
 ### 题库身份、内容哈希与文件格式
 
 - **题库身份与内容哈希**：题库身份为独立生成的随机 16 位小写十六进制 `id`；内容哈希（`hashQuestionsJson`）为 SHA-1 hex 前 16 字符，**只覆盖 canonical 化的 `questions` 数组**（不含 `mode`/`title`/`state`），用于进度备份匹配与内容一致性校验。

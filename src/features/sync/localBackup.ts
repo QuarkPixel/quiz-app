@@ -29,6 +29,7 @@ import { quizModeDef } from "@/quiz/modes/quiz";
 import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { collectLocalState } from "./collect";
 import { attachDeviceLocal } from "./model/policy";
+import { decodePayload, encodePayload } from "./payload";
 import { mtimeOf } from "./storage";
 import {
   normalizeGeneralSnapshot,
@@ -76,10 +77,8 @@ function formatTimestamp(now: Date): string {
   ].join("");
 }
 
-/** 打包当前全部本地题库、进度与全局设置为一份完整备份 JSON。 */
-export function createLocalBackup(now = new Date()): {
-  filename: string;
-  content: string;
+function buildLocalBackupPayload(now = new Date()): {
+  payload: LocalBackupData;
   bankCount: number;
 } {
   const local = collectLocalState(mtimeOf);
@@ -88,18 +87,29 @@ export function createLocalBackup(now = new Date()): {
     banks[bankId] = record.snapshot;
   }
 
-  const payload: LocalBackupData = {
-    kind: LOCAL_BACKUP_KIND,
-    version: LOCAL_BACKUP_VERSION,
-    exportedAt: now.getTime(),
-    general: local.general,
-    banks,
+  return {
+    payload: {
+      kind: LOCAL_BACKUP_KIND,
+      version: LOCAL_BACKUP_VERSION,
+      exportedAt: now.getTime(),
+      general: local.general,
+      banks,
+    },
+    bankCount: local.banks.size,
   };
+}
 
+/** 打包当前全部本地题库、进度与全局设置为一份完整备份 JSON（面向磁盘文件导出，保持明文可读）。 */
+export function createLocalBackup(now = new Date()): {
+  filename: string;
+  content: string;
+  bankCount: number;
+} {
+  const { payload, bankCount } = buildLocalBackupPayload(now);
   return {
     filename: `quiz-backup-${formatTimestamp(now)}.json`,
     content: JSON.stringify(payload),
-    bankCount: local.banks.size,
+    bankCount,
   };
 }
 
@@ -400,13 +410,17 @@ export function restoreLocalBackup(
 /**
  * 远程同步改写本地前自动保留一份当前会话内的本地快照（仅当本地至少有一份题库时写入
  * `sessionStorage`，关闭标签页/浏览器后自动清除）。
+ *
+ * 统一复用 `sync/payload.ts` 的 `encodePayload`（`{ v: SYNC_PAYLOAD_VERSION, d: base64url(deflateRaw(json)) }`），
+ * 避免明文快照挤爆浏览器 `sessionStorage` 配额。
  * 写入失败（如配额不足）仅记录告警，不阻塞同步主流程。
  */
-export function savePreSyncBackup(now = new Date()): boolean {
+export async function savePreSyncBackup(now = new Date()): Promise<boolean> {
   try {
-    const backup = createLocalBackup(now);
-    if (backup.bankCount === 0) return false;
-    sessionStorage.setItem(STORAGE_KEY_SYNC_PRE_BACKUP, backup.content);
+    const { payload, bankCount } = buildLocalBackupPayload(now);
+    if (bankCount === 0) return false;
+    const encoded = await encodePayload(payload);
+    sessionStorage.setItem(STORAGE_KEY_SYNC_PRE_BACKUP, encoded);
     return true;
   } catch (error) {
     console.warn("[sync] 保留同步前备份失败（可能存储空间不足）", error);
@@ -415,11 +429,13 @@ export function savePreSyncBackup(now = new Date()): boolean {
 }
 
 /** 读取当前会话内最近一次同步前自动保留的备份元信息；不存在或损坏时返回 `null`。 */
-export function getPreSyncBackupMeta(): PreSyncBackupMeta | null {
+export async function getPreSyncBackupMeta(): Promise<PreSyncBackupMeta | null> {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY_SYNC_PRE_BACKUP);
     if (raw === null) return null;
-    const parsed = parseLocalBackup(raw);
+    const decoded = await decodePayload(raw);
+    if (decoded === null) return null;
+    const parsed = parseLocalBackup(decoded);
     if (!parsed.ok) return null;
     return {
       savedAt: parsed.data.exportedAt,
@@ -431,7 +447,7 @@ export function getPreSyncBackupMeta(): PreSyncBackupMeta | null {
 }
 
 /** 恢复当前会话内最近一次同步前自动保留的本地快照（整份覆盖当前本地数据）。 */
-export function restorePreSyncBackup(): RestoreLocalBackupSummary | null {
+export async function restorePreSyncBackup(): Promise<RestoreLocalBackupSummary | null> {
   let raw: string | null = null;
   try {
     raw = sessionStorage.getItem(STORAGE_KEY_SYNC_PRE_BACKUP);
@@ -439,7 +455,9 @@ export function restorePreSyncBackup(): RestoreLocalBackupSummary | null {
     return null;
   }
   if (raw === null) return null;
-  const parsed = parseLocalBackup(raw);
+  const decoded = await decodePayload(raw);
+  if (decoded === null) return null;
+  const parsed = parseLocalBackup(decoded);
   if (!parsed.ok) return null;
   return restoreLocalBackup(parsed.data);
 }

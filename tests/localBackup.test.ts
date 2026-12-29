@@ -166,10 +166,11 @@ describe("本地完整备份与恢复（localBackup）", () => {
     expect(loadStoredState(resA.id).masteredIds).toEqual(["q1"]);
   });
 
-  it("同步前自动备份：有题库时可保存并一键恢复，空库时不写入", async () => {
-    expect(getPreSyncBackupMeta()).toBeNull();
-    expect(savePreSyncBackup(new Date(1_700_000_000_000))).toBe(false);
-    expect(getPreSyncBackupMeta()).toBeNull();
+  it("同步前自动备份：有题库时经压缩信封保存并一键恢复，空库时不写入", async () => {
+    const { decodePayload } = await import("@/features/sync/payload");
+    expect(await getPreSyncBackupMeta()).toBeNull();
+    expect(await savePreSyncBackup(new Date(1_700_000_000_000))).toBe(false);
+    expect(await getPreSyncBackupMeta()).toBeNull();
 
     const store = new BankStore();
     const resA = await store.importBank(
@@ -183,10 +184,21 @@ describe("本地完整备份与恢复（localBackup）", () => {
     beforeState.masteredIds = ["q1"];
     writeState(resA.id, beforeState);
 
-    expect(savePreSyncBackup(new Date(1_700_000_000_000))).toBe(true);
-    expect(sessionStorage.getItem("quiz_app_sync_pre_backup")).not.toBeNull();
+    expect(await savePreSyncBackup(new Date(1_700_000_000_000))).toBe(true);
+    const storedRaw = sessionStorage.getItem("quiz_app_sync_pre_backup");
+    expect(storedRaw).not.toBeNull();
     expect(localStorage.getItem("quiz_app_sync_pre_backup")).toBeNull();
-    expect(getPreSyncBackupMeta()).toEqual({
+
+    // 验证存入 sessionStorage 的是统一压缩信封 { v: SYNC_PAYLOAD_VERSION, d: "..." } 而非明文 JSON
+    const { SYNC_PAYLOAD_VERSION } = await import("@/features/sync/types");
+    const envelope = JSON.parse(storedRaw!) as { v?: unknown; d?: unknown };
+    expect(envelope.v).toBe(SYNC_PAYLOAD_VERSION);
+    expect(typeof envelope.d).toBe("string");
+    const decoded = await decodePayload(storedRaw!);
+    expect(decoded).not.toBeNull();
+    expect(JSON.parse(decoded!)).toMatchObject({ kind: "quiz-app-backup" });
+
+    expect(await getPreSyncBackupMeta()).toEqual({
       savedAt: 1_700_000_000_000,
       bankCount: 1,
     });
@@ -196,13 +208,13 @@ describe("本地完整备份与恢复（localBackup）", () => {
     afterState.masteredIds = ["q2"];
     writeState(resA.id, afterState);
 
-    const summary = restorePreSyncBackup();
+    const summary = await restorePreSyncBackup();
     expect(summary).toEqual({ totalBanks: 1, addedBanks: 0, removedBanks: 0 });
     expect(loadStoredState(resA.id).masteredIds).toEqual(["q1"]);
 
     // 会话结束后（sessionStorage 清空）备份消失
     sessionStorage.clear();
-    expect(getPreSyncBackupMeta()).toBeNull();
+    expect(await getPreSyncBackupMeta()).toBeNull();
   });
 
   it("覆盖恢复清理被移除题库的 uiStateStore 条目，并保留仍在备份中的题库 UI 状态", async () => {

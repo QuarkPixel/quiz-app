@@ -17,7 +17,7 @@
 
 <div class="flex items-center justify-between gap-3">
   <div class="flex min-w-0 flex-col">
-    <span class="text-sm font-normal">上次同步前备份</span>
+    <span class="text-sm font-normal">恢复同步前存档</span>
     <span
       class="truncate text-xs text-muted-foreground tabular-nums"
       title={backup ? formatAbsoluteTime(backup.savedAt) : undefined}
@@ -25,7 +25,7 @@
       {#if backup}
         {`${formatRelativeTime(backup.savedAt, now)} · ${backup.bankCount} 个题库`}
       {:else}
-        暂无备份
+        仅在云端覆盖本地前留档
       {/if}
     </span>
   </div>
@@ -35,7 +35,7 @@
       size="sm"
       class="shrink-0 gap-1.5"
       confirmClass="ring-destructive/40 ring-2"
-      idleLabel="恢复上次同步前备份"
+      idleLabel="恢复同步前存档"
       confirmLabel="再次点击以覆盖当前本地数据"
       idleTitle={formatAbsoluteTime(backup.savedAt)}
       {disabled}

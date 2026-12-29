@@ -158,7 +158,7 @@ describe("音效与音量子项", () => {
     expect(findBtn("导出完整备份")).toBeDefined();
     expect(findBtn("从备份恢复")).toBeDefined();
     expect(findBtn("清空本地缓存")).toBeDefined();
-    expect(findBtn("恢复上次同步前备份")).toBeUndefined();
+    expect(findBtn("恢复同步前存档")).toBeUndefined();
     expect(findBtn("恢复备份")).toBeUndefined();
   });
 });

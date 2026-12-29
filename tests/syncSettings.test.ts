@@ -662,44 +662,49 @@ describe("云同步设置面板", () => {
     expect(downloadBtn?.getAttribute("aria-label")).toBe("用云端覆盖本地");
     expect(downloadBtn?.getAttribute("title")).toBeNull();
     expect(button("恢复备份")?.disabled).toBe(true);
-    expect(text()).toContain("暂无备份");
+    expect(text()).toContain("仅在云端覆盖本地前留档");
     // 展开后多了「自动同步」那个 switch，而且提示挂在它的 label 上
     expect(target.querySelectorAll('button[role="switch"]').length).toBe(2);
     expect(byLabel("关于自动同步"), "不再单独放一个问号按钮").toBeUndefined();
   });
 
-  test("「更多设置」中的同步前备份有存档时展示摘要并可二次确认恢复", () => {
+  test("「更多设置」中的同步前备份有存档时展示摘要并可二次确认恢复", async () => {
     const h = new SyncHarness();
     h.seedBank(HASH, "测试题库", "first");
     syncConfigStore.update({ enabled: true, token: "tok", gistId: "g1" });
-    expect(savePreSyncBackup()).toBe(true);
+    expect(await savePreSyncBackup()).toBe(true);
     render();
-
     openDetails();
-    const restoreBtn = button("恢复备份");
-    expect(restoreBtn).toBeDefined();
-    expect(restoreBtn!.disabled).toBe(false);
+    await vi.waitFor(() => {
+      flushSync();
+      const btn = button("恢复备份");
+      expect(btn).toBeDefined();
+      expect(btn!.disabled).toBe(false);
+    });
     expect(text()).toContain("1 个题库");
 
+    const restoreBtn = button("恢复备份");
     restoreBtn!.click();
     flushSync();
     expect(button("确认恢复")).toBeDefined();
 
     button("确认恢复")!.click();
-    flushSync();
-    expect(toastStore.current?.title).toBe("已恢复同步前备份");
+    await vi.waitFor(() => {
+      flushSync();
+      expect(toastStore.current?.title).toBe("已恢复同步前备份");
+    });
     expect(toastStore.current?.variant).toBe("success");
   });
 
-  test("关闭云同步开关时：无同步前备份不显示；有备份则在下方单独显示并可恢复", () => {
+  test("关闭云同步开关时：无同步前备份不显示；有备份则在下方单独显示并可恢复", async () => {
     syncConfigStore.update({ enabled: false, token: "tok", gistId: "g1" });
     render();
     expect(button("恢复备份")).toBeUndefined();
-    expect(text()).not.toContain("上次同步前备份");
+    expect(text()).not.toContain("恢复同步前存档");
 
     const h = new SyncHarness();
     h.seedBank(HASH, "测试题库", "first");
-    expect(savePreSyncBackup()).toBe(true);
+    expect(await savePreSyncBackup()).toBe(true);
 
     // 重新挂载读取最新备份
     if (app) void unmount(app);
@@ -707,17 +712,22 @@ describe("云同步设置面板", () => {
     target.innerHTML = "";
     render();
 
-    const restoreBtn = button("恢复备份");
-    expect(restoreBtn).toBeDefined();
-    expect(restoreBtn!.disabled).toBe(false);
-    expect(text()).toContain("上次同步前备份");
+    await vi.waitFor(() => {
+      flushSync();
+      const btn = button("恢复备份");
+      expect(btn).toBeDefined();
+      expect(btn!.disabled).toBe(false);
+    });
+    expect(text()).toContain("恢复同步前存档");
     expect(text()).toContain("1 个题库");
 
-    restoreBtn!.click();
+    button("恢复备份")!.click();
     flushSync();
     button("确认恢复")!.click();
-    flushSync();
-    expect(toastStore.current?.title).toBe("已恢复同步前备份");
+    await vi.waitFor(() => {
+      flushSync();
+      expect(toastStore.current?.title).toBe("已恢复同步前备份");
+    });
   });
 
   test("展示页那个小按钮：成功亮 2 秒绿勾再自己恢复，失败变红并弹提示", async () => {
