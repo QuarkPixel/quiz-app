@@ -9,11 +9,11 @@ This file provides guidance to coding agents working in this repository.
 - **永远不要狗皮膏药式的修改代码，当前架构不满足需求时，应该考虑重构代码，规避技术债。**
 - **规避隐式状态机，当代码明显有大量隐式状态机时，应当将其显化表示。** 用判别联合（discriminated union）+ 纯转移函数 + 穷尽 `switch`（不写 `default` 兜底）表达阶段与迁移；禁止用多个平行布尔值 / 可空字段拼装状态，禁止在多处维护平行优先级链（例如同步指示点的颜色与文案统一收敛到 `sync/indicator.ts`）。
 - **单一真相来源（Single Source of Truth）**：派生数据走 `$derived` 或纯投影函数，不在多处缓存副本；常量默认就近写在消费它的模块/组件旁边（单测需要时从该模块 `export`），仅当满足「被 ≥ 2 个不互相依赖的模块共用且须保持一致」或「需与 `src/app.css` / `tests/config.test.ts` 成对校验」时才放进 `src/config/`。
-- **同类能力「能抽象则抽象，不能抽象则平行对称」**：无论是业务子系统还是 UI / DOM 与样式，遇到相似机制时优先提炼共享抽象以消除漂移；当因业务边界、协议差异或视觉排版细节（如 `MemoryOverviewCards` / `QuizOverviewCards`）不宜强行合一时，须保持**架构平行与风格对称**——在目录组织、常量与文件命名、类型护栏及代码形态上保持一致（例如 `src/migrations/` 与 `src/features/importExport/`），仅让具体业务逻辑或局部细节各自独立。
+- **同类能力「能抽象则抽象，不能抽象则平行对称」**：无论是业务子系统还是 UI / DOM 与样式，遇到相似机制时优先提炼共享抽象以消除漂移；当因业务边界、协议差异或视觉排版细节不宜强行合一，且该部分**具备独立复杂度或持续演进趋势**（如多版本格式迁移、双模式统计卡片）时，可将其提取为**结构平行的兄弟模块**——保持同一父目录、一致的目录层级与命名约定、对齐的类型护栏及代码形态（例如 `src/features/migrations/storage/` 与 `src/features/migrations/progress/`、`MemoryOverviewCards` 与 `QuizOverviewCards`），仅让具体业务或局部细节各自独立；**若只是少量一次性局部逻辑，则就近保留，避免为了形式对称而过度拆分**。
 - **不往首屏主包塞非必要依赖**：加依赖前先确认首页 / 答题主路径是否真的用到；重依赖与低频功能走动态 `import()` 懒加载（分包清单见 [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md)）。
 - **改动后复盘与审视（不深究、先汇报再动手）**：每次修改代码时，你不仅是当前需求的实现者，也是既有代码的审视者。改动完成后，秉持「不深究、只顺手检查」的原则，利用已有上下文廉价复盘本次触碰过的代码及其周边实现，对照本文件规范留意是否存在明显同类问题、重复逻辑、死代码或架构隐患（不额外展开大范围排查，避免增加成本或喧宾夺主）从而避免累计技术债；发现后整理记录并向用户询问是否需要一并处理，待用户确认后再执行修改。
 - **修 Bug 时同步反思架构根因**：发现 Bug 时，除了修复当前症状，还须追问「为什么会写出这个 Bug」——是否因为当前架构不符合直觉、存在两套事实源并存或缺少统一抽象层？若确属结构性问题，应主动向用户汇报抽象 / 收口方案（避免只打补丁导致同类 Bug 反复出现）。
-- **提交代码按职责分类、大改动分阶段提交**：执行 Git 提交时尽量按独立的问题修复、重构、规范/文档更新等职责拆分提交，避免把互不相关的改动混进同一个 commit；若单次任务涉及面广、改动量大或风险较高，应每完成一个可独立验证的子部分就及时提交，尽可能让每一阶段的新改动都在干净的工作区内进行。
+- **改动完成后不自行提交，经用户确认后再按职责拆分提交**：修改并验证完成后不要着急执行 `git commit`，应先向用户汇报改动与验证结果（用户可能还会提出补充小修改），**仅在用户明确确认需要提交后再执行提交**；提交时按独立的问题修复、重构、规范/文档更新等职责拆分，避免把互不相关的改动混进同一个 commit；大改动经用户确认可分阶段提交，让每一阶段的新改动都在干净的工作区内进行。
 - **`AGENTS.md` 仅作总览与目录索引**：为防止单个文件承载过多内容，本文件只保留全局工程规范、常用约定、项目概览与核心目录总览；各子系统的详细设计、完整模块清单、算法说明与测试备忘统一放在 `docs/` 下，并在本文件「详细文档索引」中维护对应索引。
 - **文档只描述当前状态，不带时间维度**：文档文件名与正文只需客观描述项目此刻的设计、不变量与约定（例如 `docs/sync.md` 而非 `docs/sync-redesign.md`），不需要包含「是否重设计过」「旧版如何演进而来」等时间维度叙事，历史演进交给 Git。改动代码若影响架构或约定，同步自查并更新 `AGENTS.md` 与对应 `docs/` 文档；若影响面向用户的功能、设置、题库格式或快捷键，同步更新「关于」窗口文档 [`src/components/about/about.md`](./src/components/about/about.md)。
 
@@ -26,7 +26,7 @@ This file provides guidance to coding agents working in this repository.
 - **派发原则（给目标与建议，不锁死方案）**：Parent 应说明问题根因、边界约束与参考方向，同时明确鼓励 Subagent 自主设计更好的架构方案，而非机械执行指定补丁。
 - **交接点（Hand-off）**：
   - **Subagent 交付物**：仅修改归属文件并跑定向测试（不自行 `git commit`，不并行跑全量 `pnpm verify`），返回结构化报告：架构/类型设计决策、新增回归测试与结果、对照 `AGENTS.md` 的自查，以及顺手发现的跨边界隐患。
-  - **Parent 验收收口**：汇总所有 Subagent 报告并审查实际 `git diff`，核对是否符合 `AGENTS.md`、补齐跨边界联动点，最后统一执行全量 `pnpm verify`、按职责拆分提交并向用户汇报。
+  - **Parent 验收收口**：汇总所有 Subagent 报告并审查实际 `git diff`，核对是否符合 `AGENTS.md`、补齐跨边界联动点，最后统一执行全量 `pnpm verify` 并向用户汇报，待用户确认后再按职责拆分提交。
 
 ### Svelte 5 与 TypeScript 规范
 
@@ -36,7 +36,7 @@ This file provides guidance to coding agents working in this repository.
 - **严格类型与编译期护栏**：
   - 新增可同步字段必须在 `src/features/sync/model/policy.ts` 登记（内含编译期穷尽护栏；护栏紧邻定义放在 `src/` 下，确保 `tsconfig.app.json` 单独检查 `src/**` 时即可暴露问题；`tests/` 与 `e2e/` 分别由 `tests/tsconfig.json` 和 `tsconfig.node.json` 检查，均已纳入 `pnpm check`）。
   - 新增 `StoredState` 字段时同步核查四处：`persistedState`（`src/store.ts`）、`toStoredStateLike`（`src/features/quiz/settings.ts`）、`rebuildRuntimeState` / `rebuildRuntimeStateForFilterChange`（`src/features/quiz/runtime.ts`）、以及同步字段策略表（`src/features/sync/model/policy.ts`）。
-  - `src/features/importExport/` 每次升级 `LATEST_PROGRESS_FORMAT_VERSION` 都必须新增 `v<N>-<slug>.ts` 解码器并保留全部历史版本解码器（最低支持 `MIN_SUPPORTED_PROGRESS_FORMAT_VERSION = 4`，由 `PROGRESS_FORMAT_VERSION_ORDER_OK` 编译期校验连续性）。
+  - `src/features/migrations/progress/` 每次升级 `LATEST_PROGRESS_FORMAT_VERSION` 都必须新增 `v<N>-<slug>.ts` 解码器并保留全部历史版本解码器（最低支持 `MIN_SUPPORTED_PROGRESS_FORMAT_VERSION = 4`，由 `PROGRESS_FORMAT_VERSION_ORDER_OK` 编译期校验连续性）；`src/features/migrations/storage/` 每次升级 `LATEST_STORAGE_VERSION` 同理新增 `v<N>-<slug>.ts` 迁移并由 `STORAGE_MIGRATIONS_VERSION_ORDER_OK` 校验连续性。
 - **图标规范**：全应用统一使用 `@tabler/icons-svelte` **深路径导入**（如 `@tabler/icons-svelte/icons/check`），不混用第二套图标库。
 - **Svelte 模板注意**：不要在 `<script>` 注释里出现字面量 `<style>` / `</script>` 等标签文本，否则 Svelte 解析器会误判标签闭合。
 
@@ -115,19 +115,18 @@ pnpm push                      # verify + git push
 用户导入题库 → BankStore.importBank → parseBankFileJson 解析校验 → 分配随机 id → 写 localStorage → 订阅刷新
 ```
 
-| 路径                                                         | 职责总览                                                                                                                               |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/types.ts`                                               | 核心领域类型（`BankMode`、题型、设置、`StoredState`、`MemoryProgress`、`RuntimeState` 等）                                             |
-| `src/config/`                                                | 跨模块全局调参集中地，统一从 `config/index.ts` 导出                                                                                    |
-| `src/store.ts` / `src/*Settings.ts` / `src/generalConfig.ts` | 按题库 `id` 的状态读写、配置净化、`stageOf` 与外部写入广播转发                                                                         |
-| `src/migrations/`                                            | 版本化本地存储启动迁移（一版本一文件，`v1`–`v3` + 统一执行器 `runStorageMigrations`）                                                  |
-| `src/algorithm.ts`                                           | 刷题模式核心算法（补池、加权随机选题、答对/答错转移）                                                                                  |
-| `src/source/`                                                | 题库仓库 `BankStore`（`QuizSource` 唯一实现）与 `Bank` 判别联合                                                                        |
-| `src/lib/`                                                   | 通用基础设施（题库文件编解码、压缩、哈希、`rev`、`storageBus`、懒加载器、过渡动画、shadcn 原语）                                       |
-| `src/quiz/`                                                  | 题库模式定义（`modes/`）、五种题型注册表（`types/`）与刷题会话状态机（`session/`）                                                     |
-| `src/features/`                                              | 业务特性层：路由（`routing/`）、刷题（`quiz/`）、记忆（`memory/`）、总览（`overview/`）、云同步（`sync/`）、快捷键、导入导出与全局设置 |
-| `src/sound/`                                                 | 音效懒加载门面（`appSound`）、事件→cue 映射（`cues.ts`）与 uisfx 引擎（`service.ts`）                                                  |
-| `src/components/`                                            | UI 装配层：`App.svelte`、`layout/`、`quiz/`、`memory/`、`overview/`、`settings/`、`shared/`                                            |
+| 路径                                                         | 职责总览                                                                                                                                                                                                                   |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/types.ts`                                               | 核心领域类型（`BankMode`、题型、设置、`StoredState`、`MemoryProgress`、`RuntimeState` 等）                                                                                                                                 |
+| `src/config/`                                                | 跨模块全局调参集中地，统一从 `config/index.ts` 导出                                                                                                                                                                        |
+| `src/store.ts` / `src/*Settings.ts` / `src/generalConfig.ts` | 按题库 `id` 的状态读写、配置净化、`stageOf` 与外部写入广播转发                                                                                                                                                             |
+| `src/algorithm.ts`                                           | 刷题模式核心算法（补池、加权随机选题、答对/答错转移）                                                                                                                                                                      |
+| `src/source/`                                                | 题库仓库 `BankStore`（`QuizSource` 唯一实现）与 `Bank` 判别联合                                                                                                                                                            |
+| `src/lib/`                                                   | 通用基础设施（题库文件编解码、压缩、哈希、`rev`、`storageBus`、懒加载器、过渡动画、shadcn 原语）                                                                                                                           |
+| `src/quiz/`                                                  | 题库模式定义（`modes/`）、五种题型注册表（`types/`）与刷题会话状态机（`session/`）                                                                                                                                         |
+| `src/features/`                                              | 业务特性层：路由（`routing/`）、刷题（`quiz/`）、记忆（`memory/`）、总览（`overview/`）、云同步（`sync/`）、版本化迁移（`migrations/storage/` 与 `migrations/progress/`）、导入导出（`importExport.ts`）、快捷键与全局设置 |
+| `src/sound/`                                                 | 音效懒加载门面（`appSound`）、事件→cue 映射（`cues.ts`）与 uisfx 引擎（`service.ts`）                                                                                                                                      |
+| `src/components/`                                            | UI 装配层：`App.svelte`、`layout/`、`quiz/`、`memory/`、`overview/`、`settings/`、`shared/`                                                                                                                                |
 
 完整模块文件清单与数据流详见 [`docs/architecture.md`](./docs/architecture.md)。
 
