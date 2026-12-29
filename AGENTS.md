@@ -9,6 +9,7 @@ This file provides guidance to coding agents working in this repository.
 - **永远不要狗皮膏药式的修改代码，当前架构不满足需求时，应该考虑重构代码，规避技术债。**
 - **规避隐式状态机，当代码明显有大量隐式状态机时，应当将其显化表示。** 用判别联合（discriminated union）+ 纯转移函数 + 穷尽 `switch`（不写 `default` 兜底）表达阶段与迁移；禁止用多个平行布尔值 / 可空字段拼装状态，禁止在多处维护平行优先级链（例如同步指示点的颜色与文案统一收敛到 `sync/indicator.ts`）。
 - **单一真相来源（Single Source of Truth）**：派生数据走 `$derived` 或纯投影函数，不在多处缓存副本；常量默认就近写在消费它的模块/组件旁边（单测需要时从该模块 `export`），仅当满足「被 ≥ 2 个不互相依赖的模块共用且须保持一致」或「需与 `src/app.css` / `tests/config.test.ts` 成对校验」时才放进 `src/config/`。
+- **同类能力「能抽象则抽象，不能抽象则平行对称」**：无论是业务子系统还是 UI / DOM 与样式，遇到相似机制时优先提炼共享抽象以消除漂移；当因业务边界、协议差异或视觉排版细节（如 `MemoryOverviewCards` / `QuizOverviewCards`）不宜强行合一时，须保持**架构平行与风格对称**——在目录组织、常量与文件命名、类型护栏及代码形态上保持一致（例如 `src/migrations/` 与 `src/features/importExport/`），仅让具体业务逻辑或局部细节各自独立。
 - **不往首屏主包塞非必要依赖**：加依赖前先确认首页 / 答题主路径是否真的用到；重依赖与低频功能走动态 `import()` 懒加载（分包清单见 [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md)）。
 - **改动后复盘与审视（不深究、先汇报再动手）**：每次修改代码时，你不仅是当前需求的实现者，也是既有代码的审视者。改动完成后，秉持「不深究、只顺手检查」的原则，利用已有上下文廉价复盘本次触碰过的代码及其周边实现，对照本文件规范留意是否存在明显同类问题、重复逻辑、死代码或架构隐患（不额外展开大范围排查，避免增加成本或喧宾夺主）从而避免累计技术债；发现后整理记录并向用户询问是否需要一并处理，待用户确认后再执行修改。
 - **修 Bug 时同步反思架构根因**：发现 Bug 时，除了修复当前症状，还须追问「为什么会写出这个 Bug」——是否因为当前架构不符合直觉、存在两套事实源并存或缺少统一抽象层？若确属结构性问题，应主动向用户汇报抽象 / 收口方案（避免只打补丁导致同类 Bug 反复出现）。
@@ -35,7 +36,7 @@ This file provides guidance to coding agents working in this repository.
 - **严格类型与编译期护栏**：
   - 新增可同步字段必须在 `src/features/sync/model/policy.ts` 登记（内含编译期穷尽护栏；护栏紧邻定义放在 `src/` 下，确保 `tsconfig.app.json` 单独检查 `src/**` 时即可暴露问题；`tests/` 与 `e2e/` 分别由 `tests/tsconfig.json` 和 `tsconfig.node.json` 检查，均已纳入 `pnpm check`）。
   - 新增 `StoredState` 字段时同步核查四处：`persistedState`（`src/store.ts`）、`toStoredStateLike`（`src/features/quiz/settings.ts`）、`rebuildRuntimeState` / `rebuildRuntimeStateForFilterChange`（`src/features/quiz/runtime.ts`）、以及同步字段策略表（`src/features/sync/model/policy.ts`）。
-  - `src/features/importExport.ts` 每次升级 `FORMAT_VERSION` 都必须保留历史版本的解码分支（最低支持 v4）。
+  - `src/features/importExport/` 每次升级 `LATEST_PROGRESS_FORMAT_VERSION` 都必须新增 `v<N>-<slug>.ts` 解码器并保留全部历史版本解码器（最低支持 `MIN_SUPPORTED_PROGRESS_FORMAT_VERSION = 4`，由 `PROGRESS_FORMAT_VERSION_ORDER_OK` 编译期校验连续性）。
 - **图标规范**：全应用统一使用 `@tabler/icons-svelte` **深路径导入**（如 `@tabler/icons-svelte/icons/check`），不混用第二套图标库。
 - **Svelte 模板注意**：不要在 `<script>` 注释里出现字面量 `<style>` / `</script>` 等标签文本，否则 Svelte 解析器会误判标签闭合。
 
