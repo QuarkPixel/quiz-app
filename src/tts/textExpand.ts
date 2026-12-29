@@ -12,7 +12,7 @@ const ENGLISH_SYMBOL_RULES: ReadonlyArray<
   readonly [pattern: RegExp, replacement: string]
 > = [
   [/\s*[/／]+\s*/g, " or "],
-  [/\s*[=＝]+\s*/g, " equal "],
+  [/\s*[=＝]+\s*/g, " equals "],
 ];
 
 const CHINESE_SYMBOL_RULES: ReadonlyArray<

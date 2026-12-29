@@ -189,7 +189,7 @@ describe("extractAnswerSpeechText & abbreviation expansion", () => {
     expect(expandSpeechText("tell sb./sth.", "en")).toBe(
       "tell somebody or something",
     );
-    expect(expandSpeechText("A = B / C", "en")).toBe("A equal B or C");
+    expect(expandSpeechText("A = B / C", "en")).toBe("A equals B or C");
     expect(expandSpeechText("大/小", "zh")).toBe("大或小");
     expect(expandSpeechText("速度 = 路程/时间", "zh")).toBe(
       "速度等于路程或时间",
