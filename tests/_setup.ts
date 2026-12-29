@@ -114,4 +114,5 @@ for (const method of ["warn", "error"] as const) {
  */
 afterEach(() => {
   uiStateStore.resetCache();
+  sessionStorage.clear();
 });

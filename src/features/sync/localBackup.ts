@@ -398,14 +398,15 @@ export function restoreLocalBackup(
 }
 
 /**
- * 远程同步改写本地前自动保留一份本地快照（仅当本地至少有一份题库时写入）。
+ * 远程同步改写本地前自动保留一份当前会话内的本地快照（仅当本地至少有一份题库时写入
+ * `sessionStorage`，关闭标签页/浏览器后自动清除）。
  * 写入失败（如配额不足）仅记录告警，不阻塞同步主流程。
  */
 export function savePreSyncBackup(now = new Date()): boolean {
   try {
     const backup = createLocalBackup(now);
     if (backup.bankCount === 0) return false;
-    localStorage.setItem(STORAGE_KEY_SYNC_PRE_BACKUP, backup.content);
+    sessionStorage.setItem(STORAGE_KEY_SYNC_PRE_BACKUP, backup.content);
     return true;
   } catch (error) {
     console.warn("[sync] 保留同步前备份失败（可能存储空间不足）", error);
@@ -413,10 +414,10 @@ export function savePreSyncBackup(now = new Date()): boolean {
   }
 }
 
-/** 读取最近一次同步前自动保留的备份元信息；不存在或损坏时返回 `null`。 */
+/** 读取当前会话内最近一次同步前自动保留的备份元信息；不存在或损坏时返回 `null`。 */
 export function getPreSyncBackupMeta(): PreSyncBackupMeta | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_SYNC_PRE_BACKUP);
+    const raw = sessionStorage.getItem(STORAGE_KEY_SYNC_PRE_BACKUP);
     if (raw === null) return null;
     const parsed = parseLocalBackup(raw);
     if (!parsed.ok) return null;
@@ -429,11 +430,11 @@ export function getPreSyncBackupMeta(): PreSyncBackupMeta | null {
   }
 }
 
-/** 恢复最近一次同步前自动保留的本地快照（整份覆盖当前本地数据）。 */
+/** 恢复当前会话内最近一次同步前自动保留的本地快照（整份覆盖当前本地数据）。 */
 export function restorePreSyncBackup(): RestoreLocalBackupSummary | null {
   let raw: string | null = null;
   try {
-    raw = localStorage.getItem(STORAGE_KEY_SYNC_PRE_BACKUP);
+    raw = sessionStorage.getItem(STORAGE_KEY_SYNC_PRE_BACKUP);
   } catch {
     return null;
   }
@@ -443,16 +444,25 @@ export function restorePreSyncBackup(): RestoreLocalBackupSummary | null {
   return restoreLocalBackup(parsed.data);
 }
 
-/** 清除本应用在 localStorage 中写入的所有键值（`quiz_app_*`），使本地回到首次访问状态。 */
+/** 清除本应用在 localStorage / sessionStorage 中写入的所有键值（`quiz_app_*`），使本地回到首次访问状态。 */
 export function clearAllLocalStorage(): void {
-  const keysToRemove: string[] = [];
-  for (let i = 0; i < localStorage.length; i += 1) {
-    const key = localStorage.key(i);
-    if (key?.startsWith("quiz_app_")) {
-      keysToRemove.push(key);
+  const clearPrefix = (storage: Storage): void => {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const key = storage.key(i);
+      if (key?.startsWith("quiz_app_")) {
+        keysToRemove.push(key);
+      }
     }
-  }
-  for (const key of keysToRemove) {
-    localStorage.removeItem(key);
+    for (const key of keysToRemove) {
+      storage.removeItem(key);
+    }
+  };
+
+  clearPrefix(localStorage);
+  try {
+    clearPrefix(sessionStorage);
+  } catch {
+    // 忽略受限环境下 sessionStorage 不可用的情况
   }
 }

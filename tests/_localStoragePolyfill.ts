@@ -33,18 +33,27 @@ class InMemoryStorage implements Storage {
 }
 
 export function installLocalStoragePolyfill(): void {
-  const descriptor = Object.getOwnPropertyDescriptor(
-    globalThis,
-    "localStorage",
-  );
-  if (descriptor && !descriptor.configurable && "value" in descriptor) return;
+  const localDesc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  if (!localDesc || localDesc.configurable || !("value" in localDesc)) {
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      writable: true,
+      value: new InMemoryStorage(),
+    });
+  }
 
-  const instance = new InMemoryStorage();
-  Object.defineProperty(globalThis, "localStorage", {
-    configurable: true,
-    writable: true,
-    value: instance,
-  });
+  const sessionDesc = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "sessionStorage",
+  );
+  if (!sessionDesc || sessionDesc.configurable || !("value" in sessionDesc)) {
+    Object.defineProperty(globalThis, "sessionStorage", {
+      configurable: true,
+      writable: true,
+      value: new InMemoryStorage(),
+    });
+  }
+
   // 让 vi.spyOn(Storage.prototype, ...) 也能用
   Object.defineProperty(globalThis, "Storage", {
     configurable: true,

@@ -66,7 +66,7 @@ quiz_app_state_<id>           某份题库的 StoredState（含刷题字段 + me
 quiz_app_ui_state             设备本地 UI 状态（按题库子模式、弹层开关、总览筛选/搜索、侧栏状态等，不上传）
 quiz_app_sync_config          { enabled, token, gistId, gistUrl, autoSync }（不上传）
 quiz_app_sync_meta            { lastSyncedAt, bootstrapped, rows, generalBaseline, conflicts }（不上传）
-quiz_app_sync_pre_backup      远程同步覆盖本地前自动留存的本地快照（不上传）
+quiz_app_sync_pre_backup      当前会话内远程同步覆盖本地前自动留存的快照（sessionStorage，不上传）
 quiz_app_sync_mtime:<key>     本地键最后修改时间（不上传）
 ```
 

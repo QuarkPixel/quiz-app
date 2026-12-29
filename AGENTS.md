@@ -64,7 +64,7 @@ This file provides guidance to coding agents working in this repository.
 
 - **配置增量写入**：所有对 `general` 配置的修改统一走 `updateGeneralConfig(patch)`（读-改-写）；做题流持久化容错（warn 不抛），导入题库需识别配额错误并回滚。
 - **外部落盘必须广播**：任何非当前会话发起的存储写入（如云同步 `applyPlanLocally`、覆盖导入）都应经 `src/lib/storageBus.ts` 广播键名，由挂载中的会话调用 `reloadFromStorage()` 同步内存快照。
-- **同步覆盖不变量**：单边改动按整份快照覆盖另一端，双边改动一律进入 `conflict` 交用户二选一，绝不做进度逐字段合并；判定相等使用键序无关的 `canonicalJson`（`model/same.ts`）；每次远程覆盖本地前自动留存同步前快照（`quiz_app_sync_pre_backup`）（详见 [`docs/sync.md`](./docs/sync.md)）。
+- **同步覆盖不变量**：单边改动按整份快照覆盖另一端，双边改动一律进入 `conflict` 交用户二选一，绝不做进度逐字段合并；判定相等使用键序无关的 `canonicalJson`（`model/same.ts`）；每次远程覆盖本地前在当前会话 `sessionStorage` 中自动留存同步前快照（`quiz_app_sync_pre_backup`）（详见 [`docs/sync.md`](./docs/sync.md)）。
 - **音效唯一出口**：业务代码只调用 `appSound.play("<semantic-event>")`，所有事件到 uisfx cue 的映射集中在 `src/sound/cues.ts`；一次交互原则上只响一声，破坏性操作仅在确认提交后发声（详见 [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md)）。
 - **时间口径（凌晨 5 点换日）**：记忆模式使用两套明确分工的时间原语——`DayKey`（`YYYYMMDD` 整数，`dayKeyOf`）表示「哪一天」，`nextDue` / `lastReview` 写入时经 `dueAnchor` 锚定在 UTC 10:00（覆盖 UTC-10 至 UTC+13:59，跨时区同步不偏移且前后兼容），读取时统一用 `studyDay` / `startOfDay` / `diffDays` 按本地日历比较。不直接用 `startOfDay` 替代 `studyDay` 或硬减时间戳，也不在测试里写死 `Date.now()`。
 
@@ -149,7 +149,7 @@ pnpm push                      # verify + git push
 
 ## 常用速查
 
-- **核心存储键**：`quiz_app_general`、`quiz_app_questions_<id>`、`quiz_app_state_<id>`；设备本地键（不上传）为 `quiz_app_ui_state`（本地 UI 状态），同步本地键（不上传）为 `quiz_app_sync_config`、`quiz_app_sync_meta`、`quiz_app_sync_pre_backup`、`quiz_app_sync_mtime:<key>`。
+- **核心存储键**：`quiz_app_general`、`quiz_app_questions_<id>`、`quiz_app_state_<id>`；设备本地键（不上传）为 `quiz_app_ui_state`（本地 UI 状态），同步本地键（不上传）为 `quiz_app_sync_config`、`quiz_app_sync_meta`、`quiz_app_sync_mtime:<key>`，会话临时键（`sessionStorage`，不上传）为 `quiz_app_sync_pre_backup`。
 - **题库 JSON 顶层结构**：必须为对象 `{ "mode"?: "quiz" | "memory", "title"?: string, "state"?: string, "questions": [...] }`（拒绝裸数组）；题库身份为独立随机 16 位 `id`，内容哈希仅基于 canonical 化的 `questions` 数组。
 - **测试高频避坑**：
   - bits-ui 2.22+ 关闭对话框会先排一帧 `requestAnimationFrame`，断言关闭需等一帧 rAF + `tick()`。

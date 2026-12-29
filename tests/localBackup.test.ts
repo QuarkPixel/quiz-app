@@ -184,6 +184,8 @@ describe("本地完整备份与恢复（localBackup）", () => {
     writeState(resA.id, beforeState);
 
     expect(savePreSyncBackup(new Date(1_700_000_000_000))).toBe(true);
+    expect(sessionStorage.getItem("quiz_app_sync_pre_backup")).not.toBeNull();
+    expect(localStorage.getItem("quiz_app_sync_pre_backup")).toBeNull();
     expect(getPreSyncBackupMeta()).toEqual({
       savedAt: 1_700_000_000_000,
       bankCount: 1,
@@ -197,6 +199,10 @@ describe("本地完整备份与恢复（localBackup）", () => {
     const summary = restorePreSyncBackup();
     expect(summary).toEqual({ totalBanks: 1, addedBanks: 0, removedBanks: 0 });
     expect(loadStoredState(resA.id).masteredIds).toEqual(["q1"]);
+
+    // 会话结束后（sessionStorage 清空）备份消失
+    sessionStorage.clear();
+    expect(getPreSyncBackupMeta()).toBeNull();
   });
 
   it("覆盖恢复清理被移除题库的 uiStateStore 条目，并保留仍在备份中的题库 UI 状态", async () => {
