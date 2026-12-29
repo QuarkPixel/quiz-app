@@ -108,6 +108,11 @@ export async function sha1Hex(text: string): Promise<string> {
 /** 题库内容哈希格式（SHA-1 hex 前 16 位小写字符）。 */
 export const CONTENT_HASH_RE = /^[0-9a-f]{16}$/;
 
+/** 判断值是否为合法的 16 位小写十六进制题库内容哈希。 */
+export function isContentHash(value: unknown): value is string {
+  return typeof value === "string" && CONTENT_HASH_RE.test(value);
+}
+
 export async function hashQuestionsJson(
   canonicalJson: string,
 ): Promise<string> {

@@ -18,7 +18,7 @@ import {
   encodeEnvelope,
 } from "@/lib/compressedEnvelope";
 import { fromBase64url, inflateRaw } from "@/lib/compression";
-import { CONTENT_HASH_RE } from "@/lib/hash";
+import { isContentHash } from "@/lib/hash";
 import { isRecord } from "@/lib/utils";
 import { normalizeDayKey } from "@/features/memory/day";
 import {
@@ -410,7 +410,7 @@ function decodeProgressEnvelopePayload(
   ) {
     throw new Error("数据格式无效：进度格式版本不支持。");
   }
-  if (typeof raw.hash !== "string" || !CONTENT_HASH_RE.test(raw.hash)) {
+  if (!isContentHash(raw.hash)) {
     throw new Error("数据格式无效：题库内容哈希格式错误。");
   }
   if (raw.mode !== "quiz" && raw.mode !== "memory") {
@@ -496,6 +496,9 @@ export async function exportProgress(
   hash: string,
   questions: readonly ProgressQuestion[],
 ): Promise<string> {
+  if (!isContentHash(hash)) {
+    throw new Error("导出失败：题库内容哈希格式无效。");
+  }
   const { ids, idToIndex } = buildQuestionIndex(questions);
   const memory = state.memory;
 

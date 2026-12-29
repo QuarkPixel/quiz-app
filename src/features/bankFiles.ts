@@ -3,7 +3,7 @@ import {
   PROGRESS_ENVELOPE_KIND,
   decodeEnvelopeResult,
 } from "../lib/compressedEnvelope";
-import { CONTENT_HASH_RE, hashQuestionsJson } from "../lib/hash";
+import { hashQuestionsJson, isContentHash } from "../lib/hash";
 import { isRecord } from "../lib/utils";
 import type {
   BankContentMatch,
@@ -52,8 +52,7 @@ async function extractProgressContentHash(
   if (
     isRecord(parsed) &&
     parsed.kind === PROGRESS_ENVELOPE_KIND &&
-    typeof parsed.hash === "string" &&
-    CONTENT_HASH_RE.test(parsed.hash)
+    isContentHash(parsed.hash)
   ) {
     return { ok: true, hash: parsed.hash };
   }

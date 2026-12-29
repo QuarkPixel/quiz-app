@@ -495,6 +495,7 @@ describe("记忆模式：本轮计数与重置 / 导入", () => {
 
   it("导入进度后本轮计数归零（备份里不带「本轮」状态）", async () => {
     const hash = "memory_import_round_hash";
+    const contentHash = "1111abcdef123456";
     const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
 
     // 造一份备份：a 已经进入复习中
@@ -506,7 +507,7 @@ describe("记忆模式：本轮计数与重置 / 导入", () => {
           settings: createDefaultMemorySettings(),
         },
       },
-      hash,
+      contentHash,
       ids.map(mq),
     );
 
@@ -568,6 +569,7 @@ describe("记忆模式：masteredIds 与 progress 同步", () => {
 
   it("导入进度后同步，并落盘（导出文件名数它）", async () => {
     const hash = "memory_mastered_sync_import_hash";
+    const contentHash = "2222abcdef123456";
     const ids = ["a", "b"];
     clipboard.text = await exportProgress(
       {
@@ -577,7 +579,7 @@ describe("记忆模式：masteredIds 与 progress 同步", () => {
           settings: createDefaultMemorySettings(),
         },
       },
-      hash,
+      contentHash,
       ids.map(mq),
     );
 
@@ -1360,37 +1362,41 @@ describe("reloadFromStorage：外部同步/导入立即更新当前轮", () => {
     const questions = [
       { id: "q1", type: "memory" as const, question: "问 1", answer: "答 1" },
     ];
-    const quizBackup = await exportProgress(
-      emptyState(),
-      "hash_quiz",
-      questions,
-    );
+    const quizHash = "aaaa000011112222";
+    const memoryHash = "bbbb000011112222";
+    const quizBackup = await exportProgress(emptyState(), quizHash, questions);
     const memoryBackup = await exportProgress(
       {
         ...emptyState(),
         memory: { progress: {}, settings: createDefaultMemorySettings() },
       },
-      "hash_mem",
+      memoryHash,
       questions,
     );
 
     // 刷题备份导入记忆库：拒绝
     const quizIntoMemory = await parseImportedProgress(
       quizBackup,
-      "hash_quiz",
+      quizHash,
       questions,
       "memory",
     );
     expect(quizIntoMemory.ok).toBe(false);
+    if (!quizIntoMemory.ok) {
+      expect(quizIntoMemory.error).toMatch(/属于刷题模式/);
+    }
 
     // 记忆备份导入刷题库：拒绝
     const memoryIntoQuiz = await parseImportedProgress(
       memoryBackup,
-      "hash_mem",
+      memoryHash,
       questions,
       "quiz",
     );
     expect(memoryIntoQuiz.ok).toBe(false);
+    if (!memoryIntoQuiz.ok) {
+      expect(memoryIntoQuiz.error).toMatch(/属于记忆模式/);
+    }
   });
 
   it("复习中触发跨天 reloadFromStorage：同步更新 savedSessions 为今日会话，继续作答后刷新不丢进度", () => {
