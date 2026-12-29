@@ -13,13 +13,14 @@
 
   import { Separator } from "$lib/components/ui/separator";
   import { prefersReducedMotion } from "$lib/utils";
-  import { formatAbsoluteTime, formatRelativeTime } from "$lib/time";
+  import { formatAbsoluteTime } from "$lib/time";
   import { slide } from "svelte/transition";
   import { EASE_OUT } from "@/config/motion";
   import SyncSettings from "./SyncSettings.svelte";
+  import SettingsCollapsible from "./SettingsCollapsible.svelte";
+  import IconDatabase from "@tabler/icons-svelte/icons/database";
   import IconDownload from "@tabler/icons-svelte/icons/download";
   import IconUpload from "@tabler/icons-svelte/icons/upload";
-  import IconHistory from "@tabler/icons-svelte/icons/history";
   import IconTrashX from "@tabler/icons-svelte/icons/trash-x";
   import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
   import AnimatedNumber from "$lib/components/AnimatedNumber.svelte";
@@ -34,12 +35,9 @@
   import {
     clearAllLocalStorage,
     createLocalBackup,
-    getPreSyncBackupMeta,
     parseLocalBackup,
     restoreLocalBackup,
-    restorePreSyncBackup,
     type LocalBackupData,
-    type PreSyncBackupMeta,
   } from "@/features/sync/localBackup";
   import {
     applySoundEnabledPreference,
@@ -162,15 +160,6 @@
     }
   }
 
-  let preSyncBackup = $state<PreSyncBackupMeta | null>(getPreSyncBackupMeta());
-
-  $effect(() => {
-    preSyncBackup = getPreSyncBackupMeta();
-    return syncEngine.subscribe(() => {
-      preSyncBackup = getPreSyncBackupMeta();
-    });
-  });
-
   function applyPendingBackup(): void {
     if (!pendingBackup) return;
     const { data } = pendingBackup;
@@ -186,30 +175,6 @@
     } catch (e) {
       showToast(
         "恢复备份失败",
-        e instanceof Error ? e.message : "未知错误",
-        "destructive",
-      );
-    }
-  }
-
-  function handleRestorePreSyncBackup(): void {
-    try {
-      const summary = restorePreSyncBackup();
-      if (!summary) {
-        preSyncBackup = null;
-        showToast("暂无可恢复的同步前备份", undefined, "destructive");
-        return;
-      }
-      syncEngine.clearTransientUiState();
-      appSound.play("data-imported");
-      showToast(
-        "已恢复同步前备份",
-        `已恢复 ${summary.totalBanks} 个题库与全局设置。`,
-        "success",
-      );
-    } catch (e) {
-      showToast(
-        "恢复同步前备份失败",
         e instanceof Error ? e.message : "未知错误",
         "destructive",
       );
@@ -340,62 +305,44 @@
 
 <Separator />
 
-<section class="flex flex-col gap-2.5">
-  <p class="text-xs font-medium text-muted-foreground">本地数据</p>
-  <div class="flex gap-2">
-    <Button
-      variant="outline"
-      size="sm"
-      class="flex-1 gap-1.5"
-      onclick={handleExportBackup}
-    >
-      <IconDownload size={14} stroke={1.75} />
-      导出完整备份
-    </Button>
-    <Button
-      variant="outline"
-      size="sm"
-      class="flex-1 gap-1.5"
-      onclick={openBackupFilePicker}
-    >
-      <IconUpload size={14} stroke={1.75} />
-      从备份恢复
-    </Button>
-  </div>
-  {#if preSyncBackup}
-    {@const backup = preSyncBackup}
+<section>
+  <SettingsCollapsible title="数据管理" variant="section">
+    {#snippet icon()}
+      <IconDatabase size={15} stroke={2} />
+    {/snippet}
+    <div class="flex gap-2">
+      <Button
+        variant="outline"
+        size="sm"
+        class="flex-1 gap-1.5"
+        onclick={handleExportBackup}
+      >
+        <IconDownload size={14} stroke={1.75} />
+        导出完整备份
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        class="flex-1 gap-1.5"
+        onclick={openBackupFilePicker}
+      >
+        <IconUpload size={14} stroke={1.75} />
+        从备份恢复
+      </Button>
+    </div>
     <ConfirmActionButton
       variant="outline"
       size="sm"
-      class="w-full gap-1.5"
-      title={formatAbsoluteTime(backup.savedAt)}
-      onConfirm={handleRestorePreSyncBackup}
+      class="w-full gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+      confirmClass="border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground"
+      onConfirm={handleClearLocalCache}
     >
       {#snippet children({ confirming })}
-        <IconHistory size={14} stroke={1.75} />
-        {confirming
-          ? "再次点击以覆盖当前本地数据"
-          : `恢复上次同步前备份（${formatRelativeTime(backup.savedAt, Date.now())} · ${backup.bankCount} 个题库）`}
+        <IconTrashX size={14} stroke={1.75} />
+        {confirming ? "再次点击以清空全部本地数据" : "清空本地缓存"}
       {/snippet}
     </ConfirmActionButton>
-  {:else}
-    <Button variant="outline" size="sm" class="w-full gap-1.5" disabled>
-      <IconHistory size={14} stroke={1.75} />
-      恢复上次同步前备份
-    </Button>
-  {/if}
-  <ConfirmActionButton
-    variant="outline"
-    size="sm"
-    class="w-full gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
-    confirmClass="border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground"
-    onConfirm={handleClearLocalCache}
-  >
-    {#snippet children({ confirming })}
-      <IconTrashX size={14} stroke={1.75} />
-      {confirming ? "再次点击以清空全部本地数据" : "清空本地缓存"}
-    {/snippet}
-  </ConfirmActionButton>
+  </SettingsCollapsible>
 </section>
 
 <input

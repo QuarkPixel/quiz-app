@@ -20,15 +20,21 @@
   import IconCloudUp from "@tabler/icons-svelte/icons/cloud-up";
   import IconCloudUpload from "@tabler/icons-svelte/icons/cloud-upload";
   import IconCloudDownload from "@tabler/icons-svelte/icons/cloud-download";
+  import IconHistory from "@tabler/icons-svelte/icons/history";
   import IconTrashX from "@tabler/icons-svelte/icons/trash-x";
   import IconDatabasePlus from "@tabler/icons-svelte/icons/database-plus";
   import IconEdit from "@tabler/icons-svelte/icons/edit";
   import IconEye from "@tabler/icons-svelte/icons/eye";
   import IconEyeOff from "@tabler/icons-svelte/icons/eye-off";
-  import IconChevronDown from "@tabler/icons-svelte/icons/chevron-down";
   import IconCheck from "@tabler/icons-svelte/icons/check";
   import { toastStore } from "@/features/toast.svelte";
-  import { playSettingChoice, playSettingToggle } from "@/sound";
+  import { appSound, playSettingChoice, playSettingToggle } from "@/sound";
+  import SettingsCollapsible from "./SettingsCollapsible.svelte";
+  import {
+    getPreSyncBackupMeta,
+    restorePreSyncBackup,
+    type PreSyncBackupMeta,
+  } from "@/features/sync/localBackup";
   import { syncConfigStore } from "@/features/sync/config.svelte";
   import { syncEngine } from "@/features/sync/engine.svelte";
   import { toneOf } from "@/features/sync/indicator";
@@ -120,8 +126,41 @@
    */
   let now = $state(Date.now());
 
-  /** 「更多设置」展开：自动同步 + 两个覆盖按钮收在里面。 */
+  /** 「更多设置」展开：自动同步、强制覆盖与同步前备份收在里面。 */
   let detailsOpen = $state(false);
+
+  let preSyncBackup = $state<PreSyncBackupMeta | null>(getPreSyncBackupMeta());
+
+  $effect(() => {
+    preSyncBackup = getPreSyncBackupMeta();
+    return syncEngine.subscribe(() => {
+      preSyncBackup = getPreSyncBackupMeta();
+    });
+  });
+
+  function handleRestorePreSyncBackup(): void {
+    try {
+      const summary = restorePreSyncBackup();
+      if (!summary) {
+        preSyncBackup = null;
+        toastStore.show("暂无可恢复的同步前备份", undefined, "destructive");
+        return;
+      }
+      syncEngine.clearTransientUiState();
+      appSound.play("data-imported");
+      toastStore.show(
+        "已恢复同步前备份",
+        `已恢复 ${summary.totalBanks} 个题库与全局设置。`,
+        "success",
+      );
+    } catch (e) {
+      toastStore.show(
+        "恢复同步前备份失败",
+        e instanceof Error ? e.message : "未知错误",
+        "destructive",
+      );
+    }
+  }
 
   // ── 云端代码片段的选择 ──
   // 列表与选中的 id 都不在这里了：它们只存在于 `panel` 的 `verified` 那一支，
@@ -1055,110 +1094,154 @@
 
         <!--
                     ── 更多设置 ────────────────────────────────────────
-                    自动同步 + 两个覆盖按钮都收在这儿：它们不是日常动作，
+                    自动同步、强制覆盖与同步前备份都收在这儿：它们不是日常动作，
                     全摊在外面会让面板看上去一堆按钮。
                 -->
-        <div>
-          <Button
-            variant="ghost"
-            size="sm"
-            class="w-full justify-start bg-transparent! p-0"
-            aria-expanded={detailsOpen}
-            onclick={() => {
-              detailsOpen = !detailsOpen;
-              playSettingToggle(detailsOpen);
-            }}
-          >
-            <IconChevronDown
-              size={15}
-              stroke={1.5}
-              class={cn(
-                "transition-transform duration-200 ease-emphasized motion-reduce:transition-none",
-                detailsOpen && "rotate-180",
-              )}
+        <SettingsCollapsible title="更多设置" bind:open={detailsOpen}>
+          <div class="flex items-center justify-between gap-3">
+            <!-- 提示直接挂在这个 label 上：不用再多一个小问号按钮 -->
+            <Tooltip.Root>
+              <Tooltip.Trigger>
+                {#snippet child({ props })}
+                  <Label {...props} for="sync-auto" class="text-sm font-normal">
+                    自动同步
+                  </Label>
+                {/snippet}
+              </Tooltip.Trigger>
+              <Tooltip.Content side="top" align="start" class="max-w-64">
+                <span class="text-xs">
+                  停止编辑 20 秒后自动上传；每 3
+                  分钟同步一次。关闭后仅支持手动同步。
+                </span>
+              </Tooltip.Content>
+            </Tooltip.Root>
+            <Switch
+              id="sync-auto"
+              checked={autoSync}
+              onCheckedChange={(checked) => setAutoSync(checked)}
+              size="sm"
             />
-            更多设置
-          </Button>
+          </div>
 
-          {#if detailsOpen}
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex min-w-0 flex-col">
+              <span class="text-sm font-normal">上次同步前备份</span>
+              <span
+                class="truncate text-xs text-muted-foreground tabular-nums"
+                title={preSyncBackup
+                  ? formatAbsoluteTime(preSyncBackup.savedAt)
+                  : undefined}
+              >
+                {#if preSyncBackup}
+                  {`${formatRelativeTime(preSyncBackup.savedAt, now)} · ${preSyncBackup.bankCount} 个题库`}
+                {:else}
+                  暂无备份
+                {/if}
+              </span>
+            </div>
+            {#if preSyncBackup}
+              {@const backup = preSyncBackup}
+              <ConfirmActionButton
+                variant="outline"
+                size="sm"
+                class="shrink-0 gap-1.5"
+                confirmClass="ring-destructive/40 ring-2"
+                idleLabel="恢复上次同步前备份"
+                confirmLabel="再次点击以覆盖当前本地数据"
+                idleTitle={formatAbsoluteTime(backup.savedAt)}
+                disabled={anyBusy}
+                onConfirm={handleRestorePreSyncBackup}
+              >
+                {#snippet children({ confirming })}
+                  <IconHistory size={14} stroke={1.75} />
+                  {confirming ? "确认恢复" : "恢复备份"}
+                {/snippet}
+              </ConfirmActionButton>
+            {:else}
+              <Button
+                variant="outline"
+                size="sm"
+                class="shrink-0 gap-1.5"
+                disabled
+              >
+                <IconHistory size={14} stroke={1.75} />
+                恢复备份
+              </Button>
+            {/if}
+          </div>
+
+          <div
+            class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+          >
+            <span class="shrink-0 text-sm font-normal">手动管理</span>
             <div
-              class="mt-2 flex flex-wrap items-center gap-2"
-              transition:slide={{
-                duration: prefersReducedMotion ? 0 : 200,
-                easing: EASE_OUT,
-              }}
+              role="group"
+              aria-label="手动管理"
+              data-slot="button-group"
+              class="inline-flex items-center"
             >
-              <!-- 提示直接挂在这个 label 上：不用再多一个小问号按钮 -->
               <Tooltip.Root>
                 <Tooltip.Trigger>
                   {#snippet child({ props })}
-                    <Label
+                    <ConfirmActionButton
                       {...props}
-                      for="sync-auto"
-                      class="flex shrink-0 items-center gap-1.5 text-xs font-normal"
+                      variant="outline"
+                      size="sm"
+                      class="relative shrink-0 gap-1.5 rounded-r-none! focus-visible:z-(--z-local)"
+                      confirmClass="z-(--z-local) ring-destructive/40 ring-2"
+                      idleLabel="上传云端"
+                      confirmLabel="确认覆盖"
+                      idleTitle=""
+                      confirmTitle=""
+                      idleAriaLabel="用本地覆盖云端"
+                      confirmAriaLabel="确认用本地覆盖云端"
+                      disabled={anyBusy}
+                      onConfirm={() => forceUpload()}
                     >
-                      自动同步
-                      <Switch
-                        id="sync-auto"
-                        checked={autoSync}
-                        onCheckedChange={(checked) => setAutoSync(checked)}
-                        size="sm"
-                      />
-                    </Label>
+                      {#snippet children({ confirming })}
+                        <IconCloudUpload size={14} stroke={1.75} />
+                        {confirming ? "确认覆盖" : "上传云端"}
+                      {/snippet}
+                    </ConfirmActionButton>
                   {/snippet}
                 </Tooltip.Trigger>
-                <Tooltip.Content side="top" align="start" class="max-w-64">
-                  <span class="text-xs">
-                    停止编辑 20 秒后自动上传；每 3
-                    分钟同步一次。关闭后仅支持手动同步。
-                  </span>
+                <Tooltip.Content side="top" align="center">
+                  <span class="text-xs">用本地覆盖云端</span>
                 </Tooltip.Content>
               </Tooltip.Root>
 
-              <span
-                class="hidden h-4 w-px shrink-0 bg-border sm:block"
-                aria-hidden="true"
-              ></span>
-
-              <div class="flex min-w-48 flex-1 gap-1.5">
-                <ConfirmActionButton
-                  variant="secondary"
-                  size="xs"
-                  class="min-w-0 flex-1"
-                  confirmClass="ring-destructive/40 ring-2"
-                  idleLabel="用本地覆盖云端"
-                  confirmLabel="确认覆盖"
-                  disabled={anyBusy}
-                  onConfirm={() => forceUpload()}
-                >
-                  {#snippet children({ confirming })}
-                    <IconCloudUpload size={13} stroke={1.5} />
-                    <span class="truncate">
-                      {confirming ? "确认覆盖" : "用本地覆盖云端"}
-                    </span>
+              <Tooltip.Root>
+                <Tooltip.Trigger>
+                  {#snippet child({ props })}
+                    <ConfirmActionButton
+                      {...props}
+                      variant="outline"
+                      size="sm"
+                      class="relative -ml-px shrink-0 gap-1.5 rounded-l-none! focus-visible:z-(--z-local)"
+                      confirmClass="z-(--z-local) ring-destructive/40 ring-2"
+                      idleLabel="覆盖本地"
+                      confirmLabel="确认覆盖"
+                      idleTitle=""
+                      confirmTitle=""
+                      idleAriaLabel="用云端覆盖本地"
+                      confirmAriaLabel="确认用云端覆盖本地"
+                      disabled={anyBusy}
+                      onConfirm={() => forceDownload()}
+                    >
+                      {#snippet children({ confirming })}
+                        <IconCloudDownload size={14} stroke={1.75} />
+                        {confirming ? "确认覆盖" : "覆盖本地"}
+                      {/snippet}
+                    </ConfirmActionButton>
                   {/snippet}
-                </ConfirmActionButton>
-                <ConfirmActionButton
-                  variant="secondary"
-                  size="xs"
-                  class="min-w-0 flex-1"
-                  confirmClass="ring-destructive/40 ring-2"
-                  idleLabel="用云端覆盖本地"
-                  confirmLabel="确认覆盖"
-                  disabled={anyBusy}
-                  onConfirm={() => forceDownload()}
-                >
-                  {#snippet children({ confirming })}
-                    <IconCloudDownload size={13} stroke={1.5} />
-                    <span class="truncate">
-                      {confirming ? "确认覆盖" : "用云端覆盖本地"}
-                    </span>
-                  {/snippet}
-                </ConfirmActionButton>
-              </div>
+                </Tooltip.Trigger>
+                <Tooltip.Content side="top" align="center">
+                  <span class="text-xs">用云端覆盖本地</span>
+                </Tooltip.Content>
+              </Tooltip.Root>
             </div>
-          {/if}
-        </div>
+          </div>
+        </SettingsCollapsible>
       {/if}
     </div>
   {/if}

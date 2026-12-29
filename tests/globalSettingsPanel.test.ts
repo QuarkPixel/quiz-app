@@ -136,4 +136,29 @@ describe("音效与音量子项", () => {
     );
     expect(play).toHaveBeenLastCalledWith("setting-choice");
   });
+
+  it("数据管理默认收起，展开后显示导出/恢复/清空按钮，不含同步前备份", () => {
+    mountPanel();
+
+    const findBtn = (label: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>("button")].find((el) =>
+        el.textContent?.includes(label),
+      );
+
+    const toggle = findBtn("数据管理");
+    expect(toggle, "应有「数据管理」折叠触发按钮").toBeDefined();
+    expect(toggle!.getAttribute("aria-expanded")).toBe("false");
+    expect(findBtn("导出完整备份")).toBeUndefined();
+    expect(findBtn("清空本地缓存")).toBeUndefined();
+
+    toggle!.click();
+    flushSync();
+
+    expect(toggle!.getAttribute("aria-expanded")).toBe("true");
+    expect(findBtn("导出完整备份")).toBeDefined();
+    expect(findBtn("从备份恢复")).toBeDefined();
+    expect(findBtn("清空本地缓存")).toBeDefined();
+    expect(findBtn("恢复上次同步前备份")).toBeUndefined();
+    expect(findBtn("恢复备份")).toBeUndefined();
+  });
 });

@@ -287,11 +287,11 @@
             class="mt-0.5 shrink-0 text-warning"
           />
           <p>
-            「更多设置」中的<strong class="text-foreground">
-              「用本地覆盖云端」
-            </strong>与<strong class="text-foreground">
-              「用云端覆盖本地」
-            </strong>不检查冲突，也不合并内容，而是直接以所选一端替换另一端。请确认两边数据状态后再执行。
+            「更多设置」中手动管理的<strong class="text-foreground">
+              「上传云端」
+            </strong>（用本地覆盖云端）与<strong class="text-foreground">
+              「覆盖本地」
+            </strong>（用云端覆盖本地）不检查冲突，也不合并内容，而是直接以所选一端替换另一端。请确认两边数据状态后再执行。
           </p>
         </div>
       </section>

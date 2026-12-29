@@ -18,6 +18,7 @@ import "@/components/settings/SyncGuideDrawer.svelte";
 import { SyncHarness } from "./helpers/syncSupport";
 import { syncConfigStore } from "@/features/sync/config.svelte";
 import { syncEngine } from "@/features/sync/engine.svelte";
+import { savePreSyncBackup } from "@/features/sync/localBackup";
 import { installStorageHook } from "@/features/sync/storage";
 import { toastStore } from "@/features/toast.svelte";
 
@@ -642,22 +643,52 @@ describe("云同步设置面板", () => {
     expect(note().textContent).toContain("还没同步过");
   });
 
-  test("「立即同步」默认可见；覆盖按钮与自动同步收进「更多设置」", () => {
+  test("「立即同步」默认可见；自动同步、覆盖按钮与同步前备份收进「更多设置」表单行", () => {
     syncConfigStore.update({ gistId: "g1" });
     render();
 
     expect(button("立即同步")).toBeDefined();
 
-    // 默认收起：覆盖按钮和自动同步都不在
-    expect(button("用本地覆盖云端")).toBeUndefined();
+    // 默认收起：覆盖按钮、自动同步与同步前备份都不在
+    expect(button("上传云端")).toBeUndefined();
+    expect(button("恢复备份")).toBeUndefined();
     expect(target.querySelectorAll('button[role="switch"]').length).toBe(1);
 
     openDetails();
-    expect(button("用本地覆盖云端")).toBeDefined();
-    expect(button("用云端覆盖本地")).toBeDefined();
+    expect(button("上传云端")?.getAttribute("aria-label")).toBe(
+      "用本地覆盖云端",
+    );
+    expect(button("覆盖本地")?.getAttribute("aria-label")).toBe(
+      "用云端覆盖本地",
+    );
+    expect(button("恢复备份")?.disabled).toBe(true);
+    expect(text()).toContain("暂无备份");
     // 展开后多了「自动同步」那个 switch，而且提示挂在它的 label 上
     expect(target.querySelectorAll('button[role="switch"]').length).toBe(2);
     expect(byLabel("关于自动同步"), "不再单独放一个问号按钮").toBeUndefined();
+  });
+
+  test("「更多设置」中的同步前备份有存档时展示摘要并可二次确认恢复", () => {
+    const h = new SyncHarness();
+    h.seedBank(HASH, "测试题库", "first");
+    syncConfigStore.update({ enabled: true, token: "tok", gistId: "g1" });
+    expect(savePreSyncBackup()).toBe(true);
+    render();
+
+    openDetails();
+    const restoreBtn = button("恢复备份");
+    expect(restoreBtn).toBeDefined();
+    expect(restoreBtn!.disabled).toBe(false);
+    expect(text()).toContain("1 个题库");
+
+    restoreBtn!.click();
+    flushSync();
+    expect(button("确认恢复")).toBeDefined();
+
+    button("确认恢复")!.click();
+    flushSync();
+    expect(toastStore.current?.title).toBe("已恢复同步前备份");
+    expect(toastStore.current?.variant).toBe("success");
   });
 
   test("展示页那个小按钮：成功亮 2 秒绿勾再自己恢复，失败变红并弹提示", async () => {
