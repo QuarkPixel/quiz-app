@@ -18,6 +18,7 @@ import {
   encodeEnvelope,
 } from "@/lib/compressedEnvelope";
 import { fromBase64url, inflateRaw } from "@/lib/compression";
+import { CONTENT_HASH_RE } from "@/lib/hash";
 import { isRecord } from "@/lib/utils";
 import { normalizeDayKey } from "@/features/memory/day";
 import {
@@ -409,8 +410,8 @@ function decodeProgressEnvelopePayload(
   ) {
     throw new Error("数据格式无效：进度格式版本不支持。");
   }
-  if (typeof raw.hash !== "string" || raw.hash.length === 0) {
-    throw new Error("数据格式无效：缺少题库内容哈希。");
+  if (typeof raw.hash !== "string" || !CONTENT_HASH_RE.test(raw.hash)) {
+    throw new Error("数据格式无效：题库内容哈希格式错误。");
   }
   if (raw.mode !== "quiz" && raw.mode !== "memory") {
     throw new Error("数据格式无效：题库模式不支持。");

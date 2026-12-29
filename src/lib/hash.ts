@@ -105,6 +105,9 @@ export async function sha1Hex(text: string): Promise<string> {
   return sha1HexFallback(text);
 }
 
+/** 题库内容哈希格式（SHA-1 hex 前 16 位小写字符）。 */
+export const CONTENT_HASH_RE = /^[0-9a-f]{16}$/;
+
 export async function hashQuestionsJson(
   canonicalJson: string,
 ): Promise<string> {

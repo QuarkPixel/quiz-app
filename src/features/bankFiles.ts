@@ -1,9 +1,9 @@
 import { parseBankFileJson, tryParseProgressFileJson } from "../lib/bankFile";
 import {
   PROGRESS_ENVELOPE_KIND,
-  decodeEnvelope,
+  decodeEnvelopeResult,
 } from "../lib/compressedEnvelope";
-import { hashQuestionsJson } from "../lib/hash";
+import { CONTENT_HASH_RE, hashQuestionsJson } from "../lib/hash";
 import { isRecord } from "../lib/utils";
 import type {
   BankContentMatch,
@@ -20,23 +20,34 @@ const CLIPBOARD_DISPLAY_NAME = "剪贴板内容";
 const CLIPBOARD_BANK_NAME = "剪贴板题库";
 /** 历史进度备份码格式：`<16位小写hex内容哈希>.<base64url>` */
 const PROGRESS_CODE_RE = /^([0-9a-f]{16})\.[A-Za-z0-9_-]+$/;
-const CONTENT_HASH_RE = /^[0-9a-f]{16}$/;
+
+type ExtractProgressHashResult =
+  | { ok: true; hash: string }
+  | { ok: false; reason: "not-progress" | "unsupported-version" | "corrupt" };
 
 async function extractProgressContentHash(
   stateStr: string,
-): Promise<string | null> {
+): Promise<ExtractProgressHashResult> {
   const trimmed = stateStr.trim();
   const legacyMatch = PROGRESS_CODE_RE.exec(trimmed);
-  if (legacyMatch) return legacyMatch[1];
+  if (legacyMatch) return { ok: true, hash: legacyMatch[1] };
 
-  if (!trimmed.startsWith("{")) return null;
-  const decoded = await decodeEnvelope(trimmed);
-  if (decoded === null) return null;
+  if (!trimmed.startsWith("{")) return { ok: false, reason: "not-progress" };
+  const envelope = await decodeEnvelopeResult(trimmed);
+  if (!envelope.ok) {
+    if (envelope.reason === "unsupported-version") {
+      return { ok: false, reason: "unsupported-version" };
+    }
+    if (envelope.reason === "corrupt") {
+      return { ok: false, reason: "corrupt" };
+    }
+    return { ok: false, reason: "not-progress" };
+  }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(decoded);
+    parsed = JSON.parse(envelope.json);
   } catch {
-    return null;
+    return { ok: false, reason: "corrupt" };
   }
   if (
     isRecord(parsed) &&
@@ -44,9 +55,9 @@ async function extractProgressContentHash(
     typeof parsed.hash === "string" &&
     CONTENT_HASH_RE.test(parsed.hash)
   ) {
-    return parsed.hash;
+    return { ok: true, hash: parsed.hash };
   }
-  return null;
+  return { ok: false, reason: "not-progress" };
 }
 
 export interface BankFileMessage {
@@ -309,14 +320,20 @@ async function importRawContent(
         }),
       };
     }
-    const contentHash = await extractProgressContentHash(progressFile.state);
-    if (!contentHash) {
+    const hashResult = await extractProgressContentHash(progressFile.state);
+    if (!hashResult.ok) {
       return {
         kind: "done",
         outcome: failure({
           kind: "invalid",
           fileName,
-          errors: ["进度备份格式无效。"],
+          errors: [
+            hashResult.reason === "unsupported-version"
+              ? "进度信封版本不支持，请更新应用后重试。"
+              : hashResult.reason === "corrupt"
+                ? "进度信封已损坏，无法解码或解压。"
+                : "进度备份格式无效。",
+          ],
         }),
       };
     }
@@ -324,15 +341,32 @@ async function importRawContent(
       source,
       fileName,
       progressFile.state,
-      contentHash,
+      hashResult.hash,
     );
   }
 
   // 情况 1c：裸粘贴的新格式进度压缩信封（`{ v, d }`）
   if (trimmed.startsWith("{")) {
-    const envelopeHash = await extractProgressContentHash(trimmed);
-    if (envelopeHash !== null) {
-      return importProgressCode(source, fileName, trimmed, envelopeHash);
+    const hashResult = await extractProgressContentHash(trimmed);
+    if (hashResult.ok) {
+      return importProgressCode(source, fileName, trimmed, hashResult.hash);
+    }
+    if (
+      hashResult.reason === "unsupported-version" ||
+      hashResult.reason === "corrupt"
+    ) {
+      return {
+        kind: "done",
+        outcome: failure({
+          kind: "invalid",
+          fileName,
+          errors: [
+            hashResult.reason === "unsupported-version"
+              ? "进度信封版本不支持，请更新应用后重试。"
+              : "进度信封已损坏，无法解码或解压。",
+          ],
+        }),
+      };
     }
   }
 
@@ -601,15 +635,6 @@ export class BankImportSession {
   }
 }
 
-/**
- * 计算题库的加权学习进度百分比（0–100，四舍五入）。
- *
- * 与两个模式的进度条共用同一套层级权重公式 `(maxLevel - level) / maxLevel`：
- * - 已掌握计 1；
- * - 刷题模式：`activePool` 中的题目按剩余连对层级计权；
- * - 记忆模式：`reviewing` 卡片按对数稳定进度所属色阶计权（刚进复习也有基础权重，越接近毕业越接近 1），
- *   `learning` 处于最暖层级权重为 0。
- */
 export function downloadTextFile(filename: string, content: string): void {
   const blob = new Blob([content], { type: "application/json" });
   const url = URL.createObjectURL(blob);

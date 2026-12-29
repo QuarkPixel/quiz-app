@@ -20,7 +20,7 @@ import {
 } from "@/features/memory/algorithm";
 import type { MemoryQuestion, MemoryStoredState, StoredState } from "@/types";
 
-const HASH = "mem0abcdef123456";
+const HASH = "0123abcdef123456";
 const BASE_TIME = new Date(2025, 2, 10, 8, 0, 0).getTime();
 
 const QUESTIONS: MemoryQuestion[] = [
