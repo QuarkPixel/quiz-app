@@ -194,7 +194,6 @@
                 {...props}
                 class="sidebar-bank-action top-1/2! right-1.5 -translate-y-1/2 cursor-pointer"
                 onclick={onPrepareDropdownMenu}
-                showOnHover={!isActive}
               >
                 <IconDots size={14} stroke={1.75} />
                 <span class="sr-only">操作</span>
@@ -302,20 +301,41 @@
         translate 200ms var(--ease-emphasized) 50ms;
     }
 
-    :global(.sidebar-bank-action) {
+    /* 仅桌面端展开态接管显隐与右侧滑入（折叠态交回 sidebar-menu-action 原语的
+       group-data-[collapsible=icon]:* 规则处理）；
+       使用 transform 而非 translate，避免与 Tailwind v4 的 -translate-y-1/2（独立 translate 属性）冲突。 */
+    :global(
+      [data-slot="sidebar"]:not([data-collapsible="icon"]) .sidebar-bank-action
+    ) {
       opacity: 0;
       transform: translateX(0.375rem);
       pointer-events: none;
       transition:
         opacity 120ms var(--ease-out) 0ms,
-        transform 150ms var(--ease-out) 0ms;
+        transform 150ms var(--ease-out) 0ms,
+        scale 150ms var(--ease-emphasized) 0ms;
     }
 
-    :global([data-sidebar="menu-item"]:hover .sidebar-bank-action),
-    :global([data-sidebar="menu-item"]:focus-within .sidebar-bank-action),
-    :global([data-sidebar="menu-item"] .sidebar-bank-action[data-state="open"]),
     :global(
-      [data-sidebar="menu-item"]:has([data-sidebar="menu-button"][data-active])
+      [data-slot="sidebar"]:not([data-collapsible="icon"])
+        [data-sidebar="menu-item"]:hover
+        .sidebar-bank-action
+    ),
+    :global(
+      [data-slot="sidebar"]:not([data-collapsible="icon"])
+        [data-sidebar="menu-item"]:focus-within
+        .sidebar-bank-action
+    ),
+    :global(
+      [data-slot="sidebar"]:not([data-collapsible="icon"])
+        [data-sidebar="menu-item"]
+        .sidebar-bank-action[data-state="open"]
+    ),
+    :global(
+      [data-slot="sidebar"]:not([data-collapsible="icon"])
+        [data-sidebar="menu-item"]:has(
+          [data-sidebar="menu-button"][data-active]
+        )
         .sidebar-bank-action
     ) {
       opacity: 1;
@@ -323,7 +343,8 @@
       pointer-events: auto;
       transition:
         opacity 150ms var(--ease-emphasized) 60ms,
-        transform 180ms var(--ease-emphasized) 60ms;
+        transform 180ms var(--ease-emphasized) 60ms,
+        scale 150ms var(--ease-emphasized) 0ms;
     }
   }
 
