@@ -101,7 +101,7 @@ function answerOnce(): void {
 
 function exitRound(): void {
   const trigger = document.querySelector<HTMLElement>(
-    'button[aria-label="退出本轮"]',
+    'button[aria-label="返回"]',
   )!;
   trigger.dispatchEvent(new MouseEvent("mouseenter"));
   flushSync();

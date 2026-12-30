@@ -10,13 +10,13 @@
   import IconHandStop from "@tabler/icons-svelte/icons/hand-stop";
 
   /**
-   * 本轮的两颗操作：退出本轮（保留进度）与结束本轮（作废、下次开新一轮）。
+   * 本轮的两颗操作：返回（保留本轮与进度）与结束本轮（保留单题进度、下次开新一轮）。
    *
    * 它住在**顶部固定区**（`ViewShell` 的 `header` 槽）里，所以滚到哪儿都在——
    * 以前它跟着内容一起滚，学到一半想退出得先滚回顶上。
    *
    * 交互沿用旧版：平时只有一颗返回箭头；指针落在箭头上（或键盘焦点进来、
-   * 或触屏）才依次长出「退出本轮」文案 → 分割线 → 「结束本轮」。
+   * 或触屏）才依次长出「返回」文案 → 分割线 → 「结束本轮」。
    * 三部分各有自己的**壳**（`data-reveal-part`），壳占的位置就是最终位置、
    * 自己不参与动画；动画全在里面的元素上（transform + opacity），
    * 唯一的例外是文案的宽度（它得从 0 长出来，否则文字要么在要么不在）。
@@ -51,7 +51,7 @@
     easing: (t: number) => number;
   }
 
-  /** 「退出本轮」文案：`cubicOut` 进、`cubicIn` 出 */
+  /** 「返回」文案：`cubicOut` 进、`cubicIn` 出 */
   const labelIn: RevealOptions = {
     duration: prefersReducedMotion ? 0 : REVEAL_IN_MS,
     delay: 0,
@@ -119,19 +119,19 @@
             variant="ghost"
             size="sm"
             class="gap-0"
-            aria-label="退出本轮"
+            aria-label="返回"
             onmouseenter={() => (triggerHovered = true)}
             onclick={() => session.exitSession()}
           >
             <IconArrowLeft size={16} stroke={1.75} class="size-4" />
             {#if revealed}
-              <!-- 标签长在按钮**里面**：点文字也是退出，不是一个看得见点不着的摆设 -->
+              <!-- 标签长在按钮**里面**：点文字也是返回，不是一个看得见点不着的摆设 -->
               <span
                 class="ml-1.5 block"
                 in:expandLabel={labelIn}
                 out:expandLabel={labelOut}
               >
-                退出本轮
+                返回
               </span>
             {/if}
           </PointerBlurButton>
@@ -142,9 +142,9 @@
       {#if revealed}
         <Tooltip.Content side="bottom" class="flex-col items-start gap-0.5">
           <span class="flex items-center gap-2">
-            暂时退出<Kbd class="text-xs">Esc</Kbd>
+            返回<Kbd class="text-xs">Esc</Kbd>
           </span>
-          <span class="text-background/70">保留进度</span>
+          <span class="text-background/70">保留本轮与进度</span>
         </Tooltip.Content>
       {/if}
     </Tooltip.Root>
@@ -186,7 +186,7 @@
             side="bottom"
             class="pointer-events-none flex-col items-start gap-0.5"
           >
-            <span>完全退出</span>
+            <span>保留进度</span>
             <span class="text-background/70">下次开启新一轮</span>
           </Tooltip.Content>
         {/if}

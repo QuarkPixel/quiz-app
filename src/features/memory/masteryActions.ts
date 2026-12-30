@@ -4,7 +4,6 @@ import type {
   MemoryQuestion,
   MemoryRoundState,
   MemorySessionsState,
-  MemoryStoredState,
   RuntimeState,
 } from "@/types";
 import { nextRev } from "@/lib/rev";
@@ -50,29 +49,6 @@ export function removeCardFromSavedReview(
     ...savedSessions,
     review: removeCardFromReviewSession(review, id, nextRev(review.rev)),
   };
-}
-
-/**
- * 把指定集合里「学到一半」（`state: "learning"`）的卡退回「未学习」。
- */
-export function resetMemoryLearningCards(
-  base: RuntimeState,
-  ids: ReadonlySet<string>,
-  savedSessions: MemorySessionsState | undefined,
-): MemoryStoredState {
-  const current = base.memory?.progress ?? {};
-  const progress: MemoryProgressMap = {};
-  let changed = false;
-  for (const [id, item] of Object.entries(current)) {
-    if (item.state === "learning" && ids.has(id)) {
-      changed = true;
-      continue;
-    }
-    progress[id] = item;
-  }
-  if (!changed)
-    return base.memory ?? memorySectionOf(base.memory, {}, savedSessions);
-  return memorySectionOf(base.memory, { progress }, savedSessions);
 }
 
 /**

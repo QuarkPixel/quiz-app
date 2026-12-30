@@ -195,15 +195,15 @@ function roundActionsRow(): HTMLElement {
 /** 箭头那颗按钮（悬停触发区就是它，测试里也按「指针落在它上面」来模拟） */
 function roundActionsTrigger(): HTMLElement {
   const trigger = roundActionsRow().querySelector<HTMLElement>(
-    'button[aria-label="退出本轮"]',
+    'button[aria-label="返回"]',
   );
-  if (!trigger) throw new Error("找不到悬停触发区（退出本轮那颗箭头）");
+  if (!trigger) throw new Error("找不到悬停触发区（返回那颗箭头）");
   return trigger;
 }
 
 /**
  * 把指针移到触发区上：平时两颗按钮都在（CSS 压到 60% 不透明度）、只有
- * 「退出本轮」四个字藏着；指到箭头上才点亮（`data-revealed="true"`）。
+ * 「返回」两个字藏着；指到箭头上才点亮（`data-revealed="true"`）。
  * 触屏是常亮，测试环境按鼠标算。
  */
 function hoverRoundActions(): void {
@@ -590,10 +590,10 @@ describe("答题主路径", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 记忆模式答题区那一行：「退出本轮」（只是退出）与「结束本轮」（作废并重开一轮）
+// 记忆模式答题区那一行：「返回」（保留本轮与进度）与「结束本轮」（保留单题进度并结束本轮）
 // ---------------------------------------------------------------------------
 
-describe("记忆模式：退出本轮 / 结束本轮", () => {
+describe("记忆模式：返回 / 结束本轮", () => {
   let view: Awaited<ReturnType<typeof mountView>> | null = null;
 
   afterEach(async () => {
@@ -603,7 +603,7 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
     localStorage.clear();
   });
 
-  it("「结束本轮」点两下确认 → 本轮作废、退出到首页（下次是新的一轮）", async () => {
+  it("「结束本轮」点两下确认 → 结束本轮并返回首页，保留单题进度", async () => {
     view = await mountView(MEMORY_BANK);
     buttonWithText("学习新的题目").click();
     flushSync();
@@ -613,17 +613,17 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
     expect(storedStreak(view.bank.id, "m1")).toBe(1);
 
     // 未点亮：三部分各占着自己的壳（位置不变），只是被样式压成 opacity 0，
-    // 唯一露着的是箭头；「退出本轮」的文案要悬停后才长出来
+    // 唯一露着的是箭头；「返回」的文案要悬停后才长出来
     expect(roundActionsRow().dataset.revealed).toBe("false");
     expect(
       roundActionsRow().querySelectorAll("[data-reveal-part]"),
     ).toHaveLength(3);
-    expect(toolbarButton("退出本轮").textContent?.trim()).toBe("");
+    expect(toolbarButton("返回").textContent?.trim()).toBe("");
 
     hoverRoundActions();
 
     expect(roundActionsRow().dataset.revealed).toBe("true");
-    expect(toolbarButton("退出本轮").textContent).toContain("退出本轮");
+    expect(toolbarButton("返回").textContent).toContain("返回");
 
     const stop = toolbarButton("结束本轮");
     expect(stop.textContent?.trim()).toBe("结束本轮");
@@ -635,13 +635,10 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
     expect(stop.textContent).not.toContain("？");
     expect(storedStreak(view.bank.id, "m1"), "第一下不该动进度").toBe(1);
 
-    // 第二下才真的结束：本轮作废，并像退出一样回首页
+    // 第二下才真的结束：本轮结束，保留单题进度并回首页
     stop.click();
     flushSync();
-    // 这一批「学到一半」的卡退回**未学习**——在模型里「未学习」只有一种表达：
-    // 没有那条进度。所以这里不是 streak 变 0，而是整条进度消失
-    // （这一轮又是唯一的存档内容，于是连整份存档都按「不留空壳」删掉了）
-    expect(storedStreak(view.bank.id, "m1")).toBeUndefined();
+    expect(storedStreak(view.bank.id, "m1")).toBe(1);
     expect(
       () => buttonWithText("学习新的题目"),
       "结束本轮之后应当回到首页",
@@ -667,7 +664,7 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
     expect(roundActionsRow().dataset.revealed).toBe("true");
   });
 
-  it("复习轮没有「结束本轮」：整行只剩退出那一颗", async () => {
+  it("复习轮没有「结束本轮」：整行只剩返回那一颗", async () => {
     view = await mountView(MEMORY_BANK, (hash) => {
       // 造一张今天到期的复习卡，才进得了复习轮
       saveState(hash, {
@@ -687,18 +684,18 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
     ).toBeNull();
     expect(
       roundActionsRow().querySelectorAll("[data-reveal-part]"),
-      "复习轮只剩退出那一部分",
+      "复习轮只剩返回那一部分",
     ).toHaveLength(1);
 
-    // 退出那颗照常：悬停长文案、点了回首页
+    // 返回那颗照常：悬停长文案、点了回首页
     hoverRoundActions();
-    expect(toolbarButton("退出本轮").textContent).toContain("退出本轮");
-    toolbarButton("退出本轮").click();
+    expect(toolbarButton("返回").textContent).toContain("返回");
+    toolbarButton("返回").click();
     flushSync();
     expect(() => buttonWithText("复习")).not.toThrow();
   });
 
-  it("「退出本轮」的文案同样要悬停才出来；它只退出，这一轮还留着", async () => {
+  it("「返回」的文案同样要悬停才出来；它只返回，这一轮还留着", async () => {
     view = await mountView(MEMORY_BANK);
     buttonWithText("学习新的题目").click();
     flushSync();
@@ -706,12 +703,12 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
     expect(storedStreak(view.bank.id, "m1")).toBe(1);
 
     // 平时按钮里只有那颗箭头，没有文字
-    expect(toolbarButton("退出本轮").textContent?.trim()).toBe("");
+    expect(toolbarButton("返回").textContent?.trim()).toBe("");
 
     hoverRoundActions();
-    expect(toolbarButton("退出本轮").textContent).toContain("退出本轮");
+    expect(toolbarButton("返回").textContent).toContain("返回");
 
-    toolbarButton("退出本轮").click();
+    toolbarButton("返回").click();
     flushSync();
 
     // 回首页了（「学习新的题目」又在），而这一轮的成绩没被清掉
@@ -721,7 +718,7 @@ describe("记忆模式：退出本轮 / 结束本轮", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 两颗按钮各带一句说明：退出与结束的区别就写在 tooltip 里
+// 两颗按钮各带一句说明：返回与结束的区别就写在 tooltip 里
 // ---------------------------------------------------------------------------
 
 describe("记忆模式：本轮两颗按钮的 tooltip", () => {
@@ -737,23 +734,23 @@ describe("记忆模式：本轮两颗按钮的 tooltip", () => {
 
   // 两颗各用一个挂载：同一时刻只开一份 tooltip，前一份还开着时后一个 trigger
   // 不会变成 active（bits-ui 的行为），挤在一起测只会互相干扰
-  it("退出本轮 = 暂时退出 / 保留进度", async () => {
+  it("返回 = 返回 / 保留本轮与进度", async () => {
     view = await mountView(MEMORY_BANK);
     buttonWithText("学习新的题目").click();
     flushSync();
     hoverRoundActions();
 
     // 提示里那个 `Esc` 是 Kbd，textContent 会把键帽文字连在一起
-    await expectTooltip(toolbarButton("退出本轮"), "暂时退出Esc 保留进度");
+    await expectTooltip(toolbarButton("返回"), "返回Esc 保留本轮与进度");
   });
 
-  it("结束本轮 = 完全退出 / 下次开启新一轮", async () => {
+  it("结束本轮 = 保留进度 / 下次开启新一轮", async () => {
     view = await mountView(MEMORY_BANK);
     buttonWithText("学习新的题目").click();
     flushSync();
     hoverRoundActions();
 
-    await expectTooltip(toolbarButton("结束本轮"), "完全退出 下次开启新一轮");
+    await expectTooltip(toolbarButton("结束本轮"), "保留进度 下次开启新一轮");
   });
 });
 

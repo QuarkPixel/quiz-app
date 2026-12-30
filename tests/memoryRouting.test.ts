@@ -291,7 +291,7 @@ describe("会话 → 地址", () => {
     }
   });
 
-  it("退出本轮（Esc）：地址跟着回到题库首页", () => {
+  it("返回（Esc）：地址跟着回到题库首页", () => {
     mounted = openAt(`/?bank=${HASH}&mode=learn`, memoryState(["m1", "m2"]));
     expect(questionOnScreen()).toBe(true);
 

@@ -592,8 +592,8 @@ describe("记忆模式：今天是否学过一轮（首页学习按钮的配色�
 // 7. 「模糊」：轮内连对不变、复习阶梯退一级
 // ---------------------------------------------------------------------------
 
-describe("记忆模式：结束本轮（本轮作废并退出到首页）", () => {
-  it("学习轮：本轮作废、回首页，计数与轮内连对一起清零并落盘", () => {
+describe("记忆模式：结束本轮（结束当前轮次并返回首页，保留单题进度）", () => {
+  it("学习轮：当前轮次结束、回首页，轮内连对进度保留并落盘", () => {
     const hash = "memory_end_round_hash";
     const ids = ["a", "b", "c", "d", "e", "f", "g"];
     const session = makeSession(ids, { hash });
@@ -610,17 +610,18 @@ describe("记忆模式：结束本轮（本轮作废并退出到首页）", () =
 
     session.endRound();
 
-    // 和「退出本轮」一样回首页（不是留在答题区里重开一轮）
+    // 和「返回」一样回首页（不是留在答题区里重开一轮）
     expect(session.run).toBe("idle");
     expect(session.currentQuestion).toBeNull();
     expect(session.roundMastered).toBe(0);
     expect(session.roundGoal).toBe(0);
-    // 池子与轮内连对一起作废：下次点「学习新的题目」是**新的一轮**
+    // 池子与轮次结束：下次点「学习新的题目」是**新的一轮**
     expect(session.appState.activePool).toEqual([]);
     expect(session.hasOngoingRound).toBe(false);
-    // 「学到一半」也一起作废：这张卡回到「未学习」（热力图 / 总览都按它显示）
-    expect(session.progress[answeredId]).toBeUndefined();
-    expect(memoryStatusLabel(session.progress[answeredId])).toBe("未学习");
+    // 「学到一半」的进度保留：这张卡仍在「学习中」（连对 1）
+    expect(session.progress[answeredId]?.state).toBe("learning");
+    expect(session.progress[answeredId]?.streak).toBe(1);
+    expect(memoryStatusLabel(session.progress[answeredId])).toBe("学习中");
     // 没学完的一轮不算「今天学过一轮」，首页学习入口该保持高亮
     expect(session.learnedToday).toBe(false);
     // 落盘
@@ -628,10 +629,12 @@ describe("记忆模式：结束本轮（本轮作废并退出到首页）", () =
       loadStoredState(hash).memory?.sessions?.learning?.round,
     ).toBeUndefined();
     expect(loadStoredState(hash).activePool).toEqual([]);
-    expect(loadStoredState(hash).memory?.progress).toEqual({});
+    expect(loadStoredState(hash).memory?.progress?.[answeredId]?.streak).toBe(
+      1,
+    );
   });
 
-  it("只退「学到一半」：这一轮学出来的卡仍然在复习里（已掌握的不受影响）", () => {
+  it("已学会的与学到一半的进度都保留（复习中与学习中均不受影响）", () => {
     const hash = "memory_end_round_keep_reviewing_hash";
     const ids = ["a", "b", "c", "d"];
     const session = makeSession(ids, { hash });
@@ -654,18 +657,23 @@ describe("记忆模式：结束本轮（本轮作废并退出到首页）", () =
     expect(reviewingIds).toHaveLength(1);
     expect(learningIds.length).toBeGreaterThan(0);
 
+    const learningStreaks = Object.fromEntries(
+      learningIds.map((id) => [id, session.progress[id]?.streak]),
+    );
+
     session.endRound();
 
-    // 学出来的那道还是「复习中」——结束本轮只作废「学到一半」
+    // 学出来的那道还是「复习中」，学到一半的卡也保持「学习中」与原连对
     expect(session.progress[reviewingIds[0]]?.state).toBe("reviewing");
     expect(session.reviewingCount).toBe(1);
     for (const id of learningIds) {
-      expect(session.progress[id]).toBeUndefined();
-      expect(memoryStatusLabel(session.progress[id])).toBe("未学习");
+      expect(session.progress[id]?.state).toBe("learning");
+      expect(session.progress[id]?.streak).toBe(learningStreaks[id]);
+      expect(memoryStatusLabel(session.progress[id])).toBe("学习中");
     }
   });
 
-  it("下次点「学习新的题目」重新挑一批卡（不是接着上一轮）", () => {
+  it("下次点「学习新的题目」重新挑一批卡，并继承学到一半的连对进度", () => {
     const hash = "memory_end_round_next_hash";
     const ids = ["a", "b", "c", "d", "e", "f"];
     const session = makeSession(ids, { hash });
@@ -682,13 +690,13 @@ describe("记忆模式：结束本轮（本轮作废并退出到首页）", () =
     expect(session.roundGoal).toBe(5);
     expect(session.roundCompletedCount).toBe(0);
     expect(session.appState.activePool).toHaveLength(5);
-    // 上一轮那张卡整条进度都不作数（退回「未学习」），池子里的条目也从 0 开始
-    expect(session.progress[answeredId]).toBeUndefined();
+    // 上一轮那张卡保留「学习中」与连对 1，新轮次池子里的条目也从 1 开始
+    expect(session.progress[answeredId]?.state).toBe("learning");
+    expect(session.progress[answeredId]?.streak).toBe(1);
     expect(
-      session.appState.activePool.every(
-        (item) => item.consecutiveCorrect === 0,
-      ),
-    ).toBe(true);
+      session.appState.activePool.find((item) => item.id === answeredId)
+        ?.consecutiveCorrect,
+    ).toBe(1);
   });
 
   /**
@@ -744,7 +752,7 @@ describe("记忆模式：结束本轮（本轮作废并退出到首页）", () =
     expect(session.round).toBeNull();
   });
 
-  it("「退出本轮」与「结束本轮」都回首页，区别只在轮次留不留", () => {
+  it("「返回」与「结束本轮」都回首页，区别只在轮次留不留", () => {
     const hash = "memory_exit_vs_end_hash";
     const ids = ["a", "b", "c", "d", "e", "f"];
     const session = makeSession(ids, { hash });
@@ -979,23 +987,27 @@ describe("记忆模式：一道都没答就退出", () => {
     expect(session.progress.b?.lapses).toBe(1);
   });
 
-  it("结束本轮 → 再点学习 → 立刻退出：和结束本轮一个结局（什么都不留）", () => {
+  it("结束本轮 → 再点学习 → 立刻退出：保留单题学习进度，但空的新轮次不留", () => {
     const hash = "memory_exit_after_end_round_hash";
     const ids = ["a", "b", "c"];
     const session = makeSession(ids, { hash });
 
     session.startLearning();
+    const answeredId = session.currentQuestion!.id;
     answer(session, true);
     session.endRound();
-    // 结束本轮之后那张卡就是「未学习」——不是「学习中」
-    expect(session.newCount).toBe(3);
+    // 结束本轮后那张卡保持「学习中」
+    expect(session.progress[answeredId]?.state).toBe("learning");
+    expect(session.progress[answeredId]?.streak).toBe(1);
+    expect(session.newCount).toBe(2);
 
     session.startLearning();
     session.exitSession();
 
-    expect(localStorage.getItem(stateKey(hash))).toBeNull();
+    expect(localStorage.getItem(stateKey(hash))).not.toBeNull();
     expect(session.hasOngoingRound).toBe(false);
-    expect(session.newCount).toBe(3);
+    expect(session.progress[answeredId]?.streak).toBe(1);
+    expect(session.newCount).toBe(2);
     expect(session.learnableCount).toBe(3);
   });
 });

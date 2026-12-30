@@ -116,7 +116,6 @@ import {
   advanceMemoryCardMastery,
   applyMemoryMasterQuestions,
   applyMemoryUnmasterQuestions,
-  resetMemoryLearningCards,
 } from "@/features/memory/masteryActions";
 import {
   appendUniqueIds,
@@ -1350,16 +1349,16 @@ export class MemorySession extends ProgressSessionBase {
   }
 
   /**
-   * 「结束本轮」：这一轮作废，然后**退出到首页**（和 `exitSession` 一样离开答题区）。
+   * 「结束本轮」：结束当前这一轮并**返回首页**（保留已学与学到一半的卡片进度）。
    *
-   * 与「退出本轮」的区别只在轮次留不留：
-   *   - 退出（`exitSession`）：回首页，这一轮留着，下次点「学习新的题目」接着学；
-   *   - 结束（这里）：回首页，这一轮整个丢掉（`round = null`），
-   *     下次点「学习新的题目」是**新的一轮**（tooltip 那句「下次开启新一轮」）。
+   * 与「返回」的区别只在轮次留不留：
+   *   - 返回（`exitSession`）：回首页，这一轮留着，下次点「学习新的题目」接着学；
+   *   - 结束（这里）：回首页，当前这一轮结束（`round = null`），
+   *     但已经学会的卡和学到一半的卡（`state: "learning"` 及其连对进度）均保留；
+   *     下次点「学习新的题目」是**新的一轮**。
    *
-   * 「丢掉一整轮」的主体就是 `this.round = null`：目标 / 这一批 / 已掌握装在同
-   * 一个对象里，不存在「漏清某个字段」的可能。池子是轮的投影，跟着一起空；
-   * 这一轮里「学到一半」的卡也一起退回「未学习」（见 `resetLearningCards`）。
+   * 「结束一整轮」的主体就是 `this.round = null`：目标 / 这一批 / 已掌握装在同
+   * 一个对象里，不存在「漏清某个字段」的可能。池子是轮的投影，跟着一起空。
    *
    * 只认学习轮：复习轮没有「结束」这个概念（复习队列就是「今天还欠什么」，
    * 按钮也不在那边显示），所以这里不是学习轮就什么都不做。
@@ -1367,8 +1366,6 @@ export class MemorySession extends ProgressSessionBase {
   endRound(): void {
     if (this.run !== "learning") return;
 
-    // 先记下这一批是谁：轮一丢，就只剩设置里的默认值了
-    const batch = new Set(this.round?.cardIds ?? []);
     this.flow = finishRun();
     this.resetPoolRequeueOrder();
     this.selectedAnswers = [];
@@ -1377,35 +1374,16 @@ export class MemorySession extends ProgressSessionBase {
     this.appState = {
       ...this.appState,
       activePool: [],
-      memory: this.resetLearningCards(batch),
     };
     // 这里**不写** `learnedDay`：没学完的一轮不算「今天学过一轮」，
     // 首页的学习入口该保持高亮（和 `exitSession` 同一口径）
     //
-    // 落盘走 `persistOrRemove`：这一轮作废之后如果什么都不剩（没进度、设置也
-    // 没改过），整份存档就该消失，而不是留一份空壳。
+    // 落盘走 `persistOrRemove`：如果整份存档什么都不剩（没进度、设置也没改过），
+    // 就直接删除而不留空壳。
     this.persistOrRemove();
     activeWork.setBusy(this.bankId, false);
     void syncEngine.flush();
     appSound.play("session-end");
-  }
-
-  /**
-   * 把这一批里「学到一半」的卡退回「未学习」——一轮作废时用。
-   *
-   * `state: "learning"` 是**轮内**状态：`streak` 是轮内连对，`lapses` 是这一轮
-   * 里答错几次。轮作废了，这几张卡就没有「学到一半」可言，而「未学习」在模型
-   * 里只有一种表达：**没有那条进度**。以前这里只把 `streak` 清零、状态留着，
-   * 于是热力图 / 总览里它们永远显示「学习中」，其实哪儿也不在。
-   *
-   * 只动这一批（`ids`）：别的卡上的「学到一半」是它们自己那一轮的账（跨轮
-   * 继承连对），跟这次「结束本轮」没关系。
-   */
-  private resetLearningCards(
-    ids: ReadonlySet<string>,
-    base: RuntimeState = this.appState,
-  ): MemoryStoredState {
-    return resetMemoryLearningCards(base, ids, this.savedSessions);
   }
 
   /**
