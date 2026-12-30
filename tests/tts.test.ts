@@ -39,6 +39,9 @@ import {
   expandEnglishSpeechAbbreviations,
   expandSpeechText,
 } from "@/tts/textExpand";
+import { appTts } from "@/tts/app.svelte";
+import { deriveTtsControlState } from "@/tts/control";
+import type { TtsEngine, TtsRuntimeStatus } from "@/tts/types";
 import type { Question } from "@/types";
 
 describe("global and per-bank tts settings", () => {
@@ -428,5 +431,209 @@ describe("TTS external fetch fallback & cache", () => {
         configurable: true,
       });
     }
+  });
+});
+
+describe("TTS durationMs calculation", () => {
+  async function runSpeakWithAudio(audioLength: number, sampleRate: number) {
+    const engineKey = "zh:suqing" as const;
+    const observedStatuses: TtsRuntimeStatus[] = [];
+    const fakeEngine: TtsEngine = {
+      key: engineKey,
+      preload: vi.fn(async () => {}),
+      synthesize: vi.fn(async () => ({
+        audio: new Float32Array(audioLength),
+        sampleRate,
+      })),
+      dispose: vi.fn(),
+    };
+
+    const internal = appTts as unknown as {
+      engines: Map<string, TtsEngine>;
+      readyEngines: Set<string>;
+      audioCache: Map<string, { audio: Float32Array; sampleRate: number }>;
+      player: {
+        play: (...args: unknown[]) => Promise<void>;
+        stop: () => void;
+        setVolume: () => void;
+        dispose: () => void;
+      };
+    };
+
+    const prevEngine = internal.engines.get(engineKey);
+    const hadReady = internal.readyEngines.has(engineKey);
+    const origPlay = internal.player.play;
+
+    internal.engines.set(engineKey, fakeEngine);
+    internal.readyEngines.add(engineKey);
+    internal.audioCache.clear();
+    internal.player.play = async () => {
+      observedStatuses.push(appTts.status);
+    };
+
+    try {
+      const ok = await appTts.speak("测试时长", "zh", "dur-test", {
+        globalTts: {
+          ...createDefaultGlobalTtsSettings(),
+          provider: "local",
+          chineseVoice: "suqing",
+        },
+      });
+      expect(ok).toBe(true);
+      return observedStatuses.find((s) => s.kind === "playing");
+    } finally {
+      internal.player.play = origPlay;
+      internal.audioCache.clear();
+      if (prevEngine) internal.engines.set(engineKey, prevEngine);
+      else internal.engines.delete(engineKey);
+      if (!hadReady) internal.readyEngines.delete(engineKey);
+      appTts.stop();
+    }
+  }
+
+  it("computes normal durationMs accurately", async () => {
+    const playing = await runSpeakWithAudio(36_000, 24_000);
+    expect(playing).toEqual({
+      kind: "playing",
+      engine: "zh:suqing",
+      requestId: "dur-test",
+      durationMs: 1500,
+    });
+  });
+
+  it("clamps very short audio durationMs to minimum 200ms", async () => {
+    const playing = await runSpeakWithAudio(1_200, 24_000);
+    expect(playing).toEqual({
+      kind: "playing",
+      engine: "zh:suqing",
+      requestId: "dur-test",
+      durationMs: 200,
+    });
+  });
+
+  it("leaves durationMs undefined when sampleRate <= 0", async () => {
+    const zeroRate = await runSpeakWithAudio(24_000, 0);
+    expect(zeroRate).toEqual({
+      kind: "playing",
+      engine: "zh:suqing",
+      requestId: "dur-test",
+      durationMs: undefined,
+    });
+
+    const negativeRate = await runSpeakWithAudio(24_000, -16_000);
+    expect(negativeRate).toEqual({
+      kind: "playing",
+      engine: "zh:suqing",
+      requestId: "dur-test",
+      durationMs: undefined,
+    });
+  });
+});
+
+describe("deriveTtsControlState", () => {
+  it("returns disabled idle state when cannot play or requestId missing", () => {
+    expect(deriveTtsControlState({ kind: "idle" }, "req-1", false)).toEqual({
+      canPlay: false,
+      phase: "idle",
+      isLoading: false,
+      isSynthesizing: false,
+      isPlaying: false,
+      isBusy: false,
+      durationMs: undefined,
+      label: undefined,
+    });
+    expect(deriveTtsControlState({ kind: "idle" }, null, true)).toEqual({
+      canPlay: false,
+      phase: "idle",
+      isLoading: false,
+      isSynthesizing: false,
+      isPlaying: false,
+      isBusy: false,
+      durationMs: undefined,
+      label: undefined,
+    });
+  });
+
+  it("maps matching loading, synthesizing, playing, and mismatched states", () => {
+    expect(
+      deriveTtsControlState(
+        {
+          kind: "loading",
+          engine: "zh:suqing",
+          progress: 0.426,
+          label: "下载模型",
+          requestId: "req-1",
+        },
+        "req-1",
+        true,
+      ),
+    ).toEqual({
+      canPlay: true,
+      phase: "loading",
+      isLoading: true,
+      isSynthesizing: false,
+      isPlaying: false,
+      isBusy: true,
+      durationMs: undefined,
+      label: "下载模型 43%",
+    });
+
+    expect(
+      deriveTtsControlState(
+        { kind: "synthesizing", engine: "zh:suqing", requestId: "req-1" },
+        "req-1",
+        true,
+      ),
+    ).toMatchObject({
+      phase: "synthesizing",
+      isSynthesizing: true,
+      isBusy: true,
+      label: "正在生成音频",
+    });
+
+    expect(
+      deriveTtsControlState(
+        {
+          kind: "playing",
+          engine: "zh:suqing",
+          requestId: "req-1",
+          durationMs: 1200,
+        },
+        "req-1",
+        true,
+      ),
+    ).toEqual({
+      canPlay: true,
+      phase: "playing",
+      isLoading: false,
+      isSynthesizing: false,
+      isPlaying: true,
+      isBusy: false,
+      durationMs: 1200,
+      label: "停止朗读",
+    });
+
+    // 其他请求的播放态不得影响当前控件
+    expect(
+      deriveTtsControlState(
+        {
+          kind: "playing",
+          engine: "zh:suqing",
+          requestId: "other-req",
+          durationMs: 1200,
+        },
+        "req-1",
+        true,
+      ),
+    ).toEqual({
+      canPlay: true,
+      phase: "idle",
+      isLoading: false,
+      isSynthesizing: false,
+      isPlaying: false,
+      isBusy: false,
+      durationMs: undefined,
+      label: "点击朗读",
+    });
   });
 });

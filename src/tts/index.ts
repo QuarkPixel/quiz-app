@@ -7,6 +7,13 @@
 
 export { appTts, type TtsSpeakOptions } from "./app.svelte";
 export {
+  deriveTtsControlState,
+  toggleTtsWithErrorHandler,
+  type TtsControlPayload,
+  type TtsControlPhase,
+  type TtsControlState,
+} from "./control";
+export {
   DEFAULT_ENGLISH_VOICE_INDEX,
   DEFAULT_TTS_CALIBRATION,
   LOCAL_EN_MODELS,

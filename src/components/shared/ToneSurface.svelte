@@ -3,20 +3,21 @@
   import type { HTMLAttributes } from "svelte/elements";
   import { fade } from "svelte/transition";
   import { cn, prefersReducedMotion } from "$lib/utils";
+  import { blurPointerActivatedButton } from "$lib/components/PointerBlurButton.svelte";
   import { EASE_OUT } from "@/config/motion";
-  import { appTts } from "@/tts";
+  import {
+    appTts,
+    deriveTtsControlState,
+    toggleTtsWithErrorHandler,
+    type TtsControlPayload,
+  } from "@/tts";
   import { toastStore } from "@/features/toast.svelte";
-  import type { TtsLanguage } from "@/types";
   import DotPattern, { type DotPatternCorner } from "./DotPattern.svelte";
   import { FLASH_ANIMATION_DURATION } from "@/components/quiz/FlashContainer.svelte";
 
   export type SurfaceTone = "neutral" | "success" | "warning" | "destructive";
 
-  export interface ToneSurfaceTts {
-    text: string;
-    language: TtsLanguage;
-    requestId: string;
-  }
+  export type ToneSurfaceTts = TtsControlPayload;
 
   /**
    * 带语义色调底色与配套角落点阵的公共反馈容器。
@@ -42,68 +43,76 @@
     dotCorner = "bottom-right",
     tts = null,
     class: className,
+    role,
+    tabindex,
+    title,
     onclick,
+    onkeydown,
     children,
     ...rest
   }: Props = $props();
 
-  const canSpeak = $derived(Boolean(tts && appTts.canPlay(tts.language)));
-  const ttsStatus = $derived(appTts.status);
-  const isLoading = $derived(
-    Boolean(
-      tts &&
-      ttsStatus.kind === "loading" &&
-      ttsStatus.requestId === tts.requestId,
+  const ttsControl = $derived(
+    deriveTtsControlState(
+      appTts.status,
+      tts?.requestId ?? null,
+      Boolean(tts && appTts.canPlay(tts.language)),
     ),
   );
-  const isSynthesizing = $derived(
-    Boolean(
-      tts &&
-      ttsStatus.kind === "synthesizing" &&
-      ttsStatus.requestId === tts.requestId,
-    ),
-  );
-  const isPlaying = $derived(
-    Boolean(
-      tts &&
-      ttsStatus.kind === "playing" &&
-      ttsStatus.requestId === tts.requestId,
-    ),
-  );
-  let frozenDurationMs = $state<number | undefined>(undefined);
-  $effect(() => {
-    if (isPlaying && ttsStatus.kind === "playing") {
-      frozenDurationMs = ttsStatus.durationMs;
-    }
-  });
-  const isBusy = $derived(isLoading || isSynthesizing);
 
-  const ttsTitle = $derived.by(() => {
-    if (!canSpeak) return undefined;
-    if (isLoading && ttsStatus.kind === "loading") {
-      return `${ttsStatus.label} ${Math.round(ttsStatus.progress * 100)}%`;
-    }
-    if (isSynthesizing) return "正在生成音频";
-    if (isPlaying) return "点击停止朗读";
-    return "点击朗读";
-  });
+  function triggerSpeak(payload: ToneSurfaceTts): void {
+    void toggleTtsWithErrorHandler(payload, (message) => {
+      toastStore.show("语音朗读失败", message, "destructive");
+    });
+  }
 
   function handleClick(
     event: MouseEvent & { currentTarget: EventTarget & HTMLDivElement },
   ): void {
     onclick?.(event);
-    if (!canSpeak || !tts || event.defaultPrevented) return;
+    if (!ttsControl.canPlay || !tts || event.defaultPrevented) return;
+    // 鼠标/触屏点击后立即释放焦点，避免后续全局 Enter / Space 切题快捷键被劫持
+    blurPointerActivatedButton(event);
     // 允许用户划选答案文本复制，拖选结束后不误触发朗读
     if (window.getSelection()?.toString().trim()) return;
-    void appTts.toggleSpeak(tts.text, tts.language, tts.requestId, {
-      onError: (message) => {
-        toastStore.show("语音朗读失败", message, "destructive");
-      },
-    });
+    triggerSpeak(tts);
+  }
+
+  function handleKeydown(
+    event: KeyboardEvent & { currentTarget: EventTarget & HTMLDivElement },
+  ): void {
+    onkeydown?.(event);
+    if (!ttsControl.canPlay || !tts || event.defaultPrevented) return;
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== "Enter" && event.key !== " " && event.code !== "Space") {
+      return;
+    }
+    event.preventDefault();
+    triggerSpeak(tts);
+  }
+
+  /**
+   * 退场淡出开始时冻结进度动画。
+   *
+   * Svelte 5 不会在 `{#if}` 块退场期间重算节点 class，因此必须通过
+   * `onoutrostart` 直接给正在淡出的 DOM 节点加上 `.tone-progress-frozen`。
+   */
+  function handleProgressOutroStart(event: Event): void {
+    const el = event.currentTarget;
+    if (el instanceof HTMLElement) {
+      el.classList.add("tone-progress-frozen");
+    }
+  }
+
+  function handleProgressIntroStart(event: Event): void {
+    const el = event.currentTarget;
+    if (el instanceof HTMLElement) {
+      el.classList.remove("tone-progress-frozen");
+    }
   }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_static_element_interactions -->
 <div
   class={cn(
     "tone-surface relative isolate overflow-hidden transition-[background-color,color,box-shadow] duration-200 ease-out motion-reduce:transition-none",
@@ -112,18 +121,22 @@
       (settleSuccess ? "tone-success-settle" : "tone-success"),
     tone === "warning" && "tone-warning",
     tone === "destructive" && "tone-destructive",
-    canSpeak && "cursor-pointer",
-    canSpeak && isBusy && "tone-tts-busy",
-    canSpeak && isPlaying && "tone-tts-playing",
+    ttsControl.canPlay &&
+      "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    ttsControl.canPlay && ttsControl.isBusy && "tone-tts-busy",
+    ttsControl.canPlay && ttsControl.isPlaying && "tone-tts-playing",
     className,
   )}
   style:--tone-settle-ms={`${FLASH_ANIMATION_DURATION}ms`}
-  style:--tone-progress-ms={frozenDurationMs
-    ? `${frozenDurationMs}ms`
+  role={role ?? (ttsControl.canPlay ? "button" : undefined)}
+  tabindex={tabindex ?? (ttsControl.canPlay ? 0 : undefined)}
+  title={title ?? ttsControl.label}
+  data-tts-active={ttsControl.canPlay &&
+  (ttsControl.isPlaying || ttsControl.isBusy)
+    ? ""
     : undefined}
-  title={rest.title ?? ttsTitle}
-  data-tts-active={canSpeak && (isPlaying || isBusy) ? "" : undefined}
   onclick={handleClick}
+  onkeydown={handleKeydown}
   {...rest}
 >
   <DotPattern
@@ -131,16 +144,21 @@
     corner={dotCorner}
     class="tone-surface-dots -z-1 transition-colors duration-200 ease-out motion-reduce:transition-none"
   />
-  {#if canSpeak && isPlaying}
+  {#if ttsControl.canPlay && ttsControl.isPlaying}
     <div
+      in:fade={{ duration: 0, easing: EASE_OUT }}
       out:fade={{ duration: prefersReducedMotion ? 0 : 480, easing: EASE_OUT }}
+      onintrostart={handleProgressIntroStart}
+      onoutrostart={handleProgressOutroStart}
       class={cn(
         "tone-surface-progress pointer-events-none absolute inset-x-0 -z-1",
-        frozenDurationMs
+        ttsControl.durationMs
           ? "tone-progress-sweep"
           : "tone-progress-indeterminate",
-        !isPlaying && "tone-progress-frozen",
       )}
+      style:--tone-progress-ms={ttsControl.durationMs
+        ? `${ttsControl.durationMs}ms`
+        : undefined}
       aria-hidden="true"
     ></div>
   {/if}
@@ -402,7 +420,7 @@
   /*
      * 渐褪型「正确」态：首帧着绿色，随后沿 `--ease-out` 在 `--tone-settle-ms`
      * 内与底色和点阵同步褪回中性灰；若中途改判为模糊 / 忘记，切类后由
-     * `transition-colors` 衔接切色。
+     * `transition-[background-color,color,box-shadow]` 衔接切色。
      */
   .tone-surface.tone-success-settle {
     background-color: var(--tone-neutral-bg);
