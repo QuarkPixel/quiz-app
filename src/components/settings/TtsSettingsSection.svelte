@@ -245,7 +245,7 @@
     >
       全局设置
     </button>
-    中调整。{#if availabilityNote}
+    中调整。点击反馈条或答案卡片即可朗读。{#if availabilityNote}
       {availabilityNote}{/if}
   </p>
 </SettingsSection>

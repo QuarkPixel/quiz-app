@@ -364,10 +364,19 @@ class AppTtsController {
 
       if (this.activeToken !== token) return false;
 
+      const durationMs =
+        result.sampleRate > 0
+          ? Math.max(
+              200,
+              Math.round((result.audio.length / result.sampleRate) * 1000),
+            )
+          : undefined;
+
       this.status = {
         kind: "playing",
         engine: key,
         requestId,
+        durationMs,
       };
       await this.player.play(result.audio, result.sampleRate, effectiveGain);
 

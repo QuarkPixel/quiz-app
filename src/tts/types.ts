@@ -75,6 +75,8 @@ export type TtsRuntimeStatus =
       kind: "playing";
       engine: TtsRuntimeTarget;
       requestId: string;
+      /** 音频总时长（毫秒）；系统语音无法预知时长时省略 */
+      durationMs?: number;
     }
   | {
       kind: "error";

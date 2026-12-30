@@ -3,7 +3,6 @@
   import ConfirmActionButton from "$lib/components/ConfirmActionButton.svelte";
   import * as Tooltip from "$lib/components/ui/tooltip";
   import ToneSurface from "@/components/shared/ToneSurface.svelte";
-  import TtsSpeakButton from "@/components/shared/TtsSpeakButton.svelte";
   import { cn, prefersReducedMotion } from "$lib/utils";
   import { getCorrectChoiceLetters } from "@/features/quiz";
   import {
@@ -50,6 +49,15 @@
     session.currentQuestion
       ? `quiz:${session.presentationSeq}:${session.currentQuestion.id}`
       : "",
+  );
+  const tts = $derived(
+    speakable
+      ? {
+          text: speakable.text,
+          language: speakable.language,
+          requestId: ttsRequestId,
+        }
+      : null,
   );
   const blankSynonymPreview = $derived(
     showFeedback &&
@@ -109,20 +117,13 @@
         <ToneSurface
           tone={session.isCorrect ? "success" : "destructive"}
           dotCorner="top-left"
+          {tts}
           class={cn(
             "mb-1 flex h-16 flex-col items-center justify-center gap-0.5 rounded-lg px-4 text-center",
             session.isCorrect ? "text-success" : "text-destructive",
           )}
           role="status"
         >
-          {#if speakable}
-            <TtsSpeakButton
-              text={speakable.text}
-              language={speakable.language}
-              requestId={ttsRequestId}
-              class="absolute top-2 right-2 text-current/70 hover:bg-current/10 hover:text-current"
-            />
-          {/if}
           <span class="text-base font-semibold">
             {#if session.isCorrect}
               {session.currentPoolItem ? "回答正确" : "已掌握"}
