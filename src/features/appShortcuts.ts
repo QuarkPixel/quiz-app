@@ -63,7 +63,7 @@ export interface KeyboardSession {
   blankAnswerInputs?: string[];
   /** 刷题模式才有：新题入池预览态 */
   isPreviewingNewQuestion?: boolean;
-  /** 记忆模式才有：本轮会话是否正在进行（决定 Esc 是否要退出本轮） */
+  /** 记忆模式才有：本轮会话是否正在进行（决定 Esc 是否要返回） */
   isSessionActive?: boolean;
 
   copyCurrentQuestion(
@@ -247,7 +247,7 @@ export function createAppKeyboardHandler(
     // 非填空输入框（如侧边栏搜索框）聚焦时，包括 Esc 在内的普通按键都交还给编辑器
     if (isEditingTarget(event) && !inBlankInput) return;
 
-    // Esc：记忆模式「退出本轮」（刷题模式没有这个概念，不实现就不响应）
+    // Esc：记忆模式「返回」（刷题模式没有这个概念，不实现就不响应）
     if (event.key === "Escape") {
       if (session.isSessionActive) session.exitSession?.();
       return;
@@ -278,7 +278,7 @@ export function createAppKeyboardHandler(
 
     // Enter / Space 落在原生 / ARIA 交互目标上时必须保留默认点击行为
     // （无论动作类型是什么，包括记忆模式题干页的「知道」，绝不能劫持聚焦在
-    // 忘记 / 模糊 / 退出本轮 / 设置等按钮上的回车或空格）；
+    // 忘记 / 模糊 / 返回 / 设置等按钮上的回车或空格）；
     // 非激活键（如 1–4、A–D、'、;）在非编辑交互控件上保持快捷响应。
     if (!inBlankInput && isInteractiveTarget(event) && isActivationKey(event)) {
       return;
