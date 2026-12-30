@@ -192,7 +192,7 @@
             {#snippet child({ props })}
               <Sidebar.MenuAction
                 {...props}
-                class="top-1/2! right-1.5 -translate-y-1/2 cursor-pointer"
+                class="sidebar-bank-action top-1/2! right-1.5 -translate-y-1/2 cursor-pointer"
                 onclick={onPrepareDropdownMenu}
                 showOnHover={!isActive}
               >
@@ -215,14 +215,15 @@
 
 <style>
   /* 使用 data-sidebar 而非 data-slot：bits-ui Trigger 的 {...props} 会覆盖 data-slot。
-       仅未选中项（无 data-active）在需要给右侧操作按钮让位时挂载 mask-image，
-       平时与折叠展开动画期间不常驻离屏遮罩层，避免逐帧重算 mask 导致掉帧。 */
+       桌面端展开态始终保持 mask-image 挂载（常态 alpha 为 1，完全不透明），
+       这样无论鼠标移出还是点击切换为激活态，遮罩都能平滑过渡而不会在帧 0 跳变；
+       侧边栏折叠为图标态时移除 mask-image，避免折叠动画期重算离屏遮罩。 */
   .sidebar-bank-info {
     --sidebar-mask-alpha: 1;
     opacity: 1;
     translate: 0 0;
     transition:
-      --sidebar-mask-alpha 180ms var(--ease-out),
+      --sidebar-mask-alpha 160ms var(--ease-out) 60ms,
       opacity 200ms var(--ease-emphasized) 50ms,
       translate 200ms var(--ease-emphasized) 50ms;
   }
@@ -233,8 +234,10 @@
     opacity: 0;
     translate: -0.5rem 0;
     pointer-events: none;
+    mask-image: none;
+    -webkit-mask-image: none;
     transition:
-      --sidebar-mask-alpha 180ms var(--ease-out),
+      --sidebar-mask-alpha 160ms var(--ease-out),
       opacity 150ms var(--ease-emphasized) 0ms,
       translate 150ms var(--ease-emphasized) 0ms;
   }
@@ -244,9 +247,25 @@
     width: calc(var(--sidebar-width) - 5rem);
   }
 
-  /* 仅桌面端（>= 48rem）未选中项使用两段式 + 悬停渐变遮罩；
+  /* 仅桌面端（>= 48rem）使用渐变遮罩与右侧滑入操作按钮；
        手机端操作按钮常驻可见，统一走三段式预留右侧空间，不使用遮罩。 */
   @media (width >= 48rem) {
+    .sidebar-bank-info {
+      mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - 3rem),
+        rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
+      );
+      -webkit-mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - 3rem),
+        rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
+      );
+    }
+
+    /* 悬停 / 聚焦 / 菜单展开（未选中项）：先淡出右侧文字（0ms），再让更多按钮滑入（60ms）。
+       离开时反向错开：按钮立即收起（0ms），文字延时 60ms 恢复。
+       点击选中时 MenuButton padding-right（200ms）同步让出空间，mask 保持挂载并延时 80ms 淡回 1，避免跳变。 */
     :global(
         [data-sidebar="menu-item"]:not(
             :has([data-sidebar="menu-button"][data-active])
@@ -266,23 +285,52 @@
       )
       .sidebar-bank-info {
       --sidebar-mask-alpha: 0;
-      mask-image: linear-gradient(
-        to right,
-        #000 calc(100% - 3rem),
-        rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
-      );
-      -webkit-mask-image: linear-gradient(
-        to right,
-        #000 calc(100% - 3rem),
-        rgb(0 0 0 / var(--sidebar-mask-alpha)) calc(100% - 0.5rem)
-      );
-      transition-delay: 40ms, 50ms, 50ms;
+      transition:
+        --sidebar-mask-alpha 140ms var(--ease-out) 0ms,
+        opacity 200ms var(--ease-emphasized) 50ms,
+        translate 200ms var(--ease-emphasized) 50ms;
+    }
+
+    :global(
+      [data-sidebar="menu-item"]:has([data-sidebar="menu-button"][data-active])
+        .sidebar-bank-info
+    ) {
+      --sidebar-mask-alpha: 1;
+      transition:
+        --sidebar-mask-alpha 140ms var(--ease-out) 80ms,
+        opacity 200ms var(--ease-emphasized) 50ms,
+        translate 200ms var(--ease-emphasized) 50ms;
+    }
+
+    :global(.sidebar-bank-action) {
+      opacity: 0;
+      transform: translateX(0.375rem);
+      pointer-events: none;
+      transition:
+        opacity 120ms var(--ease-out) 0ms,
+        transform 150ms var(--ease-out) 0ms;
+    }
+
+    :global([data-sidebar="menu-item"]:hover .sidebar-bank-action),
+    :global([data-sidebar="menu-item"]:focus-within .sidebar-bank-action),
+    :global([data-sidebar="menu-item"] .sidebar-bank-action[data-state="open"]),
+    :global(
+      [data-sidebar="menu-item"]:has([data-sidebar="menu-button"][data-active])
+        .sidebar-bank-action
+    ) {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
+      transition:
+        opacity 150ms var(--ease-emphasized) 60ms,
+        transform 180ms var(--ease-emphasized) 60ms;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .sidebar-bank-info,
-    :global([data-collapsible="icon"]) .sidebar-bank-info {
+    :global([data-collapsible="icon"]) .sidebar-bank-info,
+    :global(.sidebar-bank-action) {
       transition: none;
     }
   }
