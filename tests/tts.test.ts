@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { miliCacheKeys } from "@/tts/miliManifest";
+import { miliCacheKeys, planMiliAssets } from "@/tts/miliManifest";
 import { describe, expect, it, vi } from "vitest";
 import {
   createDefaultBankSettings,
@@ -335,6 +335,24 @@ describe("TTS external fetch fallback & cache", () => {
     );
     expect(await res.text()).toBe("ok-mirror");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("loads all mili assets from third-party remotes only (never same-origin)", () => {
+    for (const voice of ["suqing", "linxi", "luchuan"] as const) {
+      for (const asset of Object.values(planMiliAssets(voice))) {
+        expect(asset.urls.length).toBeGreaterThan(0);
+        for (const url of asset.urls) {
+          expect(url.startsWith("https://")).toBe(true);
+        }
+      }
+    }
+    const plan = planMiliAssets("suqing");
+    expect(plan.wasm.urls[0]).toMatch(
+      /^https:\/\/kevinzhow\.github\.io\/mili-tts\/bin\/(simd|relaxed)-[0-9a-f]+\.wasm$/,
+    );
+    expect(plan.glue.urls[0]).toBe(
+      "https://kevinzhow.github.io/mili-tts/bin/simd-ac2aa44211.js",
+    );
   });
 
   it("caches downloaded bytes in Cache API and detects cached engine", async () => {

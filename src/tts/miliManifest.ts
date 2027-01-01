@@ -3,11 +3,11 @@
  *
  * 清单写死在应用里，不再下载上游 `files.json`：wasm / glue / 底座 / 适配器必须
  * 版本严格配套，上游一旦发版（文件名带内容哈希、旧文件下线）就会让「远程清单 +
- * 本地旧代码」错配。升级时整体替换本文件与 `public/tts/mili/` 下的 wasm / glue。
+ * 本地旧代码」错配。升级时整体替换本文件中的资产清单。
  *
  * 来源（零成本、国内可达）：
- * - wasm / glue（仅存在于上游 GitHub Pages 的 CI 构建产物）：随站点由 Vercel 同源托管，
- *   上游 GitHub Pages 作兜底；
+ * - wasm / glue（仅存在于上游 GitHub Pages 的 CI 构建产物）：直接从上游拉取，
+ *   不随站点打包，避免占用部署带宽；
  * - gguf（yomi / 底座 / 音色适配器，与 GitHub Pages 逐字节一致）：优先 hf-mirror.com，
  *   其次 huggingface.co，最后 GitHub Pages。
  */
@@ -42,15 +42,9 @@ function hfUrls(filePath: string): string[] {
   ];
 }
 
-/** 同源托管路径（基于 Vite `base`，Worker 内同样可用）。 */
-function sameOriginUrl(name: string): string {
-  const base = import.meta.env.BASE_URL ?? "/";
-  return new URL(`${base}tts/mili/${name}`, globalThis.location.href).href;
-}
-
-/** wasm / glue：同源托管优先，上游 GitHub Pages 兜底（需在运行期构造，依赖 `location`）。 */
+/** wasm / glue：仅从上游 GitHub Pages 拉取，不随站点同源托管。 */
 function hostedAsset(name: string, size: number): MiliAsset {
-  return { name, size, urls: [sameOriginUrl(name), `${PAGES_BASE}${name}`] };
+  return { name, size, urls: [`${PAGES_BASE}${name}`] };
 }
 
 const GLUE = { name: "simd-ac2aa44211.js", size: 27286 };
