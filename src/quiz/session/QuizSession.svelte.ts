@@ -71,6 +71,7 @@ import {
   type ShuffledOption,
 } from "../types/types";
 import { appSound } from "@/sound";
+import { syncEngine } from "@/features/sync/engine.svelte";
 import { nextRev } from "@/lib/rev";
 import { SWAP_LEAVING_ATTR } from "@/lib/transitions/swap";
 import type {
@@ -686,6 +687,7 @@ export class QuizSession extends ProgressSessionBase {
     this.appState = createResetRuntimeState(this.questions, this.bankId);
     this.initialize();
     this.save();
+    void syncEngine.flush();
     appSound.play("progress-reset");
   }
 

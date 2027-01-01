@@ -41,7 +41,8 @@
   {@const visualState = resolveOptionVisualState({
     showResult,
     isSelected: selectedAnswers.includes(opt.idx),
-    isCorrectOption: (question.answer as boolean) === opt.value,
+    isCorrectOption:
+      typeof question.answer === "boolean" && question.answer === opt.value,
     readonlyDisplayMode,
   })}
   {@const OptIcon = opt.icon}

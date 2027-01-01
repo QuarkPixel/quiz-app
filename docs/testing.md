@@ -14,7 +14,7 @@
 | ------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | **纯逻辑 / 状态机 / 存储单测**                                | `node`（通过文件头 `// @vitest-environment node` 或配置匹配） | 算法、纯状态转移、数据校验/净化、编解码、存储与回滚、同步合并代数不变量                                                                           | 覆盖全部分支、边界与异常路径，不碰 DOM                                   |
 | **组件与模块集成测试**                                        | `happy-dom`                                                   | 用户可见行为、表单/弹窗交互、键盘快捷键、跨组件状态联动与落盘结果                                                                                 | 只测装配与交互契约，**不重复穷举底层纯函数的分支**                       |
-| **视图冒烟测试**（`viewSmoke.test.ts`）                       | `happy-dom`                                                   | 双模式主路径挂载、切换与弹窗打开                                                                                                                  | 只守运行期模板与跨模块装配不崩，不堆细节断言                             |
+| **视图冒烟测试**（`viewSmoke.test.ts`）                       | `happy-dom`                                                   | 三模式主路径挂载、切换与弹窗打开                                                                                                                  | 只守运行期模板与跨模块装配不崩，不堆细节断言                             |
 | **真浏览器 E2E 冒烟**（`e2e/smoke.spec.ts`，`pnpm test:e2e`） | Playwright Chromium                                           | 覆盖 `happy-dom` 无法真实模拟的运行时行为：WAAPI 过渡（`SwapFade` 快速连切）、真实焦点与弹窗快捷键隔离、缩放态热力图命中、跨标签页 `StorageEvent` | 保持精简高频核心路径，远端 API 通过 `context.route` 拦截，不访问真实外网 |
 
 ### 1.2 测行为契约，不测实现细节
@@ -58,7 +58,8 @@
 - **音效与全局设置**：`sound.test.ts`、`soundWiring.test.ts`、`soundLazy.test.ts`、`optionFeedback.test.ts`、`overlaySound.test.ts`、`globalSettings*.test.ts`
 - **刷题与题库管理**：`algorithm.test.ts`、`answerMatcher.test.ts`、`answer.test.ts`、`store.test.ts`、`generalConfig.test.ts`、`migrations.test.ts`、`bankStore.test.ts`、`bankFiles.test.ts`、`validateQuestions.test.ts`、`importExport.test.ts`、`quizFlow.test.ts`、`quizSession*.test.ts`、`quiz-types/*.test.ts`
 - **记忆模式（FSRS-5 & 学习轮）**：`memoryFsrs.test.ts`、`memorySessionStore.test.ts`、`memoryRound.test.ts`、`memoryReview.test.ts`、`memorySession*.test.ts`、`memoryLoadBalance.test.ts`、`memoryForecast.test.ts`、`memoryOverview.test.ts`、`memoryImportExport.test.ts`
-- **云同步**：`giteeClient.test.ts`、`sync.test.ts`、`syncEngine.test.ts`、`syncTwoDevice.test.ts`、`syncQuizProgress.test.ts`、`syncPolicy.test.ts`、`syncDraft.test.ts`、`syncSettings.test.ts`、`syncIndicator.test.ts`、`syncResilience.test.ts`、`localBackup.test.ts`
+- **考试模式**：`examCore.test.ts`、`examExport.test.ts`、`examSession.test.ts`、`examOverview.test.ts`、`quiz-types/subjective.test.ts`
+- **云同步**：`giteeClient.test.ts`、`sync.test.ts`、`syncEngine.test.ts`、`syncTwoDevice.test.ts`、`syncQuizProgress.test.ts`、`syncExam.test.ts`、`syncAutoSave.test.ts`、`syncPolicy.test.ts`、`syncDraft.test.ts`、`syncSettings.test.ts`、`syncIndicator.test.ts`、`syncResilience.test.ts`、`localBackup.test.ts`
 
 ---
 

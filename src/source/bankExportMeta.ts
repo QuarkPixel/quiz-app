@@ -1,4 +1,5 @@
 import { sanitizeBankSettings } from "../bankSettings";
+import { isExamQuestionAnswered } from "../features/exam/scoring";
 import { graduateDaysForSettings } from "../features/memory/algorithm";
 import { sanitizeMemorySettings } from "../features/memory/settings";
 import {
@@ -44,6 +45,20 @@ export function computeBankProgressPercent(
       }
     }
     return Math.round((weighted / total) * 100);
+  }
+
+  if (mode === "exam") {
+    const active = storedState.exam?.activeAttempt;
+    if (active) {
+      let answered = 0;
+      for (const question of questions) {
+        if (isExamQuestionAnswered(active.answers[question.id])) {
+          answered += 1;
+        }
+      }
+      return Math.round((answered / total) * 100);
+    }
+    return storedState.exam && storedState.exam.records.length > 0 ? 100 : 0;
   }
 
   const masteredSet = new Set(

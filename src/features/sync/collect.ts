@@ -21,6 +21,7 @@ import {
   STORAGE_PREFIX_QUESTIONS,
   STORAGE_PREFIX_STATE,
 } from "@/config";
+import { normalizeBankMode } from "@/quiz/modes";
 import { readLocal } from "./storage";
 // 规范化与哈希是叶子工具（合并、卡片排序也要用），实现放在 `hash.ts`。
 // 这里 re-export 是为了不动老的调用点；新代码请直接 import "./hash"。
@@ -190,6 +191,39 @@ export function hasNonEmptySettings(value: unknown): boolean {
   );
 }
 
+function buildLocalBankSnapshot(
+  bankId: string,
+  summary: BankSummaryLike | undefined,
+): BankSnapshot | null {
+  const questions = parseJson(readLocal(STORAGE_PREFIX_QUESTIONS + bankId));
+  // 没有题目数组就没有这个题库：进度单独留着没有意义，跳过
+  if (!Array.isArray(questions)) return null;
+
+  const state = parseJson(readLocal(STORAGE_PREFIX_STATE + bankId));
+  return {
+    mode: normalizeBankMode(summary?.mode),
+    name:
+      typeof summary?.name === "string" && summary.name.length > 0
+        ? summary.name
+        : "未命名题库",
+    questions,
+    // `== null` 而不是 `=== undefined`：盘上存着字符串 `"null"` 时
+    // `JSON.parse` 得到 `null`，那和「没有进度键」是同一个意思，
+    // 留成 `null` 会被下游 `hasState` 误判成「有进度」。
+    //
+    // `stripDeviceLocal`：**设备本地的字段不进快照**（UI 状态、临时会话现场）。
+    // 它们没有语义上说得通的合并方式，原来的 `local ?? remote` 又违反交换律。
+    ...(state == null ? {} : { state: stripDeviceLocal(state) }),
+  };
+}
+
+/** 收集单个题库当前的可同步快照（与 `collectLocalState` 共享唯一组装口径）。 */
+export function collectLocalBankSnapshot(bankId: string): BankSnapshot | null {
+  const general = normalizeGeneral(parseJson(readLocal(STORAGE_KEY_GENERAL)));
+  const summary = libraryIndex(general).get(bankId);
+  return buildLocalBankSnapshot(bankId, summary);
+}
+
 /** 收集当前 localStorage 里的全部可同步内容。
  *
  * 需要 `localAtOf` 是因为「本地修改时间」记在 `quiz_app_sync_mtime:<键>` 里，
@@ -217,28 +251,8 @@ export function collectLocalState(
   for (const bankId of bankIds) {
     const questionsKey = STORAGE_PREFIX_QUESTIONS + bankId;
     const stateKey = STORAGE_PREFIX_STATE + bankId;
-
-    const questions = parseJson(readLocal(questionsKey));
-    // 没有题目数组就没有这个题库：进度单独留着没有意义，跳过
-    if (!Array.isArray(questions)) continue;
-
-    const summary = names.get(bankId);
-    const state = parseJson(readLocal(stateKey));
-    const snapshot: BankSnapshot = {
-      mode: summary?.mode === "memory" ? "memory" : "quiz",
-      name:
-        typeof summary?.name === "string" && summary.name.length > 0
-          ? summary.name
-          : "未命名题库",
-      questions,
-      // `== null` 而不是 `=== undefined`：盘上存着字符串 `"null"` 时
-      // `JSON.parse` 得到 `null`，那和「没有进度键」是同一个意思，
-      // 留成 `null` 会被下游 `hasState` 误判成「有进度」。
-      //
-      // `stripDeviceLocal`：**设备本地的字段不进快照**（UI 状态、会话池子）。
-      // 它们没有语义上说得通的合并方式，原来的 `local ?? remote` 又违反交换律。
-      ...(state == null ? {} : { state: stripDeviceLocal(state) }),
-    };
+    const snapshot = buildLocalBankSnapshot(bankId, names.get(bankId));
+    if (snapshot === null) continue;
 
     banks.set(bankId, {
       bankId,

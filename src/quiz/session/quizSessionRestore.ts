@@ -68,7 +68,8 @@ export function isQuizSessionCompatibleWithQuestion(
   session: QuizSessionState,
   question: Question,
 ): boolean {
-  if (question.type === "memory") return false;
+  if (question.type === "memory" || question.type === "subjective")
+    return false;
 
   switch (session.phase) {
     case "retrying":

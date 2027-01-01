@@ -19,6 +19,7 @@
     { value: "all", label: "全部", icon: IconLayoutGrid },
     { value: "quiz", label: "刷题", icon: BANK_MODE_META.quiz.icon },
     { value: "memory", label: "记忆", icon: BANK_MODE_META.memory.icon },
+    { value: "exam", label: "考试", icon: BANK_MODE_META.exam.icon },
   ];
 
   interface Props {

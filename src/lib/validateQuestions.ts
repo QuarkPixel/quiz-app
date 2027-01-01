@@ -1,4 +1,11 @@
-import type { Question, QuestionType, QuizQuestionType } from "../types";
+import type {
+  ExamAnswerValue,
+  ExamQuestion,
+  ExamQuestionType,
+  Question,
+  QuestionType,
+  QuizQuestionType,
+} from "../types";
 import {
   QUESTION_TYPE_ORDER,
   QUESTION_TYPES_LOGIC,
@@ -7,7 +14,14 @@ import {
 export type ValidateQuizQuestionsResult =
   { ok: true; questions: Question[] } | { ok: false; errors: string[] };
 
+export type ValidateExamQuestionsResult =
+  { ok: true; questions: ExamQuestion[] } | { ok: false; errors: string[] };
+
 const VALID_QUIZ_TYPES = new Set<string>(QUESTION_TYPE_ORDER);
+const VALID_EXAM_TYPES = new Set<string>([
+  ...QUESTION_TYPE_ORDER,
+  "subjective",
+]);
 
 interface ValidateOptions {
   /**
@@ -18,6 +32,55 @@ interface ValidateOptions {
 }
 
 const QUIZ_TYPE_HINT = "judgment/single/multiple/blank";
+const EXAM_TYPE_HINT = "judgment/single/multiple/blank/subjective";
+
+function validateQuestionListBase(
+  raw: unknown,
+): { ok: true; items: unknown[] } | { ok: false; errors: string[] } {
+  if (!Array.isArray(raw)) {
+    return { ok: false, errors: ["questions 必须是数组。"] };
+  }
+  if (raw.length === 0) {
+    return { ok: false, errors: ["题库为空。"] };
+  }
+  return { ok: true, items: raw };
+}
+
+function extractQuestionHeader(
+  item: unknown,
+  index: number,
+  seenIds: Set<string>,
+  errors: string[],
+): { record: Record<string, unknown>; id: string; label: string } | null {
+  const label = `第 ${index + 1} 题`;
+  if (item === null || typeof item !== "object" || Array.isArray(item)) {
+    errors.push(`${label}：不是对象。`);
+    return null;
+  }
+
+  const record = item as Record<string, unknown>;
+  const id = record.id;
+  if (typeof id !== "string" || id.length === 0) {
+    errors.push(`${label}：缺少 id 或 id 不是字符串。`);
+    return null;
+  }
+  if (seenIds.has(id)) {
+    errors.push(`${label}（id=${id}）：id 重复。`);
+  }
+  seenIds.add(id);
+
+  return { record, id, label };
+}
+
+function validateQuestionStem(
+  record: Record<string, unknown>,
+  ctx: string,
+  errors: string[],
+): void {
+  if (typeof record.question !== "string" || record.question.length === 0) {
+    errors.push(`${ctx}：question 必须是非空字符串。`);
+  }
+}
 
 /**
  * 校验 questions 数组的通用实现。
@@ -30,37 +93,17 @@ function validateQuestionsWithType(
   raw: unknown,
   options: ValidateOptions = {},
 ): ValidateQuizQuestionsResult {
+  const base = validateQuestionListBase(raw);
+  if (!base.ok) return base;
+
   const errors: string[] = [];
-
-  if (!Array.isArray(raw)) {
-    return { ok: false, errors: ["questions 必须是数组。"] };
-  }
-  if (raw.length === 0) {
-    return { ok: false, errors: ["题库为空。"] };
-  }
-
   const seenIds = new Set<string>();
   const questions: Question[] = [];
 
-  for (let i = 0; i < raw.length; i++) {
-    const item = raw[i];
-    const label = `第 ${i + 1} 题`;
-
-    if (item === null || typeof item !== "object" || Array.isArray(item)) {
-      errors.push(`${label}：不是对象。`);
-      continue;
-    }
-
-    const record = item as Record<string, unknown>;
-    const id = record.id;
-    if (typeof id !== "string" || id.length === 0) {
-      errors.push(`${label}：缺少 id 或 id 不是字符串。`);
-      continue;
-    }
-    if (seenIds.has(id)) {
-      errors.push(`${label}（id=${id}）：id 重复。`);
-    }
-    seenIds.add(id);
+  for (let i = 0; i < base.items.length; i++) {
+    const header = extractQuestionHeader(base.items[i], i, seenIds, errors);
+    if (!header) continue;
+    const { record, id, label } = header;
 
     let type: QuestionType;
     if (options.onlyType) {
@@ -79,12 +122,11 @@ function validateQuestionsWithType(
       type = rawType as QuizQuestionType;
     }
 
-    if (typeof record.question !== "string" || record.question.length === 0) {
-      errors.push(`${label}（id=${id}）：question 必须是非空字符串。`);
-    }
+    const ctx = `${label}（id=${id}）`;
+    validateQuestionStem(record, ctx, errors);
 
     const logic = QUESTION_TYPES_LOGIC[type];
-    errors.push(...logic.validate(record, `${label}（id=${id}）`));
+    errors.push(...logic.validate(record, ctx));
 
     questions.push({ ...record, type } as Question);
   }
@@ -137,4 +179,110 @@ export function validateMemoryQuestions(
   }
 
   return validateQuestionsWithType(raw, { onlyType: "memory" });
+}
+
+function validateOptionsOnly(
+  record: Record<string, unknown>,
+  ctx: string,
+): string[] {
+  const options = record.options;
+  if (!Array.isArray(options) || options.length < 2) {
+    return [`${ctx}：options 至少需要 2 项。`];
+  }
+  const errors: string[] = [];
+  for (let i = 0; i < options.length; i++) {
+    const opt = options[i];
+    if (
+      opt === null ||
+      typeof opt !== "object" ||
+      typeof (opt as { text?: unknown }).text !== "string"
+    ) {
+      errors.push(`${ctx}：options[${i}].text 必须是字符串。`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * 校验考试模式的 questions 数组。
+ *
+ * 与刷题模式的区别：
+ * - 允许 `subjective` 主观题；
+ * - 所有题型的 `answer` 均可省略（交卷后进入待人工批改）；
+ * - 可选 `score` 字段，提供时必须为正有限数。
+ */
+export function validateExamQuestions(
+  raw: unknown,
+): ValidateExamQuestionsResult {
+  const base = validateQuestionListBase(raw);
+  if (!base.ok) return base;
+
+  const errors: string[] = [];
+  const seenIds = new Set<string>();
+  const questions: ExamQuestion[] = [];
+
+  for (let i = 0; i < base.items.length; i++) {
+    const header = extractQuestionHeader(base.items[i], i, seenIds, errors);
+    if (!header) continue;
+    const { record, id, label } = header;
+
+    const rawType = record.type;
+    if (typeof rawType !== "string" || !VALID_EXAM_TYPES.has(rawType)) {
+      errors.push(
+        `${label}（id=${id}）：type 不合法（应为 ${EXAM_TYPE_HINT}）。`,
+      );
+      continue;
+    }
+    const type = rawType as ExamQuestionType;
+    const ctx = `${label}（id=${id}）`;
+    const beforeErrorCount = errors.length;
+
+    validateQuestionStem(record, ctx, errors);
+
+    if (record.score !== undefined) {
+      if (
+        typeof record.score !== "number" ||
+        !Number.isFinite(record.score) ||
+        record.score <= 0
+      ) {
+        errors.push(`${ctx}：score 必须是大于 0 的有限数字。`);
+      }
+    }
+
+    if (record.answer === undefined) {
+      // 省略答案时，选择题仍需校验 options 结构
+      if (type === "single" || type === "multiple") {
+        errors.push(...validateOptionsOnly(record, ctx));
+      }
+    } else {
+      const logic = QUESTION_TYPES_LOGIC[type];
+      errors.push(...logic.validate(record, ctx));
+    }
+
+    if (errors.length === beforeErrorCount) {
+      const examQuestion: ExamQuestion = {
+        id,
+        type,
+        question: record.question as string,
+      };
+      if (
+        (type === "single" || type === "multiple") &&
+        Array.isArray(record.options)
+      ) {
+        examQuestion.options = record.options.map((opt) => ({
+          text: (opt as { text: string }).text,
+        }));
+      }
+      if (record.answer !== undefined) {
+        examQuestion.answer = record.answer as ExamAnswerValue;
+      }
+      if (record.score !== undefined) {
+        examQuestion.score = record.score as number;
+      }
+      questions.push(examQuestion);
+    }
+  }
+
+  if (errors.length > 0) return { ok: false, errors };
+  return { ok: true, questions };
 }

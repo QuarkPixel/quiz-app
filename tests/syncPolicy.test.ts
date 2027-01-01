@@ -30,11 +30,12 @@ import type { StoredState } from "@/types";
 import { POLICY_COVERAGE } from "@/features/sync/model/policy";
 
 describe("字段归属：登记表与状态类型一致", () => {
-  it("四项穷尽检查都通过（漏登记会在 pnpm check 时编译不过）", () => {
+  it("五项穷尽检查都通过（漏登记会在 pnpm check 时编译不过）", () => {
     expect(POLICY_COVERAGE).toEqual({
       card: true,
       topLevel: true,
       memory: true,
+      exam: true,
       general: true,
     });
   });
@@ -105,6 +106,26 @@ const FULL_STATE = {
       },
     },
   },
+  exam: {
+    activeAttempt: {
+      id: "att-1",
+      startedAt: 1000,
+      config: { durationMinutes: 60, targetMaxScore: null },
+      answers: { q1: true },
+      markedIds: [],
+      highlights: {},
+      grades: {},
+      currentId: "q1",
+      timeUpPrompted: false,
+      elapsedMs: 12_000,
+    },
+    records: [],
+    defaultConfig: {
+      durationMinutes: 60,
+      targetMaxScore: null,
+    },
+    autoNextOnSelection: true,
+  },
 } as unknown as StoredState;
 
 describe("剥掉设备本地字段", () => {
@@ -112,18 +133,35 @@ describe("剥掉设备本地字段", () => {
     const stripped = stripDeviceLocal(
       FULL_STATE as unknown as Record<string, unknown>,
     )!;
+    const memory = stripped.memory as Record<string, unknown>;
+    const exam = stripped.exam as Record<string, unknown>;
     for (const field of DEVICE_LOCAL_BANK_FIELDS) {
-      expect(field in stripped, `${field} 不该被同步出去`).toBe(false);
+      if (field.startsWith("memory.")) {
+        expect(
+          field.slice("memory.".length) in memory,
+          `${field} 不该被同步出去`,
+        ).toBe(false);
+      } else if (field.startsWith("exam.")) {
+        expect(
+          field.slice("exam.".length) in exam,
+          `${field} 不该被同步出去`,
+        ).toBe(false);
+      } else {
+        expect(field in stripped, `${field} 不该被同步出去`).toBe(false);
+      }
     }
     for (const path of SYNCED_BANK_FIELDS) {
-      if (path.startsWith("memory.")) continue;
+      if (path.includes(".")) continue;
       expect(path in stripped, `${path} 应该被同步`).toBe(true);
     }
-    const memory = stripped.memory as Record<string, unknown>;
     for (const path of SYNCED_BANK_FIELDS) {
-      if (!path.startsWith("memory.")) continue;
-      const key = path.slice("memory.".length);
-      expect(key in memory, `${path} 应该被同步`).toBe(true);
+      if (path.startsWith("memory.")) {
+        const key = path.slice("memory.".length);
+        expect(key in memory, `${path} 应该被同步`).toBe(true);
+      } else if (path.startsWith("exam.")) {
+        const key = path.slice("exam.".length);
+        expect(key in exam, `${path} 应该被同步`).toBe(true);
+      }
     }
   });
 
@@ -201,6 +239,28 @@ describe("写回本地时贴回本机的设备本地字段", () => {
     expect(merged.ui).toEqual(FULL_STATE.ui);
     expect(merged.filterType).toBe(FULL_STATE.filterType);
     expect("quizSession" in merged).toBe(false);
+  });
+
+  it("覆写本地进度时丢弃旧 exam.activeAttempt，避免已交卷或覆盖后的考试复活为答题态", () => {
+    const merged = attachDeviceLocal(
+      {
+        currentRound: 0,
+        masteredIds: [],
+        activePool: [],
+        exam: {
+          records: [{ id: "att-1", startedAt: 1000, finishedAt: 2000 }],
+          defaultConfig: { durationMinutes: 60, targetMaxScore: null },
+        },
+      },
+      FULL_STATE,
+    )!;
+    expect(merged.ui).toEqual(FULL_STATE.ui);
+    expect(merged.filterType).toBe(FULL_STATE.filterType);
+    const exam = merged.exam as Record<string, unknown>;
+    expect("activeAttempt" in exam).toBe(false);
+    expect(exam.records).toEqual([
+      { id: "att-1", startedAt: 1000, finishedAt: 2000 },
+    ]);
   });
 });
 

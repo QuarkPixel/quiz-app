@@ -16,11 +16,17 @@ import { isUntouchedStoredState, loadStoredState } from "../store";
 import { notifyStorageWrite, subscribeStorageWrite } from "../lib/storageBus";
 import { devResetDays } from "../features/memory/devClock";
 import { uiStateStore } from "../features/uiState/uiStateStore";
+import { syncEngine } from "../features/sync/engine.svelte";
 import {
   computeBankProgressPercent,
   formatExportBaseName,
 } from "./bankExportMeta";
-import type { Question, MemoryQuestion } from "../types";
+import type {
+  BankQuestion,
+  ExamQuestion,
+  Question,
+  MemoryQuestion,
+} from "../types";
 import type {
   ApplyStateResult,
   Bank,
@@ -82,7 +88,10 @@ export class BankStore implements QuizSource {
   private readonly unsubscribeStorage: () => void;
 
   /** 已解析的题目缓存，避免每次切换都重新 JSON.parse 大字符串 */
-  private questionsCache = new Map<string, Question[] | MemoryQuestion[]>();
+  private questionsCache = new Map<
+    string,
+    Question[] | MemoryQuestion[] | ExamQuestion[]
+  >();
   /** 按题库 ID 缓存 canonical questions 的内容哈希，避免导入匹配时重复序列化和 SHA-1 计算 */
   private contentHashCache = new Map<string, string>();
 
@@ -160,6 +169,14 @@ export class BankStore implements QuizSource {
         name: summary.name,
         mode: "memory",
         questions: questions as MemoryQuestion[],
+      };
+    }
+    if (summary.mode === "exam") {
+      return {
+        id: summary.id,
+        name: summary.name,
+        mode: "exam",
+        questions: questions as ExamQuestion[],
       };
     }
     return {
@@ -262,6 +279,7 @@ export class BankStore implements QuizSource {
     }
 
     this.emit();
+    void syncEngine.flush();
     return stateError !== undefined
       ? { kind: "ok", id, stateError }
       : { kind: "ok", id };
@@ -346,12 +364,13 @@ export class BankStore implements QuizSource {
 
     this.index = nextIndex;
     this.questionsCache.set(id, [...questions] as
-      Question[] | MemoryQuestion[]);
+      Question[] | MemoryQuestion[] | ExamQuestion[]);
     const sourceHash = this.contentHashCache.get(bankId);
     if (sourceHash !== undefined) {
       this.contentHashCache.set(id, sourceHash);
     }
     this.emit();
+    void syncEngine.flush();
     return { kind: "ok", id };
   }
 
@@ -416,6 +435,7 @@ export class BankStore implements QuizSource {
     }
     notifyStorageWrite(key);
     this.emit();
+    void syncEngine.flush();
     return { ok: true };
   }
 
@@ -443,28 +463,13 @@ export class BankStore implements QuizSource {
       // 进度编码失败（比如盘上还留着题库里已不存在的题目 id）不该让整份题库导不出去：
       // 丢掉的只是进度备份，题目本身照常导出，并附一句说明。
       try {
-        const [{ exportProgress }, { createDefaultMemorySettings }] =
-          await Promise.all([
-            import("../features/importExport"),
-            import("../features/memory/settings"),
-          ]);
-        // 从未打开过的记忆题库在 localStorage 里还没有 memory 段；
-        // 补上空 memory 骨架，确保导出走记忆分支而非误落刷题分支。
-        const exportableState =
-          summary.mode === "memory" && storedState.memory === undefined
-            ? {
-                ...storedState,
-                memory: {
-                  progress: {},
-                  settings: createDefaultMemorySettings(),
-                },
-              }
-            : storedState;
+        const { exportProgress } = await import("../features/importExport");
         const contentHash = await hashQuestionsJson(JSON.stringify(questions));
         stateEncoded = await exportProgress(
-          exportableState,
+          storedState,
           contentHash,
           questions,
+          summary.mode,
         );
       } catch (e) {
         if (!includeQuestions) {
@@ -538,7 +543,7 @@ export class BankStore implements QuizSource {
 
   updateBankQuestions(
     bankId: string,
-    questions: Question[] | MemoryQuestion[],
+    questions: readonly BankQuestion[],
   ): UpdateBankQuestionsResult {
     const idx = this.index.findIndex((b) => b.id === bankId);
     if (idx === -1) return { ok: false, kind: "not-found" };
@@ -573,7 +578,10 @@ export class BankStore implements QuizSource {
       this.index = nextIndex;
     }
 
-    this.questionsCache.set(bankId, validated.questions);
+    this.questionsCache.set(
+      bankId,
+      validated.questions as Question[] | MemoryQuestion[] | ExamQuestion[],
+    );
     this.contentHashCache.delete(bankId);
     this.emit();
     return { ok: true };
@@ -658,7 +666,9 @@ export class BankStore implements QuizSource {
   }
 
   /** 读取并缓存某个题库的题目数组。 */
-  private readQuestions(bankId: string): Question[] | MemoryQuestion[] | null {
+  private readQuestions(
+    bankId: string,
+  ): Question[] | MemoryQuestion[] | ExamQuestion[] | null {
     const cached = this.questionsCache.get(bankId);
     if (cached) return cached;
 
@@ -670,7 +680,8 @@ export class BankStore implements QuizSource {
         console.error("Stored questions payload is not an array.");
         return null;
       }
-      const questions = parsed as Question[] | MemoryQuestion[];
+      const questions = parsed as
+        Question[] | MemoryQuestion[] | ExamQuestion[];
       this.questionsCache.set(bankId, questions);
       return questions;
     } catch (e) {

@@ -33,7 +33,7 @@
   const questionEditorLoader = new LazyComponent<{
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    mode: import("@/types").BankMode;
+    mode: "quiz";
     question: import("@/types").Question | null;
     existingQuestions: readonly { id: string }[];
     canDelete: boolean;

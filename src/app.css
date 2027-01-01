@@ -673,3 +673,10 @@
     transition-duration: 0ms;
   }
 }
+
+@media print {
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"] {
+    display: none !important;
+  }
+}

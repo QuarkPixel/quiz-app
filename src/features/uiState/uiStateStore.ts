@@ -86,8 +86,9 @@ const VALID_QUESTION_TYPES = new Set<string>([
   "multiple",
   "blank",
   "memory",
+  "subjective",
 ]);
-const VALID_SIDEBAR_MODES = new Set<string>(["all", "quiz", "memory"]);
+const VALID_SIDEBAR_MODES = new Set<string>(["all", "quiz", "memory", "exam"]);
 
 function filterStringArray<T extends string>(
   raw: unknown,

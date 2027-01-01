@@ -17,6 +17,7 @@ import {
   STORAGE_PREFIX_STATE,
   SYNC_STORAGE_PREFIX,
 } from "@/config";
+import { isBankMode } from "@/quiz/modes";
 import {
   emptySyncMeta,
   normalizeGeneralOrNull,
@@ -335,7 +336,7 @@ function normalizeRowMeta(value: unknown): SyncRowMeta | null {
     // 这两个字段加进来的时候漏了这里：写是写进去了，**读回来被静默丢掉**，
     // 于是「合并进度要的三方参照」永远读不到（真踩过：合并结果看着对，
     // 下一轮又退化成各取更靠前的）。往 `SyncRowMeta` 加字段时记得同步这里。
-    ...(raw.mode === "quiz" || raw.mode === "memory" ? { mode: raw.mode } : {}),
+    ...(isBankMode(raw.mode) ? { mode: raw.mode } : {}),
     ...(raw.snapshot === undefined ? {} : { snapshot: raw.snapshot }),
   };
 }

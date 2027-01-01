@@ -9,7 +9,7 @@
 - **I1 绝不合并进度**：同一题库若仅单边相对基准有改动，直接整份覆盖另一边；若两边均有改动（或缺少基准且进度不一致），一律判为 `conflict` 交用户二选一（「保留本地」或「保留云端」）。
 - **I2 本地默认只读**：仅本地改过、云端未动时只上传不写本地，不丢失本地改动。
 - **I3 删除不压过编辑**：一侧删除、另一侧修改题目内容时判为 `conflict` 交用户裁决。
-- **I4 设备本地字段隔离**：纯视图与本地会话字段（`ui`、`filterType`、`quizSession`、`general.activeBank`）不参与同步，落盘时保留本机值。
+- **I4 设备本地字段隔离**：纯视图与本地会话字段（`ui`、`filterType`、`quizSession`、`exam.activeAttempt`、`general.activeBank`）不参与同步；外部覆写本地进度时，纯视图偏好（`ui`、`filterType`）保留本机值，临时会话现场（`quizSession`、`exam.activeAttempt`）一并丢弃。
 - **I5 覆盖前自动留档**：每次远程同步即将改写本地前，自动在当前会话 `sessionStorage` 中保留一份经 `src/lib/compressedEnvelope.ts` 压缩的同步前本地快照（`quiz_app_sync_pre_backup`，关闭标签页/浏览器后自动清除），支持在「全局设置 → 云同步 → 更多设置」（或关闭云同步时的临时提示行）中一键恢复。
 
 ## 2. 模型
@@ -18,12 +18,12 @@
 
 `policy.ts` 是字段归属的唯一声明处，附带编译期穷尽护栏：
 
-| 归属                                              | 说明                       | 现有字段                                                                                                                                                              |
-| ------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 可同步题库字段（`SYNCED_BANK_FIELDS`）            | 参与进度哈希比对与同步传输 | `masteredIds`、`masteredMistakes`、`activePool`、`currentRound`、`settings`、`resetRev`、`memory.progress`、`memory.settings`、`memory.learnedDay`、`memory.sessions` |
-| 设备本地题库字段（`DEVICE_LOCAL_BANK_FIELDS`）    | **不同步**，落盘贴回本机值 | `ui`、`filterType`、`quizSession`                                                                                                                                     |
-| 可同步全局字段（`SYNCED_GENERAL_FIELDS`）         | 经 `general.ts` 同步       | `library`、`defaultSettings`、`globalSettings`                                                                                                                        |
-| 设备本地全局字段（`DEVICE_LOCAL_GENERAL_FIELDS`） | **不同步**，保留本机值     | `activeBank`                                                                                                                                                          |
+| 归属                                              | 说明                                                 | 现有字段                                                                                                                                                                                                                                |
+| ------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 可同步题库字段（`SYNCED_BANK_FIELDS`）            | 参与进度哈希比对与同步传输                           | `masteredIds`、`masteredMistakes`、`activePool`、`currentRound`、`settings`、`resetRev`、`memory.progress`、`memory.settings`、`memory.learnedDay`、`memory.sessions`、`exam.records`、`exam.defaultConfig`、`exam.autoNextOnSelection` |
+| 设备本地题库字段（`DEVICE_LOCAL_BANK_FIELDS`）    | **不同步**，落盘贴回本机值（临时会话字段覆写时丢弃） | `ui`、`filterType`、`quizSession`、`exam.activeAttempt`                                                                                                                                                                                 |
+| 可同步全局字段（`SYNCED_GENERAL_FIELDS`）         | 经 `general.ts` 同步                                 | `library`、`defaultSettings`、`globalSettings`                                                                                                                                                                                          |
+| 设备本地全局字段（`DEVICE_LOCAL_GENERAL_FIELDS`） | **不同步**，保留本机值                               | `activeBank`                                                                                                                                                                                                                            |
 
 判定两份进度是否一致统一使用键序无关的 `sameProgress`（剥离设备本地字段后经 `model/same.ts` 深度比较）。
 
@@ -52,10 +52,15 @@
 ## 4. 执行、交互与调试取证
 
 - **打断控制与并发约束（`engine.svelte.ts` + `activeWork.svelte.ts`）**：
-  - 只有两种情况弹 `SyncPromptDialog`：`conflict`（题目或进度双边改动）与 `remote-write`（要写本地且 `activeWork.isBusy(id)` 为真，即刷题有已判分/草稿或记忆不在首页，提供「稍后 / 现在更新·现在删除」）。
+  - 只有两种情况弹 `SyncPromptDialog`：`conflict`（题目或进度双边改动）与 `remote-write`（要写本地且 `activeWork.isBusy(id)` 为真，即刷题有已判分/草稿、记忆不在首页或考试正在作答中，提供「稍后 / 现在更新·现在删除」）。
   - 存在未裁决冲突时整轮中止；含冲突分片整片冻结。云同步关闭时不启动轮询定时器，也不在启动时扫描全部本地题库。
-  - **自动上传触发与退出落盘**：普通本地写入走 20 秒防抖上传（`schedulePush`）。记忆模式在退出学习/复习（`exitSession`）、结束本轮（`endRound`）、完成学习轮（`finishLearningRound`）或完成复习（`finishSession`）时，先同步释放 `activeWork` 再调用 `engine.flush()` 立即上传并取消防抖定时器。窗口触发 `pagehide` 或 `visibilitychange → hidden` 时调用 `engine.flushOnExit()`：跳过 `navigator.locks` 并在 `GiteeClient` 中对无 body 或 UTF-8 body ≤ 60 KiB（`FETCH_KEEPALIVE_MAX_BYTES`）的请求启用 `keepalive: true`（超限平滑回退普通 `fetch`）。`flush` / `flushOnExit` 共用 `flushInternal()` 守卫，在未启用、关闭自动同步、无令牌、冲突态或无实际本地改动时不发请求。
-  - 写本地唯一入口为 `localwrite.ts` 的 `applyPlanLocally`（不写 mtime，用 `attachDeviceLocal` 仅保留 `ui`/`filterType` 并丢弃旧 `quizSession`，通过 `storageBus` 广播键名供会话重载，不做整页刷新）。远程即将改写本地前由 `localBackup.ts` 的 `savePreSyncBackup` 自动留档；纯上传不冲掉既有同步前备份。已有 `gistId` 时先拉取并解包远端再采集本地快照；上传前须在落盘完成后重新 `collectLocalState()`，但基准账本（`nextMeta`）只记录本轮确认与云端对齐的快照（`settled`），绝不把网络飞行期间未上传的本地新改动写入基准；若收尾检测到同步期间产生了新改动则补排防抖上传；文件编解码通过 `Promise.all` 并发执行。
+  - **自动上传触发与退出落盘**：普通本地写入走 20 秒防抖上传（`schedulePush`）；纯设备本地字段写入（如考试 10 秒计时器落盘 `exam.activeAttempt` 或 `quizSession`）在 `clean` 与 `dirty` 状态下均被哈希比对忽略，不重置防抖定时器。以下关键节点会调用 `engine.flush()` 立即上传并取消防抖定时器：
+    - 记忆模式：退出学习/复习（`exitSession`）、结束本轮（`endRound`）、完成学习轮（`finishLearningRound`）、完成复习（`finishSession`）、重置进度（`reset`）（先同步释放 `activeWork`）；
+    - 考试模式：交卷归档（`submit`，先释放 `activeWork`）、批量批改（`applyGradesBatch`）、清空记录（`clearRecords`）；
+    - 刷题模式 / 进度基类：重置进度（`QuizSession.reset`）、导入单份进度（`ProgressSessionBase.importProgress`）；
+    - 题库管理（`BankStore`）：导入题库（`importBank`）、复制题库（`duplicateBank`）、覆盖写入进度（`applyStateToBank`）。
+      窗口触发 `pagehide` 或 `visibilitychange → hidden` 时调用 `engine.flushOnExit()`：通过非阻塞 `navigator.locks`（`ifAvailable: true`）协调跨标签页并发（另一标签页持锁时直接跳过），并在 `GiteeClient` 中对无 body 或 UTF-8 body ≤ 60 KiB（`FETCH_KEEPALIVE_MAX_BYTES`）的请求启用 `keepalive: true`（超限平滑回退普通 `fetch`）。`flush` / `flushOnExit` 共用 `flushInternal()` 守卫，在未启用、关闭自动同步、无令牌、冲突态或无实际本地改动时不发请求。
+  - 写本地唯一入口为 `localwrite.ts` 的 `applyPlanLocally`（不写 mtime，用 `attachDeviceLocal` 仅保留 `ui`/`filterType` 并丢弃旧 `quizSession` 与 `exam.activeAttempt`，通过 `storageBus` 广播键名供会话重载，不做整页刷新）。远程即将改写本地前由 `localBackup.ts` 的 `savePreSyncBackup` 自动留档；纯上传不冲掉既有同步前备份。已有 `gistId` 时先拉取并解包远端再采集本地快照；上传前须在落盘完成后重新 `collectLocalState()`，但基准账本（`nextMeta`）只记录本轮确认与云端对齐的快照（`settled`），绝不把网络飞行期间未上传的本地新改动写入基准；若收尾检测到同步期间产生了新改动则补排防抖上传；文件编解码通过 `Promise.all` 并发执行。
 - **存储健康探针（`probeStorageHealth`）**：启动探测 `localStorage` 钩子状态（`ok` / `hook-silent` 装 5s 内容哈希兜底轮询 / `blocked` 标红提示）。
 - **指示点（`indicator.ts` + `AppShell.svelte`）**：所有同步事实收敛为 `SyncIndicator` 判别联合，经 `toneOf` / `labelOf` 映射为绿（`ok`）/ 黄（`pending`）/ 红（`danger`，点开全局设置）。离线标黄不标红；手动同步跑完播放 `animate-wink`，成功追加 `sync-succeeded`（`reaction`）。
 - **编辑态草稿（`draft.ts` + `SyncSettings.svelte`）**：纯草稿态 `TokenDraft`（`idle | editing | testing | verified | failed`），仅「保存」落盘并立即 `syncNow()`；编辑态测试连接仅验令牌不带旧 `gistId`；展示页自检亮绿勾 `SYNC_VERIFIED_FLASH_MS`（2s）。`status.lastSyncAt` 仅在真实同步完成时更新。
@@ -88,4 +93,4 @@ src/features/sync/
 ## 6. 测试护栏
 
 - **判定与策略护栏**：`tests/sync.test.ts`、`tests/syncPolicy.test.ts`、`tests/syncSettled.test.ts`、`tests/syncShards.test.ts`、`tests/syncQuizProgress.test.ts`。
-- **端到端与组件护栏**：`tests/syncEngine.test.ts`、`tests/syncTwoDevice.test.ts`、`tests/syncIndicator.test.ts`、`tests/syncSettings.test.ts`、`tests/syncStorageHealth.test.ts`、`tests/syncResilience.test.ts`、`tests/localBackup.test.ts`。
+- **端到端与组件护栏**：`tests/syncEngine.test.ts`、`tests/syncTwoDevice.test.ts`、`tests/syncExam.test.ts`、`tests/syncAutoSave.test.ts`、`tests/syncIndicator.test.ts`、`tests/syncSettings.test.ts`、`tests/syncStorageHealth.test.ts`、`tests/syncResilience.test.ts`、`tests/localBackup.test.ts`。

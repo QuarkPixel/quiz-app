@@ -41,6 +41,7 @@ import {
 import { COPY_STATUS_RESET_MS } from "@/config";
 import { hashQuestionsJson } from "@/lib/hash";
 import { appSound } from "@/sound";
+import { syncEngine } from "@/features/sync/engine.svelte";
 import {
   applySoundEnabledPreference,
   toggleSoundPreference,
@@ -220,6 +221,7 @@ export abstract class ProgressSessionBase {
       return;
     }
     this.applyImportedState(parsed.state);
+    void syncEngine.flush();
     this.deps.toast("进度已导入", "已覆盖当前进度。", "success");
     appSound.play("data-imported");
   }

@@ -56,7 +56,8 @@ export function estimateExpandedQuestionHeight(
       const n = question.options?.length ?? 4;
       return collapsedHeight + extraStemPx + 10 + n * 38;
     }
-    case "memory": {
+    case "memory":
+    case "subjective": {
       const answerLen =
         typeof question.answer === "string" ? question.answer.length : 0;
       const answerLines = Math.max(1, Math.ceil(answerLen / 38));

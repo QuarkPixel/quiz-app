@@ -1,6 +1,7 @@
 import { isRecord } from "@/lib/utils";
 import type {
   BankTtsSettings,
+  ExamQuestion,
   GlobalTtsSettings,
   Question,
   TtsChineseVoice,
@@ -189,7 +190,7 @@ export function normalizeSpeechText(
  * 提取题目的「正确答案朗读文本」（同时覆盖记忆模式与刷题模式全部五种题型）。
  */
 export function extractAnswerSpeechText(
-  question: Question,
+  question: Question | ExamQuestion,
   language: TtsLanguage,
 ): string {
   switch (question.type) {
@@ -227,6 +228,9 @@ export function extractAnswerSpeechText(
     }
     case "judgment":
       // 判断题不参与朗读（不显示朗读按钮、不自动朗读）
+      return "";
+    case "subjective":
+      // 主观题不参与自动朗读
       return "";
   }
 }

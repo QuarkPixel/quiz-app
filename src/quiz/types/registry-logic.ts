@@ -5,6 +5,7 @@ import { singleLogic } from "./single/logic";
 import { multipleLogic } from "./multiple/logic";
 import { blankLogic } from "./blank/logic";
 import { memoryLogic } from "./memory/logic";
+import { subjectiveLogic } from "./subjective/logic";
 
 /**
  * 题型「逻辑层」注册表。
@@ -45,6 +46,7 @@ export const QUIZ_QUESTION_TYPES_LOGIC: Record<
 export const QUESTION_TYPES_LOGIC: Record<QuestionType, QuestionTypeLogic> = {
   ...QUIZ_QUESTION_TYPES_LOGIC,
   memory: memoryLogic,
+  subjective: subjectiveLogic,
 };
 
 /** 刷题模式的题型显示顺序（题库筛选器、总览分组等都用这个序）。 */

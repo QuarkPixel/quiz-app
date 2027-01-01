@@ -30,8 +30,34 @@
   }
 </script>
 
+{#snippet optionContent(text: string, i: number, isCorrect: boolean)}
+  <span
+    class={cn(
+      "mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full font-display-accent text-[10px] font-semibold tracking-normal",
+      isCorrect
+        ? "bg-success text-success-foreground"
+        : "bg-muted text-muted-foreground",
+    )}
+  >
+    {String.fromCharCode(65 + i)}
+  </span>
+  <RichText
+    {text}
+    inline
+    class={cn(
+      "flex-1 text-sm",
+      isCorrect ? "font-semibold text-success" : "text-muted-foreground",
+    )}
+  />
+  {#if isCorrect}
+    <IconCheck size={14} stroke={2.25} class="mt-0.5 shrink-0 text-success" />
+  {/if}
+{/snippet}
+
 {#if question.options}
-  {@const correctIndices = question.answer as number[]}
+  {@const hasAnswer =
+    Array.isArray(question.answer) && question.answer.length > 0}
+  {@const correctIndices = hasAnswer ? (question.answer as number[]) : []}
   <div class="flex flex-col gap-1">
     {#each question.options as opt, i}
       {@const isCorrect = correctIndices.includes(i)}
@@ -51,33 +77,7 @@
             isSpeaking && "bg-primary/10 ring-1 ring-primary/30 ring-inset",
           )}
         >
-          <span
-            class={cn(
-              "mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full font-display-accent text-[10px] font-semibold tracking-normal",
-              isCorrect
-                ? "bg-success text-success-foreground"
-                : "bg-muted text-muted-foreground",
-            )}
-          >
-            {String.fromCharCode(65 + i)}
-          </span>
-          <RichText
-            text={opt.text}
-            inline
-            class={cn(
-              "flex-1 text-sm",
-              isCorrect
-                ? "font-semibold text-success"
-                : "text-muted-foreground",
-            )}
-          />
-          {#if isCorrect}
-            <IconCheck
-              size={14}
-              stroke={2.25}
-              class="mt-0.5 shrink-0 text-success"
-            />
-          {/if}
+          {@render optionContent(opt.text, i, isCorrect)}
         </div>
       {:else}
         <div
@@ -86,33 +86,7 @@
             isCorrect && "bg-success/8",
           )}
         >
-          <span
-            class={cn(
-              "mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full font-display-accent text-[10px] font-semibold tracking-normal",
-              isCorrect
-                ? "bg-success text-success-foreground"
-                : "bg-muted text-muted-foreground",
-            )}
-          >
-            {String.fromCharCode(65 + i)}
-          </span>
-          <RichText
-            text={opt.text}
-            inline
-            class={cn(
-              "flex-1 text-sm",
-              isCorrect
-                ? "font-semibold text-success"
-                : "text-muted-foreground",
-            )}
-          />
-          {#if isCorrect}
-            <IconCheck
-              size={14}
-              stroke={2.25}
-              class="mt-0.5 shrink-0 text-success"
-            />
-          {/if}
+          {@render optionContent(opt.text, i, isCorrect)}
         </div>
       {/if}
     {/each}

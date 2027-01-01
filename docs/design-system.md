@@ -48,7 +48,7 @@
 
 ## 2. UI / UX 交互风格（UI/UX Principles）
 
-- **固定视口与单一主滚动**：根容器锁定 `100svh / 100dvh` 禁止整页滚动；双模式共用 `ViewShell` 单一主滚动区，滚动边界统一经 `ScrollFade` 的 `mask-image` 渐隐（而非实色遮罩），确保背景光晕不被裁断。
+- **固定视口与单一主滚动**：根容器锁定 `100svh / 100dvh` 禁止整页滚动；三模式共用 `ViewShell` 单一主滚动区，滚动边界统一经 `ScrollFade` 的 `mask-image` 渐隐（而非实色遮罩），确保背景光晕不被裁断。
 - **键盘优先、渐进暴露**：答题主路径与三大面板（`⌘O` 总览、`⌘I` 题库设置、`⌘⇧I` 全局设置）全键盘直达；快捷键提示收进 Tooltip 与帮助表，不挤占核心学习区。
 - **桌面 / 移动双态自然退化**：以 `64rem`（`DESKTOP_BREAKPOINT`）为唯一主断点——宽屏常驻侧边栏与右侧活动池，窄屏无感降级为抽屉（`PoolDrawer` / `sidebar-mobile-drawer`）与移动端全屏弹窗（`mobileFullscreen`）。
 - **克制的反馈与书面化文案**：

@@ -684,7 +684,7 @@ describe("记忆总览：管理模式多选同步", () => {
     flushSync();
 
     const idInput = document.querySelector<HTMLInputElement>(
-      'input[placeholder="例如 q1"]',
+      'input[placeholder="例如 m1"]',
     )!;
     idInput.value = "m99";
     idInput.dispatchEvent(new Event("input", { bubbles: true }));

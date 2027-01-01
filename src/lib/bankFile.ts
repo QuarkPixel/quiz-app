@@ -15,9 +15,13 @@
  */
 
 import { isRecord } from "./utils";
-import { memoryModeDef } from "@/quiz/modes/memory";
-import { quizModeDef } from "@/quiz/modes/quiz";
-import type { BankMode, Question, MemoryQuestion } from "@/types";
+import {
+  examModeDef,
+  isBankMode,
+  memoryModeDef,
+  quizModeDef,
+} from "@/quiz/modes";
+import type { BankMode, ExamQuestion, Question, MemoryQuestion } from "@/types";
 
 export type ParseBankFileResult =
   | {
@@ -31,6 +35,13 @@ export type ParseBankFileResult =
       ok: true;
       mode: "memory";
       questions: MemoryQuestion[];
+      title?: string;
+      state?: string;
+    }
+  | {
+      ok: true;
+      mode: "exam";
+      questions: ExamQuestion[];
       title?: string;
       state?: string;
     }
@@ -170,11 +181,23 @@ export function parseBankFile(raw: unknown): ParseBankFileResult {
     };
   }
 
-  const validation = memoryModeDef.validateQuestions(raw.questions);
+  if (modeResult.mode === "memory") {
+    const validation = memoryModeDef.validateQuestions(raw.questions);
+    if (!validation.ok) return { ok: false, errors: validation.errors };
+    return {
+      ok: true,
+      mode: "memory",
+      questions: validation.questions,
+      ...(title === undefined ? {} : { title }),
+      ...(state === undefined ? {} : { state }),
+    };
+  }
+
+  const validation = examModeDef.validateQuestions(raw.questions);
   if (!validation.ok) return { ok: false, errors: validation.errors };
   return {
     ok: true,
-    mode: "memory",
+    mode: "exam",
     questions: validation.questions,
     ...(title === undefined ? {} : { title }),
     ...(state === undefined ? {} : { state }),
@@ -220,10 +243,12 @@ type ReadModeResult =
 
 function readMode(value: unknown): ReadModeResult {
   if (value === undefined) return { ok: true, mode: "quiz" };
-  if (value === "quiz" || value === "memory") return { ok: true, mode: value };
+  if (isBankMode(value)) {
+    return { ok: true, mode: value };
+  }
   return {
     ok: false,
-    error: 'mode 只能是 "quiz" 或 "memory"。',
+    error: 'mode 只能是 "quiz"、"memory" 或 "exam"。',
   };
 }
 

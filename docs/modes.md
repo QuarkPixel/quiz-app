@@ -1,6 +1,6 @@
-# 题库模式机制详解（刷题 & 记忆）
+# 题库模式机制详解（刷题、记忆与考试）
 
-> 本文档记录两种题库模式（`quiz` / `memory`）的核心运行机制与状态约定。记忆模式的 FSRS-5 理论依据与数学公式另见 [`memory-fsrs.md`](./memory-fsrs.md)。
+> 本文档记录三种题库模式（`quiz` / `memory` / `exam`）的核心运行机制与状态约定。记忆模式的 FSRS-5 理论依据与数学公式另见 [`memory-fsrs.md`](./memory-fsrs.md)。
 
 ## 1. 刷题模式（`quiz`）
 
@@ -75,3 +75,53 @@
 - **记忆模式本轮题目（`src/features/memory/pool.ts` + `MemoryPoolPanel.svelte`）**：会话进行中（`learning` / `reviewing`）可见，剔除当前屏上题目；仅在点击「下一题」结算时发生变化，按「分割线上方（本轮已掌握，先掌握在上、后掌握在下）— 分割线 — 分割线下方（学习中 / 待复习，越新出现越靠上）」排列，仅两侧均有内容时显示分割线并在正常可滚动范围内尝试居中（宽屏侧栏与窄屏抽屉共用同一套居中逻辑，居中不了按默认排版）直至用户手动滚动；点击题号或题干文字不直接展示答案，而是打开总览并定位至该题，按本轮是否已掌握决定打开时展开或收起答案。
 - **查询参数路由**：`?bank=<id>&mode=learn`、`?bank=<id>&mode=review` 通过 `replaceState` 同步；`MemoryView` 的两个路由 effect 互不依赖执行顺序——`会话 → URL` 仅在从非 `idle` 退回 `idle` 时写回首页，`URL → 会话` 在 `mode=learn` 仅当 `hasOngoingRound` 为真才续学（防止刷新凭空开新轮）。
 - **调试时钟**：`src/features/memory/devClock.ts` 与时间修改控件仅在 `debugOn()` 开启时可见；重置进度、导入带进度题库或覆盖导入进度时自动清零偏移；`MemoryView` 每分钟推进 `clockTick` 使跨凌晨 5 点自动刷新。
+
+---
+
+## 3. 考试模式（`exam`）
+
+支持 `judgment`（判断）/ `single`（单选）/ `multiple`（多选）/ `blank`（填空）/ `subjective`（主观题）五种题型，答案（`answer`）与单题分值（`score`）均可选。
+
+### 核心数据结构与同步边界（`src/features/exam/state.ts`）
+
+考试状态存储在 `StoredState.exam`（`ExamStoredState`）中，严格区分「进行中作答现场」与「已交卷归档记录」：
+
+- **`ExamAttempt`（`exam.activeAttempt`，仅表示进行中作答）**：记录 `id`、`startedAt`、`config`、`answers`、`markedIds`、`highlights`、`currentId`、`timeUpPrompted`、`elapsedMs`。属于本机临时会话字段（`EPHEMERAL_DEVICE_LOCAL_BANK_FIELDS`），仅用于同设备刷新或暂离恢复，不跨设备同步；外部覆写进度时随旧现场一并丢弃。
+- **`ExamRecord`（`exam.records`，倒序存放已交卷归档记录）**：交卷时通过 `submitExamAttempt` 对全卷结算初始 `grades` 后归档至 `records` 并清空 `activeAttempt`。读盘与剪枝强制维持不变量：已归档进 `records` 的同 ID 考试不可再作为 `activeAttempt` 复活。`exam.records`、`exam.defaultConfig` 与 `exam.autoNextOnSelection` 均登记在 `SYNCED_BANK_FIELDS` 参与云同步。
+
+### 题型分值、分数折算与加权进度（`src/features/exam/scoring.ts`、`settings.ts`）
+
+- **原始分值**：优先采用题目正有限 `score`；省略时按题型回落默认值（判断 `1`、单选 `2`、多选 `3`、填空 `4`、主观 `10`）。
+- **目标满分折算**：`ExamConfig.targetMaxScore` 为 `null` 时按原始分 1:1 计分；设置正数时按 `raw * targetMaxScore / rawTotal` 折算（四舍五入保留 1 位小数）。汇总（`summarizeAttemptScores`）同时统计已得分与待批改分（如 `89 (+25)`）。
+- **耗时加权进度**：`computeWeightedProgress` 按题型耗时权重（单选/多选/判断 `1`、填空 `2`、主观 `20`）折算作答进度，并与限时模式下的已用时间比例对比。
+
+### 计时、作答交互与到时提醒（`ExamSession.svelte.ts`、`ExamTimeUpDialog.svelte`）
+
+- **计时器**：`durationMinutes` 为 `null` 时不限时，正整数时倒计时；`elapsedMs` 作为独立响应式字段每秒递增，每 10 秒以及页面切后台（`visibilitychange`）或组件卸载时落盘。
+- **暂回首页与续答**：答题中返回首页仅暂停计时并保留 `activeAttempt`，从首页可随时继续作答。
+- **到时提醒**：倒计时归零且未提示过时弹出 `ExamTimeUpDialog`，用户可选择立即交卷或继续作答（记 `timeUpPrompted = true` 不再重复弹窗）。
+- **单选/判断自动下一题**：开启 `autoNextOnSelection` 后，单选或判断题选完延迟 `180ms` 自动跳至下一题。
+
+### 自动判分、人工批改与 AI 辅助批改导入
+
+- **自动判分（`autoGradeQuestion`）**：交卷时对具备标准答案的客观题复用各题型 `evaluateAnswer` 判分并标 `source: "auto"`；主观题（`subjective`）与缺失标准答案（`answer === undefined`）的题目一律记为 `status: "pending"`（待人工批改）。
+- **人工批改（`applyManualGrade`、`ExamGradingBar.svelte`）**：在历史答卷中可对任意题目设置 `0..maxScore` 分数（保留 1 位小数），自动推导 `correct` / `wrong` / `partial` 并标记 `source: "manual"`。
+- **AI 辅助批改导入（`ExamAiImportDialog.svelte`、`exportData.ts`）**：支持一键复制包含题号、题干、作答、参考答案与固定批改指令的 Markdown 答卷发给外部 AI，粘贴返回的 `{ "grades": [{ "id", "score", "comment"? }] }` JSON 后由 `parseAiGradesJson` 校验并批量写回对应答卷记录。
+
+### 标记与文本划重点（`src/features/exam/highlights.ts`、`state.ts`）
+
+- 支持按题标记存疑（`markedIds`），并可在题干（`target: "stem"`）或选项（`target: "option:<index>"`）上划选文本片段生成 `ExamHighlight`（记录 UTF-16 字符起止偏移与原文）。
+- **标记与划重点双向联动**：添加划重点时自动将该题加入 `markedIds`；移除该题最后一条划重点时同步取消标记；手动取消题目标记时同步清除该题全部划重点。
+
+### 统一总览三态（`src/components/overview/ExamOverview.svelte`）
+
+由判别联合 `ExamOverviewMode` 驱动三种形态，复用共享总览壳与热力图组件：
+
+- **`paper`（试卷总览）**：主页打开，展示题量/总分、题型分布、试卷热力图与标准/参考答案，支持单题增删改、批量管理与新版本覆盖导入。
+- **`attempt`（答卷总览）**：考试进行中打开，复用 `ExamOverviewCards` 与答题卡热力图，严禁展示参考答案，支持点击直接跳转至对应题目作答。
+- **`record`（历史答卷）**：交卷归档后自动弹出或从首页历史记录进入，展示成绩汇总、成绩热力图（正确 / 错误 / 部分得分 / 待批改）以及逐题作答对照、划重点与实时批改栏。
+
+### 导出与历史答卷管理（`exportData.ts`、`exportPrint.ts`、`ExamPrintView.svelte`）
+
+- 支持将已归档历史答卷导出为 **JSON 数据**、**Markdown 报告**，或通过 `ExamPrintView` 挂载打印视图并由 `exportExamToPrint` 临时设置 `document.title` 调用浏览器打印导出 PDF（均按需懒加载）。
+- 首页（`ExamHome.svelte`）按时间倒序列出历次已交卷记录，支持查看、导出与单条删除；考试设置面板（`ExamSettings.svelte`）支持修改默认时长/目标满分、自动下一题开关与清空全部已考记录。

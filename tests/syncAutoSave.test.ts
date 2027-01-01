@@ -12,12 +12,36 @@ import { SyncConfigStore } from "@/features/sync/config.svelte";
 import { SyncEngine, syncEngine } from "@/features/sync/engine.svelte";
 import { FETCH_KEEPALIVE_MAX_BYTES, GiteeClient } from "@/features/sync/gitee";
 import { installStorageHook } from "@/features/sync/storage";
+import { createDefaultBankSettings } from "@/bankSettings";
+import { createDefaultMemorySettings } from "@/features/memory/settings";
 import { GlobalSettingsStore } from "@/features/globalSettings.svelte";
-import type { MemoryBank } from "@/source/types";
-import type { MemoryQuestion } from "@/types";
-import { FAKE_GITEE_BASE, FakeGitee } from "./helpers/syncSupport";
+import { ExamSession } from "@/features/exam/ExamSession.svelte";
+import { exportProgress } from "@/features/importExport";
+import { hashQuestionsJson } from "@/lib/hash";
+import { QuizSession } from "@/quiz/session/QuizSession.svelte";
+import { BankStore } from "@/source/bankStore";
+import type { MemoryBank, QuizBank } from "@/source/types";
+import type { ExamQuestion, MemoryQuestion, Question } from "@/types";
+import {
+  FAKE_GITEE_BASE,
+  FakeGitee,
+  resetSyncSingletons,
+} from "./helpers/syncSupport";
 
 const BANK_ID = "0123456789abcdef";
+
+function mockFlush() {
+  return vi.spyOn(syncEngine, "flush").mockResolvedValue({
+    pushed: 0,
+    pulled: 0,
+    newOnCloud: 0,
+    newLocally: 0,
+    removed: 0,
+    settingsChanged: false,
+    conflicts: [],
+    awaiting: [],
+  });
+}
 
 function makeMemoryBank(count = 2): MemoryBank {
   const questions: MemoryQuestion[] = Array.from({ length: count }, (_, i) => ({
@@ -169,8 +193,7 @@ describe("SyncEngine.flush 与窗口退出自动保存", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    localStorage.clear();
-    activeWork.reset();
+    resetSyncSingletons();
     fake = new FakeGitee();
     vi.stubGlobal("fetch", fake.fetch);
     store = new SyncConfigStore();
@@ -180,6 +203,7 @@ describe("SyncEngine.flush 与窗口退出自动保存", () => {
 
   afterEach(() => {
     engine.dispose();
+    resetSyncSingletons();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -333,13 +357,12 @@ describe("SyncEngine.flush 与窗口退出自动保存", () => {
 
 describe("MemorySession 退出与完成任务触发同步 flush", () => {
   beforeEach(() => {
-    localStorage.clear();
-    activeWork.reset();
+    resetSyncSingletons();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    activeWork.reset();
+    resetSyncSingletons();
   });
 
   test("exitSession() 在进行中学习时释放 activeWork 并触发 flush", () => {
@@ -350,16 +373,7 @@ describe("MemorySession 退出与完成任务触发同步 flush", () => {
     session.startLearning({ silent: true });
     activeWork.setBusy(bank.id, true);
 
-    const flushSpy = vi.spyOn(syncEngine, "flush").mockResolvedValue({
-      pushed: 0,
-      pulled: 0,
-      newOnCloud: 0,
-      newLocally: 0,
-      removed: 0,
-      settingsChanged: false,
-      conflicts: [],
-      awaiting: [],
-    });
+    const flushSpy = mockFlush();
 
     session.exitSession({ silent: true });
     expect(activeWork.isBusy(bank.id)).toBe(false);
@@ -379,16 +393,7 @@ describe("MemorySession 退出与完成任务触发同步 flush", () => {
     session.startLearning({ silent: true });
     activeWork.setBusy(bank.id, true);
 
-    const flushSpy = vi.spyOn(syncEngine, "flush").mockResolvedValue({
-      pushed: 0,
-      pulled: 0,
-      newOnCloud: 0,
-      newLocally: 0,
-      removed: 0,
-      settingsChanged: false,
-      conflicts: [],
-      awaiting: [],
-    });
+    const flushSpy = mockFlush();
 
     session.endRound();
     expect(activeWork.isBusy(bank.id)).toBe(false);
@@ -405,16 +410,7 @@ describe("MemorySession 退出与完成任务触发同步 flush", () => {
     session.startLearning({ silent: true });
     activeWork.setBusy(bank.id, true);
 
-    const flushSpy = vi.spyOn(syncEngine, "flush").mockResolvedValue({
-      pushed: 0,
-      pulled: 0,
-      newOnCloud: 0,
-      newLocally: 0,
-      removed: 0,
-      settingsChanged: false,
-      conflicts: [],
-      awaiting: [],
-    });
+    const flushSpy = mockFlush();
 
     session.pick("know");
     session.advanceQuestionFlow();
@@ -451,16 +447,7 @@ describe("MemorySession 退出与完成任务触发同步 flush", () => {
 
     const leave = activeWork.enter(bank.id);
     const session = createMemorySession(bank, nowMs);
-    const flushSpy = vi.spyOn(syncEngine, "flush").mockResolvedValue({
-      pushed: 0,
-      pulled: 0,
-      newOnCloud: 0,
-      newLocally: 0,
-      removed: 0,
-      settingsChanged: false,
-      conflicts: [],
-      awaiting: [],
-    });
+    const flushSpy = mockFlush();
 
     // 退出复习
     session.startReview({ silent: true });
@@ -477,6 +464,183 @@ describe("MemorySession 退出与完成任务触发同步 flush", () => {
     expect(session.run).toBe("idle");
     expect(activeWork.isBusy(bank.id)).toBe(false);
     expect(flushSpy).toHaveBeenCalledTimes(2);
+    leave();
+  });
+
+  test("reset() 释放 activeWork 并触发 flush", () => {
+    const bank = makeMemoryBank(2);
+    seedLocalBank(bank);
+    const leave = activeWork.enter(bank.id);
+    const session = createMemorySession(bank);
+    session.startLearning({ silent: true });
+    activeWork.setBusy(bank.id, true);
+
+    const flushSpy = mockFlush();
+
+    session.reset();
+    expect(activeWork.isBusy(bank.id)).toBe(false);
+    expect(flushSpy).toHaveBeenCalledTimes(1);
+    leave();
+  });
+});
+
+describe("BankStore 导入与进度覆盖触发同步 flush", () => {
+  beforeEach(() => {
+    resetSyncSingletons();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    resetSyncSingletons();
+  });
+
+  test("importBank 成功后触发 flush；非法 JSON 不触发", async () => {
+    const store = new BankStore();
+    const flushSpy = mockFlush();
+
+    const invalid = await store.importBank("坏题库", "{bad json");
+    expect(invalid.kind).toBe("invalid");
+    expect(flushSpy).not.toHaveBeenCalled();
+
+    const raw = JSON.stringify({
+      mode: "memory",
+      title: "新记忆库",
+      questions: [{ id: "m1", type: "memory", question: "Q1", answer: "A1" }],
+    });
+    const ok = await store.importBank("新记忆库", raw);
+    expect(ok.kind).toBe("ok");
+    expect(flushSpy).toHaveBeenCalledTimes(1);
+    store.dispose();
+  });
+
+  test("duplicateBank 成功后触发 flush；源题库不存在时不触发", async () => {
+    const store = new BankStore();
+    const raw = JSON.stringify({
+      mode: "memory",
+      title: "源记忆库",
+      questions: [{ id: "m1", type: "memory", question: "Q1", answer: "A1" }],
+    });
+    const imported = await store.importBank("源记忆库", raw);
+    expect(imported.kind).toBe("ok");
+    if (imported.kind !== "ok") return;
+
+    const flushSpy = mockFlush();
+    const missing = await store.duplicateBank("nonexistent");
+    expect(missing.kind).toBe("invalid");
+    expect(flushSpy).not.toHaveBeenCalled();
+
+    const duplicated = await store.duplicateBank(imported.id, "副本");
+    expect(duplicated.kind).toBe("ok");
+    expect(flushSpy).toHaveBeenCalledTimes(1);
+    store.dispose();
+  });
+
+  test("applyStateToBank 成功后触发 flush", async () => {
+    const questions: MemoryQuestion[] = [
+      { id: "m1", type: "memory", question: "Q1", answer: "A1" },
+    ];
+    const store = new BankStore();
+    const imported = await store.importBank(
+      "目标库",
+      JSON.stringify({ mode: "memory", title: "目标库", questions }),
+    );
+    expect(imported.kind).toBe("ok");
+    if (imported.kind !== "ok") return;
+
+    const contentHash = await hashQuestionsJson(JSON.stringify(questions));
+    const encoded = await exportProgress(
+      {
+        masteredIds: [],
+        masteredMistakes: {},
+        activePool: [],
+        currentRound: 0,
+        filterType: "all",
+        settings: createDefaultBankSettings(),
+        ui: { progressFocused: false, showPool: false },
+        memory: { progress: {}, settings: createDefaultMemorySettings() },
+      },
+      contentHash,
+      questions,
+    );
+
+    const flushSpy = mockFlush();
+    const res = await store.applyStateToBank(imported.id, encoded);
+    expect(res).toEqual({ ok: true });
+    expect(flushSpy).toHaveBeenCalledTimes(1);
+    store.dispose();
+  });
+});
+
+describe("QuizSession 与 ExamSession 关键节点触发同步 flush", () => {
+  beforeEach(() => {
+    resetSyncSingletons();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    resetSyncSingletons();
+  });
+
+  test("QuizSession.reset() 触发 flush", () => {
+    const questions: Question[] = [
+      {
+        id: "q1",
+        type: "judgment",
+        question: "1+1=2",
+        answer: true,
+      },
+    ];
+    const bank: QuizBank = {
+      id: "aaaa1111bbbb2222",
+      name: "刷题库",
+      mode: "quiz",
+      questions,
+    };
+    const session = new QuizSession(
+      bank,
+      {
+        toast: vi.fn(),
+        flash: vi.fn(),
+      },
+      new GlobalSettingsStore(),
+    );
+    const flushSpy = mockFlush();
+
+    session.reset();
+    expect(flushSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test("ExamSession submit / applyGradesBatch / clearRecords 释放 activeWork 并触发 flush", () => {
+    const questions: ExamQuestion[] = [
+      {
+        id: "e1",
+        type: "single",
+        question: "Q1",
+        options: [{ text: "A" }, { text: "B" }],
+        answer: [0],
+        score: 10,
+      },
+    ];
+    const bankId = "cccc3333dddd4444";
+    const leave = activeWork.enter(bankId);
+    const session = new ExamSession(bankId, questions);
+    const flushSpy = mockFlush();
+
+    session.startExam({ targetMaxScore: 10 });
+    activeWork.setBusy(bankId, true);
+    const recordId = session.submit();
+    expect(recordId).toBeTruthy();
+    expect(activeWork.isBusy(bankId)).toBe(false);
+    expect(flushSpy).toHaveBeenCalledTimes(1);
+
+    const updated = session.applyGradesBatch({ e1: 10 }, recordId!);
+    expect(updated).toBe(1);
+    expect(flushSpy).toHaveBeenCalledTimes(2);
+
+    session.clearRecords();
+    expect(flushSpy).toHaveBeenCalledTimes(3);
+
+    session.destroy();
     leave();
   });
 });

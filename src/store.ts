@@ -10,6 +10,7 @@ import type {
   RuntimeState,
   ActivePoolItem,
   DayKey,
+  ExamStoredState,
   MemoryProgressMap,
   MemoryLearningSession,
   MemoryStoredState,
@@ -41,6 +42,11 @@ import {
   createDefaultMemorySettings,
   sanitizeMemorySettings,
 } from "./features/memory/settings";
+import {
+  createEmptyExamStoredState,
+  normalizeExamState,
+  pruneExamState,
+} from "./features/exam/state";
 import { normalizeQuizSession } from "./quiz/session/quizSession";
 import { isRecord } from "./lib/utils";
 import { nextRev } from "./lib/rev";
@@ -201,6 +207,20 @@ function isEmptyMemorySection(
   );
 }
 
+function isEmptyExamSection(
+  exam: ExamStoredState | undefined,
+  defaults: ExamStoredState | undefined,
+): boolean {
+  if (exam === undefined) return true;
+  if (exam.activeAttempt !== undefined) return false;
+  if (exam.records.length > 0) return false;
+  if (exam.autoNextOnSelection === true) return false;
+  return sameJson(
+    exam.defaultConfig,
+    defaults?.defaultConfig ?? createEmptyExamStoredState().defaultConfig,
+  );
+}
+
 /**
  * 这份存档是不是**没被动过**——和刚建出来的那份没有任何区别。
  *
@@ -237,7 +257,8 @@ export function isUntouchedStoredState(
     sameJson(state.ui, defaults.ui) &&
     (state.resetRev ?? 0) === 0 &&
     state.quizSession === undefined &&
-    isEmptyMemorySection(state.memory, defaults.memory)
+    isEmptyMemorySection(state.memory, defaults.memory) &&
+    isEmptyExamSection(state.exam, defaults.exam)
   );
 }
 
@@ -381,6 +402,7 @@ export function loadStoredState(
         ? (parsed as Partial<StoredState>)
         : {};
       const memoryBase = normalizeMemoryState(parsedState.memory, today);
+      const exam = normalizeExamState(parsedState.exam);
       // 旧版本的「学习轮」是顶层 `round` / `roundGoal` / `roundPoolIds`：
       // 读盘时一次性搬进 `memory.sessions.learning`，之后只认会话这一份。
       const migratedLearning = normalizeStoredLearningSession(
@@ -416,6 +438,8 @@ export function loadStoredState(
         // 记忆模式的段只有在文件里真的存在时才保留；否则保持 undefined，
         // 免得刷题模式题库的状态里凭空多出一个空段。
         memory,
+        // 考试模式段同理，仅在存在时保留。
+        exam,
       };
     }
   } catch (e) {
@@ -450,6 +474,8 @@ function persistedState(state: StoredState): StoredState {
     // 记忆模式题库的状态：`saveState` 是唯一出口，必须原样带出去，
     // 否则刷题流的保存会把记忆进度抹掉（同一个 hash 键）。
     memory: state.memory,
+    // 考试模式题库的状态同理，原样带出。
+    exam: state.exam,
   };
 }
 
@@ -562,6 +588,7 @@ export function resetStoredState(bankId: string): StoredState {
     settings: previous.settings,
     ui: previous.ui,
     memory: previous.memory,
+    exam: previous.exam,
     // 重置是一条**会传播的删除**：盖一个戳，合并时让另一台设备的旧进度整段作废
     // （`masteredIds` 只涨不落，没有这个戳它会被旧值原样复活）
     resetRev: nextRev(previous.resetRev ?? 0),
@@ -649,6 +676,7 @@ export function buildRuntimeState(
     // 计入统计，也不该让导出直接报错——统一按「题库里没有这道卡」丢掉。
     // 会话里的队列、过关集合、待办都由 `cleanMemoryState` 一起收敛。
     memory: cleanMemoryState(storedState.memory, questionIds),
+    exam: pruneExamState(storedState.exam, questionIds),
   };
 
   return {

@@ -1953,6 +1953,7 @@ export class MemorySession extends ProgressSessionBase {
         },
       });
     });
+    void syncEngine.flush();
     appSound.play("progress-reset");
   }
 
@@ -1968,6 +1969,7 @@ export class MemorySession extends ProgressSessionBase {
     this.savedSessions = undefined;
     updateAppState();
     this.exitSession();
+    activeWork.setBusy(this.bankId, false);
   }
 
   // ── 复制当前题目（`copyQuestion` 由 `ProgressSessionBase` 提供） ──────

@@ -1,13 +1,13 @@
 import { untrack } from "svelte";
-import type { Question } from "@/types";
+import type { BankQuestion, Question } from "@/types";
 
 /**
  * 总览列表的多选状态控制器。
  *
- * 供刷题总览与记忆总览共用，统一管理勾选集合、全选/反选、
+ * 供刷题、记忆与考试试卷总览共用，统一管理勾选集合、全选/反选、
  * 单条删除/改号同步与可见集合裁剪。
  */
-export class OverviewSelection<T extends Question = Question> {
+export class OverviewSelection<T extends BankQuestion = Question> {
   ids = $state<Set<string>>(new Set());
 
   has(id: string): boolean {

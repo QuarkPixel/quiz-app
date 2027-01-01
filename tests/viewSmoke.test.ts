@@ -97,6 +97,30 @@ const MEMORY_BANK = JSON.stringify({
   questions: [{ id: "m1", question: "取得进步", answer: "make progress" }],
 });
 
+const EXAM_BANK = JSON.stringify({
+  mode: "exam",
+  title: "模拟试卷",
+  questions: [
+    {
+      id: "e1",
+      type: "judgment",
+      question: "考试判断题一",
+      answer: true,
+      score: 10,
+    },
+    {
+      id: "e2",
+      type: "single",
+      question: "考试单选题二",
+      options: [
+        { text: "选项 A", isCorrect: true },
+        { text: "选项 B", isCorrect: false },
+      ],
+      score: 10,
+    },
+  ],
+});
+
 async function mountView(
   json: string,
   /** 挂载前先往 localStorage 里铺一份进度（比如造一张今天到期的复习卡） */
@@ -875,5 +899,73 @@ describe("刷题模式：填空重写页支持跳过当前重写", () => {
 
     expect(querySkipRetryButton()).toBeNull();
     expect(document.body.textContent).toContain("题目二");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 考试模式：挂载 ExamHome → 开始考试 → 作答 → 交卷，验证主路径无运行期模板错误
+// ---------------------------------------------------------------------------
+
+describe("考试模式：主路径", () => {
+  let view: Awaited<ReturnType<typeof mountView>> | null = null;
+
+  afterEach(async () => {
+    await closeDialogs();
+    view?.destroy();
+    view = null;
+    localStorage.clear();
+  });
+
+  it("挂载 ExamHome → 开始考试 → 键盘作答 → 二次确认交卷并打开历史答卷总览", async () => {
+    view = await mountView(EXAM_BANK);
+
+    // 首页正常渲染
+    expect(document.body.textContent).toContain("模拟试卷");
+    expect(document.body.textContent).toContain("共 2 题");
+    buttonWithText("开始新考试").click();
+    flushSync();
+
+    // 进入答题态：展示第 1 题与计时器、进度条
+    expect(document.body.textContent).toContain("考试判断题一");
+    expect(document.querySelector('[role="timer"]')).not.toBeNull();
+    expect(document.querySelector('[role="progressbar"]')).not.toBeNull();
+
+    // 键盘作答第 1 题（判断题按 a 选「正确」）
+    pressKey("a", "KeyA");
+    expect(loadStoredState(view.bank.id).exam?.activeAttempt?.answers.e1).toBe(
+      true,
+    );
+
+    // 点击「交卷」两次确认（ConfirmActionButton）
+    const submitBtn = buttonWithText("交卷");
+    submitBtn.click();
+    flushSync();
+    expect(submitBtn.textContent).toContain("确认交卷");
+
+    submitBtn.click();
+    flushSync();
+
+    // 交卷后已归档为一条历史记录，activeAttempt 清空，并弹出历史答卷总览
+    const storedExam = loadStoredState(view.bank.id).exam;
+    expect(storedExam?.activeAttempt).toBeUndefined();
+    expect(storedExam?.records).toHaveLength(1);
+    expect(storedExam?.records[0]?.grades.e1?.score).toBe(10);
+
+    await vi.waitFor(() => {
+      expect(dialogTitles().join()).toContain("历史答卷");
+      const dialog = document.querySelector('[role="dialog"]');
+      expect(dialog?.textContent).toContain("考试判断题一");
+    }, LAZY_IMPORT_TIMEOUT);
+  });
+
+  it("点底部齿轮 → 打开考试模式「当前题库设置」", async () => {
+    view = await mountView(EXAM_BANK);
+    expect(dialogTitles()).toEqual([]);
+
+    toolbarButton("当前题库设置").click();
+    await vi.waitFor(() => {
+      expect(dialogTitles().join()).toContain("当前题库设置");
+      expect(document.querySelector("#exam-settings-untimed")).not.toBeNull();
+    }, LAZY_IMPORT_TIMEOUT);
   });
 });

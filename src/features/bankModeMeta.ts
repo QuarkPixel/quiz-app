@@ -2,6 +2,7 @@ import type { IconComponent } from "@/quiz/types/types";
 import type { BankMode } from "@/types";
 import IconFileText from "@tabler/icons-svelte/icons/file-text";
 import IconCards from "@tabler/icons-svelte/icons/cards";
+import IconClipboardCheck from "@tabler/icons-svelte/icons/clipboard-check";
 
 /**
  * 题库模式的展示元信息：中文名 + 图标。
@@ -23,5 +24,9 @@ export const BANK_MODE_META: Record<BankMode, BankModeMeta> = {
   memory: {
     label: "记忆模式",
     icon: IconCards,
+  },
+  exam: {
+    label: "考试模式",
+    icon: IconClipboardCheck,
   },
 };

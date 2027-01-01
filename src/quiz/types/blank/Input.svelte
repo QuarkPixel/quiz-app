@@ -37,10 +37,11 @@
   );
 
   const answers = $derived(getBlankAnswers(question));
+  const hasAnswer = $derived(question.answer !== undefined);
 
-  // 仅整题答错（非预览）时逐空判分，用于按空决定绿线/红线与是否算 diff。
+  // 仅整题答错（非预览）且存在标准答案时逐空判分，用于按空决定绿线/红线与是否算 diff。
   const itemCorrectness = $derived(
-    showResult && readonlyDisplayMode !== "preview" && !isCorrect
+    showResult && readonlyDisplayMode !== "preview" && !isCorrect && hasAnswer
       ? answers.map((ans, i) =>
           isBlankItemCorrect(ans, blankAnswerInputs[i] ?? ""),
         )
@@ -168,7 +169,7 @@
         value={blankAnswerInputs[i] ?? ""}
         onInput={(value) => setAt(i, value)}
         index={numbered ? i + 1 : undefined}
-        placeholder={numbered ? undefined : "根据提示默写答案"}
+        placeholder={numbered ? undefined : "填空答案"}
         ariaLabel={numbered ? `第 ${i + 1} 空` : "填空答案"}
         disabled={showResult}
       >

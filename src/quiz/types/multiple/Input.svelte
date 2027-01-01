@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { QuestionInputProps } from "../types";
   import PointerBlurButton from "$lib/components/PointerBlurButton.svelte";
+  import { hasNonEmptyTextSelection } from "../_choiceSelection";
   import { playOptionDeselect, playOptionSelect } from "../optionFeedback";
   import {
     optionSurfaceClass,
@@ -17,10 +18,11 @@
     shuffledOptions,
     selectedAnswers,
     onSelectedAnswersChange,
+    optionText,
   }: QuestionInputProps = $props();
 
   function handleClick(originalIndex: number): void {
-    if (showResult) return;
+    if (showResult || hasNonEmptyTextSelection()) return;
     // 多选没有「选中即提交」，点一下永远有方向：进入 select，离开 deselect
     const wasSelected = selectedAnswers.includes(originalIndex);
     const next = wasSelected
@@ -36,7 +38,9 @@
 </script>
 
 {#each shuffledOptions as opt, idx}
-  {@const correctAnswers = question.answer as number[]}
+  {@const correctAnswers = Array.isArray(question.answer)
+    ? (question.answer as number[])
+    : []}
   {@const visualState = resolveOptionVisualState({
     showResult,
     isSelected: selectedAnswers.includes(opt.originalIndex),
@@ -46,7 +50,10 @@
   {@const displayLetter = String.fromCharCode(65 + idx)}
   <PointerBlurButton
     unstyled
-    class={optionSurfaceClass(visualState, "items-start")}
+    class={optionSurfaceClass(
+      visualState,
+      optionText ? "items-start select-text" : "items-start",
+    )}
     onclick={() => handleClick(opt.originalIndex)}
     disabled={showResult}
   >
@@ -66,15 +73,32 @@
     >
       {displayLetter}
     </span>
-    <RichText
-      text={opt.text}
-      inline
-      class={cn(
-        "flex-1 leading-relaxed",
-        visualState === "preview" && "text-warning",
-        visualState === "correct" && "text-success",
-        visualState === "wrong" && "text-destructive",
-      )}
-    />
+    {#if optionText}
+      <span
+        class={cn(
+          "flex-1 leading-relaxed",
+          visualState === "preview" && "text-warning",
+          visualState === "correct" && "text-success",
+          visualState === "wrong" && "text-destructive",
+        )}
+      >
+        {@render optionText({
+          text: opt.text,
+          originalIndex: opt.originalIndex,
+          visualState,
+        })}
+      </span>
+    {:else}
+      <RichText
+        text={opt.text}
+        inline
+        class={cn(
+          "flex-1 leading-relaxed",
+          visualState === "preview" && "text-warning",
+          visualState === "correct" && "text-success",
+          visualState === "wrong" && "text-destructive",
+        )}
+      />
+    {/if}
   </PointerBlurButton>
 {/each}

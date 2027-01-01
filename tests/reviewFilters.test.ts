@@ -51,6 +51,8 @@ function makeQuestion(id: string, type: QuestionType = "judgment"): Question {
       return { id, type, question: `q-${id}`, answer: "blank-answer" };
     case "memory":
       return { id, type, question: `q-${id}`, answer: "mem-answer" };
+    case "subjective":
+      return { id, type, question: `q-${id}`, answer: "subj-answer" };
   }
 }
 

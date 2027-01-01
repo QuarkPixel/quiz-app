@@ -1,6 +1,6 @@
 <script lang="ts">
   import { type Snippet, untrack } from "svelte";
-  import type { BankTtsSettings, Question } from "@/types";
+  import type { BankTtsSettings, ExamQuestion, Question } from "@/types";
   import type { HTMLAttributes } from "svelte/elements";
   import { cn, prefersReducedMotion } from "$lib/utils";
   import { Button } from "$lib/components/ui/button";
@@ -15,11 +15,13 @@
   import IconChevronDown from "@tabler/icons-svelte/icons/chevron-down";
 
   interface Props extends HTMLAttributes<HTMLDivElement> {
-    question: Question;
+    question: Question | ExamQuestion;
     /** 顶部元数据行：题号右侧的附加状态（如连对进度指示器 / 记忆标熟按钮）。 */
     status?: Snippet;
     /** 顶部元数据行最右侧的操作按钮（如复制、编辑、删除）。 */
     actions?: Snippet;
+    /** 展开体中位于 `ReviewComponent` 下方的附加内容（如考试作答对照与批改栏）。 */
+    bodyExtra?: Snippet;
     /** 是否显示顶部左侧勾选框（总览管理模式开启时） */
     selectable?: boolean;
     /** 勾选状态 */
@@ -42,6 +44,7 @@
     question,
     status,
     actions,
+    bodyExtra,
     selectable = false,
     checked = false,
     onToggleSelect,
@@ -56,7 +59,9 @@
 
   const ReviewComponent = $derived(QUESTION_TYPES[question.type].Review);
   const canSpeakReview = $derived(
-    question.type !== "judgment" && appTts.isBankPlayable(ttsSettings),
+    question.type !== "judgment" &&
+      question.type !== "subjective" &&
+      appTts.isBankPlayable(ttsSettings),
   );
   const overviewSpeakPrefix = $derived(`overview:${question.id}:`);
   const activeSpeakKey = $derived.by(() => {
@@ -301,6 +306,11 @@
             onSpeakText={canSpeakReview ? handleSpeakReviewText : undefined}
             {activeSpeakKey}
           />
+          {#if bodyExtra}
+            <div class="mt-2.5">
+              {@render bodyExtra()}
+            </div>
+          {/if}
         </div>
       </div>
     </div>

@@ -46,6 +46,7 @@ export const SOUND_PACK = "minimal";
  *   hover      「细指针发现，但还没承诺」→ 热力图格子（唯一允许的悬停音）
  *   swipe      「手势把内容移到别处」→ 点热力图跳到对应题目
  *   forward    「导航前进到下一个地方」→ 手动下一题 / 我知道了
+ *   back       「导航回到上一个地方」→ 手动上一题
  *   toggle-on/off 「二值设置变为开 / 关」→ 设置面板里的 switch
  *   select     「一项进入活动集」→ 设置里的单选 / 分段选择
  *   deselect   「一项离开活动集」→ 多选筛选里取消勾选
@@ -102,6 +103,7 @@ export const SOUND_CUES = {
   // 手动「下一题 / 我知道了」才响。答对自动下一题、标熟后自动推进都不响：
   // 那一下已经有 answer-correct / question-mastered，不该再叠一声。
   "next-question": "forward",
+  "prev-question": "back",
   "progress-reset": "delete",
   // 设置面板里的交互：开关 / 单选 / 数值档位。
   // 这三类只在**设置**里用，不要扩散到普通按钮（按钮有自己的结果音）。

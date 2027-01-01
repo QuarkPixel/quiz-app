@@ -58,6 +58,8 @@ function cubicBezier(
  *   - `EASE_SPRING`     ↔ `--ease-spring`     (cubic-bezier(0.32, 1.3, 0.41, 1))：带过冲的弹性强调
  */
 export const EASE_EMPHASIZED = cubicBezier(0.42, 0, 0, 1);
+/** 与 `EASE_EMPHASIZED` / `src/app.css` `--ease-emphasized` 对应的 CSS 曲线字符串（供 WAAPI `element.animate` 使用）。 */
+export const EASE_EMPHASIZED_CSS = "cubic-bezier(0.42, 0, 0, 1)";
 export const EASE_OUT = cubicOut;
 export const EASE_IN = cubicIn;
 export const EASE_SPRING = backOut;

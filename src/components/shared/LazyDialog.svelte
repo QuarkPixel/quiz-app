@@ -82,7 +82,7 @@
       case "wide":
         return "bg-card flex flex-col gap-0 overflow-hidden p-0 sm:h-[calc(100vh-2rem)] sm:w-[calc(100vw-2rem)] sm:max-w-3xl sm:p-0";
       case "compact":
-        return "max-w-md";
+        return "max-w-[calc(100%-2rem)] sm:max-w-md";
       case "about":
         return "bg-card flex flex-col gap-0 overflow-hidden p-0 sm:max-h-[calc(100vh-4rem)] sm:w-[calc(100vw-2rem)] sm:max-w-2xl sm:p-0";
     }
@@ -94,9 +94,9 @@
       case "about":
         return "border-b px-5 py-3.5";
       case "wide":
-        return "flex flex-row items-center justify-between gap-3 border-b px-5 py-3";
+        return "flex min-h-11 flex-row items-center justify-between gap-3 border-b py-2 pr-12 pl-5";
       case "compact":
-        return "";
+        return "min-w-0 pr-8";
     }
   });
 
@@ -157,13 +157,19 @@
   >
     <Dialog.Header class={headerClass}>
       {#if headerExtra}
-        <div class="flex items-baseline gap-2">
-          <Dialog.Title class="text-base font-semibold">{title}</Dialog.Title>
+        <div
+          class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5"
+        >
+          <Dialog.Title class="truncate text-base font-semibold">
+            {title}
+          </Dialog.Title>
           {@render headerExtra()}
         </div>
       {:else}
         <Dialog.Title
-          class={variant === "compact" ? undefined : "text-base font-semibold"}
+          class={variant === "compact"
+            ? undefined
+            : "truncate text-base font-semibold"}
         >
           {title}
         </Dialog.Title>
@@ -176,7 +182,7 @@
     {#if loader.current}
       {@const Loaded = loader.current}
       <div
-        class="flex min-h-0 flex-1 flex-col {variant === 'compact'
+        class="flex min-h-0 min-w-0 flex-1 flex-col {variant === 'compact'
           ? 'gap-4'
           : ''}"
         in:fade={{

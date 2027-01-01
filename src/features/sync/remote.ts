@@ -4,6 +4,7 @@
  * 这里只做「把远端读成结构」，不做任何决策。
  */
 
+import { normalizeBankMode } from "@/quiz/modes";
 import {
   bankContentHash,
   bankProgressHash,
@@ -91,7 +92,7 @@ export function buildRemoteState(files: readonly RemoteFile[]): RemoteState {
           ? bank.name
           : "未命名题库";
       const bankSnapshot: BankSnapshot = {
-        mode: bank.mode === "memory" ? "memory" : "quiz",
+        mode: normalizeBankMode(bank.mode),
         name,
         questions: bank.questions,
         // `== null` 而不是 `=== undefined`：云端分片里写着 `"state": null` 时，
@@ -179,7 +180,7 @@ export function bankContentHashInRemoteFiles(
     // 与 `buildRemoteState` 保持相同口径：缺省或非法 mode 一律按 "quiz" 归一
     return bankContentHash({
       ...rawSnapshot,
-      mode: rawSnapshot.mode === "memory" ? "memory" : "quiz",
+      mode: normalizeBankMode(rawSnapshot.mode),
     });
   } catch {
     return undefined;

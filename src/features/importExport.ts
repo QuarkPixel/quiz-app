@@ -20,12 +20,21 @@ import {
 import { fromBase64url, inflateRaw } from "@/lib/compression";
 import { isContentHash } from "@/lib/hash";
 import { isRecord } from "@/lib/utils";
+import {
+  createEmptyExamStoredState,
+  normalizeExamState,
+  pruneExamState,
+} from "@/features/exam/state";
 import { normalizeDayKey } from "@/features/memory/day";
 import {
   MAX_DUE_TIMESTAMP,
   normalizeMemoryProgress,
 } from "@/features/memory/normalize";
-import { sanitizeMemorySettings } from "@/features/memory/settings";
+import {
+  createDefaultMemorySettings,
+  sanitizeMemorySettings,
+} from "@/features/memory/settings";
+import { BANK_MODES, isBankMode } from "@/quiz/modes";
 import {
   LATEST_PROGRESS_FORMAT_VERSION,
   MIN_SUPPORTED_PROGRESS_FORMAT_VERSION,
@@ -50,6 +59,7 @@ import type {
   BankMode,
   BankSettings,
   DayKey,
+  ExamStoredState,
   MemoryBankSettings,
   MemoryProgress,
   MemoryProgressMap,
@@ -102,6 +112,13 @@ export interface MemoryProgressPayload {
   };
 }
 
+export interface ExamProgressPayload {
+  currentRound: number;
+  settings: BankSettings;
+  ui: UiPreferences;
+  exam: ExamStoredState;
+}
+
 export type ProgressEnvelopePayload =
   | (ProgressEnvelopeBase & {
       mode: "quiz";
@@ -110,6 +127,10 @@ export type ProgressEnvelopePayload =
   | (ProgressEnvelopeBase & {
       mode: "memory";
       state: MemoryProgressPayload;
+    })
+  | (ProgressEnvelopeBase & {
+      mode: "exam";
+      state: ExamProgressPayload;
     });
 
 const VALID_FILTER_TYPES = new Set<string>([
@@ -136,12 +157,38 @@ function assertExpectedMode(
   expectedMode: BankMode | undefined,
   actualMode: BankMode,
 ): void {
-  if (expectedMode === "memory" && actualMode !== "memory") {
-    throw new Error("该进度备份属于刷题模式，无法导入到记忆模式题库。");
+  if (expectedMode !== undefined && actualMode !== expectedMode) {
+    throw new Error(
+      `该进度备份属于${BANK_MODES[actualMode].label}，无法导入到${BANK_MODES[expectedMode].label}题库。`,
+    );
   }
-  if (expectedMode === "quiz" && actualMode !== "quiz") {
-    throw new Error("该进度备份属于记忆模式，无法导入到刷题模式题库。");
-  }
+}
+
+function stripExamActiveAttempt(exam: ExamStoredState): ExamStoredState {
+  const { activeAttempt: _activeAttempt, ...durableExam } = exam;
+  return durableExam;
+}
+
+function buildExamEnvelopePayload(
+  state: StoredState,
+  exam: ExamStoredState,
+  hash: string,
+): ProgressEnvelopePayload {
+  return {
+    kind: PROGRESS_ENVELOPE_KIND,
+    version: PROGRESS_ENVELOPE_VERSION,
+    hash,
+    mode: "exam",
+    state: {
+      currentRound: state.currentRound,
+      settings: sanitizeBankSettings(state.settings),
+      ui: {
+        progressFocused: state.ui.progressFocused,
+        showPool: state.ui.showPool,
+      },
+      exam: stripExamActiveAttempt(exam),
+    },
+  };
 }
 
 function buildMemoryEnvelopePayload(
@@ -413,7 +460,7 @@ function decodeProgressEnvelopePayload(
   if (!isContentHash(raw.hash)) {
     throw new Error("数据格式无效：题库内容哈希格式错误。");
   }
-  if (raw.mode !== "quiz" && raw.mode !== "memory") {
+  if (!isBankMode(raw.mode)) {
     throw new Error("数据格式无效：题库模式不支持。");
   }
   if (!isRecord(raw.state)) {
@@ -452,6 +499,26 @@ function decodeProgressEnvelopePayload(
         settings: memorySettings,
         ...(learnedDay !== undefined ? { learnedDay } : {}),
       },
+    };
+  }
+
+  if (raw.mode === "exam") {
+    const normalized = normalizeExamState(stateRaw.exam);
+    if (!normalized) {
+      throw new Error("数据格式无效：考试模式进度格式错误。");
+    }
+    const exam =
+      pruneExamState(stripExamActiveAttempt(normalized), idSet) ??
+      createEmptyExamStoredState();
+    return {
+      masteredIds: [],
+      masteredMistakes: {},
+      activePool: [],
+      currentRound,
+      filterType: "all",
+      settings,
+      ui,
+      exam,
     };
   }
 
@@ -495,19 +562,33 @@ export async function exportProgress(
   state: StoredState,
   hash: string,
   questions: readonly ProgressQuestion[],
+  mode?: BankMode,
 ): Promise<string> {
   if (!isContentHash(hash)) {
     throw new Error("导出失败：题库内容哈希格式无效。");
   }
   const { ids, idToIndex } = buildQuestionIndex(questions);
-  const memory = state.memory;
+  const resolvedMode: BankMode =
+    mode ??
+    (state.memory !== undefined
+      ? "memory"
+      : state.exam !== undefined
+        ? "exam"
+        : "quiz");
 
-  // 有 memory 段 = 记忆模式题库（刷题模式题库不会有这一段）。这里不能按
-  // 「progress 非空」判断：一道卡都还没学过的记忆题库会掉进刷题分支，
-  // 导入时记忆设置就会丢失。
-  const payload = memory
-    ? buildMemoryEnvelopePayload(state, memory, hash, idToIndex)
-    : buildQuizEnvelopePayload(state, hash, ids, idToIndex);
+  let payload: ProgressEnvelopePayload;
+  if (resolvedMode === "memory") {
+    const memory = state.memory ?? {
+      progress: {},
+      settings: createDefaultMemorySettings(),
+    };
+    payload = buildMemoryEnvelopePayload(state, memory, hash, idToIndex);
+  } else if (resolvedMode === "exam") {
+    const exam = state.exam ?? createEmptyExamStoredState();
+    payload = buildExamEnvelopePayload(state, exam, hash);
+  } else {
+    payload = buildQuizEnvelopePayload(state, hash, ids, idToIndex);
+  }
 
   return encodeEnvelope(payload);
 }

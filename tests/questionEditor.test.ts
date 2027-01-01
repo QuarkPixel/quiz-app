@@ -18,7 +18,12 @@ import {
 import { subscribeStorageWrite } from "@/lib/storageBus";
 import { createEmptyStoredState, loadStoredState, saveState } from "@/store";
 import { blankLogic } from "@/quiz/types/blank/logic";
-import type { MemoryQuestion, Question, StoredState } from "@/types";
+import type {
+  ExamQuestion,
+  MemoryQuestion,
+  Question,
+  StoredState,
+} from "@/types";
 
 describe("questionEditor pure helpers", () => {
   it("generates collision-free next IDs preserving existing prefix", () => {
@@ -30,6 +35,53 @@ describe("questionEditor pure helpers", () => {
     ).toBe("m11");
     expect(generateNextQuestionId([], "quiz")).toBe("q1");
     expect(generateNextQuestionId([], "memory")).toBe("m1");
+    expect(generateNextQuestionId([], "exam")).toBe("e1");
+  });
+
+  it("round-trips exam questions including subjective, optional answer, and optional score", () => {
+    const examSamples: ExamQuestion[] = [
+      { id: "e1", type: "judgment", question: "无答案判断", score: 1.5 },
+      {
+        id: "e2",
+        type: "single",
+        question: "无答案单选",
+        options: [{ text: "甲" }, { text: "乙" }],
+      },
+      {
+        id: "e3",
+        type: "multiple",
+        question: "有答案多选",
+        options: [{ text: "A" }, { text: "B" }, { text: "C" }],
+        answer: [0, 2],
+        score: 4,
+      },
+      { id: "e4", type: "blank", question: "无答案填空___", score: 5 },
+      {
+        id: "e5",
+        type: "subjective",
+        question: "主观题有参考答案",
+        answer: "参考要点",
+        score: 20,
+      },
+      {
+        id: "e6",
+        type: "subjective",
+        question: "主观题无参考答案",
+      },
+    ];
+
+    for (const q of examSamples) {
+      const draft = createDraftFromQuestion(q);
+      const built = draftToQuestion(draft, "exam");
+      expect(built).toEqual({ ok: true, question: q });
+    }
+
+    const badScore = {
+      ...createEmptyDraft("exam", "e7", "subjective"),
+      question: "分值非法",
+      score: "0",
+    };
+    expect(draftToQuestion(badScore, "exam").ok).toBe(false);
   });
 
   it("round-trips all 5 question types through draft conversion", () => {
@@ -339,6 +391,73 @@ describe("migrateQuestionIdInState & saveOverviewQuestion", () => {
     expect(base.memory!.sessions?.review?.streaks).toEqual({ m1: 1, m2: 2 });
   });
 
+  it("migrates all Exam ID-keyed fields across activeAttempt and records", () => {
+    const base: StoredState = {
+      ...createEmptyStoredState(),
+      exam: {
+        defaultConfig: { durationMinutes: 60, targetMaxScore: 100 },
+        activeAttempt: {
+          id: "att1",
+          startedAt: 1000,
+          config: { durationMinutes: 60, targetMaxScore: 100 },
+          answers: { e1: true, e2: [0] },
+          markedIds: ["e1", "e2"],
+          highlights: {
+            e1: [{ id: "h1", target: "stem", start: 0, end: 2, text: "ab" }],
+          },
+          grades: {
+            e1: { status: "correct", score: 2, maxScore: 2, source: "auto" },
+          },
+          currentId: "e1",
+          timeUpPrompted: false,
+          elapsedMs: 500,
+        },
+        records: [
+          {
+            id: "rec1",
+            startedAt: 100,
+            submittedAt: 200,
+            finishedAt: 300,
+            config: { durationMinutes: null, targetMaxScore: null },
+            answers: { e1: "答案" },
+            markedIds: ["e1"],
+            highlights: {},
+            grades: {
+              e1: {
+                status: "partial",
+                score: 5,
+                maxScore: 10,
+                source: "manual",
+              },
+            },
+            currentId: "e1",
+            timeUpPrompted: false,
+            elapsedMs: 100,
+          },
+        ],
+      },
+    };
+
+    const migrated = migrateQuestionIdInState(base, "e1", "e1-new");
+    const exam = migrated.exam!;
+
+    expect(exam.activeAttempt?.answers).toEqual({ "e1-new": true, e2: [0] });
+    expect(exam.activeAttempt?.markedIds).toEqual(["e1-new", "e2"]);
+    expect(exam.activeAttempt?.highlights["e1"]).toBeUndefined();
+    expect(exam.activeAttempt?.highlights["e1-new"]).toHaveLength(1);
+    expect(exam.activeAttempt?.grades["e1-new"]?.score).toBe(2);
+    expect(exam.activeAttempt?.currentId).toBe("e1-new");
+
+    expect(exam.records[0].answers).toEqual({ "e1-new": "答案" });
+    expect(exam.records[0].markedIds).toEqual(["e1-new"]);
+    expect(exam.records[0].grades["e1-new"]?.score).toBe(5);
+    expect(exam.records[0].currentId).toBe("e1-new");
+
+    // Original state remains untouched
+    expect(base.exam!.activeAttempt?.currentId).toBe("e1");
+    expect(base.exam!.records[0].answers["e1"]).toBe("答案");
+  });
+
   it("saveOverviewQuestion persists migrated state and broadcasts storageBus write when ID changes", async () => {
     const store = new BankStore();
     const raw = JSON.stringify({
@@ -364,6 +483,8 @@ describe("migrateQuestionIdInState & saveOverviewQuestion", () => {
     const unsub = subscribeStorageWrite(listener);
     try {
       const bank = store.getActiveBank()!;
+      expect(bank.mode).toBe("quiz");
+      if (bank.mode !== "quiz") return;
       const err = saveOverviewQuestion({
         source: store,
         bankId: imported.id,
@@ -410,6 +531,8 @@ describe("deleteOverviewQuestions", () => {
     if (imported.kind !== "ok") return;
 
     const bank = store.getActiveBank()!;
+    expect(bank.mode).toBe("quiz");
+    if (bank.mode !== "quiz") return;
     const err = deleteOverviewQuestions({
       source: store,
       bankId: imported.id,
@@ -438,6 +561,8 @@ describe("deleteOverviewQuestions", () => {
     if (imported.kind !== "ok") return;
 
     const bank = store.getActiveBank()!;
+    expect(bank.mode).toBe("memory");
+    if (bank.mode !== "memory") return;
     const err = deleteOverviewQuestions({
       source: store,
       bankId: imported.id,

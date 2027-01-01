@@ -56,6 +56,7 @@
   import { EASE_IN, EASE_OUT } from "@/config/motion";
   import { cn, prefersReducedMotion } from "$lib/utils";
   import * as Sidebar from "$lib/components/ui/sidebar";
+  import * as Tooltip from "$lib/components/ui/tooltip";
   import { Kbd, KbdGroup } from "$lib/components/ui/kbd";
   import { formatAppShortcut } from "$lib/platform";
   import iconMonoRaw from "/assets/icons/icon-mono.svg?raw";
@@ -69,6 +70,7 @@
   import { handleGlobalSettingsShortcut } from "@/features/globalSettingsShortcut";
   import { APP_SHORTCUTS } from "@/config";
   import { syncConfigStore } from "@/features/sync/config.svelte";
+  import { BANK_MODE_META } from "@/features/bankModeMeta";
   import {
     computeBankProgressPercent,
     exportBanks,
@@ -151,6 +153,12 @@
   $effect(() => banksCtrl.persistFilterState());
   $effect(() => banksCtrl.reconcileVisibleSelection());
   $effect(() => banksCtrl.reconcileCollapsedSelection());
+
+  const activeModeMeta = $derived(
+    banksCtrl.modeFilter === "all"
+      ? null
+      : BANK_MODE_META[banksCtrl.modeFilter],
+  );
 
   const syncIssue = $derived.by(() => {
     if (!syncConfigStore.value.enabled) return "";
@@ -378,7 +386,7 @@
       duration: prefersReducedMotion ? 0 : 120,
       easing: EASE_IN,
     }}
-    class="pointer-events-none fixed inset-0 z-(--z-blocker) flex items-center justify-center bg-background/70 backdrop-blur-[2px]"
+    class="pointer-events-none fixed inset-0 z-(--z-blocker) flex items-center justify-center bg-background/70 backdrop-blur-[2px] print:hidden"
   >
     <div class="text-center">
       <p class="text-lg font-semibold text-foreground">松开以导入题库</p>
@@ -387,7 +395,7 @@
   </div>
 {/if}
 
-<Sidebar.Root collapsible="icon">
+<Sidebar.Root collapsible="icon" class="print:hidden">
   <DotPattern
     variant="corner"
     corner="bottom-left"
@@ -396,7 +404,7 @@
   {#if banksCtrl.menuOverlay.kind !== "closed"}
     <button
       type="button"
-      class="fixed inset-0 z-(--z-dialog) cursor-default bg-transparent"
+      class="fixed inset-0 z-(--z-dialog) cursor-default bg-transparent print:hidden"
       aria-label="关闭菜单"
       onclick={() => banksCtrl.closeMenus()}
     ></button>
@@ -454,6 +462,36 @@
           onCopyPrompt={(mode) => void importCtrl.copyPrompt(mode)}
         />
         <Sidebar.GroupContent>
+          {#if activeModeMeta}
+            {@const ModeIcon = activeModeMeta.icon}
+            <div
+              class="mb-1 hidden justify-center group-data-[collapsible=icon]:flex"
+            >
+              <Tooltip.Root>
+                <Tooltip.Trigger>
+                  {#snippet child({ props })}
+                    <span
+                      {...props}
+                      class="inline-flex h-5 w-8 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground"
+                      data-slot="sidebar-mode-chip"
+                      title={`当前筛选：${activeModeMeta.label}`}
+                      aria-label={`当前筛选：${activeModeMeta.label}`}
+                    >
+                      <ModeIcon
+                        size={12}
+                        stroke={1.75}
+                        class="shrink-0"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  {/snippet}
+                </Tooltip.Trigger>
+                <Tooltip.Content side="right">
+                  当前筛选：{activeModeMeta.label}
+                </Tooltip.Content>
+              </Tooltip.Root>
+            </div>
+          {/if}
           <SidebarFilterBar
             showFilters={banksCtrl.showSidebarFilters}
             showModeFilter={banksCtrl.showModeFilter}
@@ -544,7 +582,7 @@
     </Sidebar.Menu>
   </Sidebar.Footer>
 
-  <Sidebar.Rail />
+  <Sidebar.Rail class="print:hidden" />
 </Sidebar.Root>
 
 <LazyDialog

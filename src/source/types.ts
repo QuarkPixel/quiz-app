@@ -1,4 +1,10 @@
-import type { BankMode, Question, MemoryQuestion } from "../types";
+import type {
+  BankMode,
+  BankQuestion,
+  ExamQuestion,
+  Question,
+  MemoryQuestion,
+} from "../types";
 
 /** 刷题模式的激活题库 */
 export interface QuizBank {
@@ -16,8 +22,16 @@ export interface MemoryBank {
   questions: MemoryQuestion[];
 }
 
+/** 考试模式的激活题库 */
+export interface ExamBank {
+  id: string;
+  name: string;
+  mode: "exam";
+  questions: ExamQuestion[];
+}
+
 /** 一份激活的题库（含题目数据 + 元信息），按 mode 区分题目结构。 */
-export type Bank = QuizBank | MemoryBank;
+export type Bank = QuizBank | MemoryBank | ExamBank;
 
 /** 题库列表项（不含 questions，UI 渲染列表用） */
 export interface BankSummary {
@@ -98,7 +112,7 @@ export interface QuizSource {
   renameBank(bankId: string, name: string): void;
   updateBankQuestions(
     bankId: string,
-    questions: Question[] | MemoryQuestion[],
+    questions: readonly BankQuestion[],
   ): UpdateBankQuestionsResult;
   removeBank(bankId: string): void;
   moveBanksToTop(bankIds: string[]): void;

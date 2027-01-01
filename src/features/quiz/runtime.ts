@@ -82,14 +82,15 @@ export function toStoredStateLike(runtimeState: RuntimeState): StoredState {
     filterType: runtimeState.filterType,
     settings: runtimeState.settings,
     ui: runtimeState.ui,
-    // 屏上会话、重置墓碑与记忆状态都要原样保留：
+    // 屏上会话、重置墓碑、记忆与考试状态都要原样保留：
     // 漏掉 `quizSession` 会让改设置后刷新变成换题；
     // 漏掉 `resetRev` 会让重置在下次同步时被旧进度复活；
-    // 漏掉 `memory` 会丢失记忆模式进度。
+    // 漏掉 `memory` / `exam` 会丢失对应模式进度。
     quizSession: runtimeState.quizSession,
     resetRev: runtimeState.resetRev,
     memory: runtimeState.memory,
-  };
+    exam: runtimeState.exam,
+  } satisfies Record<keyof StoredState, unknown>;
 }
 
 export function rebuildRuntimeState(

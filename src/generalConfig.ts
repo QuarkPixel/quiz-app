@@ -23,6 +23,7 @@ import {
   createDefaultGlobalSettings,
   sanitizeGlobalSettings,
 } from "./globalSettings";
+import { normalizeBankMode } from "./quiz/modes";
 import type { BankMode, BankSettings, GlobalSettings } from "./types";
 import type { BankSummary } from "./source/types";
 
@@ -60,7 +61,7 @@ function normalizeBankSummary(value: unknown): BankSummary | null {
   if (!isFiniteNumber(value.count)) return null;
   if (!isFiniteNumber(value.addedAt)) return null;
 
-  const mode: BankMode = value.mode === "memory" ? "memory" : "quiz";
+  const mode: BankMode = normalizeBankMode(value.mode);
   return {
     id: rawId,
     name: value.name,

@@ -34,6 +34,8 @@
  * 每个文件的内容统一使用共享压缩信封（`src/lib/compressedEnvelope.ts`，`{ v, d }`）。
  */
 
+import type { BankMode } from "@/types";
+
 /** 存放全局配置的文件名。 */
 export const GIST_GENERAL_FILE = "_general.json";
 
@@ -109,7 +111,7 @@ export interface LibraryEntry {
 
 /** 单个题库的内容（存在分片文件里）。 */
 export interface BankSnapshot {
-  mode: "quiz" | "memory";
+  mode: BankMode;
   name: string;
   questions: unknown[];
   /** 该题库的 StoredState；没导入过进度时为 undefined */
@@ -224,7 +226,7 @@ export interface SyncRowMeta {
    * 「同一份题库」在本地与云端算出来是两个哈希，下一轮同步会莫名其妙地判成
    * 「题目不一样」（踩过：题库看起来没变，却一直对不上）。
    */
-  mode?: "quiz" | "memory";
+  mode?: BankMode;
   /**
    * 上次同步成功时这个题库的快照（题库行专用）。
    *

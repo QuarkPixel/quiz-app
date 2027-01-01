@@ -5,6 +5,7 @@ import { singleType } from "./single";
 import { multipleType } from "./multiple";
 import { blankType } from "./blank";
 import { memoryType } from "./memory";
+import { subjectiveType } from "./subjective";
 import { QUESTION_TYPE_ORDER } from "./registry-logic";
 
 /**
@@ -29,6 +30,7 @@ export const QUESTION_TYPES: Record<QuestionType, QuestionTypeDef> = {
   multiple: multipleType,
   blank: blankType,
   memory: memoryType,
+  subjective: subjectiveType,
 };
 
 export { QUESTION_TYPE_ORDER };

@@ -87,7 +87,7 @@
 </script>
 
 <div
-  class="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/5 {compact
+  class="flex min-w-0 flex-col gap-2 rounded-lg border border-warning/40 bg-warning/5 {compact
     ? 'p-2'
     : 'p-2.5'}"
 >
@@ -111,7 +111,7 @@
           duration: prefersReducedMotion ? 0 : 160,
           easing: EASE_OUT,
         }}
-        class="flex flex-col gap-1.5 rounded-md border border-warning/20 bg-background/50 p-2"
+        class="flex min-w-0 flex-col gap-1.5 rounded-md border border-warning/20 bg-background/50 p-2"
         data-slot="sync-conflict-row"
         data-bank-id={conflict.bankId}
       >

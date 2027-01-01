@@ -1,5 +1,14 @@
-import type { Component } from "svelte";
-import type { Option, Question, QuestionType, TtsSettings } from "@/types";
+import type { Component, Snippet } from "svelte";
+import type {
+  ExamQuestion,
+  Option,
+  Question,
+  QuestionType,
+  TtsSettings,
+} from "@/types";
+import type { OptionVisualState } from "./optionSurface";
+
+export type { OptionVisualState };
 
 /** shuffled 后保留原索引的选项，用于 single/multiple 的字母反馈 */
 export interface ShuffledOption extends Option {
@@ -24,7 +33,7 @@ export type IconComponent = any;
  * 等价但稳定。
  */
 export interface QuestionInputProps {
-  question: Question;
+  question: Question | ExamQuestion;
   showResult: boolean;
   isCorrect: boolean;
   /**
@@ -46,6 +55,16 @@ export interface QuestionInputProps {
   onBlankAnswerInputsChange?: (value: string[]) => void;
   /** 单选 / 判断题点击后自动触发提交。多选 / 填空不调用。 */
   onAutoSubmit?: () => void;
+  /** 可选自定义选项文本渲染（如考试模式带划重点高亮的选项文本）；省略时默认渲染 `<RichText>` */
+  optionText?: Snippet<
+    [
+      {
+        text: string;
+        originalIndex: number;
+        visualState: OptionVisualState;
+      },
+    ]
+  >;
   /** 可选朗读设置（记忆模式答案卡用于渲染右上角朗读按钮） */
   ttsSettings?: TtsSettings;
   /** 可选朗读请求 ID */
@@ -54,7 +73,7 @@ export interface QuestionInputProps {
 
 /** 只读预览组件的 props（用于 ReviewView 答案列表）。 */
 export interface QuestionReviewProps {
-  question: Question;
+  question: Question | ExamQuestion;
   /** 可选朗读回调（总览具备朗读条件时传入，点击选项或答案文本触发朗读） */
   onSpeakText?: (rawText: string, itemKey: string) => void;
   /** 当前正在朗读的条目键（用于给对应选项或答案提供视觉反馈） */

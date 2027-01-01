@@ -1,4 +1,5 @@
 import { STORAGE_PREFIX_STATE } from "@/config";
+import { pruneExamState } from "@/features/exam/state";
 import { same } from "@/features/sync/model/same";
 import { toastStore } from "@/features/toast.svelte";
 import { parseBankFileJson } from "@/lib/bankFile";
@@ -9,6 +10,8 @@ import type { QuizSource, UpdateBankQuestionsResult } from "@/source/types";
 import { loadStoredState, saveState } from "@/store";
 import type {
   BankMode,
+  ExamAttempt,
+  ExamQuestion,
   MemoryLearningSession,
   MemoryQuestion,
   MemoryReviewSession,
@@ -41,7 +44,7 @@ export type BankVersionAnalysis =
       ok: true;
       mode: BankMode;
       title?: string;
-      questions: Question[] | MemoryQuestion[];
+      questions: Question[] | MemoryQuestion[] | ExamQuestion[];
       added: BankDiffItem[];
       kept: BankKeptItem[];
       removed: BankRemovedItem[];
@@ -52,7 +55,14 @@ export type BankVersionAnalysis =
     };
 
 function modeLabel(mode: BankMode): string {
-  return mode === "memory" ? "记忆" : "刷题";
+  switch (mode) {
+    case "memory":
+      return "记忆";
+    case "exam":
+      return "考试";
+    case "quiz":
+      return "刷题";
+  }
 }
 
 function buildProgressIdSet(mode: BankMode, state: StoredState): Set<string> {
@@ -61,6 +71,21 @@ function buildProgressIdSet(mode: BankMode, state: StoredState): Set<string> {
     const progress = state.memory?.progress;
     if (progress) {
       for (const id of Object.keys(progress)) ids.add(id);
+    }
+    return ids;
+  }
+
+  if (mode === "exam") {
+    const exam = state.exam;
+    if (exam) {
+      const collectAttempt = (attempt: ExamAttempt) => {
+        for (const id of Object.keys(attempt.answers)) ids.add(id);
+        for (const id of attempt.markedIds) ids.add(id);
+        for (const id of Object.keys(attempt.highlights)) ids.add(id);
+        for (const id of Object.keys(attempt.grades)) ids.add(id);
+      };
+      if (exam.activeAttempt) collectAttempt(exam.activeAttempt);
+      for (const record of exam.records) collectAttempt(record);
     }
     return ids;
   }
@@ -84,7 +109,7 @@ function buildProgressIdSet(mode: BankMode, state: StoredState): Set<string> {
  */
 export function analyzeBankVersionImport(params: {
   mode: BankMode;
-  currentQuestions: readonly (Question | MemoryQuestion)[];
+  currentQuestions: readonly (Question | MemoryQuestion | ExamQuestion)[];
   currentState: StoredState;
   rawText: string;
 }): BankVersionAnalysis {
@@ -108,10 +133,10 @@ export function analyzeBankVersionImport(params: {
     };
   }
 
-  const oldMap = new Map<string, Question | MemoryQuestion>();
+  const oldMap = new Map<string, Question | MemoryQuestion | ExamQuestion>();
   for (const q of currentQuestions) oldMap.set(q.id, q);
 
-  const newMap = new Map<string, Question | MemoryQuestion>();
+  const newMap = new Map<string, Question | MemoryQuestion | ExamQuestion>();
   for (const q of parsed.questions) newMap.set(q.id, q);
 
   const progressIds = buildProgressIdSet(mode, currentState);
@@ -197,7 +222,10 @@ function filterRecordByKeys<V>(
 function pruneQuizSession(
   session: QuizSessionState | undefined,
   validIds: ReadonlySet<string>,
-  nextQuestionsById?: ReadonlyMap<string, Question | MemoryQuestion>,
+  nextQuestionsById?: ReadonlyMap<
+    string,
+    Question | MemoryQuestion | ExamQuestion
+  >,
 ): { changed: boolean; value: QuizSessionState | undefined } {
   if (!session) return { changed: false, value: undefined };
   if (!validIds.has(session.currentId)) {
@@ -207,7 +235,9 @@ function pruneQuizSession(
   if (
     nextQuestion &&
     nextQuestion.type !== "memory" &&
-    !isQuizSessionCompatibleWithQuestion(session, nextQuestion)
+    nextQuestion.type !== "subjective" &&
+    nextQuestion.answer !== undefined &&
+    !isQuizSessionCompatibleWithQuestion(session, nextQuestion as Question)
   ) {
     return { changed: true, value: undefined };
   }
@@ -362,7 +392,10 @@ function pruneMemorySection(
 export function pruneRemovedQuestionIdsFromState(
   state: StoredState,
   validIds: ReadonlySet<string>,
-  nextQuestionsById?: ReadonlyMap<string, Question | MemoryQuestion>,
+  nextQuestionsById?: ReadonlyMap<
+    string,
+    Question | MemoryQuestion | ExamQuestion
+  >,
 ): StoredState {
   const masteredIds = filterIds(state.masteredIds, validIds);
   const nextActivePool = state.activePool.filter((item) =>
@@ -376,13 +409,19 @@ export function pruneRemovedQuestionIdsFromState(
     nextQuestionsById,
   );
   const memory = pruneMemorySection(state.memory, validIds);
+  const prunedExam = state.exam ? pruneExamState(state.exam, validIds) : null;
+  const examChanged =
+    state.exam !== undefined &&
+    prunedExam !== undefined &&
+    !same(state.exam, prunedExam);
 
   if (
     !masteredIds &&
     !activePoolChanged &&
     !masteredMistakes &&
     !quizSession.changed &&
-    !memory
+    !memory &&
+    !examChanged
   ) {
     return state;
   }
@@ -393,6 +432,7 @@ export function pruneRemovedQuestionIdsFromState(
     activePool: activePoolChanged ? nextActivePool : state.activePool,
     ...(masteredMistakes ? { masteredMistakes } : {}),
     ...(memory ? { memory } : {}),
+    ...(examChanged && prunedExam ? { exam: prunedExam } : {}),
   };
 
   if (quizSession.changed) {

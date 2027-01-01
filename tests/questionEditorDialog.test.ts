@@ -6,29 +6,28 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { flushSync, mount, unmount } from "svelte";
+import { flushSync, mount, unmount, type ComponentProps } from "svelte";
 import QuestionEditorHarness from "./harnesses/QuestionEditorHarness.svelte";
 import { makeMemoryQuestion } from "./helpers/fixtures";
-import type { BankMode, Question } from "@/types";
+import type { ExamQuestion, MemoryQuestion } from "@/types";
 
-function mountEditor(props: {
-  mode: BankMode;
-  question: Question | null;
-  existingQuestions: readonly { id: string }[];
-  canDelete: boolean;
-  onSave: (originalId: string | null, next: Question) => string | null;
-  onDelete?: (id: string) => string | null;
+type MountEditorProps = Omit<
+  ComponentProps<typeof QuestionEditorHarness>,
+  "open" | "onOpenChange"
+> & {
   onOpenChange?: (open: boolean) => void;
-}) {
+};
+
+function mountEditor(props: MountEditorProps) {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const instance = mount(QuestionEditorHarness, {
     target: host,
     props: {
+      ...props,
       open: true,
       onOpenChange: props.onOpenChange ?? (() => {}),
-      ...props,
-    },
+    } as ComponentProps<typeof QuestionEditorHarness>,
   });
   flushSync();
   return () => {
@@ -95,7 +94,7 @@ describe("QuestionEditorDialog 组件交互", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     const [originalId, saved] = onSave.mock.calls[0] as unknown as [
       string | null,
-      Question,
+      MemoryQuestion,
     ];
     expect(originalId).toBeNull();
     expect(saved).toMatchObject({
@@ -158,5 +157,91 @@ describe("QuestionEditorDialog 组件交互", () => {
       onDelete,
     });
     expect(buttonByText("删除卡片").disabled).toBe(true);
+  });
+
+  it("考试模式：支持主观题、可选分值与关闭标准答案", () => {
+    const onSave = vi.fn(() => null);
+    const onOpenChange = vi.fn();
+
+    cleanup = mountEditor({
+      mode: "exam",
+      question: null,
+      existingQuestions: [{ id: "e1" }],
+      canDelete: true,
+      onSave,
+      onOpenChange,
+    });
+
+    // 切换到主观题，填写分值与可选参考答案
+    const subjectiveBtn = dialog().querySelector<HTMLButtonElement>(
+      'button[aria-label="主观题"]',
+    )!;
+    subjectiveBtn.click();
+    flushSync();
+
+    const scoreInput = dialog().querySelector<HTMLInputElement>(
+      "#question-editor-score",
+    )!;
+    scoreInput.value = "15";
+    scoreInput.dispatchEvent(new Event("input", { bubbles: true }));
+
+    const stem = dialog().querySelector<HTMLTextAreaElement>(
+      "#question-editor-stem",
+    )!;
+    stem.value = "简述 TCP 三次握手";
+    stem.dispatchEvent(new Event("input", { bubbles: true }));
+
+    const refAns = dialog().querySelector<HTMLTextAreaElement>(
+      "#question-editor-subjective-answer",
+    )!;
+    refAns.value = "SYN -> SYN-ACK -> ACK";
+    refAns.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+
+    buttonByText("添加题目").click();
+    flushSync();
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const [originalId, saved] = onSave.mock.calls[0] as unknown as [
+      string | null,
+      ExamQuestion,
+    ];
+    expect(originalId).toBeNull();
+    expect(saved).toEqual({
+      id: "e2",
+      type: "subjective",
+      question: "简述 TCP 三次握手",
+      answer: "SYN -> SYN-ACK -> ACK",
+      score: 15,
+    });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    // 编辑无标准答案的客观题：保留无标准答案状态并允许不填答案保存
+    cleanup();
+    const onSaveNoAns = vi.fn(() => null);
+    cleanup = mountEditor({
+      mode: "exam",
+      question: {
+        id: "e3",
+        type: "judgment",
+        question: "无答案判断题",
+        score: 2,
+      },
+      existingQuestions: [{ id: "e3" }],
+      canDelete: false,
+      onSave: onSaveNoAns,
+    });
+
+    expect(dialog().textContent).toContain(
+      "不设标准答案，交卷后进入待人工批改",
+    );
+    buttonByText("保存修改").click();
+    flushSync();
+    expect(onSaveNoAns).toHaveBeenCalledWith("e3", {
+      id: "e3",
+      type: "judgment",
+      question: "无答案判断题",
+      score: 2,
+    });
   });
 });

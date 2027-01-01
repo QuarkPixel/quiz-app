@@ -10,6 +10,7 @@
 import { globalSettingsStore } from "@/features/globalSettings.svelte";
 import type {
   BankTtsSettings,
+  ExamQuestion,
   GlobalTtsSettings,
   Question,
   TtsLanguage,
@@ -174,7 +175,7 @@ class AppTtsController {
    * 仅当题库开启朗读、对应引擎可播且题目存在可朗读答案文本时返回 `{ text, language }`，否则返回 `null`。
    */
   resolveSpeakable(
-    question: Question | null | undefined,
+    question: Question | ExamQuestion | null | undefined,
     bankTts: BankTtsSettings | null | undefined,
   ): { text: string; language: TtsLanguage } | null {
     if (!question || !bankTts || !this.isBankPlayable(bankTts)) return null;

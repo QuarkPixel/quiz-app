@@ -12,7 +12,7 @@
 
   import { createSource } from "./source";
   import { provideQuizSource } from "./source/context";
-  import type { Bank, MemoryBank, QuizBank } from "./source/types";
+  import type { Bank, ExamBank, MemoryBank, QuizBank } from "./source/types";
   import { provideRouter, router } from "./features/routing/context";
   import { uiStateStore } from "./features/uiState/uiStateStore";
   import { applyFontFamily } from "./globalSettings";
@@ -39,6 +39,9 @@
   );
   const memoryViewLoader = new LazyComponent<{ bank: MemoryBank }>(
     () => import("./components/memory/MemoryView.svelte"),
+  );
+  const examViewLoader = new LazyComponent<{ bank: ExamBank }>(
+    () => import("./components/exam/ExamView.svelte"),
   );
   const syncPromptLoader = new LazyComponent(
     () => import("./components/settings/SyncPromptDialog.svelte"),
@@ -98,16 +101,19 @@
   const initialMode = initialBank?.mode;
   if (initialMode === "quiz") void quizViewLoader.load();
   else if (initialMode === "memory") void memoryViewLoader.load();
+  else if (initialMode === "exam") void examViewLoader.load();
 
-  // 按题库模式收窄：quiz 走刷题模式答题流；memory 走记忆模式的卡片流。
+  // 按题库模式收窄：quiz 走刷题模式答题流；memory 走记忆模式的卡片流；exam 走考试模式。
   const quizBank = $derived(activeBank?.mode === "quiz" ? activeBank : null);
   const memoryBank = $derived(
     activeBank?.mode === "memory" ? activeBank : null,
   );
+  const examBank = $derived(activeBank?.mode === "exam" ? activeBank : null);
 
   $effect(() => {
     if (quizBank) void quizViewLoader.load();
     if (memoryBank) void memoryViewLoader.load();
+    if (examBank) void examViewLoader.load();
   });
 
   const syncPrompt = $derived(syncEngine.prompt);
@@ -185,6 +191,13 @@
       <MemoryView bank={memoryBank} />
     {:else}
       {@render lazyFallback(memoryViewLoader)}
+    {/if}
+  {:else if examBank}
+    {#if examViewLoader.current}
+      {@const ExamView = examViewLoader.current}
+      <ExamView bank={examBank} />
+    {:else}
+      {@render lazyFallback(examViewLoader)}
     {/if}
   {:else}
     <div class="flex flex-1 flex-col items-center justify-center px-6">

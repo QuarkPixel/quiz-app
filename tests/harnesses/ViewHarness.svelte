@@ -9,6 +9,7 @@
   import * as Tooltip from "$lib/components/ui/tooltip";
   import QuizView from "@/components/quiz/QuizView.svelte";
   import MemoryView from "@/components/memory/MemoryView.svelte";
+  import ExamView from "@/components/exam/ExamView.svelte";
   import { provideQuizSource } from "@/source/context";
   import { provideRouter } from "@/features/routing/context";
   import { Router } from "@/features/routing/router.svelte";
@@ -46,7 +47,9 @@
 <Tooltip.Provider delayDuration={0}>
   {#if bank.mode === "quiz"}
     <QuizView {bank} />
-  {:else}
+  {:else if bank.mode === "memory"}
     <MemoryView {bank} />
+  {:else if bank.mode === "exam"}
+    <ExamView {bank} />
   {/if}
 </Tooltip.Provider>

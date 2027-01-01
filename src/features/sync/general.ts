@@ -10,6 +10,7 @@
 import { hasNonEmptySettings, stableHash, type BankRecord } from "./collect";
 import { canonicalMax, pickScalar } from "./model/operators";
 import { same } from "./model/same";
+import type { BankMode } from "@/types";
 import type {
   BankAction,
   ConflictResolution,
@@ -28,7 +29,7 @@ const EMPTY_GENERAL: GeneralSnapshot = {
 /** 一个题库名 / 模式 / 数量，用来给题库列表补条目。 */
 interface BankSummaryInput {
   name: string;
-  mode: "quiz" | "memory";
+  mode: BankMode;
   count: number;
 }
 

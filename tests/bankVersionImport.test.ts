@@ -24,7 +24,12 @@ import {
   makeMemoryQuestion,
   makeStoredState,
 } from "./helpers/fixtures";
-import type { MemoryQuestion, Question, StoredState } from "@/types";
+import type {
+  ExamQuestion,
+  MemoryQuestion,
+  Question,
+  StoredState,
+} from "@/types";
 
 describe("analyzeBankVersionImport", () => {
   it("准确区分新增、保留（含内容修改）与移除题目，并计算 ID 相似度", () => {
@@ -120,6 +125,70 @@ describe("analyzeBankVersionImport", () => {
     if (!wrongMode.ok) {
       expect(wrongMode.errors[0]).toContain("模式不匹配");
     }
+  });
+
+  it("考试模式：识别答卷记录中的题目进度并在清理时裁剪 exam 状态", () => {
+    const current: ExamQuestion[] = [
+      { id: "e1", type: "judgment", question: "题1", answer: true },
+      { id: "e2", type: "subjective", question: "题2", score: 10 },
+    ];
+    const state = makeStoredState({
+      exam: {
+        defaultConfig: { durationMinutes: 60, targetMaxScore: null },
+        records: [
+          {
+            id: "rec1",
+            startedAt: 100,
+            submittedAt: 200,
+            finishedAt: 300,
+            config: { durationMinutes: 60, targetMaxScore: null },
+            answers: { e1: true, e2: "作答" },
+            markedIds: ["e2"],
+            highlights: {},
+            grades: {
+              e1: { status: "correct", score: 1, maxScore: 1, source: "auto" },
+              e2: {
+                status: "pending",
+                score: 0,
+                maxScore: 10,
+                source: "manual",
+              },
+            },
+            currentId: "e2",
+            timeUpPrompted: false,
+            elapsedMs: 100,
+          },
+        ],
+      },
+    });
+
+    const analyzed = analyzeBankVersionImport({
+      mode: "exam",
+      currentQuestions: current,
+      currentState: state,
+      rawText: JSON.stringify({
+        mode: "exam",
+        questions: [
+          { id: "e1", type: "judgment", question: "题1（改）", answer: true },
+          { id: "e3", type: "subjective", question: "题3" },
+        ],
+      }),
+    });
+    expect(analyzed.ok).toBe(true);
+    if (!analyzed.ok) return;
+    expect(analyzed.removed).toEqual([
+      { id: "e2", question: "题2", hasProgress: true },
+    ]);
+    expect(analyzed.removedWithProgressCount).toBe(1);
+
+    const pruned = pruneRemovedQuestionIdsFromState(
+      state,
+      new Set(["e1", "e3"]),
+    );
+    expect(pruned.exam?.records[0].answers).toEqual({ e1: true });
+    expect(pruned.exam?.records[0].markedIds).toEqual([]);
+    expect(pruned.exam?.records[0].currentId).toBeNull();
+    expect(Object.keys(pruned.exam?.records[0].grades ?? {})).toEqual(["e1"]);
   });
 });
 
@@ -415,6 +484,8 @@ describe("buildBankEditClipboardText & applyBankVersionImport", () => {
     );
 
     const bank = store.getActiveBank()!;
+    expect(bank.mode).toBe("memory");
+    if (bank.mode !== "memory") return;
     const err = deleteOverviewQuestion({
       source: store,
       bankId: imported.id,

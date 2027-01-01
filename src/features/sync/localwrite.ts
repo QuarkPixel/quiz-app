@@ -18,6 +18,7 @@ import {
   STORAGE_PREFIX_QUESTIONS,
   STORAGE_PREFIX_STATE,
 } from "@/config";
+import type { BankMode } from "@/types";
 import { uiStateStore } from "@/features/uiState/uiStateStore";
 import {
   GIST_GENERAL_FILE,
@@ -186,10 +187,7 @@ function writeRemoteStateRaw(bankId: string, syncable: unknown): string {
   return stateKey;
 }
 
-function ensureLibraryEntryRaw(
-  bankId: string,
-  mode: "quiz" | "memory",
-): boolean {
+function ensureLibraryEntryRaw(bankId: string, mode: BankMode): boolean {
   const raw = readLocal(STORAGE_KEY_GENERAL);
   if (raw === null) return false;
   let general: { library?: unknown };
@@ -361,10 +359,10 @@ export function baselineMeta(
  *
  * 老账本里带 `questions` 也能照常读（多出来的字段没人看），下一轮同步顺手被这份瘦身版覆盖。
  */
-function ledgerSnapshot(snapshot: {
-  mode: "quiz" | "memory";
+function ledgerSnapshot(snapshot: { mode: BankMode; state?: unknown }): {
+  mode: BankMode;
   state?: unknown;
-}): { mode: "quiz" | "memory"; state?: unknown } {
+} {
   return snapshot.state == null
     ? { mode: snapshot.mode }
     : { mode: snapshot.mode, state: snapshot.state };

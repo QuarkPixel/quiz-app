@@ -1,10 +1,11 @@
-import type { Question } from "../../../types";
+import type { ExamQuestion, Question } from "../../../types";
 import { matchAnswer } from "../../../features/quiz/answerMatcher";
 import { finalizeQuestionCopyText } from "../copy";
 import type { QuestionTypeLogic } from "../types";
 import { submitOrNextAction } from "../_choice";
 
-export function getBlankAnswers(question: Question): string[] {
+export function getBlankAnswers(question: Question | ExamQuestion): string[] {
+  if (question.answer === undefined) return [""];
   return Array.isArray(question.answer)
     ? (question.answer as string[])
     : [question.answer as string];

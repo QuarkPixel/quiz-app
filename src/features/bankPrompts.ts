@@ -1,15 +1,16 @@
 import type { IconComponent } from "@/quiz/types/types";
 import { formatBankFile } from "@/lib/bankFile";
-import type { BankMode, MemoryQuestion, Question } from "@/types";
+import type { BankMode, ExamQuestion, MemoryQuestion, Question } from "@/types";
 import { BANK_MODE_META } from "./bankModeMeta";
 
 /**
  * 各题库模式「给 LLM 的生成题库 Prompt」。
  *
- * 两个文件都放在 `assets/prompts/` 下，按模式一一对应：
+ * 模板文件统一放在 `assets/prompts/` 下，按模式一一对应：
  *
  * - `quiz.md`   → `mode: "quiz"`   带 type / options / answer 的刷题题库
  * - `memory.md` → `mode: "memory"` 只有 id / question / answer 的记忆卡片
+ * - `exam.md`   → `mode: "exam"`   客观题 + 主观题、答案与分值均可选的考试试卷
  *
  * Prompt 文本仅在用户点击「复制 Prompt」时才用到，走动态 `import(?raw)` 懒加载，
  * 避免把长段 Markdown 模板塞进首屏主包。
@@ -20,6 +21,7 @@ const BANK_PROMPT_LOADERS: Record<
 > = {
   quiz: () => import("/assets/prompts/quiz.md?raw"),
   memory: () => import("/assets/prompts/memory.md?raw"),
+  exam: () => import("/assets/prompts/exam.md?raw"),
 };
 
 /** 各题库模式「让 AI 修改已有题库」的 Prompt 模板（同样懒加载）。 */
@@ -29,6 +31,7 @@ const BANK_EDIT_PROMPT_LOADERS: Record<
 > = {
   quiz: () => import("/assets/prompts/quiz-edit.md?raw"),
   memory: () => import("/assets/prompts/memory-edit.md?raw"),
+  exam: () => import("/assets/prompts/exam-edit.md?raw"),
 };
 
 export async function loadBankPrompt(mode: BankMode): Promise<string> {
@@ -48,7 +51,7 @@ export async function loadBankEditPrompt(mode: BankMode): Promise<string> {
 export async function buildBankEditClipboardText(params: {
   mode: BankMode;
   title: string;
-  questions: Question[] | MemoryQuestion[];
+  questions: Question[] | MemoryQuestion[] | ExamQuestion[];
   includePrompt: boolean;
 }): Promise<string> {
   const json = formatBankFile({
@@ -82,7 +85,12 @@ export const BANK_PROMPT_META: Record<BankMode, BankPromptMeta> = {
     description: "题目 + 答案的记忆卡片",
     icon: BANK_MODE_META.memory.icon,
   },
+  exam: {
+    label: "生成考试试卷",
+    description: "客观题 + 主观题，答案与分值可选",
+    icon: BANK_MODE_META.exam.icon,
+  },
 };
 
-/** 按 `BankMode` 的声明顺序列出两个模式的 prompt 元信息。 */
-export const BANK_PROMPT_MODES: BankMode[] = ["quiz", "memory"];
+/** 按 `BankMode` 的声明顺序列出各模式的 prompt 元信息。 */
+export const BANK_PROMPT_MODES: BankMode[] = ["quiz", "memory", "exam"];

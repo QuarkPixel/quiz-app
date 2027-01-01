@@ -1,9 +1,9 @@
 import type { QuizSource } from "@/source/types";
-import type { BankMode, MemoryQuestion, Question } from "@/types";
+import type { BankMode, BankQuestion } from "@/types";
 import { toastStore } from "@/features/toast.svelte";
 
 /**
- * 把总览当前筛选出的题目另存为一份新的题库（刷题模式与记忆模式共用）。
+ * 把总览当前筛选出的题目另存为一份新的题库（刷题、记忆与考试模式共用）。
  *
  * 只写 `mode` 与 `questions`，不带 `state`：另存出来的是一份纯题目集合，
  * 不继承原题库的进度。
@@ -13,7 +13,7 @@ export async function exportFilteredAsNewBank(params: {
   bankName: string;
   mode: BankMode;
   description: string;
-  questions: readonly (Question | MemoryQuestion)[];
+  questions: readonly BankQuestion[];
 }): Promise<void> {
   const { source, bankName, mode, description, questions } = params;
   const name = description ? `${bankName} ${description}` : bankName;

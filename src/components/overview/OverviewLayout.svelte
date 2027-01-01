@@ -54,7 +54,7 @@
     onCreate?: () => void;
     createLabel?: string;
     onBatchEdit?: () => void;
-    onExport: () => void;
+    onExport?: () => void;
     onBatchMaster?: () => void;
     onBatchUnmaster?: () => void;
     onBatchDelete?: () => void;

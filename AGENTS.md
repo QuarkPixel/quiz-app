@@ -9,7 +9,7 @@ This file provides guidance to coding agents working in this repository.
 - **永远不要狗皮膏药式的修改代码，当前架构不满足需求时，应该考虑重构代码，规避技术债。**
 - **规避隐式状态机，当代码明显有大量隐式状态机时，应当将其显化表示。** 用判别联合（discriminated union）+ 纯转移函数 + 穷尽 `switch`（不写 `default` 兜底）表达阶段与迁移；禁止用多个平行布尔值 / 可空字段拼装状态，禁止在多处维护平行优先级链（例如同步指示点的颜色与文案统一收敛到 `sync/indicator.ts`）。
 - **单一真相来源（Single Source of Truth）**：派生数据走 `$derived` 或纯投影函数，不在多处缓存副本；常量默认就近写在消费它的模块/组件旁边（单测需要时从该模块 `export`），仅当满足「被 ≥ 2 个不互相依赖的模块共用且须保持一致」或「需与 `src/app.css` / `tests/config.test.ts` 成对校验」时才放进 `src/config/`。
-- **同类能力「能抽象则抽象，不能抽象则平行对称」**：无论是业务子系统还是 UI / DOM 与样式，遇到相似机制时优先提炼共享抽象以消除漂移；当因业务边界、协议差异或视觉排版细节不宜强行合一，且该部分**具备独立复杂度或持续演进趋势**（如多版本格式迁移、双模式统计卡片）时，可将其提取为**结构平行的兄弟模块**——保持同一父目录、一致的目录层级与命名约定、对齐的类型护栏及代码形态（例如 `src/features/migrations/storage/` 与 `src/features/migrations/progress/`、`MemoryOverviewCards` 与 `QuizOverviewCards`），仅让具体业务或局部细节各自独立；**若只是少量一次性局部逻辑，则就近保留，避免为了形式对称而过度拆分**。
+- **同类能力「能抽象则抽象，不能抽象则平行对称」**：无论是业务子系统还是 UI / DOM 与样式，遇到相似机制时优先提炼共享抽象以消除漂移；当因业务边界、协议差异或视觉排版细节不宜强行合一，且该部分**具备独立复杂度或持续演进趋势**（如多版本格式迁移、各模式统计卡片）时，可将其提取为**结构平行的兄弟模块**——保持同一父目录、一致的目录层级与命名约定、对齐的类型护栏及代码形态（例如 `src/features/migrations/storage/` 与 `src/features/migrations/progress/`、`MemoryOverviewCards`、`QuizOverviewCards` 与 `ExamOverviewCards`），仅让具体业务或局部细节各自独立；**若只是少量一次性局部逻辑，则就近保留，避免为了形式对称而过度拆分**。
 - **不往首屏主包塞非必要依赖**：加依赖前先确认首页 / 答题主路径是否真的用到；重依赖与低频功能走动态 `import()` 懒加载（分包清单见 [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md)）。
 - **改动后复盘与审视（不深究、先汇报再动手）**：每次修改代码时，你不仅是当前需求的实现者，也是既有代码的审视者。改动完成后，秉持「不深究、只顺手检查」的原则，利用已有上下文廉价复盘本次触碰过的代码及其周边实现，对照本文件规范留意是否存在明显同类问题、重复逻辑、死代码或架构隐患（不额外展开大范围排查，避免增加成本或喧宾夺主）从而避免累计技术债；发现后整理记录并向用户询问是否需要一并处理，待用户确认后再执行修改。
 - **修 Bug 时同步反思架构根因**：发现 Bug 时，除了修复当前症状，还须追问「为什么会写出这个 Bug」——是否因为当前架构不符合直觉、存在两套事实源并存或缺少统一抽象层？若确属结构性问题，应主动向用户汇报抽象 / 收口方案（避免只打补丁导致同类 Bug 反复出现）。
@@ -33,9 +33,9 @@ This file provides guidance to coding agents working in this repository.
 
 ### Svelte 5 与 TypeScript 规范
 
-- **禁止 destructure session**：组件通过 `useQuizSession()` / `useMemorySession()` 获取 session，链式访问 `session.appState.xxx` / `session.globalSettings.xxx`，解构会切断 `$state` proxy 响应性。
+- **禁止 destructure session**：组件通过 `useQuizSession()` / `useMemorySession()` / `useExamSession()` 获取 session，链式访问 `session.appState.xxx` / `session.globalSettings.xxx`，解构会切断 `$state` proxy 响应性。
 - **`$state` 初始化读取 `$derived` 一律包 `untrack(...)`**：避免触发 Svelte `state_referenced_locally` 警告，明确「只取初始快照」的意图。
-- **模式与题型收窄**：`Bank = QuizBank | MemoryBank` 是判别联合，新增消费 `bank.questions` 的代码必须先按 `bank.mode` 收窄。新增题库模式按 `src/quiz/modes/types.ts` 的 `BankModeDef` 注释执行。
+- **模式与题型收窄**：`Bank = QuizBank | MemoryBank | ExamBank` 是判别联合，新增消费 `bank.questions` 的代码必须先按 `bank.mode` 收窄。新增题库模式按 `src/quiz/modes/types.ts` 的 `BankModeDef` 注释执行。
 - **严格类型与编译期护栏**：
   - 新增可同步字段必须在 `src/features/sync/model/policy.ts` 登记（内含编译期穷尽护栏；护栏紧邻定义放在 `src/` 下，确保 `tsconfig.app.json` 单独检查 `src/**` 时即可暴露问题；`tests/` 与 `e2e/` 分别由 `tests/tsconfig.json` 和 `tsconfig.node.json` 检查，均已纳入 `pnpm check`）。
   - 新增 `StoredState` 字段时同步核查四处：`persistedState`（`src/store.ts`）、`toStoredStateLike`（`src/features/quiz/settings.ts`）、`rebuildRuntimeState` / `rebuildRuntimeStateForFilterChange`（`src/features/quiz/runtime.ts`）、以及同步字段策略表（`src/features/sync/model/policy.ts`）。
@@ -57,7 +57,7 @@ This file provides guidance to coding agents working in this repository.
 - **布局防抖与层叠上下文**：
   - **禁止用 `ResizeObserver` 的测量结果反过来驱动布局尺寸**（会触发无限抖动回路），自适应预留用纯 CSS `clamp()` + `svh`。
   - 元素需要负 `z-index` 垫在父级底色之上、内容之下时（如水印图标），父级必须加 `isolate` 建立层叠上下文，否则负 `z-index` 会穿到祖先背景后。
-- **统计卡片手写 DOM**：总览与首页的统计卡片按模式手写 DOM（`MemoryOverviewCards` / `QuizOverviewCards`），不强抽成「JSON 配置 + 共用模板」导致字号与间距走形。
+- **统计卡片手写 DOM**：总览与首页的统计卡片按模式手写 DOM（`MemoryOverviewCards` / `QuizOverviewCards` / `ExamOverviewCards`），不强抽成「JSON 配置 + 共用模板」导致字号与间距走形。
 
 ### UI 文案规范
 
@@ -89,10 +89,11 @@ This file provides guidance to coding agents working in this repository.
 
 应用为纯前端单一形态：在浏览器内导入 / 管理多份题库，题库与学习进度保存在 `localStorage`（可选通过 Gitee Gist 云同步），**没有**编译期打包题库的构建模式。
 
-两种题库模式（`BankMode`）：
+三种题库模式（`BankMode`）：
 
 - `quiz`（刷题模式）：`judgment` / `single` / `multiple` / `blank` 四种题型，基于活动题目池与加权间隔重复算法。
 - `memory`（记忆模式）：`type: "memory"`（仅题干与答案），三档自评「知道 / 模糊 / 忘记」，分「学习新的题目」（按轮掌握）与「复习」（基于 FSRS-5 幂律遗忘曲线与 DSR 模型）两个入口。
+- `exam`（考试模式）：支持判断、单选、多选、填空与 `subjective`（主观题）五种题型（答案与分值均可选），提供计时作答、标记与划重点、客观题自动判分、人工/AI 辅助批改、分数折算、多格式导出与历史答卷管理。
 
 ```bash
 pnpm dev                       # 开发服务器
@@ -118,19 +119,19 @@ pnpm push                      # verify + git push
 用户导入题库 → BankStore.importBank → parseBankFileJson 解析校验 → 分配随机 id → 写 localStorage → 订阅刷新
 ```
 
-| 路径                                                         | 职责总览                                                                                                                                                                                                                   |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/types.ts`                                               | 核心领域类型（`BankMode`、题型、设置、`StoredState`、`MemoryProgress`、`RuntimeState` 等）                                                                                                                                 |
-| `src/config/`                                                | 跨模块全局调参集中地，统一从 `config/index.ts` 导出                                                                                                                                                                        |
-| `src/store.ts` / `src/*Settings.ts` / `src/generalConfig.ts` | 按题库 `id` 的状态读写、配置净化、`stageOf` 与外部写入广播转发                                                                                                                                                             |
-| `src/algorithm.ts`                                           | 刷题模式核心算法（补池、加权随机选题、答对/答错转移）                                                                                                                                                                      |
-| `src/source/`                                                | 题库仓库 `BankStore`（`QuizSource` 唯一实现）与 `Bank` 判别联合                                                                                                                                                            |
-| `src/lib/`                                                   | 通用基础设施（题库文件编解码、压缩、哈希、`rev`、`storageBus`、懒加载器、过渡动画、shadcn 原语）                                                                                                                           |
-| `src/quiz/`                                                  | 题库模式定义（`modes/`）、五种题型注册表（`types/`）与刷题会话状态机（`session/`）                                                                                                                                         |
-| `src/features/`                                              | 业务特性层：路由（`routing/`）、刷题（`quiz/`）、记忆（`memory/`）、总览（`overview/`）、云同步（`sync/`）、版本化迁移（`migrations/storage/` 与 `migrations/progress/`）、导入导出（`importExport.ts`）、快捷键与全局设置 |
-| `src/sound/`                                                 | 音效懒加载门面（`appSound`）、事件→cue 映射（`cues.ts`）与 uisfx 引擎（`service.ts`）                                                                                                                                      |
-| `src/tts/`                                                   | 双语语音朗读懒加载门面（`appTts`）、端侧 Worker 引擎（`mili-tts` 中文 + `micro/tiny-voca-english` 英文）、系统语音兜底（`systemTts.ts`）、Cache API 持久缓存与镜像回退（`cache.ts`）及英文词典缩写展开（`textExpand.ts`）  |
-| `src/components/`                                            | UI 装配层：`App.svelte`、`layout/`、`quiz/`、`memory/`、`overview/`、`settings/`、`shared/`                                                                                                                                |
+| 路径                                                         | 职责总览                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/types.ts`                                               | 核心领域类型（`BankMode`、题型、设置、`StoredState`、`MemoryProgress`、`ExamStoredState`、`RuntimeState` 等）                                                                                                                               |
+| `src/config/`                                                | 跨模块全局调参集中地，统一从 `config/index.ts` 导出                                                                                                                                                                                         |
+| `src/store.ts` / `src/*Settings.ts` / `src/generalConfig.ts` | 按题库 `id` 的状态读写、配置净化、`stageOf` 与外部写入广播转发                                                                                                                                                                              |
+| `src/algorithm.ts`                                           | 刷题模式核心算法（补池、加权随机选题、答对/答错转移）                                                                                                                                                                                       |
+| `src/source/`                                                | 题库仓库 `BankStore`（`QuizSource` 唯一实现）与 `Bank` 判别联合                                                                                                                                                                             |
+| `src/lib/`                                                   | 通用基础设施（题库文件编解码、压缩、哈希、`rev`、`storageBus`、懒加载器、过渡动画、shadcn 原语）                                                                                                                                            |
+| `src/quiz/`                                                  | 题库模式定义（`modes/`）、六种题型注册表（`types/`）与刷题会话状态机（`session/`）                                                                                                                                                          |
+| `src/features/`                                              | 业务特性层：路由（`routing/`）、刷题（`quiz/`）、记忆（`memory/`）、考试（`exam/`）、总览（`overview/`）、云同步（`sync/`）、版本化迁移（`migrations/storage/` 与 `migrations/progress/`）、导入导出（`importExport.ts`）、快捷键与全局设置 |
+| `src/sound/`                                                 | 音效懒加载门面（`appSound`）、事件→cue 映射（`cues.ts`）与 uisfx 引擎（`service.ts`）                                                                                                                                                       |
+| `src/tts/`                                                   | 双语语音朗读懒加载门面（`appTts`）、端侧 Worker 引擎（`mili-tts` 中文 + `micro/tiny-voca-english` 英文）、系统语音兜底（`systemTts.ts`）、Cache API 持久缓存与镜像回退（`cache.ts`）及英文词典缩写展开（`textExpand.ts`）                   |
+| `src/components/`                                            | UI 装配层：`App.svelte`、`layout/`、`quiz/`、`memory/`、`exam/`、`overview/`、`settings/`、`shared/`                                                                                                                                        |
 
 完整模块文件清单与数据流详见 [`docs/architecture.md`](./docs/architecture.md)。
 
@@ -140,22 +141,22 @@ pnpm push                      # verify + git push
 
 修改特定子系统前，按需阅读对应文档：
 
-| 文档                                                           | 内容范围                                                                                                                                       | 何时阅读                                                  |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [`docs/architecture.md`](./docs/architecture.md)               | 完整模块文件索引、存储键布局、题库 JSON 与进度备份格式（v4–v10）、`resetRev`、路由与静态部署                                                   | 查找具体文件位置、修改存储/导入导出/路由时                |
-| [`docs/modes.md`](./docs/modes.md)                             | 刷题模式（入池/加权选题/屏上会话）与记忆模式（卡片状态机、三档自评、降级矩阵、学习轮不变式、复习计数、调试时钟）                               | 修改刷题或记忆业务逻辑与状态机时                          |
-| [`docs/memory-fsrs.md`](./docs/memory-fsrs.md)                 | 记忆模式 FSRS-5 调度算法的认知心理学依据、数学模型、参数取舍与老数据迁移                                                                       | 调整记忆调度公式、留存率或毕业阈值时                      |
-| [`docs/sync.md`](./docs/sync.md)                               | 云同步核心不变量、三方合并模型、字段策略表、Gitee Gist 分片传输、打断控制、指示点/草稿态与调试取证                                             | 修改云同步逻辑、新增可同步字段或排查同步问题时            |
-| [`docs/design-system.md`](./docs/design-system.md)             | 视觉语言（色彩/材质/排版/层级）、UI/UX 原则、动效曲线与时长阶梯、动效工程红线与 `uisfx` 音效设计规范及 cue 目录                                | 设计或重构 UI、调整样式/动效/音效或审查视觉与交互合规性时 |
-| [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md) | 快捷键注册与分发、音效引擎实现（懒加载/音量/iOS 恢复）、共享 UI 壳（`ViewShell`/`FlashContainer`/`Overview`/`HeatmapCard`）与懒加载 chunk 清单 | 修改快捷键、音效底层实现、共享外壳机制或分析包体积时      |
-| [`docs/testing.md`](./docs/testing.md)                         | 测试套件分类索引、`vite.config.ts` / `tests/_setup.ts` 测试环境配置与 happy-dom / bits-ui 断言注意事项                                         | 新增或调试测试、排查测试环境差异时                        |
+| 文档                                                           | 内容范围                                                                                                                                                                         | 何时阅读                                                  |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [`docs/architecture.md`](./docs/architecture.md)               | 完整模块文件索引、存储键布局、题库 JSON 与进度备份格式（v4–v10）、`resetRev`、路由与静态部署                                                                                     | 查找具体文件位置、修改存储/导入导出/路由时                |
+| [`docs/modes.md`](./docs/modes.md)                             | 刷题模式（入池/加权选题/屏上会话）、记忆模式（卡片状态机/三档自评/降级矩阵/学习轮/复习计数/调试时钟）与考试模式（计时作答/自动判分与人工 AI 批改/划重点/分数折算/三态总览/导出） | 修改刷题、记忆或考试业务逻辑与状态机时                    |
+| [`docs/memory-fsrs.md`](./docs/memory-fsrs.md)                 | 记忆模式 FSRS-5 调度算法的认知心理学依据、数学模型、参数取舍与老数据迁移                                                                                                         | 调整记忆调度公式、留存率或毕业阈值时                      |
+| [`docs/sync.md`](./docs/sync.md)                               | 云同步核心不变量、三方合并模型、字段策略表、Gitee Gist 分片传输、打断控制、指示点/草稿态与调试取证                                                                               | 修改云同步逻辑、新增可同步字段或排查同步问题时            |
+| [`docs/design-system.md`](./docs/design-system.md)             | 视觉语言（色彩/材质/排版/层级）、UI/UX 原则、动效曲线与时长阶梯、动效工程红线与 `uisfx` 音效设计规范及 cue 目录                                                                  | 设计或重构 UI、调整样式/动效/音效或审查视觉与交互合规性时 |
+| [`docs/ui-and-interactions.md`](./docs/ui-and-interactions.md) | 快捷键注册与分发、音效引擎实现（懒加载/音量/iOS 恢复）、共享 UI 壳（`ViewShell`/`FlashContainer`/`Overview`/`HeatmapCard`）与懒加载 chunk 清单                                   | 修改快捷键、音效底层实现、共享外壳机制或分析包体积时      |
+| [`docs/testing.md`](./docs/testing.md)                         | 测试套件分类索引、`vite.config.ts` / `tests/_setup.ts` 测试环境配置与 happy-dom / bits-ui 断言注意事项                                                                           | 新增或调试测试、排查测试环境差异时                        |
 
 ---
 
 ## 常用速查
 
 - **核心存储键**：`quiz_app_general`、`quiz_app_questions_<id>`、`quiz_app_state_<id>`；设备本地键（不上传）为 `quiz_app_ui_state`（本地 UI 状态）与 `quiz_app_storage_version`（本地存储迁移版本号），同步本地键（不上传）为 `quiz_app_sync_config`、`quiz_app_sync_meta`、`quiz_app_sync_mtime:<key>`，会话临时键（`sessionStorage`，不上传）为 `quiz_app_sync_pre_backup`。
-- **题库 JSON 顶层结构**：必须为对象 `{ "mode"?: "quiz" | "memory", "title"?: string, "state"?: string, "questions": [...] }`（拒绝裸数组）；题库身份为独立随机 16 位 `id`，内容哈希仅基于 canonical 化的 `questions` 数组。
+- **题库 JSON 顶层结构**：必须为对象 `{ "mode"?: "quiz" | "memory" | "exam", "title"?: string, "state"?: string, "questions": [...] }`（拒绝裸数组）；题库身份为独立随机 16 位 `id`，内容哈希仅基于 canonical 化的 `questions` 数组。
 - **测试高频避坑**：
   - bits-ui 2.22+ 关闭对话框会先排一帧 `requestAnimationFrame`，断言关闭需等一帧 rAF + `tick()`。
   - 断言 `SwapFade` 当前屏内容须先剔除 `[data-swap-leaving]`。

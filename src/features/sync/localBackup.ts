@@ -24,11 +24,10 @@ import {
 import { isRecord } from "@/lib/utils";
 import { notifyStorageWrite } from "@/lib/storageBus";
 import { nextRev } from "@/lib/rev";
-import { memoryModeDef } from "@/quiz/modes/memory";
-import { quizModeDef } from "@/quiz/modes/quiz";
+import { BANK_MODES, isBankMode } from "@/quiz/modes";
 import { uiStateStore } from "@/features/uiState/uiStateStore";
 import { collectLocalState } from "./collect";
-import { attachDeviceLocal } from "./model/policy";
+import { attachDeviceLocal, stripDeviceLocal } from "./model/policy";
 import { decodeEnvelope, encodeEnvelope } from "@/lib/compressedEnvelope";
 import { mtimeOf } from "./storage";
 import {
@@ -151,18 +150,15 @@ export function parseLocalBackup(raw: string): ParseLocalBackupResult {
       return { ok: false, error: `题库「${bankId}」的数据结构无效。` };
     }
     const mode =
-      entry.mode === "memory"
-        ? "memory"
-        : entry.mode === "quiz" || entry.mode === undefined
-          ? "quiz"
+      entry.mode === undefined
+        ? "quiz"
+        : isBankMode(entry.mode)
+          ? entry.mode
           : null;
     if (mode === null) {
       return { ok: false, error: `题库「${bankId}」的模式无效。` };
     }
-    const validated =
-      mode === "memory"
-        ? memoryModeDef.validateQuestions(entry.questions)
-        : quizModeDef.validateQuestions(entry.questions);
+    const validated = BANK_MODES[mode].validateQuestions(entry.questions);
     if (!validated.ok) {
       const detail = validated.errors.slice(0, 2).join("；");
       return { ok: false, error: `题库「${bankId}」题目无效：${detail}` };
@@ -171,11 +167,13 @@ export function parseLocalBackup(raw: string): ParseLocalBackupResult {
       typeof entry.name === "string" && entry.name.trim().length > 0
         ? entry.name
         : bankId;
+    const strippedState =
+      entry.state == null ? undefined : stripDeviceLocal(entry.state);
     banks[bankId] = {
       mode,
       name,
       questions: validated.questions,
-      ...(entry.state !== undefined ? { state: entry.state } : {}),
+      ...(strippedState !== undefined ? { state: strippedState } : {}),
     };
   }
 

@@ -12,16 +12,19 @@ export interface Option {
  *
  * - `judgment` / `single` / `multiple` / `blank`：刷题模式的四种题型
  * - `memory`：记忆模式的题型（只有题干和答案，用户自评「知道 / 忘记」）
+ * - `subjective`：主观题 / 简答题（仅考试模式支持，交卷后人工批改）
  *
- * 记忆题型和另外四种走同一套注册表与 UI 机制（`src/quiz/types/`），
- * 所以 `QuestionArea` / `QuestionPreview` / `ReviewView` / 判分逻辑都能直接复用。
- * 只做刷题的地方用 `QuizQuestionType`（排除 `memory`）。
+ * 所有题型走同一套注册表与 UI 机制（`src/quiz/types/`），
+ * 只做刷题的地方用 `QuizQuestionType`（排除 `memory` 与 `subjective`）。
  */
 export type QuestionType =
-  "judgment" | "single" | "multiple" | "blank" | "memory";
+  "judgment" | "single" | "multiple" | "blank" | "memory" | "subjective";
 
-/** 刷题模式的四种题型（不含记忆题型）。 */
-export type QuizQuestionType = Exclude<QuestionType, "memory">;
+/** 刷题模式的四种题型（不含记忆与主观题型）。 */
+export type QuizQuestionType = Exclude<QuestionType, "memory" | "subjective">;
+
+/** 考试模式支持的五种题型（含主观题，不含记忆卡片）。 */
+export type ExamQuestionType = Exclude<QuestionType, "memory">;
 
 /**
  * 题库模式。
@@ -31,8 +34,10 @@ export type QuizQuestionType = Exclude<QuestionType, "memory">;
  * - `memory`：记忆模式。题目是 `type: "memory"` 的记忆卡片，用户自评「知道 /
  *   模糊 / 忘记」，复习按 FSRS-5 幂律遗忘曲线与 DSR 模型调度。
  *   实现见 `src/features/memory/`，详细设计见 `docs/modes.md` 与 `docs/memory-fsrs.md`。
+ * - `exam`：考试模式。支持客观题与 `subjective` 主观题，答案与分值均可选，
+ *   提供计时作答、自动判分、人工批改与分数折算。实现见 `src/features/exam/`。
  */
-export type BankMode = "quiz" | "memory";
+export type BankMode = "quiz" | "memory" | "exam";
 
 /** 新题入池顺序 */
 export type QuestionOrder = "random" | "sequential";
@@ -60,10 +65,30 @@ export interface MemoryQuestion extends Question {
   answer: string;
 }
 
+/** 考试模式作答值（与客观题答案及主观题文本共用）。 */
+export type ExamAnswerValue = boolean | number[] | string | string[];
+
+/**
+ * 考试模式的题目。
+ *
+ * 与刷题/记忆模式的 `Question` 分离：`answer` 与 `score` 均为可选字段，
+ * 这样刷题与记忆模式永远不用处理 `answer === undefined`。
+ */
+export interface ExamQuestion {
+  id: string;
+  type: ExamQuestionType;
+  question: string;
+  options?: Option[];
+  answer?: ExamAnswerValue;
+  /** 单题原始分值（正有限数）；省略时按题型使用默认分值。 */
+  score?: number;
+}
+
 /** 各题库模式对应的题目类型映射。 */
 export interface BankQuestionMap {
   quiz: Question;
   memory: MemoryQuestion;
+  exam: ExamQuestion;
 }
 
 /** 取出某种模式下的题目类型。 */
@@ -463,6 +488,75 @@ export type QuizSessionState =
       correct: boolean;
     });
 
+// ── 考试模式（exam） ───────────────────────────────────────────────────────────
+
+/** 考试模式划重点目标区域：题干或第 N 个选项。 */
+export type ExamHighlightTarget = "stem" | `option:${number}`;
+
+/** 考试模式中的文本划重点标记。 */
+export interface ExamHighlight {
+  id: string;
+  /** 目标区域：`"stem"` 或 `"option:<index>"` */
+  target: ExamHighlightTarget;
+  /** 字符偏移（UTF-16 索引） */
+  start: number;
+  end: number;
+  /** 划选的原文片段 */
+  text: string;
+}
+
+/** 单题批改结果。 */
+export interface ExamGrade {
+  status: "correct" | "wrong" | "partial" | "pending";
+  score: number;
+  maxScore: number;
+  source: "auto" | "manual";
+}
+
+/** 考试配置（时间与总分折算）。 */
+export interface ExamConfig {
+  /** 考试时长（分钟）；`null` 表示不限时 */
+  durationMinutes: number | null;
+  /** 目标满分（折算后总分）；`null` 表示按原始分 1:1 计分 */
+  targetMaxScore: number | null;
+}
+
+/** 进行中的考试作答现场（仅存于本机 `ExamStoredState.activeAttempt`）。 */
+export interface ExamAttempt {
+  id: string;
+  startedAt: number;
+  config: ExamConfig;
+  answers: Record<string, ExamAnswerValue>;
+  markedIds: string[];
+  highlights: Record<string, ExamHighlight[]>;
+  currentId: string | null;
+  timeUpPrompted: boolean;
+  elapsedMs: number;
+}
+
+/** 已交卷归档的考试记录（倒序存于 `ExamStoredState.records`）。 */
+export interface ExamRecord {
+  id: string;
+  startedAt: number;
+  submittedAt: number;
+  finishedAt: number;
+  config: ExamConfig;
+  answers: Record<string, ExamAnswerValue>;
+  markedIds: string[];
+  highlights: Record<string, ExamHighlight[]>;
+  grades: Record<string, ExamGrade>;
+  elapsedMs: number;
+}
+
+/** `StoredState.exam` 的结构。 */
+export interface ExamStoredState {
+  activeAttempt?: ExamAttempt;
+  records: ExamRecord[];
+  defaultConfig: ExamConfig;
+  /** 单选 / 判断题选择答案后自动跳到下一题（默认 `false`）。 */
+  autoNextOnSelection?: boolean;
+}
+
 /** 持久化存储的状态 */
 export interface StoredState {
   /** 已掌握的题目 ID */
@@ -510,6 +604,10 @@ export interface StoredState {
    * mode-agnostic 的容器，两种模式互不读对方的段。
    */
   memory?: MemoryStoredState;
+  /**
+   * 考试模式的当前作答、历史记录与默认配置。非考试题库没有这个字段。
+   */
+  exam?: ExamStoredState;
 }
 
 /** 运行时状态（包含计算出的待学习题目） */

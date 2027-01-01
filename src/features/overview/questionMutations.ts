@@ -10,10 +10,12 @@ import { appSound } from "@/sound";
 import type { QuizSource, UpdateBankQuestionsResult } from "@/source/types";
 import { loadStoredState, saveState } from "@/store";
 import type {
+  BankQuestion,
+  ExamAttempt,
+  ExamStoredState,
   MemoryLearningSession,
   MemoryReviewSession,
   MemoryStoredState,
-  Question,
   QuizSessionState,
   StoredState,
 } from "@/types";
@@ -110,8 +112,24 @@ const _REVIEW_SESSION_MIGRATION_GUARD = {
   rev: "scalar",
 } as const satisfies Record<keyof MemoryReviewSession, IdMigrationFieldKind>;
 
+const _EXAM_ATTEMPT_MIGRATION_GUARD = {
+  id: "scalar",
+  startedAt: "scalar",
+  submittedAt: "scalar",
+  finishedAt: "scalar",
+  config: "scalar",
+  answers: "id-record",
+  markedIds: "id-array",
+  highlights: "id-record",
+  grades: "id-record",
+  currentId: "id",
+  timeUpPrompted: "scalar",
+  elapsedMs: "scalar",
+} as const satisfies Record<keyof ExamAttempt, IdMigrationFieldKind>;
+
 void _LEARNING_SESSION_MIGRATION_GUARD;
 void _REVIEW_SESSION_MIGRATION_GUARD;
+void _EXAM_ATTEMPT_MIGRATION_GUARD;
 
 function migrateMemoryLearningSession(
   session: MemoryLearningSession | undefined,
@@ -224,6 +242,64 @@ function migrateMemorySection(
   };
 }
 
+function migrateExamAttempt(
+  attempt: ExamAttempt,
+  oldId: string,
+  newId: string,
+): ExamAttempt | null {
+  const answers = replaceIdKeyInRecord(attempt.answers, oldId, newId);
+  const markedIds = replaceIdInArray(attempt.markedIds, oldId, newId);
+  const highlights = replaceIdKeyInRecord(attempt.highlights, oldId, newId);
+  const grades = replaceIdKeyInRecord(attempt.grades, oldId, newId);
+  const nextCurrentId = attempt.currentId === oldId ? newId : attempt.currentId;
+  const currentChanged = nextCurrentId !== attempt.currentId;
+
+  if (!answers && !markedIds && !highlights && !grades && !currentChanged) {
+    return null;
+  }
+
+  return {
+    ...attempt,
+    answers: answers ?? attempt.answers,
+    markedIds: markedIds ?? attempt.markedIds,
+    highlights: highlights ?? attempt.highlights,
+    grades: grades ?? attempt.grades,
+    currentId: nextCurrentId,
+  };
+}
+
+function migrateExamSection(
+  exam: ExamStoredState | undefined,
+  oldId: string,
+  newId: string,
+): ExamStoredState | null {
+  if (!exam) return null;
+  const activeAttempt = exam.activeAttempt
+    ? migrateExamAttempt(exam.activeAttempt, oldId, newId)
+    : null;
+  let recordsChanged = false;
+  const records = exam.records.map((record) => {
+    const migrated = migrateExamAttempt(record, oldId, newId);
+    if (migrated) {
+      recordsChanged = true;
+      return migrated;
+    }
+    return record;
+  });
+
+  if (!activeAttempt && !recordsChanged) return null;
+
+  return {
+    ...exam,
+    ...(activeAttempt
+      ? { activeAttempt }
+      : exam.activeAttempt
+        ? { activeAttempt: exam.activeAttempt }
+        : {}),
+    records: recordsChanged ? records : exam.records,
+  };
+}
+
 /**
  * 在编辑已有题目/卡片的编号时，同步迁移 `StoredState` 中所有按题目 ID 索引的进度与会话字段。
  * 纯函数，不修改入参；若无需变更则原样返回 `state`。
@@ -247,13 +323,15 @@ export function migrateQuestionIdInState(
     : null;
   const quizSession = migrateQuizSession(state.quizSession, oldId, newId);
   const memory = migrateMemorySection(state.memory, oldId, newId);
+  const exam = migrateExamSection(state.exam, oldId, newId);
 
   if (
     !masteredIds &&
     !activePool &&
     !masteredMistakes &&
     !quizSession &&
-    !memory
+    !memory &&
+    !exam
   ) {
     return state;
   }
@@ -265,6 +343,7 @@ export function migrateQuestionIdInState(
     ...(masteredMistakes ? { masteredMistakes } : {}),
     ...(quizSession ? { quizSession } : {}),
     ...(memory ? { memory } : {}),
+    ...(exam ? { exam } : {}),
   };
 }
 
@@ -286,7 +365,7 @@ function formatPersistError(
  * 在总览中新增或编辑题目/卡片，并统一处理持久化、音效与 Toast 提示。
  * 成功返回 `null`，失败返回错误信息字符串。
  */
-export function saveOverviewQuestion<T extends Question>(params: {
+export function saveOverviewQuestion<T extends BankQuestion>(params: {
   source: QuizSource;
   bankId: string;
   questions: readonly T[];
@@ -343,7 +422,7 @@ function pruneDeletedQuestionsState(
  * 在总览中删除题目/卡片，并统一处理持久化、音效与 Toast 提示。
  * 成功返回 `null`，失败返回错误信息字符串。
  */
-export function deleteOverviewQuestion<T extends Question>(params: {
+export function deleteOverviewQuestion<T extends BankQuestion>(params: {
   source: QuizSource;
   bankId: string;
   questions: readonly T[];
@@ -367,7 +446,7 @@ export function deleteOverviewQuestion<T extends Question>(params: {
  * 在总览中批量删除题目/卡片（至少保留 1 道），并统一处理持久化、音效与 Toast 提示。
  * 成功返回 `null`，失败返回错误信息字符串。
  */
-export function deleteOverviewQuestions<T extends Question>(params: {
+export function deleteOverviewQuestions<T extends BankQuestion>(params: {
   source: QuizSource;
   bankId: string;
   questions: readonly T[];

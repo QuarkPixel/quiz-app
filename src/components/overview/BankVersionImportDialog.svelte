@@ -18,6 +18,8 @@
   import { cn, prefersReducedMotion } from "$lib/utils";
   import type {
     BankMode,
+    BankQuestion,
+    ExamQuestion,
     MemoryQuestion,
     Question,
     StoredState,
@@ -39,7 +41,7 @@
     onOpenChange: (open: boolean) => void;
     mode: BankMode;
     bankTitle: string;
-    currentQuestions: readonly (Question | MemoryQuestion)[];
+    currentQuestions: readonly BankQuestion[];
     currentState: StoredState;
     /** 确认导入回调：返回错误文案则保留弹窗并展示，返回 null 表示成功 */
     onConfirmImport: (
@@ -145,7 +147,8 @@
       const text = await buildBankEditClipboardText({
         mode,
         title: bankTitle,
-        questions: [...currentQuestions] as Question[] | MemoryQuestion[],
+        questions: [...currentQuestions] as
+          Question[] | MemoryQuestion[] | ExamQuestion[],
         includePrompt: true,
       });
       const clipboard = await import("clipboard-polyfill");
