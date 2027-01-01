@@ -459,7 +459,7 @@
             onclick={(e) => copy.copy(e, question)}
           />
         {/if}
-        {#if manageOpen}
+        {#if manageOpen || focus.expandedIds.has(question.id)}
           <Tooltip.Root>
             <Tooltip.Trigger>
               {#snippet child({ props })}

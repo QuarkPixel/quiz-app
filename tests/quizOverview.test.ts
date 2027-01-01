@@ -305,6 +305,28 @@ describe("QuizOverview 组件交互", () => {
     expect(dialog().textContent).toContain("已选 1 / 4 道");
   });
 
+  it("非管理模式下仅展开的题目显示编辑按钮", async () => {
+    mounted = await mountQuizOverview();
+    const q1Row = dialog().querySelector<HTMLElement>(
+      '[data-review-question-id="q1"]',
+    )!;
+    const editBtn = () =>
+      q1Row.querySelector('button[aria-label="编辑题目"]');
+    expect(editBtn()).toBeNull();
+
+    q1Row
+      .querySelector<HTMLButtonElement>('button[aria-label="展开答案"]')!
+      .click();
+    flushSync();
+    expect(editBtn()).not.toBeNull();
+
+    q1Row
+      .querySelector<HTMLButtonElement>('button[aria-label="收起答案"]')!
+      .click();
+    flushSync();
+    expect(editBtn()).toBeNull();
+  });
+
   it("管理模式下单行删除与编辑改号同步清理/迁移勾选态", async () => {
     mounted = await mountQuizOverview();
     dialog()

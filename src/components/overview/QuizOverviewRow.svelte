@@ -130,7 +130,7 @@
         onclick={(e: MouseEvent) => onCopy(e, question)}
       />
     {/if}
-    {#if selectable && onEdit}
+    {#if (selectable || expanded) && onEdit}
       <Tooltip.Root>
         <Tooltip.Trigger>
           {#snippet child({ props })}
