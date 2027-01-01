@@ -310,8 +310,7 @@ describe("QuizOverview 组件交互", () => {
     const q1Row = dialog().querySelector<HTMLElement>(
       '[data-review-question-id="q1"]',
     )!;
-    const editBtn = () =>
-      q1Row.querySelector('button[aria-label="编辑题目"]');
+    const editBtn = () => q1Row.querySelector('button[aria-label="编辑题目"]');
     expect(editBtn()).toBeNull();
 
     q1Row
