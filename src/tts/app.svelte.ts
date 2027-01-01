@@ -14,7 +14,7 @@ import type {
   Question,
   TtsLanguage,
 } from "@/types";
-import { hasCachedTtsEngine } from "./cache";
+import { deleteCachedTtsEngine, hasCachedTtsEngine } from "./cache";
 import {
   DEFAULT_TTS_CALIBRATION,
   TTS_ENGINE_KEYS,
@@ -96,6 +96,23 @@ class AppTtsController {
     const created = createTtsEngine(key);
     this.engines.set(key, created);
     return created;
+  }
+
+  /**
+   * 引擎加载失败后的统一恢复：丢弃 Worker 实例与就绪标记；
+   * `purgeCache` 时一并清除可能已损坏的本地缓存，使界面回到「可重新下载」状态。
+   */
+  private async recoverFromLoadFailure(
+    key: TtsEngineKey,
+    purgeCache: boolean,
+  ): Promise<void> {
+    this.engines.get(key)?.dispose();
+    this.engines.delete(key);
+    this.readyEngines.delete(key);
+    if (purgeCache) {
+      await deleteCachedTtsEngine(key);
+      this.cachedEngines[key] = false;
+    }
   }
 
   private getCachedAudio(cacheKey: string): CachedAudio | null {
@@ -238,6 +255,9 @@ class AppTtsController {
       return true;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      // 下载中途失败可能留下不完整资产：重置实例，缓存是否完整交给 `hasCachedTtsEngine` 判定
+      await this.recoverFromLoadFailure(key, false);
+      this.cachedEngines[key] = await hasCachedTtsEngine(key);
       if (this.activeToken === token) {
         this.status = {
           kind: "error",
@@ -386,6 +406,10 @@ class AppTtsController {
       return true;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      // 已判定「缓存存在」却仍初始化失败 = 缓存损坏：清除后界面恢复下载入口
+      if (!this.readyEngines.has(key)) {
+        await this.recoverFromLoadFailure(key, true);
+      }
       if (this.activeToken === token) {
         this.status = {
           kind: "error",

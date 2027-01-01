@@ -330,7 +330,7 @@
           <span class="max-w-full truncate text-[10px] text-muted-foreground">
             {isDownloading("zh")
               ? "完成后将缓存至本地"
-              : `${zhLocalVoiceMeta.label} · 约 10.5 MB`}
+              : `${zhLocalVoiceMeta.label} · 约 11.9 MB`}
           </span>
         </button>
       {/if}
@@ -354,7 +354,7 @@
             <DropdownMenu.Label
               class="text-[11px] font-normal text-muted-foreground"
             >
-              mili-tts（约 10.5 MB）
+              mili-tts（约 11.9 MB）
             </DropdownMenu.Label>
             {#each LOCAL_ZH_VOICES as voice (voice.id)}
               <DropdownMenu.Item

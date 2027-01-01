@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { miliCacheKeys } from "@/tts/miliManifest";
 import { describe, expect, it, vi } from "vitest";
 import {
   createDefaultBankSettings,
@@ -395,34 +396,24 @@ describe("TTS external fetch fallback & cache", () => {
       expect(Array.from(second)).toEqual([1, 2, 3, 4]);
       expect(fetchMock).toHaveBeenCalledTimes(3);
 
-      // 验证中文 mili-tts 须齐备 files.json + yomi + wasm + glue + 对应音色 gguf
+      // 中文 mili-tts：以固定清单推导的精确文件名为准（旧版本残留文件不算数）
       expect(await hasCachedTtsEngine("zh:suqing")).toBe(false);
-      await downloadCachedBytes(
-        "mili-zh/files.json",
-        ["https://cdn.test/files.json"],
-        { fetchImpl: fetchMock as unknown as typeof fetch },
-      );
       await downloadCachedBytes(
         "mili-zh/bin/suqing-1.gguf",
-        ["https://cdn.test/suqing.gguf"],
+        ["https://cdn.test/old.gguf"],
         { fetchImpl: fetchMock as unknown as typeof fetch },
       );
+      const keys = miliCacheKeys("suqing");
+      // 缺少任意一个文件都不得判定为已缓存
+      for (const k of keys.slice(0, -1)) {
+        await downloadCachedBytes(k, ["https://cdn.test/x"], {
+          fetchImpl: fetchMock as unknown as typeof fetch,
+        });
+      }
       expect(await hasCachedTtsEngine("zh:suqing")).toBe(false);
-      await downloadCachedBytes(
-        "mili-zh/bin/yomi-1.gguf",
-        ["https://cdn.test/yomi.gguf"],
-        { fetchImpl: fetchMock as unknown as typeof fetch },
-      );
-      await downloadCachedBytes(
-        "mili-zh/bin/simd-1.wasm",
-        ["https://cdn.test/simd.wasm"],
-        { fetchImpl: fetchMock as unknown as typeof fetch },
-      );
-      await downloadCachedBytes(
-        "mili-zh/bin/simd-1.js",
-        ["https://cdn.test/simd.js"],
-        { fetchImpl: fetchMock as unknown as typeof fetch },
-      );
+      await downloadCachedBytes(keys[keys.length - 1], ["https://cdn.test/x"], {
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
       expect(await hasCachedTtsEngine("zh:suqing")).toBe(true);
       expect(await hasCachedTtsEngine("zh:linxi")).toBe(false);
     } finally {

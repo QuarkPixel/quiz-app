@@ -8,6 +8,7 @@
  *   兼顾海外直连与国内无代理环境。
  */
 
+import { MILI_CACHE_PREFIX, miliCacheKeys } from "./miliManifest";
 import type { TtsEngineKey } from "./types";
 
 export const TTS_MODEL_CACHE_NAME = "quiz-tts-models-v1";
@@ -211,18 +212,21 @@ export async function downloadCachedBytes(
   const syntheticUrl = toCacheUrl(cacheKey);
   const expectedSize = options.expectedSize ?? 0;
 
-  if (cache) {
+  const readCached = async (): Promise<Uint8Array | null> => {
+    if (!cache) return null;
     try {
       const hit = await cache.match(syntheticUrl);
-      if (hit) {
-        const buf = await hit.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        options.onProgress?.(bytes.byteLength, bytes.byteLength);
-        return bytes;
-      }
+      if (!hit) return null;
+      return new Uint8Array(await hit.arrayBuffer());
     } catch {
-      // 缓存损坏或读取异常时回退重新下载
+      return null; // 缓存损坏或读取异常时回退重新下载
     }
+  };
+
+  const cached = await readCached();
+  if (cached) {
+    options.onProgress?.(cached.byteLength, cached.byteLength);
+    return cached;
   }
 
   const response = await fetchFirstAvailable(urls, options);
@@ -231,6 +235,13 @@ export async function downloadCachedBytes(
     expectedSize,
     options.onProgress,
   );
+
+  // 代理 / 镜像可能以 200 返回错误页或被截断的内容：体积明显不符则拒绝，绝不写入缓存
+  if (expectedSize > 0 && bytes.byteLength < expectedSize * 0.9) {
+    throw new Error(
+      `下载内容不完整（${bytes.byteLength}/${expectedSize} 字节）：${urls[0]}`,
+    );
+  }
 
   if (cache && bytes.byteLength > 0) {
     const copy = bytes.slice();
@@ -275,6 +286,60 @@ export async function downloadCachedJson<T>(
   return JSON.parse(text) as T;
 }
 
+/** 删除 `prefix` 下不在 `keep` 集合内的缓存条目（清理上游已下线的旧版本文件）。 */
+export async function pruneCachedKeys(
+  prefix: string,
+  keep: ReadonlySet<string>,
+): Promise<void> {
+  const cache = await openModelCache();
+  if (!cache) return;
+  try {
+    const keepUrls = new Set([...keep].map(toCacheUrl));
+    for (const req of await cache.keys()) {
+      if (
+        decodeURIComponent(req.url).startsWith(`${CACHE_ORIGIN}${prefix}`) &&
+        !keepUrls.has(req.url)
+      ) {
+        await cache.delete(req);
+      }
+    }
+  } catch {
+    // 清理失败不影响使用
+  }
+}
+
+/**
+ * 清除某个端侧语音引擎的本地缓存（保留其他音色 / 共享词典），
+ * 用于缓存内容损坏导致初始化失败后恢复到「可重新下载」状态。
+ */
+export async function deleteCachedTtsEngine(
+  engineKey: TtsEngineKey,
+): Promise<void> {
+  const cache = await openModelCache();
+  if (!cache) return;
+  try {
+    const keys = await cache.keys();
+    const voiceId = engineKey.slice("zh:".length);
+    const modelKind = engineKey === "en:tiny" ? "tiny" : "micro";
+    const isEn = engineKey === "en:micro" || engineKey === "en:tiny";
+    await Promise.all(
+      keys.map((req) => {
+        const u = decodeURIComponent(req.url);
+        const isOtherVoice =
+          u.includes(MILI_CACHE_PREFIX) &&
+          u.endsWith(".film.gguf") &&
+          !u.includes(voiceId);
+        const hit = isEn
+          ? u.includes(`voca-en/${modelKind}/`)
+          : u.includes(MILI_CACHE_PREFIX) && !isOtherVoice;
+        return hit ? cache.delete(req) : false;
+      }),
+    );
+  } catch {
+    // 清理失败不影响后续重新下载流程
+  }
+}
+
 /**
  * 检查某个端侧语音引擎所需的全部核心资产是否均已完整缓存在浏览器 Cache API 中。
  */
@@ -293,27 +358,13 @@ export async function hasCachedTtsEngine(
       ]);
       return Boolean(modelJson && modelOnnx && lex);
     }
-    // 中文 mili-tts：须同时具备 files.json、yomi、wasm、glue 与对应音色 GGUF
-    const voiceId = engineKey.slice("zh:".length);
-    const manifestHit = await cache.match(toCacheUrl("mili-zh/files.json"));
-    if (!manifestHit) return false;
-    const keys = await cache.keys();
-    const urls = keys.map((req) => decodeURIComponent(req.url));
-    const hasVoice = urls.some(
-      (u) =>
-        u.includes(`mili-zh/`) && u.includes(voiceId) && u.endsWith(".gguf"),
+    // 中文 mili-tts：以已缓存清单推导的精确文件名为准（旧版本残留文件不算数）
+    const voiceId = engineKey.slice("zh:".length) as
+      "suqing" | "linxi" | "luchuan";
+    const hits = await Promise.all(
+      miliCacheKeys(voiceId).map((k) => cache.match(toCacheUrl(k))),
     );
-    const hasYomi = urls.some(
-      (u) =>
-        u.includes(`mili-zh/`) && u.includes("yomi") && u.endsWith(".gguf"),
-    );
-    const hasWasm = urls.some(
-      (u) => u.includes(`mili-zh/`) && u.endsWith(".wasm"),
-    );
-    const hasGlue = urls.some(
-      (u) => u.includes(`mili-zh/`) && u.endsWith(".js"),
-    );
-    return hasVoice && hasYomi && hasWasm && hasGlue;
+    return hits.every(Boolean);
   } catch {
     return false;
   }
